@@ -834,6 +834,89 @@ A changed triple `(s, p, o)` touches key `p`, and `(rdf:type, o)` when `p` is `r
 
 **What still grows:** the per-candidate work of a re-matched operation (its candidates' effects, then copying candidates), ~34 ms at 400 files. Removing it needs matching at the level of single candidates: incremental matching proper (Rete, DBSP).
 
+### D34. Two-step scoring: rank the operations, then the winner's applications
+*Status: proposed (2026-11-28, sixth session). Amends D20, D21 and D23. Input: `engine/benchmarks/survey_controllers.py`.*
+
+**Problem:** controllers score every candidate of every operation. Every candidate is built (matched, effects computed, resulting state), and every controller runs on it. The cost grows with the number of operations loaded *and* the number of candidates, even though most controllers can't tell most candidates apart.
+
+**Survey** (`survey_controllers.py`, before this decision): for every (controller, operation) pair in the examples, the cheapest level its score needs, given what the controller reads and what the operation can write:
+
+| Project | Pairs | Gated out by operation | Same for all the operation's candidates | Parameters | Change | Resulting state |
+|---|---|---|---|---|---|---|
+| folder-scan (+ big-folders) | 21 (28) | 0 | 14 (19) | 0 | 7 | 0 (2) |
+| folder-scan-goal | 18 | 0 | 12 | 0 | 0 | 6 |
+| tutorial | 85 | 69 | 16 | 0 | 0 | 0 |
+| rubik + rubik-show | 52 | 49 | 2 | 1 | 0 | 0 |
+
+The change- and state-level pairs in the folder-scan family turn out to be **operation priorities in disguise**: each operation's change is fixed by its template, so "count inserted line counts" or "count pending calls" gives the same value for every candidate of an operation. Across all the examples, exactly two preferences depend on the candidate itself: the planning pack's case priority (D31) and big-folders' "batch the big folders".
+
+Per tick: in folder-scan-goal, 70% of the time is whole-state scoring. In folder-scan (100 files), building 85 candidates is ~50%, with 36 of them tied at the top. In Rubik, scoring is ~1%: its cost is matching and SHACL.
+
+**Decision: scoring has two steps.**
+1. **Operation controllers** (`a lr:OperationController`) score operations.
+   - They see the current state: the default graph and `GRAPH lr:before` are both the sheet plus knowledge. `GRAPH lr:action` holds only `lr:this lr:operation <op>`.
+   - They may not read `lr:binds`, `GRAPH lr:inserted` or `GRAPH lr:deleted`. Load refuses that, as it refuses non-`SELECT` controllers.
+   - Weights apply (D23). An operation's score is the weighted sum.
+2. **Controllers** (`a lr:Controller`, as today, D20) score applications, but only **within one operation**: they rank the candidates of the operation step 1 chose.
+
+**Choosing** (`pick`, and the same rule for `choose`):
+- Rank the operations by score, highest first.
+  - Ties go to effects over no-ops (D21: a no-op must strictly win), then to the operation IRI (D30).
+- Go down the ranking. For each operation:
+  - match it and build its candidates;
+  - score them with the controllers and validate them lazily in that order;
+  - the first valid one wins.
+- An operation with no valid candidate passes to the next one. A no-op operation that has a candidate stops the run (D21).
+- **Operations ranked below the winner are never matched or built.**
+
+**Why this split:**
+- **Choosing *what to do* and choosing *which one* are different questions.** The first is about the situation (goals, phases, what's pending). The second is about the candidates.
+- **The guideline it encodes:** decide between operations by the state, decide within an operation by its parameters and effects. A comparison between operations that depends on a candidate's details belongs in the operations themselves (`lr:where`, `lr:requires`), not in a controller. This is the same kind of rule as "don't compute cross products in a query": filter early, rank late.
+- **Goals fit (D16):** an operation controller reading the goal in the sheet is the natural "what matters now". Operations that don't serve the goal are never built.
+
+**Cost per tick:**
+- one score per operation, kept across ticks unless the change touches what the controller reads (D33's read sets, on the state only);
+- matching and building only for the winner and any operations ranked above it that had no valid candidate;
+- controllers run on one operation's candidates.
+
+So loading more packs adds operations whose cost is mostly one cached score each. A large fan-out *within* one operation still builds all its candidates. Pruning those (a parameter-level first round pushed into matching) is a later refinement inside step 2, if a workload needs it.
+
+**Migration** (behaviour expected unchanged except where noted; to verify tick by tick against the current run):
+- **tutorial:** its five controllers only read `lr:action`'s operation. They become operation controllers, with no other change.
+- **rubik + rubik-show:**
+  - `show:holdThePlan` becomes an operation controller.
+  - `pl:casePriority` stays a controller within `pl:planCase`.
+  - Rubik has no operation-level preference, so the operation order decides, as now. Measured: in 281 of 490 ticks of a solve more than one operation is applicable, and the winner is always the first by IRI.
+- **folder-scan:** its three change-only controllers become operation controllers that keep their names, each a `VALUES` table of the change its operations always make:
+  - progress: classify +1, record count +1, record batch count +1;
+  - pending calls: scan −1, count lines −1, count batch −1;
+  - per-file counts: count batch −2.
+
+  Ties go to IRI order, as now, so the run should be identical.
+- **big-folders:** "batch when big" becomes two controllers:
+  - an operation controller: `countLinesBatch` +5 when the sheet has a scanned folder above the threshold with uncounted text files and no batch;
+  - a controller within `countLinesBatch`: prefer folders above the threshold.
+
+  **Difference:** if the big folder's batch is invalid, a small folder's batch can now win. Today it would lose to counting file by file.
+- **folder-scan-goal:** "goal reached" becomes `countLinesReached` +100, and "goal progress" and "pending calls" become operation priorities: classify +1, record count +1, scan −1, count lines −1. Whole-state scoring goes away.
+- **Tests** that rank across operations with `lr:Controller` (`test_d20`, `test_d21`, `test_d23`, `test_lazy_pick`, `test_d28`) are rewritten to the split. `test_d20` keeps the action/change/state graphs, now within one operation.
+- **README and `plan-v0.md`:** the controller examples are updated.
+
+**A lint** (in `lr check` and at load, as warnings, with D34's analysis moved into `readsets.py`):
+- **a `lr:Controller` that can't vary within any operation**, because it reads only the operation or only state that operation doesn't write: "it can't change which application wins; did you mean `lr:OperationController`?" This catches migration mistakes.
+- **a controller that reads the resulting state:** suggest the change-based form (`GRAPH lr:inserted`/`lr:deleted`) when it counts.
+
+**The UI:**
+- The Applications panel shows the operation ranking with each operation's score, and within an operation, the applications with theirs.
+- `applications()` still builds every candidate, for display.
+- Manual mode is unchanged.
+
+**Learning (D20):** the user's choices give two levels of preference. Between operations, the chosen operation is preferred over higher-ranked ones that were applicable. Within an operation, the chosen application is preferred over the operation's other candidates.
+
+**Rejected:**
+- **Inferring the kind from what a controller reads.** A stray read of the resulting state would silently move a controller to step 2 and change the run. Declaring it costs one triple, and a mistake becomes a load error or a lint warning.
+- **Tiers or bounds over summed scores.** The survey found no example where a cheap first round tells candidates apart, and in folder-scan-goal tiers changed the winner in 70 of 92 ticks. The two-step split gets the pruning from the structure instead.
+
 ## Open questions
 
 - **Q3. Ties and no-ops.** Partly settled by D21: empty deltas are excluded except for no-op operations, and a tie between a no-op and an application with effects goes to continuing. Other ties: the first application, in a fixed order (operation IRI, then parameter values: D30).
