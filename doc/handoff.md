@@ -49,27 +49,21 @@
 - ***D33 is built: candidates and scores are kept across ticks.** It uses read sets computed at load, and changes recorded by the sheet's store (no more diffing). Idle operations and irrelevant data are now free. Folder-scan at 400 files is 46 ms per tick (was 333), with its controllers rewritten to read only the change (example 0.3.0). A Rubik solve takes ~20 s.*
 - *Also: library packs (`lr:library true`), slow tests behind `pytest --slow`, patterns parsed once at load (engine start 7.7 → 1.5 s), and the scaling benchmark `bench_scaling.py`. The last commit is fc9d250.*
 
-**Next session: start here** (agreed with the user at the end of the fifth session):
-1. **Split read sets into what matching reads and what effects read** (refines D33). If only the steps' read set is touched, keep the candidate list and recompute just the kept candidates' effects. Evidence (`_op_reads`):
-   - folder-scan: 0 of 7 operations read "everything";
-   - tutorial: 5 of 17, all through a cleanup step `?m ?p ?o`;
-   - Rubik plus the pack: 10 of 25, 8 of them through such a step.
+*Updated 2026-11-28, sixth session (controllers):*
+- *We broadened the planned read-set work into a rethink of controllers. `benchmarks/survey_controllers.py` classified every (controller, operation) pair by the cheapest level its score needs. Most controllers in the examples turned out to be operation priorities in disguise; only two preferences depend on the candidate itself.*
+- *Tiers and bounds over summed scores were considered and rejected (see D34, "Rejected").*
+- ***D34 is built: two-step scoring.** `lr:OperationController` ranks operations from the current state; `lr:Controller` ranks the candidates of the winning operation. `pick` matches operations lazily, in ranking order. The examples were migrated with identical runs (tick-by-tick traces). There is a lint (`lint.py`) for controllers that can't rank within an operation, or that read the resulting state.*
+  - *Rubik solve 20 → 15 s; folder-scan-goal 38 → 9 ms/tick; folder-scan at 400 files 46 → 35 ms/tick.*
+- *The user's design guideline, now in the README: **decide between operations by the state, within an operation by its parameters and change**; a comparison between operations that depends on a candidate belongs in `lr:where`. Like "don't compute cross products".*
 
-   Those operations are re-matched every tick today.
-2. **Forbid variable predicates in `lr:where` and guards** (amend D23); keep them in steps (`?m ?p ?o`, "delete everything about ?m").
-   - The two Rubik operations that need this, "look at the cube" (`rk:answer`) and "make the move" (`rk:do`), read frames that use positions *as predicates* (`frame:fF rpos:F2 pos:X`).
-   - Reify the mapping in `gen_geometry.py`, e.g. `?fr rk:maps [ rk:rel rpos:F2 ; rk:abs pos:X ]` (named nodes: knowledge has no blank nodes), then regenerate and rerun the method simulator and the tests.
-3. **A pattern lint** at load and in `lr check`, warnings with a suggested rewrite rather than refusals:
-   - nested negation (`NOT EXISTS` inside `NOT EXISTS`; suggest a positive marker);
-   - a `NOT EXISTS` sharing no variable with the rest (suggest `lr:requires`);
-   - disconnected patterns (cartesian products).
-4. **Engine rewrites, later:** split a `UNION` inside `NOT EXISTS` into separate `NOT EXISTS` blocks, and push outer patterns into union branches. Do this only if the lint shows these shapes keep coming up.
-- **Discussed and agreed: don't forbid `NOT EXISTS`.** Materializing negation by hand burdens authors and risks inconsistency. The scalable form is engine-maintained negative nodes, if and when incremental matching (Rete, DBSP) is built.
-- **Still open:** a second, real non-cube example on the planning pack, such as a recipe or an assembly procedure with checks.
-- **Performance now:**
-  - **What still grows** is the per-candidate work of a re-matched operation (~34 ms at 400 files).
-  - **SHACL** is mostly pySHACL's per-call overhead. Compiling the local subset to queries on the mirror is an option.
-  - **A Rubik move** takes 2 ticks of ~30 ms through the pack.
+**Next session: start here:**
+1. **A Rubik tick now:** SHACL ~11.5 ms, matching ~9, effects + bookkeeping ~5 (of ~30). SHACL is the biggest part: compiling the local SHACL subset to queries on the mirror is the option (§5).
+2. **The read-set split** (matching vs. effects, refining D33) is still open, but less urgent: lazy matching already skips most operations. Re-measure before building it.
+3. **Forbid variable predicates in `lr:where` and guards** (amend D23), keep them in steps; reify the Rubik frames in `gen_geometry.py` (`?fr rk:maps [ rk:rel rpos:F2 ; rk:abs pos:X ]`, named nodes).
+4. **A pattern lint**, now in `lint.py` beside the controller lint: nested negation, a `NOT EXISTS` sharing no variable with the rest (suggest `lr:requires`), disconnected patterns.
+5. **Still open:** a second, real non-cube example on the planning pack (a recipe, an assembly procedure). It's also the workload that would show whether pruning *within* an operation (a parameter-level first round) is ever needed.
+- **Agreed earlier: don't forbid `NOT EXISTS`** (materializing negation burdens authors).
+- **README screenshots:** `doc/ui-layers.png` shows D34's scores; `doc/ui.png` still shows the old single score and could be retaken.
 
 ## 1. State in one paragraph
 LoopingRules is a working "semantic spreadsheet":
@@ -79,7 +73,7 @@ LoopingRules is a working "semantic spreadsheet":
 - **Persistence:** an append-only journal with undo; authored files are never rewritten.
 - **Sharing:** `.lr.zip` exports with manifests, and controller packs (layers).
 
-There are ~230 tests, all green; the default suite takes ~2 min, and `pytest --slow` adds the full Rubik solves. Every decision is recorded in `doc/design.md` (D1–D33).
+There are ~250 tests, all green; the default suite takes ~2 min, and `pytest --slow` adds the full Rubik solves (~5 min). Every decision is recorded in `doc/design.md` (D1–D34).
 
 ## 2. Working agreements with the user (important)
 - **Commits and PRs list only the user as author: no Claude co-author or attribution lines.** This overrides any default attribution guidance.
@@ -109,7 +103,9 @@ engine/.venv/Scripts/lr run examples/folder-scan --yes  # headless
 |---|---|
 | `engine/loopingrules/engine.py` | tick: enumerate → resulting state → SHACL → score → apply; tool phase; journaling (`_journaled`, `edit`, `undo`) |
 | `operations.py` | parse operations; `enumerate_applications`; templates filled in Python; fresh nodes minted |
-| `controllers.py` | SPARQL scoring; layers (`layer=` field) |
+| `controllers.py` | SPARQL scoring; `lr:OperationController` (ranks operations) and `lr:Controller` (ranks within one), D34; layers (`layer=` field) |
+| `readsets.py` | read sets (D33); the level a controller's score needs per operation (D34) |
+| `lint.py` | warnings about how a model is written (D34); `Engine.lint` |
 | `validation.py` | pySHACL wrapper; violations compared against the current state (an application is invalid only if it *adds* violations) |
 | `store.py` | `copy_graph`, `apply_delta`, `prologue`, **`prepared()` query cache** |
 | `project.py` | project folder, `.lr/` journal + snapshot, undo, minting (`gen:`), layers |
@@ -256,3 +252,8 @@ Growth exponent = log-log slope of ms per tick against size (1 = linear):
   - keep `UNION` branches self-contained;
   - use star patterns inside `NOT EXISTS`, since `EXISTS` bodies don't use the outer bindings.
 - **Benchmarks pin `PYTHONHASHSEED=0`** (`bench_rubik_solve.py` re-executes itself with it). Engine choices are deterministic now, but other set orders still vary.
+
+### Gotchas from the sixth session
+- **`pick` no longer calls `_enumerate`** (D34). A tick is `_begin` (drain the change, sync the mirror, mark stale operations) followed by `_candidates(op)` per operation reached. Instrumentation that wrapped `_enumerate` must wrap these two instead (see `survey_controllers.py`).
+- **Checking that a change keeps runs identical:** record the applied operation and bindings at every tick before the change, then compare after it, with minted names masked (`gen:`). That's how D34's migration was verified on four workloads. Keep `PYTHONHASHSEED=0`.
+- **An `lr:Controller` comparing operations** (for example by counting in the resulting state) is silently weaker under D34: it only ranks within each operation. The lint warns about it, so read `lr check`'s lint lines after writing controllers.
