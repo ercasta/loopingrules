@@ -47,7 +47,29 @@
   - *Pattern-writing rules learned on the way (oxigraph): start expensive patterns from a positive triple, keep `UNION` branches self-contained, use star patterns inside `NOT EXISTS`. See D31.*
 - ***D32 is built: incremental SHACL.** Local shapes are validated only at the nodes a change can affect, and the others in full. A Rubik solve takes 23–25 s (was 29–35). SHACL is ~38% of a tick now, mostly pySHACL's per-call overhead. The default test suite runs in ~2 min; `pytest --slow` adds the full Rubik solves.*
 - ***D33 is built: candidates and scores are kept across ticks.** It uses read sets computed at load, and changes recorded by the sheet's store (no more diffing). Idle operations and irrelevant data are now free. Folder-scan at 400 files is 46 ms per tick (was 333), with its controllers rewritten to read only the change (example 0.3.0). A Rubik solve takes ~20 s.*
-- ***Next:** a second, real non-cube example on the pack (e.g. a recipe or an assembly procedure). On performance, what still grows is the per-candidate work of a re-matched operation; incremental matching proper (Rete, DBSP) is the next level. Also on performance, SHACL is now ~60% of a tick: incremental validation (§5, step 3) is the next lever. Also re-check the per-stage case counts as stages land.*
+- *Also: library packs (`lr:library true`), slow tests behind `pytest --slow`, patterns parsed once at load (engine start 7.7 → 1.5 s), and the scaling benchmark `bench_scaling.py`. The last commit is fc9d250.*
+
+**Next session: start here** (agreed with the user at the end of the fifth session):
+1. **Split read sets into what matching reads and what effects read** (refines D33). If only the steps' read set is touched, keep the candidate list and recompute just the kept candidates' effects. Evidence (`_op_reads`):
+   - folder-scan: 0 of 7 operations read "everything";
+   - tutorial: 5 of 17, all through a cleanup step `?m ?p ?o`;
+   - Rubik plus the pack: 10 of 25, 8 of them through such a step.
+
+   Those operations are re-matched every tick today.
+2. **Forbid variable predicates in `lr:where` and guards** (amend D23); keep them in steps (`?m ?p ?o`, "delete everything about ?m").
+   - The two Rubik operations that need this, "look at the cube" (`rk:answer`) and "make the move" (`rk:do`), read frames that use positions *as predicates* (`frame:fF rpos:F2 pos:X`).
+   - Reify the mapping in `gen_geometry.py`, e.g. `?fr rk:maps [ rk:rel rpos:F2 ; rk:abs pos:X ]` (named nodes: knowledge has no blank nodes), then regenerate and rerun the method simulator and the tests.
+3. **A pattern lint** at load and in `lr check`, warnings with a suggested rewrite rather than refusals:
+   - nested negation (`NOT EXISTS` inside `NOT EXISTS`; suggest a positive marker);
+   - a `NOT EXISTS` sharing no variable with the rest (suggest `lr:requires`);
+   - disconnected patterns (cartesian products).
+4. **Engine rewrites, later:** split a `UNION` inside `NOT EXISTS` into separate `NOT EXISTS` blocks, and push outer patterns into union branches. Do this only if the lint shows these shapes keep coming up.
+- **Discussed and agreed: don't forbid `NOT EXISTS`.** Materializing negation by hand burdens authors and risks inconsistency. The scalable form is engine-maintained negative nodes, if and when incremental matching (Rete, DBSP) is built.
+- **Still open:** a second, real non-cube example on the planning pack, such as a recipe or an assembly procedure with checks.
+- **Performance now:**
+  - **What still grows** is the per-candidate work of a re-matched operation (~34 ms at 400 files).
+  - **SHACL** is mostly pySHACL's per-call overhead. Compiling the local subset to queries on the mirror is an option.
+  - **A Rubik move** takes 2 ticks of ~30 ms through the pack.
 
 ## 1. State in one paragraph
 LoopingRules is a working "semantic spreadsheet":
@@ -57,7 +79,7 @@ LoopingRules is a working "semantic spreadsheet":
 - **Persistence:** an append-only journal with undo; authored files are never rewritten.
 - **Sharing:** `.lr.zip` exports with manifests, and controller packs (layers).
 
-There are 60 tests, all green, and the suite takes ~25 s. Every decision is recorded in `doc/design.md` (D1–D19).
+There are ~230 tests, all green; the default suite takes ~2 min, and `pytest --slow` adds the full Rubik solves. Every decision is recorded in `doc/design.md` (D1–D33).
 
 ## 2. Working agreements with the user (important)
 - **Commits and PRs list only the user as author: no Claude co-author or attribution lines.** This overrides any default attribution guidance.
@@ -223,3 +245,14 @@ Growth exponent = log-log slope of ms per tick against size (1 = linear):
 - **The UI top bar has `backdrop-filter`, so it needs `position: relative; z-index`** or its menus get painted over by the panels.
 - **The `lr` launcher in Git Bash** can fail with "Permission denied"; `python -m loopingrules.cli` always works.
 - **rdflib SPARQL strings:** avoid backslash escapes in regexes inside Turtle `"""…"""` blocks; use character classes (`[.]`, `[^0-9]`).
+
+### Gotchas from the fifth session
+- **pyoxigraph and Windows Smart App Control:** versions 0.5.10–0.5.13 are blocked on this machine ("un criterio di controllo dell'applicazione ha bloccato il file"). The venv has 0.5.0. `mirror.describe()` and `lr serve` say which matcher runs; `LR_MATCHER=rdflib` forces rdflib.
+- **rdflib keeps a translated `FILTER (NOT) EXISTS` in the attribute `graph`.** The dict key `graph` still holds the parse tree, without its nested filters. Anything that walks the algebra (`readsets.py`) must follow attributes too.
+- **Rewriting files from Python scripts:** `Path.write_text` on Windows writes CRLF, and `read_text` without `encoding="utf-8"` reads cp1252, which garbled a `∪` once. Use `read_text(encoding="utf-8")` and `write_bytes(s.encode("utf-8"))`.
+- **Run the test suites one at a time.** Running both matchers' suites in the background together ran the machine out of memory, and Claude Code killed them.
+- **Oxigraph pattern rules** (D31):
+  - start expensive patterns from a positive triple, since filters are applied after building rows;
+  - keep `UNION` branches self-contained;
+  - use star patterns inside `NOT EXISTS`, since `EXISTS` bodies don't use the outer bindings.
+- **Benchmarks pin `PYTHONHASHSEED=0`** (`bench_rubik_solve.py` re-executes itself with it). Engine choices are deterministic now, but other set orders still vary.
