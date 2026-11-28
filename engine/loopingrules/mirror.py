@@ -72,6 +72,7 @@ class Mirror:
         self._canon = ox.Store()  # to learn how the store writes a typed literal
         self.store.bulk_extend(ox.Quad(*map(self._to, t)) for t in self.knowledge)
         self.snapshot: set = set()
+        self.synced = False  # the first sync diffs the whole sheet
         self.unsupported: set[str] = set()  # queries oxigraph can't parse: they run on rdflib
         self.scope: dict[str, set[str]] = {}  # pattern -> its in-scope variables
         self._fallback: RdflibMatcher | None = None
@@ -120,14 +121,23 @@ class Mirror:
         return Literal(o.value, datatype=None if dt == _XSD_STRING else URIRef(dt))
 
     # --- sync ----------------------------------------------------------------
-    def sync(self, sheet: Graph, view: Graph) -> "Mirror":
-        current = set(sheet)
-        for t in current - self.snapshot:
+    def sync(self, sheet: Graph, view: Graph, change: tuple[set, set] | None = None) -> "Mirror":
+        """Bring the mirror up to the sheet: from `change` (added, removed) since the last
+        sync when the engine recorded it (D33), else by diffing the whole sheet."""
+        if change is None or not self.synced:
+            current = set(sheet)
+            added, removed = current - self.snapshot, self.snapshot - current
+            self.snapshot = current
+        else:
+            added, removed = change
+            self.snapshot |= added
+            self.snapshot -= removed
+        for t in added:
             self.store.add(ox.Quad(*map(self._to, t)))
-        for t in self.snapshot - current:
+        for t in removed:
             if t not in self.knowledge:
                 self.store.remove(ox.Quad(*map(self._to, t)))
-        self.snapshot = current
+        self.synced = True
         self._fallback = RdflibMatcher(view)
         return self
 

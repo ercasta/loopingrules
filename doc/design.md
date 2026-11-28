@@ -207,7 +207,7 @@ SELECT (COUNT(?f) AS ?score) WHERE { GRAPH lr:inserted { ?f ex:lineCount ?n } }
 - Pure SPARQL, so D9 holds.
 - **Performance:** a delta-only controller costs O(|Δ|) per candidate. A whole-state aggregate costs O(N) per candidate, so O(N·A) per tick.
   - **Measured** on a single `COUNT`: the delta form costs a constant ~0.35 ms. The state form costs 0.24 ms at 250 triples, 0.56 ms at 2,500 and 3.0 ms at 25,000. Below ~1,000 triples the state form is cheaper, because rdflib's fixed cost per query dominates.
-  - In the folder-scan benchmark (≤ 240 triples), scoring is only 7–9% of the time. Delta versions of its controllers (`engine/benchmarks/folder_scan_delta_controllers.ttl`, run with `--delta`) give the same run and no speedup.
+  - In the folder-scan benchmark (≤ 240 triples), scoring is only 7–9% of the time. Delta versions of its controllers gave the same run and no speedup at the time. *Since D33 they're the example's own controllers, and their scores are kept across ticks; the originals are in `engine/benchmarks/folder_scan_whole_state_controllers.ttl` (`--whole`).*
   - **Implementation:** the controller query is evaluated directly, with the resulting state as the default graph. The named graphs come from a `Dataset` subclass that builds each one on first use; `lr:before` is a read-only view of the live sheet, not a copy.
   - **Not yet:** skipping the resulting state altogether when no active controller reads the default graph. It only pays off once validation is lazy (handoff step 1); until then, validation builds the state anyway.
 - Controllers must be `SELECT` queries; anything else is refused at load.
@@ -764,6 +764,75 @@ A possible engine improvement: rewrite patterns to follow these rules, or evalua
 **Measured** (Rubik solve through the planning pack, seeds 3 and 4): 28.8 → 23.4 s and ~35 → 25.2 s. Under the profiler, SHACL went from 31 s (53%) to 18 s (38%). Folder-scan, 20 files: 27 → 21 ms per tick.
 - **A first version was slower on big changes:** asking the overlay for `(?, ?, n)`, one step back, scans its added triples on every call. Lookups now go to the base by predicate and object, plus one scan of the added triples.
 - **What's left is pySHACL's own per-call cost:** building the shapes graph, enumerating each shape's targets, and Python-level evaluation. A possible next step is checking the local subset ourselves, compiled to queries on the mirror, with pySHACL only for the rest.
+
+### D33. Keep candidates and scores across ticks; record changes instead of diffing
+*Status: built (2026-11-28). Code: `store.RecordingStore`, `readsets.py`, `Engine._enumerate`, `_Tick.score`; tests: `test_reuse.py`. Input: `benchmarks/bench_scaling.py` (handoff §5, "Scaling, measured").*
+
+**Problem:** every tick redoes everything for everything:
+- every operation is matched again, even those the last change can't affect (linear in the number of operations);
+- every candidate's effects are built and its score computed again, at a fixed ~1.5 ms per candidate even for change-only controllers (linear in the candidates, which grow with the data);
+- the mirror is synced by diffing the whole sheet (linear in the sheet).
+
+Ticks grow with the data too, so a run is quadratic: folder-scan with 400 files takes ~10 minutes.
+
+**Idea:** most of a tick's results are still valid after a small change. Keep them, and redo only what the change could affect. *Could affect* is decided by **read sets**, computed once at load from the parsed patterns.
+
+**1. Record changes where they happen.**
+- The sheet's rdflib store becomes a recording memory store: every `add` and `remove` is logged as a net change (an add then a remove cancels out). Recording at the store catches every path: operations, edits, posts, acks, undo, journal replay, and the shell tool's direct writes.
+- The engine drains the log at each tick: **the change since the last tick**.
+- The mirror syncs from that change instead of diffing the sheet (O(change), not O(sheet)). `_journaled` and the API's highlighting can use it too.
+- Loading a project, or reloading the model, invalidates everything.
+
+**2. Read sets.** For each operation, the triple patterns of `lr:where`, its guards and its steps; for each controller, its patterns on the state (the default graph, and `GRAPH lr:before`). A read set is a set of keys:
+- a constant predicate `p` reads key `p`;
+- `?x a C` (constant class) reads `(rdf:type, C)`; `?x a ?c` reads every `rdf:type` key;
+- a variable predicate reads **everything** (the safe answer);
+- patterns inside `FILTER (NOT) EXISTS`, `OPTIONAL` and `UNION` count too.
+
+A changed triple `(s, p, o)` touches key `p`, and `(rdf:type, o)` when `p` is `rdf:type`. Knowledge never changes between loads, so reading it costs nothing.
+
+**3. Keep candidates.** If the change touched nothing in an operation's read set, its candidates from the last tick are still its candidates: same parameters, same guard results, same effects. They're kept, including their minted names. Otherwise the operation is matched again, as today.
+
+**4. Keep scores.** A kept candidate keeps a controller's score if the change touched nothing in that controller's read set. A controller that reads only `lr:inserted`, `lr:deleted` and `lr:action` has an empty state read set, so its scores are always kept. That finally gives change-only controllers (D20) the advantage they were meant to have. Whole-state controllers are re-scored whenever what they count changes, which is correct, and costs what it costs today.
+
+**What's never kept:**
+- **Validation:** SHACL and postconditions run on the resulting state, which depends on the whole sheet. `pick` already checks only the top candidates (lazy validation), and incrementally (D32).
+- **Anything after a reload.**
+
+**Correctness:** the same test as for the mirror and lazy validation. At every tick of every example, `pick()` with reuse must choose the same application, with the same total and the same validity, as `pick()` without it. A flag turns reuse off, like `incremental_shacl`. Synthetic cases cover:
+- a change that matters only through a `NOT EXISTS`;
+- a variable predicate;
+- a type change;
+- a tool result written directly;
+- an undo.
+
+**Expected, to be measured:**
+- **folder-scan, 400 files:** with change-only controllers, a tick should cost about what one new candidate costs, a few ms instead of 0.5–0.7 s. With the original whole-state controllers, the gain is smaller (they're re-scored), which is a reason to recommend change-only controllers to authors.
+- **Idle operations:** zero cost once matched.
+- **The sync:** flat.
+- **Rubik through the planning pack:** smaller gains. Most ticks change things the pack reads (`pl:` state), but the cube's `rk:colour` changes don't touch the pack's operations, and vice versa.
+
+**Open points:**
+- **Read sets are per predicate**, so `?x ex:status ex:Done` and `?x ex:status ex:Pending` share a key. That's coarse but safe; we can refine to (predicate, constant object) later if measurements call for it.
+- **What the UI's `applications()` shows:** it validates every candidate, and that stays as is. Only matching and scoring are reused.
+
+**As built: what changed from the proposal.**
+- **A re-matched operation still keeps its unchanged candidates.** Folder-scan's main operation is re-matched on almost every tick, because each line count touches what it reads, yet nearly all its candidates come back the same. A candidate that comes back with the same id, the same guard result and the same change keeps its earlier object, minted names included, and so its scores.
+  - "The same change" allows for freshly minted names, compared up to a consistent renaming. Ties in that renaming can only miss a reuse, never cause a wrong one.
+- **rdflib keeps nested `FILTER (NOT) EXISTS` in an attribute.** After preparing a query, the translated inner pattern is in the attribute `graph`, while the dict key `graph` still holds the parse tree, minus its nested filters. The read-set walk follows attributes too. Without that, "plan a case" (D31) missed `pl:result` and was never re-matched.
+- **Folder-scan's controllers now read only the change** (example 0.3.0). They rank the same way, so the run is the same, and their scores are kept. The originals are in `engine/benchmarks/folder_scan_whole_state_controllers.ttl`.
+
+**Measured** (`bench_scaling.py`, ms per tick at the largest size; exponents in brackets):
+
+| Workload | Before | After |
+|---|---|---|
+| 200 operations that never apply | 19.5 (0.9) | **2.3** (0) |
+| 50k irrelevant triples | 140 (1.06) | **1.8** (0) |
+| folder-scan, 400 files, change-only controllers | 333 (1.05) | **46** (0.55); scoring 278 → 1.5 |
+| folder-scan, 400 files, whole-state controllers | 508 (1.01) | 272 (1.04) |
+| Rubik solve through the planning pack | 23.4–25.2 s | 20.0–20.4 s |
+
+**What still grows:** the per-candidate work of a re-matched operation (its candidates' effects, then copying candidates), ~34 ms at 400 files. Removing it needs matching at the level of single candidates: incremental matching proper (Rete, DBSP).
 
 ## Open questions
 

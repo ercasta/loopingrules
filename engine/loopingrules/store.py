@@ -10,6 +10,7 @@ from rdflib.paths import Path
 from rdflib.plugins.sparql import prepareQuery
 from rdflib.plugins.sparql.evaluate import evalPart
 from rdflib.plugins.sparql.sparql import Query, QueryContext
+from rdflib.plugins.stores.memory import Memory
 
 Triple = tuple  # (s, p, o) of rdflib terms
 
@@ -19,6 +20,53 @@ def copy_graph(g: Graph) -> Graph:
     for prefix, ns in g.namespaces():
         out.bind(prefix, ns, override=True)
     out += g
+    return out
+
+
+class RecordingStore(Memory):
+    """A memory store that records what changes in it (design D33).
+
+    Every write goes through `add` and `remove` (bulk adds, parsing, `+=` included),
+    so whoever writes (an operation, an edit, a tool, undo), the change is seen.
+    `drain()` returns the net change since the last call: an add then a remove of
+    the same triple cancels out.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self._added: set = set()
+        self._removed: set = set()
+
+    def add(self, triple, context, quoted=False):  # type: ignore[override]
+        if not quoted and not any(True for _ in super().triples(triple, None)):
+            if triple in self._removed:
+                self._removed.discard(triple)
+            else:
+                self._added.add(triple)
+        super().add(triple, context, quoted)
+
+    def remove(self, triple_pattern, context=None):  # type: ignore[override]
+        for t, _ in list(super().triples(triple_pattern, None)):
+            if t in self._added:
+                self._added.discard(t)
+            else:
+                self._removed.add(t)
+        super().remove(triple_pattern, context)
+
+    def drain(self) -> tuple[set, set]:
+        """(added, removed) since the last drain."""
+        out = (self._added, self._removed)
+        self._added, self._removed = set(), set()
+        return out
+
+
+def recording_copy(g: Graph) -> Graph:
+    """`g`'s triples and prefixes in a graph whose store records changes; nothing recorded yet."""
+    out = Graph(store=RecordingStore(), identifier=g.identifier)
+    for prefix, ns in g.namespaces():
+        out.bind(prefix, ns, override=True)
+    out += g
+    out.store.drain()
     return out
 
 

@@ -3,13 +3,13 @@
 Shareable LoopingRules exports, made with `lr export`. Download one and import it:
 
 ```bash
-lr import folder-scan-0.2.0.lr.zip my-folder-scan
+lr import folder-scan-0.3.0.lr.zip my-folder-scan
 lr serve my-folder-scan
 ```
 
 | File | What it is |
 |---|---|
-| [`folder-scan-0.2.0.lr.zip`](folder-scan-0.2.0.lr.zip) | Lists a folder, registers and classifies its files, counts the lines of `.txt` files, one call per file or in one batch. |
+| [`folder-scan-0.3.0.lr.zip`](folder-scan-0.3.0.lr.zip) | Lists a folder, registers and classifies its files, counts the lines of `.txt` files, one call per file or in one batch. |
 | [`big-folders-0.1.0.lr.zip`](big-folders-0.1.0.lr.zip) | A **controller pack** for folder-scan: prefer the batch when a folder has more than N files. Add it with `lr add-layer big-folders-0.1.0.lr.zip my-folder-scan`. |
 | [`folder-scan-goal-0.1.0.lr.zip`](folder-scan-goal-0.1.0.lr.zip) | The goal-driven variant: nothing happens until you add a `CountLinesGoal`. |
 

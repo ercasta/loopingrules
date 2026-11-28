@@ -16,6 +16,7 @@ arch:store       arch:layer arch:Core .
 arch:security    arch:layer arch:Core .
 arch:patterns    arch:layer arch:Core .
 arch:validation  arch:layer arch:Core .
+arch:readsets    arch:layer arch:Core .
 arch:project     arch:layer arch:Core .
 arch:trust       arch:layer arch:Core .
 arch:definitions arch:layer arch:Core .

@@ -24,8 +24,9 @@ from loopingrules.project import Project
 from loopingrules.tools.shell import ShellTool
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "folder-scan"
-# --delta: the same controllers, rewritten to read only the delta (design D20)
-DELTA_CONTROLLERS = Path(__file__).resolve().parent / "folder_scan_delta_controllers.ttl"
+# --whole: folder-scan's original controllers, which count over the whole state (the
+# example's own read only the change since D33)
+WHOLE_STATE_CONTROLLERS = Path(__file__).resolve().parent / "folder_scan_whole_state_controllers.ttl"
 spent: dict[str, float] = {}
 
 
@@ -57,12 +58,12 @@ def stub_shell(n: int) -> ShellTool:
     return ShellTool(executor=run)
 
 
-def bench(n: int, delta: bool) -> None:
+def bench(n: int, whole: bool) -> None:
     spent.clear()
     with tempfile.TemporaryDirectory() as d:
         shutil.copytree(EXAMPLE, Path(d) / "p", ignore=shutil.ignore_patterns(".lr"))
-        if delta:
-            shutil.copy(DELTA_CONTROLLERS, Path(d) / "p" / "controllers.ttl")
+        if whole:
+            shutil.copy(WHOLE_STATE_CONTROLLERS, Path(d) / "p" / "controllers.ttl")
         proj = Project.load(Path(d) / "p", persist=False)
         eng = Engine(proj, shell=stub_shell(n), approver=lambda c: True)
         ticks = []
@@ -76,6 +77,6 @@ def bench(n: int, delta: bool) -> None:
 
 if __name__ == "__main__":
     instrument()
-    delta = "--delta" in sys.argv
-    for size in [int(x) for x in sys.argv[1:] if x != "--delta"] or [5, 10, 20]:
-        bench(size, delta)
+    whole = "--whole" in sys.argv
+    for size in [int(x) for x in sys.argv[1:] if x != "--whole"] or [5, 10, 20]:
+        bench(size, whole)

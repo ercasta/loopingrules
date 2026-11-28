@@ -101,7 +101,7 @@ A controller's default graph is the state the application would produce. It can 
 | `GRAPH lr:inserted`, `GRAPH lr:deleted` | the change |
 | `GRAPH lr:action` | `lr:this lr:operation <op> ; lr:binds [ lr:var "file" ; lr:value <node> ]` |
 
-A controller that only reads the change stays cheap however big the sheet grows:
+A controller that only reads the change stays cheap however big the sheet grows. Its scores are also kept from one tick to the next while the application stays the same, so prefer this form:
 
 ```turtle
 ex:rewardCounts a lr:Controller ;
@@ -188,7 +188,7 @@ A **pack** declares what it extends, and can carry anything except state: new op
 ```
 
 ```bash
-lr import exports/folder-scan-0.2.0.lr.zip my-scan
+lr import exports/folder-scan-0.3.0.lr.zip my-scan
 lr add-layer exports/big-folders-0.1.0.lr.zip my-scan    # → my-scan/layers/big-folders/
 ```
 
@@ -407,7 +407,7 @@ engine/.venv/Scripts/lr run examples/folder-scan
 ```bash
 engine/.venv/Scripts/lr export examples/folder-scan            # → folder-scan-0.1.0.lr.zip
 engine/.venv/Scripts/lr export examples/folder-scan --sheet none
-engine/.venv/Scripts/lr import exports/folder-scan-0.2.0.lr.zip my-copy [--trust-declared]
+engine/.venv/Scripts/lr import exports/folder-scan-0.3.0.lr.zip my-copy [--trust-declared]
 engine/.venv/Scripts/lr add-layer exports/big-folders-0.1.0.lr.zip my-copy
 ```
 

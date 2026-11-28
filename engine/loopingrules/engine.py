@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Literal as Lit
 
-from rdflib import Graph
+from rdflib import Graph, URIRef
 
 from .channels import Message, PostError, messages, mint_post, parse_post
 from .controllers import Controller, load_controllers, scoring_view
@@ -13,11 +13,14 @@ from .definitions import Source, conflicts, source
 from .operations import (Application, Operation, condition_violation, enumerate_applications, holds,
                          load_operations)
 from .mirror import make_mirror
-from .project import Project
-from .store import Overlay, Union, apply_delta, prologue
+from .project import GEN, Project
+from .readsets import affected, pattern_reads, reads, touched
+from .store import Overlay, RecordingStore, Union, apply_delta, prologue, recording_copy
 from .tools.shell import PendingCall, ShellTool
 from .validation import split_shapes, validate, validate_change, violation_key
 from .vocab import BUILTIN_SHAPES
+
+GEN_PREFIX = str(GEN)  # minted names (D8)
 
 # approver(call) -> True (run), False (reject), None (leave pending for later)
 Approver = Callable[[PendingCall], "bool | None"]
@@ -82,15 +85,24 @@ class _Tick:
         app.valid, app.violations = not new, new
         return app.valid
 
-    def score(self, app: Application, state: Graph) -> None:
-        # Each entry is the controller's weighted contribution (D23).
-        view = scoring_view(self.engine.view, app)
-        app.scores = {c.name: c.weight * c.score(state, view, self.prefixes) for c in self.active}
+    def score(self, app: Application, state: Callable[[], Graph]) -> None:
+        """Each entry is the controller's weighted contribution (D23). A score kept from an
+        earlier tick is reused (D33); `state` builds the resulting state only if needed."""
+        engine = self.engine
+        cache = engine._scores.setdefault(app.operation.iri, {}) if engine.reuse else {}
+        missing = [c for c in self.active if (app.id, c.iri) not in cache]
+        if missing:
+            st, view = state(), scoring_view(engine.view, app)
+            for c in missing:
+                cache[(app.id, c.iri)] = c.weight * c.score(st, view, self.prefixes)
+        app.scores = {c.name: cache[(app.id, c.iri)] for c in self.active}
 
 
 class Engine:
     def __init__(self, project: Project, shell: ShellTool | None = None, approver: Approver | None = None):
         self.project = project
+        if not isinstance(project.sheet.store, RecordingStore):  # see every change (D33)
+            project.sheet = recording_copy(project.sheet)
         self.shell = shell or ShellTool()
         self.approver = approver
         self.reload_model()
@@ -127,16 +139,82 @@ class Engine:
         self.shapes += self.model
         self.shapes.parse(data=BUILTIN_SHAPES, format="turtle")
         self.shape_split = split_shapes(self.shapes)
+        # D33: what each operation and controller reads, and what was kept from the last tick
+        prefixes = prologue(self.model, self.sheet)
+        self._op_reads = {
+            op.iri: frozenset().union(pattern_reads(op.where, prefixes),
+                                      *(pattern_reads(c.ask, prefixes) for c in op.requires),
+                                      *(pattern_reads(st.where, prefixes) for st in op.steps))
+            for op in self.operations}
+        self._ctl_reads = {c.iri: reads(prefixes + c.query) for c in self.controllers}
+        self._kept: dict | None = None   # operation -> its candidates, as enumerated
+        self._scores: dict = {}          # operation -> {(application id, controller IRI): weighted score}
         self.mirror = make_mirror(self.knowledge)  # None: patterns are matched by rdflib
 
     @property
     def sheet(self) -> Graph:
         return self.project.sheet
 
+    # Keep candidates and scores across ticks when the change didn't touch what they read
+    # (D33); tests turn it off to compare.
+    reuse = True
+
     def _enumerate(self) -> list[Application]:
-        """Every operation's applications, with WHEREs and guards on the mirror if there is one."""
-        matcher = self.mirror.sync(self.sheet, self.view) if self.mirror else None
-        return self._protect_knowledge(enumerate_applications(self.view, self.operations, self.model, matcher))
+        """Every operation's applications, with WHEREs and guards on the mirror if there is one.
+
+        An operation whose read set the change since the last call didn't touch keeps its
+        candidates (D33); so do the scores of controllers whose read set it didn't touch.
+        """
+        store = self.sheet.store
+        change = store.drain() if isinstance(store, RecordingStore) else None
+        matcher = self.mirror.sync(self.sheet, self.view, change) if self.mirror else None
+        keys = touched(change[0] | change[1]) if change is not None else None
+        if not self.reuse or self._kept is None or keys is None:
+            stale = self.operations
+            self._kept, self._scores = {}, {}
+        else:
+            stale = [op for op in self.operations if affected(self._op_reads[op.iri], keys)]
+            dropped = {iri for iri, r in self._ctl_reads.items() if affected(r, keys)}
+            if dropped:
+                for cache in self._scores.values():
+                    for k in [k for k in cache if k[1] in dropped]:
+                        del cache[k]
+        fresh: dict = {op.iri: [] for op in stale}
+        for app in enumerate_applications(self.view, stale, self.model, matcher):
+            fresh[app.operation.iri].append(app)
+        apps = []
+        for op in self.operations:
+            if op.iri in fresh:
+                # A candidate that comes back unchanged (same id, same change up to fresh
+                # minted names) keeps its earlier object, and so its scores.
+                old = {a.id: a for a in self._kept.get(op.iri, [])}
+                kept = []
+                for a in fresh[op.iri]:
+                    before = old.get(a.id)
+                    kept.append(before if before is not None and self._same_change(before, a)
+                                else replace(a, violations=list(a.violations), scores={}))
+                self._kept[op.iri] = kept
+                same = {a.id for a in kept if old.get(a.id) is a}  # their scores still hold
+                self._scores[op.iri] = {k: v for k, v in self._scores.get(op.iri, {}).items() if k[0] in same}
+            apps += [replace(a, violations=list(a.violations), scores={}) for a in self._kept[op.iri]]
+        return self._protect_knowledge(apps)
+
+    def _same_change(self, a: Application, b: Application) -> bool:
+        """The same guard result and the same change, up to a renaming of freshly minted names."""
+        if a.valid != b.valid or a.deletes != b.deletes or len(a.inserts) != len(b.inserts):
+            return False
+        sheet = self.sheet
+
+        def fresh(x):
+            return (isinstance(x, URIRef) and str(x).startswith(GEN_PREFIX)
+                    and (x, None, None) not in sheet and (None, None, x) not in sheet)
+
+        def canon(triples):
+            nodes = {x for t in triples for x in t if fresh(x)}
+            order = sorted(triples, key=lambda t: tuple("?" if x in nodes else x.n3() for x in t))
+            labels: dict = {}
+            return frozenset(tuple(labels.setdefault(x, len(labels)) if x in nodes else x for x in t) for t in order)
+        return canon(a.inserts) == canon(b.inserts)
 
     @property
     def view(self) -> Graph:
@@ -190,7 +268,7 @@ class Engine:
             state = self.resulting_state(app)
             tick.check(app, state)
             if app.valid:
-                tick.score(app, state)
+                tick.score(app, lambda: state)
         return apps
 
     def pick(self) -> Application | None:
@@ -203,7 +281,7 @@ class Engine:
         apps = [a for a in self._enumerate() if a.valid]
         tick = _Tick(self)
         for app in apps:
-            tick.score(app, self.resulting_state(app))
+            tick.score(app, lambda app=app: self.resulting_state(app))
 
         def by_score(xs):  # stable: among equals, the first enumerated comes first
             return sorted(xs, key=lambda a: -a.total)

@@ -1,10 +1,10 @@
 """How the cost of a tick grows with the sheet (N) and the number of operations (O).
 
-    .venv/Scripts/python benchmarks/bench_scaling.py [folder|folder-delta|junk|ops ...]   (default: all)
+    .venv/Scripts/python benchmarks/bench_scaling.py [folder|folder-whole|junk|ops ...]   (default: all)
 
 - folder: folder-scan with N files (real work). Times a window of ticks after the listing
   has put all N files in the sheet, so each size is measured at that size.
-- folder-delta: the same, with controllers that read only the change (D20).
+- folder-whole: the same, with folder-scan's original whole-state controllers.
 - junk:   a tiny counter model, plus N triples nothing reads. Costs that grow here are
           paid for data that doesn't matter.
 - ops:    the same counter, plus O operations that never apply (each with its own
@@ -34,8 +34,9 @@ from loopingrules.project import Project
 from loopingrules.tools.shell import ShellTool
 
 FOLDER = Path(__file__).resolve().parents[2] / "examples" / "folder-scan"
-# the same controllers, rewritten to read only the change (D20)
-DELTA_CONTROLLERS = Path(__file__).resolve().parent / "folder_scan_delta_controllers.ttl"
+# folder-scan's controllers read only the change (D20); its original ones counted over
+# the whole state: the same run, re-scored whenever a count changes
+WHOLE_STATE_CONTROLLERS = Path(__file__).resolve().parent / "folder_scan_whole_state_controllers.ttl"
 
 # --- exclusive phase timers --------------------------------------------------------
 
@@ -89,7 +90,7 @@ def measure(eng: Engine, ticks: int) -> tuple[float, dict, int]:
 
 # --- the three workloads -----------------------------------------------------------
 
-def folder(n: int, delta: bool = False) -> Engine:
+def folder(n: int, whole_state: bool = False) -> Engine:
     files = [f"f{i}.txt" if i % 2 else f"f{i}.md" for i in range(n)]
 
     def run(cmd):
@@ -98,8 +99,8 @@ def folder(n: int, delta: bool = False) -> Engine:
         return 0, "3\n", ""
     d = Path(tempfile.mkdtemp()) / "fs"
     shutil.copytree(FOLDER, d, ignore=shutil.ignore_patterns(".lr"))
-    if delta:
-        shutil.copy(DELTA_CONTROLLERS, d / "controllers.ttl")
+    if whole_state:
+        shutil.copy(WHOLE_STATE_CONTROLLERS, d / "controllers.ttl")
     eng = Engine(Project.load(d, persist=False), shell=ShellTool(executor=run), approver=lambda c: True)
     for _ in range(20):  # list the folder: then the sheet holds all n files
         eng.step()
@@ -134,7 +135,7 @@ def counter(junk: int = 0, ops: int = 0) -> Engine:
 
 WORKLOADS = {
     "folder": ("files", [25, 50, 100, 200, 400], lambda n: folder(n), 40),
-    "folder-delta": ("files", [25, 50, 100, 200, 400], lambda n: folder(n, delta=True), 40),
+    "folder-whole": ("files", [25, 50, 100, 200, 400], lambda n: folder(n, whole_state=True), 40),
     "junk": ("junk triples", [1000, 5000, 20000, 50000], lambda n: counter(junk=n), 40),
     "ops": ("idle operations", [10, 25, 50, 100, 200], lambda n: counter(ops=n), 40),
 }

@@ -2,13 +2,21 @@
 @prefix ex:   <https://example.org/folderscan#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
+# These controllers read only the change an application makes (GRAPH lr:inserted /
+# lr:deleted, design D20). Each scores what the application adds to a count, not the
+# count itself: the same ranking within a tick, so the same run. Reading only the
+# change keeps their scores valid across ticks (D33), so a big folder stays fast.
+
+# Progress: files classified, and files counted.
 ex:progress a lr:Controller ;
   rdfs:label "progress" ;
   lr:active true ;
   lr:query """
-    SELECT ((?classified + ?counted) AS ?score) WHERE {
-      { SELECT (COUNT(?f) AS ?classified) WHERE { ?f ex:extension ?e } }
-      { SELECT (COUNT(?g) AS ?counted)    WHERE { ?g ex:lineCount ?n } }
+    SELECT ((?added - ?removed) AS ?score) WHERE {
+      { SELECT (COUNT(*) AS ?added) WHERE {
+          GRAPH lr:inserted { { ?f ex:extension ?e } UNION { ?g ex:lineCount ?n } } } }
+      { SELECT (COUNT(*) AS ?removed) WHERE {
+          GRAPH lr:deleted { { ?f ex:extension ?e } UNION { ?g ex:lineCount ?n } } } }
     }
   """ .
 
@@ -16,7 +24,10 @@ ex:preferFewPendingCalls a lr:Controller ;
   rdfs:label "prefer few pending calls" ;
   lr:active true ;
   lr:query """
-    SELECT ((0 - COUNT(?c)) AS ?score) WHERE { ?c lr:status lr:Pending }
+    SELECT ((?removed - ?added) AS ?score) WHERE {
+      { SELECT (COUNT(*) AS ?added)   WHERE { GRAPH lr:inserted { ?c lr:status lr:Pending } } }
+      { SELECT (COUNT(*) AS ?removed) WHERE { GRAPH lr:deleted  { ?c lr:status lr:Pending } } }
+    }
   """ .
 
 # Of the two counting strategies the model offers, prefer one call per file:
@@ -25,5 +36,8 @@ ex:preferPerFileCounts a lr:Controller ;
   rdfs:label "prefer per-file counts" ;
   lr:active true ;
   lr:query """
-    SELECT ((0 - 2 * COUNT(?b)) AS ?score) WHERE { ?b ex:batchOf ?folder }
+    SELECT ((2 * (?removed - ?added)) AS ?score) WHERE {
+      { SELECT (COUNT(*) AS ?added)   WHERE { GRAPH lr:inserted { ?b ex:batchOf ?folder } } }
+      { SELECT (COUNT(*) AS ?removed) WHERE { GRAPH lr:deleted  { ?b ex:batchOf ?folder } } }
+    }
   """ .
