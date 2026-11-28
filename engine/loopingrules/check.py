@@ -30,6 +30,7 @@ class CheckResult:
     ticks: int = 0
     violations: list[dict] = field(default_factory=list)
     warnings: list[dict] = field(default_factory=list)
+    lint: list[str] = field(default_factory=list)  # how the model is written: reported only
     findings: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)  # other lr:out messages
     refused: list[str] = field(default_factory=list)
@@ -47,7 +48,7 @@ class CheckResult:
 
     def as_dict(self) -> dict:
         return {"status": self.status, "exit": self.exit_code, "ticks": self.ticks,
-                "violations": self.violations, "warnings": self.warnings, "findings": self.findings,
+                "violations": self.violations, "warnings": self.warnings, "lint": self.lint, "findings": self.findings,
                 "notes": self.notes, "refused": self.refused, "incomplete": self.incomplete}
 
 
@@ -72,6 +73,7 @@ def check(project: str | Path, trust_declared: bool = False, max_ticks: int = 10
             return False
 
         eng = Engine(proj, shell=shell, approver=approver)
+        result.lint = list(eng.lint)
     except (ValueError, OSError) as e:
         result.incomplete = f"the project did not load: {e}"
         return result

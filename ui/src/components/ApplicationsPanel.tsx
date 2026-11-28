@@ -20,6 +20,13 @@ export function ApplicationsPanel(p: Props) {
   const [containsDraft, setContainsDraft] = useState(p.contains);
   const [showInvalid, setShowInvalid] = useState(true);
 
+  // the engine's enumeration order (operation IRI), for ties between operations
+  const order = useMemo(() => {
+    const m = new Map<string, number>();
+    p.apps.forEach((a) => m.has(a.operation) || m.set(a.operation, m.size));
+    return m;
+  }, [p.apps]);
+
   const sorted = useMemo(() => {
     const q = text.trim().toLowerCase();
     return [...p.apps]
@@ -31,17 +38,32 @@ export function ApplicationsPanel(p: Props) {
           a.operation.toLowerCase().includes(q) ||
           Object.values(a.bindings).some((b) => b.short.toLowerCase().includes(q)),
       )
-      .sort((a, b) => Number(b.valid) - Number(a.valid) || b.total - a.total);
-  }, [p.apps, text, op, showInvalid]);
+      .sort(
+        (a, b) =>
+          Number(b.valid) - Number(a.valid) ||
+          b.opTotal - a.opTotal ||
+          Number(a.noop) - Number(b.noop) ||
+          (order.get(a.operation) ?? 0) - (order.get(b.operation) ?? 0) ||
+          b.total - a.total,
+      );
+  }, [p.apps, text, op, showInvalid, order]);
 
-  // Same rule as the engine (engine.choose): highest total, ties go to the first one
-  // enumerated, and a no-op must strictly beat every application that changes something.
-  const top = (xs: Application[]) =>
-    xs.reduce<Application | null>((m, a) => (!m || a.total > m.total ? a : m), null);
-  const act = top(p.apps.filter((a) => a.valid && !a.noop));
-  const stop = top(p.apps.filter((a) => a.valid && a.noop));
-  const best = stop && (!act || stop.total > act.total) ? stop : act;
-  const maxAbs = Math.max(1, ...p.apps.flatMap((a) => Object.values(a.scores).map(Math.abs)));
+  // Same rule as the engine (engine.choose, D34): the best operation first (ties go to
+  // effects over stopping, then to the first enumerated), then its best application.
+  const best = useMemo(() => {
+    const valid = p.apps.filter((a) => a.valid);
+    const lead = valid.reduce<Application | null>(
+      (m, a) => (!m || a.opTotal > m.opTotal || (a.opTotal === m.opTotal && m.noop && !a.noop) ? a : m),
+      null,
+    );
+    return valid
+      .filter((a) => a.operation === lead?.operation)
+      .reduce<Application | null>((m, a) => (!m || a.total > m.total ? a : m), null);
+  }, [p.apps]);
+  const maxAbs = Math.max(
+    1,
+    ...p.apps.flatMap((a) => [...Object.values(a.scores), ...Object.values(a.opScores)].map(Math.abs)),
+  );
 
   return (
     <section className="panel apps">
@@ -110,7 +132,10 @@ export function ApplicationsPanel(p: Props) {
                   </span>
                 )}
                 {best?.id === a.id && <span className="pick">★ autopilot pick</span>}
-                <span className="total">{a.valid ? fmt(a.total) : "—"}</span>
+                <span className="total" title="operation score · score within the operation (D34)">
+                  {fmt(a.opTotal)}
+                  {a.valid && Object.keys(a.scores).length > 0 && <span className="within"> · {fmt(a.total)}</span>}
+                </span>
                 <button className="btn small" disabled={!a.valid} onClick={() => api.apply(a.id).catch(p.onError)}>
                   {a.noop ? "Stop" : "Apply"}
                 </button>
@@ -138,8 +163,15 @@ export function ApplicationsPanel(p: Props) {
               </div>
               {a.valid ? (
                 <div className="scores">
-                  {Object.entries(a.scores).map(([name, v]) => (
-                    <div key={name} className="score-row">
+                  {[
+                    ...Object.entries(a.opScores).map(([name, v]) => [name, v, "op"] as const),
+                    ...Object.entries(a.scores).map(([name, v]) => [name, v, "app"] as const),
+                  ].map(([name, v, kind]) => (
+                    <div
+                      key={kind + name}
+                      className={`score-row ${kind}`}
+                      title={kind === "op" ? "operation controller: ranks the operation" : "controller: ranks within the operation"}
+                    >
                       <span className="cname">{name}</span>
                       <span className="bar">
                         <span

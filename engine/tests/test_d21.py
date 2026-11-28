@@ -24,11 +24,12 @@ ex:stop a lr:Operation ; rdfs:label "stop" ; lr:where "" .
 
 SHEET = PFX + "ex:a ex:untagged true . ex:b ex:untagged true . ex:c ex:untagged true ."
 
-# Stopping scores 1.5; tagging scores 2 until two items are tagged, then 0: stop wins at the cap.
+# Operation controllers (D34): stopping scores 1.5; tagging scores 2 until two items are
+# tagged, then 0: stop wins at the cap.
 CAPPED = PFX + '''
-ex:stopValue a lr:Controller ; rdfs:label "stop value" ;
+ex:stopValue a lr:OperationController ; rdfs:label "stop value" ;
   lr:query """SELECT (1.5 AS ?score) WHERE { GRAPH lr:action { lr:this lr:operation ex:stop } }""" .
-ex:tagValue a lr:Controller ; rdfs:label "tag value" ;
+ex:tagValue a lr:OperationController ; rdfs:label "tag value" ;
   lr:query """SELECT (IF(?done >= 2, 0, 2) AS ?score) WHERE {
                 GRAPH lr:action { lr:this lr:operation ex:tag }
                 { SELECT (COUNT(?t) AS ?done) WHERE { GRAPH lr:before { ?t ex:tagged true } } } }""" .

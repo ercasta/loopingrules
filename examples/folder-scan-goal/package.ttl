@@ -3,7 +3,7 @@
 
 <urn:lr:package> a lr:Package ;
   dcterms:title "folder-scan-goal" ;
-  lr:version "0.1.0" ;
+  lr:version "0.2.0" ;
   dcterms:description "Goal-driven folder-scan: nothing happens until you add a CountLinesGoal for a folder." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
   dcterms:license "MIT" ;

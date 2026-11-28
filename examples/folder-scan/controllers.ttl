@@ -2,42 +2,41 @@
 @prefix ex:   <https://example.org/folderscan#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-# These controllers read only the change an application makes (GRAPH lr:inserted /
-# lr:deleted, design D20). Each scores what the application adds to a count, not the
-# count itself: the same ranking within a tick, so the same run. Reading only the
-# change keeps their scores valid across ticks (D33), so a big folder stays fast.
+# Operation controllers (design D34): they choose *what to do*, by scoring operations.
+# Which file or folder comes next is left to the order of the candidates.
+#
+# Each of these scores the change an operation always makes, read off its template in
+# model.ttl: every candidate of an operation changes the same counts by the same amount,
+# so the score belongs to the operation. They read nothing in the sheet, so their scores
+# never need recomputing (D33).
 
-# Progress: files classified, and files counted.
-ex:progress a lr:Controller ;
+# Progress: classifying a file adds an extension; recording a count adds a line count.
+ex:progress a lr:OperationController ;
   rdfs:label "progress" ;
   lr:active true ;
   lr:query """
-    SELECT ((?added - ?removed) AS ?score) WHERE {
-      { SELECT (COUNT(*) AS ?added) WHERE {
-          GRAPH lr:inserted { { ?f ex:extension ?e } UNION { ?g ex:lineCount ?n } } } }
-      { SELECT (COUNT(*) AS ?removed) WHERE {
-          GRAPH lr:deleted { { ?f ex:extension ?e } UNION { ?g ex:lineCount ?n } } } }
+    SELECT ?score WHERE {
+      GRAPH lr:action { lr:this lr:operation ?op }
+      VALUES (?op ?score) { (ex:classifyFile 1) (ex:recordCount 1) (ex:recordBatchCount 1) }
     }
   """ .
 
-ex:preferFewPendingCalls a lr:Controller ;
+# Each shell call starts pending: prefer finishing work over starting more.
+ex:preferFewPendingCalls a lr:OperationController ;
   rdfs:label "prefer few pending calls" ;
   lr:active true ;
   lr:query """
-    SELECT ((?removed - ?added) AS ?score) WHERE {
-      { SELECT (COUNT(*) AS ?added)   WHERE { GRAPH lr:inserted { ?c lr:status lr:Pending } } }
-      { SELECT (COUNT(*) AS ?removed) WHERE { GRAPH lr:deleted  { ?c lr:status lr:Pending } } }
+    SELECT ?score WHERE {
+      GRAPH lr:action { lr:this lr:operation ?op }
+      VALUES (?op ?score) { (ex:scanFolder -1) (ex:countLines -1) (ex:countLinesBatch -1) }
     }
   """ .
 
 # Of the two counting strategies the model offers, prefer one call per file:
 # each count is a separate, auditable call. Controller packs can override this.
-ex:preferPerFileCounts a lr:Controller ;
+ex:preferPerFileCounts a lr:OperationController ;
   rdfs:label "prefer per-file counts" ;
   lr:active true ;
   lr:query """
-    SELECT ((2 * (?removed - ?added)) AS ?score) WHERE {
-      { SELECT (COUNT(*) AS ?added)   WHERE { GRAPH lr:inserted { ?b ex:batchOf ?folder } } }
-      { SELECT (COUNT(*) AS ?removed) WHERE { GRAPH lr:deleted  { ?b ex:batchOf ?folder } } }
-    }
+    SELECT (-2 AS ?score) WHERE { GRAPH lr:action { lr:this lr:operation ex:countLinesBatch } }
   """ .

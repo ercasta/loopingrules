@@ -28,18 +28,18 @@ def unminted(triples):
 def key(app):
     if app is None:
         return None
-    return (app.id, app.valid, app.total, unminted(app.deletes), unminted(app.inserts))
+    return (app.id, app.valid, app.op_total, app.total, unminted(app.deletes), unminted(app.inserts))
 
 
 def from_scratch(eng: Engine, what):
     """`what(eng)` computed without reuse, leaving the caches as they were."""
-    saved = (eng._kept, eng._scores)
+    saved = (eng._kept, eng._scores, set(eng._stale), eng._op_scores)
     eng.reuse = False
     try:
         return what(eng)
     finally:
         eng.reuse = True
-        eng._kept, eng._scores = saved
+        eng._kept, eng._scores, eng._stale, eng._op_scores = saved
 
 
 def candidates(eng):
@@ -47,9 +47,11 @@ def candidates(eng):
 
 
 def same_as_from_scratch(eng: Engine):
-    assert candidates(eng) == from_scratch(eng, candidates)
+    # pick first: it matches lazily (D34), so operations it skips stay stale, and the
+    # full enumeration after it must still find them right
     reused = eng.pick()
     assert key(reused) == key(from_scratch(eng, Engine.pick))
+    assert candidates(eng) == from_scratch(eng, candidates)
     return reused
 
 

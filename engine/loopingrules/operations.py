@@ -74,11 +74,18 @@ class Application:
     # Filled in by the engine (or here, for an application a guard blocks):
     valid: bool = True
     violations: list[dict] = field(default_factory=list)
-    scores: dict[str, float] = field(default_factory=dict)
+    scores: dict[str, float] = field(default_factory=dict)  # controllers: rank within the operation
+    op_scores: dict[str, float] = field(default_factory=dict)  # operation controllers (D34)
 
     @property
     def total(self) -> float:
+        """The score within its operation (D34): ranks the operation's candidates."""
         return sum(self.scores.values())
+
+    @property
+    def op_total(self) -> float:
+        """Its operation's score (D34): ranks the operations."""
+        return sum(self.op_scores.values())
 
     @property
     def noop(self) -> bool:

@@ -355,6 +355,8 @@ tr:hover .icon { opacity: 1; }
 .score-row .bar .pos { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
 .score-row .bar .neg { background: var(--bad); opacity: 0.8; }
 .score-row .val { text-align: right; font-family: var(--mono); color: var(--muted); }
+.score-row.app .cname::before { content: "· "; }
+.total .within { font-weight: 400; color: var(--muted); }
 .violations { margin-top: 8px; font-size: 11px; color: var(--bad); font-family: var(--mono); }
 .empty { color: var(--dim); text-align: center; padding: 30px 10px; }
 .spinner {

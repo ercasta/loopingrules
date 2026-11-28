@@ -46,8 +46,9 @@ def test_initial_applications(project):
     assert [a.operation.name for a in apps] == ["scan folder"]
     app = apps[0]
     assert app.valid
-    # Resulting state has one pending call -> -1; no progress yet -> 0
-    assert app.scores == {"progress": 0.0, "prefer few pending calls": -1.0, "prefer per-file counts": 0.0}
+    # Scanning starts a shell call -> -1; it's no progress and no batch -> 0 (D34: operation scores)
+    assert app.op_scores == {"progress": 0.0, "prefer few pending calls": -1.0, "prefer per-file counts": 0.0}
+    assert app.scores == {}
 
 
 def test_autopilot_pauses_for_approval(project):

@@ -130,6 +130,8 @@ class Session:
         self.delay = 0.4
         self.approval_event = asyncio.Event()
         self.log: list[dict] = []
+        for w in engine.lint:  # how the model is written (lint.py)
+            self._log("info", f"lint: {w}")
         self._apps: tuple[int, list[Application]] | None = None
 
     # --- events --------------------------------------------------------
@@ -179,6 +181,8 @@ class Session:
             "inserts": [t.triple(x) for x in sorted(a.inserts, key=key)],
             "valid": a.valid, "violations": a.violations,
             "scores": a.scores, "total": a.total, "noop": a.noop, "layer": a.operation.layer,
+            # D34: the operation's score ranks operations; `total` ranks within one
+            "opScores": a.op_scores, "opTotal": a.op_total,
         }
 
     # --- autopilot -----------------------------------------------------
@@ -191,12 +195,12 @@ class Session:
         if result.status == "applied":
             self.tick += 1
             a = result.application
-            entry = self._log("tick", a.operation.name, score=a.total,
+            entry = self._log("tick", a.operation.name, score=a.op_total, within=a.total,
                               bindings={k: self.terms.short(v) for k, v in a.bindings.items()})
             await self.broadcast({"type": "tick", "tick": self.tick, "entry": entry})
         elif result.status == "stopped":
             a = result.application
-            entry = self._log("info", f"autopilot stopped: {a.operation.name} won", score=a.total,
+            entry = self._log("info", f"autopilot stopped: {a.operation.name} won", score=a.op_total,
                               bindings={k: self.terms.short(v) for k, v in a.bindings.items()})
             await self.broadcast({"type": "log", "entry": entry})
         elif result.status == "awaiting-approval":
@@ -346,7 +350,7 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None) -
             "trust": trust_json(),
             "operations": [o.name for o in engine.operations],
             "controllers": [{"name": c.name, "active": c.active, "weight": c.weight,
-                             "query": c.query.strip(), "layer": c.layer}
+                             "query": c.query.strip(), "layer": c.layer, "kind": c.kind}
                             for c in engine.controllers],
             "log": session.log[-50:],
             "undo": _undo_label(engine.project.last_undoable()),
@@ -497,12 +501,12 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None) -
         if not a.valid:
             raise HTTPException(409, "application is invalid")
         if a.noop:  # choosing to stop: nothing changes, but the choice is logged (D21)
-            entry = session._log("info", f"stop chosen: {a.operation.name}", score=a.total, manual=True,
+            entry = session._log("info", f"stop chosen: {a.operation.name}", score=a.op_total, manual=True,
                                  bindings={k: session.terms.short(v) for k, v in a.bindings.items()})
             await session.broadcast({"type": "log", "entry": entry})
             return {"version": session.version}
         session.tick += 1
-        entry = session._log("tick", a.operation.name, score=a.total, manual=True,
+        entry = session._log("tick", a.operation.name, score=a.op_total, within=a.total, manual=True,
                              bindings={k: session.terms.short(v) for k, v in a.bindings.items()})
         await session._mutate(lambda: engine.apply(a), log=entry)
         await session.broadcast({"type": "tick", "tick": session.tick, "entry": entry})

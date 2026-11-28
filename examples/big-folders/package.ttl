@@ -3,7 +3,7 @@
 
 <urn:lr:package> a lr:Package ;
   dcterms:title "big-folders" ;
-  lr:version "0.1.0" ;
+  lr:version "0.2.0" ;
   dcterms:description "Controller pack for folder-scan: count lines in one batch call when a folder has many files." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
   dcterms:license "MIT" ;

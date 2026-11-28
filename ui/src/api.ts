@@ -41,8 +41,12 @@ export type Application = {
   inserts: Triple[];
   valid: boolean;
   violations: Violation[];
+  /** controllers: rank the applications within their operation (design D34) */
   scores: Record<string, number>;
   total: number;
+  /** operation controllers: rank the operations (design D34) */
+  opScores: Record<string, number>;
+  opTotal: number;
   /** an operation with no effects: when it wins, autopilot stops (design D21) */
   noop: boolean;
   /** the pack the operation comes from (D28) */
@@ -65,14 +69,25 @@ export type LogEntry = {
   kind: "tick" | "tool" | "edit" | "info" | "undo" | "input";
   text: string;
   tick: number;
+  /** the operation's score (D34) */
   score?: number;
+  /** the application's score within its operation */
+  within?: number;
   manual?: boolean;
   approved?: boolean;
   rule?: string;
   bindings?: Record<string, string>;
 };
 
-export type Controller = { name: string; active: boolean; weight: number; query: string; layer: string | null };
+export type Controller = {
+  name: string;
+  active: boolean;
+  weight: number;
+  query: string;
+  layer: string | null;
+  /** "operation": an lr:OperationController, which ranks operations (D34) */
+  kind: "operation" | "application";
+};
 
 export type AutopilotStatus = "idle" | "running" | "awaiting-approval" | "listening" | "done";
 

@@ -37,6 +37,16 @@ export function Sidebar({ controllers, trust, log, onError, io }: Props) {
             <div>
               <div className="cname">
                 {c.name}
+                <span
+                  className="layer"
+                  title={
+                    c.kind === "operation"
+                      ? "lr:OperationController: ranks the operations (D34)"
+                      : "lr:Controller: ranks the applications of the chosen operation (D34)"
+                  }
+                >
+                  {c.kind === "operation" ? "operations" : "within"}
+                </span>
                 {c.weight !== 1 && (
                   <span className="layer" title="lr:weight: this controller's score is multiplied by this">
                     ×{c.weight}

@@ -1,4 +1,11 @@
-"""Controllers: SPARQL SELECT queries that score an application (design D20).
+"""Controllers: SPARQL SELECT queries that score (designs D20, D34).
+
+Scoring has two steps (D34):
+1. Operation controllers (lr:OperationController) score operations. They see the current
+   state (the default graph and GRAPH lr:before are both the sheet plus knowledge), and
+   GRAPH lr:action holds only `lr:this lr:operation <op>`. They may not read lr:binds,
+   GRAPH lr:inserted or GRAPH lr:deleted (refused at load).
+2. Controllers (lr:Controller) rank the candidates of the operation step 1 chose.
 
 A controller query runs against one application:
 - the default graph is the resulting state;
@@ -16,6 +23,7 @@ from dataclasses import dataclass
 from rdflib import RDF, RDFS, BNode, Graph, Literal, URIRef, Variable
 
 from .operations import Application
+from .readsets import operation_controller_problems
 from .security import check_query
 from .store import NamedGraphs, NamedView, graph_of, prepared, prologue, select
 from .vocab import LR
@@ -43,6 +51,19 @@ def scoring_view(sheet: Graph, app: Application) -> NamedGraphs:
     })
 
 
+def operation_view(sheet: Graph, op: URIRef) -> NamedGraphs:
+    """The named graphs an operation controller sees for one operation (D34)."""
+    def action() -> Graph:
+        g = Graph(identifier=LR.action)
+        g.add((LR.this, LR.operation, op))
+        return g
+    return NamedGraphs({LR.before: lambda: NamedView(sheet, LR.before), LR.action: action})
+
+
+OPERATION = "operation"
+APPLICATION = "application"
+
+
 @dataclass
 class Controller:
     iri: URIRef
@@ -51,6 +72,7 @@ class Controller:
     active: bool = True
     layer: str | None = None  # the controller pack it comes from, None for the project's own
     weight: float = 1.0  # lr:weight; an application's total is the sum of weight * score (D23)
+    kind: str = APPLICATION  # OPERATION: an lr:OperationController (D34)
 
     def score(self, state: Graph, view: NamedGraphs, prefixes: str) -> float:
         """The ?score of the first row, or 0 when there is no row or no ?score."""
@@ -78,16 +100,26 @@ def _weight(value, name: str) -> float:
 
 def load_controllers(g: Graph, layer: str | None = None) -> list[Controller]:
     out = []
-    for iri in g.subjects(RDF.type, LR.Controller):
+    kinds = {LR.Controller: APPLICATION, LR.OperationController: OPERATION}
+    for iri in sorted({s for t in kinds for s in g.subjects(RDF.type, t)}, key=str):
+        both = [t for t in kinds if (iri, RDF.type, t) in g]
+        label = g.value(iri, RDFS.label)
+        name = str(label) if label else g.namespace_manager.normalizeUri(iri)
+        if len(both) > 1:
+            raise ValueError(f"Controller {name} is both an lr:Controller and an lr:OperationController")
+        kind = kinds[both[0]]
         q = g.value(iri, LR.query)
         if q is None:
-            raise ValueError(f"Controller {iri} has no lr:query")
-        label = g.value(iri, RDFS.label)
+            raise ValueError(f"Controller {name} has no lr:query")
         active = g.value(iri, LR.active)
-        name = str(label) if label else g.namespace_manager.normalizeUri(iri)
         check_query(prologue(g) + str(q), f"controller {name}")
         if prepared(prologue(g) + str(q)).algebra.name != "SelectQuery":
             raise ValueError(f"Controller {name}: lr:query must be a SELECT returning ?score")
+        if kind == OPERATION:
+            bad = operation_controller_problems(prologue(g) + str(q))
+            if bad:
+                raise ValueError(f"Operation controller {name} {bad}: it scores operations, "
+                                 "not applications (D34); use an lr:Controller")
         out.append(Controller(
             iri=iri,
             name=name,
@@ -95,5 +127,6 @@ def load_controllers(g: Graph, layer: str | None = None) -> list[Controller]:
             active=True if active is None else bool(active.toPython()),
             layer=layer,
             weight=_weight(g.value(iri, LR.weight), name),
+            kind=kind,
         ))
-    return sorted(out, key=lambda c: str(c.iri))
+    return out

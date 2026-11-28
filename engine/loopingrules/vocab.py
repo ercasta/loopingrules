@@ -7,9 +7,11 @@ LR = Namespace("https://loopingrules.org/ns#")
 # Operation:   lr:where / lr:delete / lr:insert  (SPARQL fragments as strings),
 #              lr:params, lr:requires / lr:ensures ([ rdfs:label ; lr:ask ] or a string),
 #              lr:steps ( [ lr:where ; lr:delete ; lr:insert ] ... )  -- see operations.py, D22
-# Controller:  lr:query (SPARQL SELECT returning ?score; named graphs lr:before,
-#              lr:inserted, lr:deleted, lr:action describe the application, D20),
-#              lr:active (boolean),
+# Controllers (D34): lr:OperationController ranks operations (reads the current state
+#              and lr:action's lr:operation); lr:Controller ranks the applications of the
+#              winning operation (named graphs lr:before, lr:inserted, lr:deleted,
+#              lr:action describe the application, D20). Both have
+#              lr:query (SPARQL SELECT returning ?score), lr:active (boolean),
 #              lr:weight (number, default 1; total = sum of weight * score)
 # Tool calls:  lr:ShellCall with lr:command, lr:status,
 #              lr:exitCode, lr:stdoutLine / lr:stderrLine -> [ lr:index ; lr:text ]

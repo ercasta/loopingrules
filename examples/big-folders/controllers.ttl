@@ -5,15 +5,42 @@
 # Steer folder-scan towards batch counting when a folder has more files than a
 # threshold. The threshold is data: set it in the sheet with
 #     ex:settings ex:batchThreshold 10
-# (default: 4). Below the threshold this controller scores 0 and the base
+# (default: 4). Below the threshold these controllers score 0 and the base
 # controllers' preference for per-file counts wins.
 #
-# The +5 outweighs the base pack's "prefer per-file counts" (-2 per batch call).
-ex:batchWhenBig a lr:Controller ;
+# Two steps (design D34): an operation controller says *batching is worth it now*, and
+# a controller within the batch operation says *batch the big folders first*.
+
+# The +5 outweighs the base pack's "prefer per-file counts" (-2 per batch call), while
+# a big folder is waiting for its count.
+ex:batchWhenBig a lr:OperationController ;
   rdfs:label "batch when many files" ;
   lr:query """
-    SELECT ((5 * COUNT(DISTINCT ?folder)) AS ?score) WHERE {
-      ?call ex:batchOf ?folder .
+    SELECT (5 AS ?score) WHERE {
+      GRAPH lr:action { lr:this lr:operation ex:countLinesBatch }
+      ?folder ex:scanned true .
+      FILTER NOT EXISTS { ?b ex:batchOf ?folder }
+      FILTER EXISTS {
+        ?f ex:inFolder ?folder ; ex:extension "txt" .
+        FILTER NOT EXISTS { ?f ex:lineCount ?n }
+        FILTER NOT EXISTS { ?c ex:countOf ?f }
+      }
+      OPTIONAL { ?s ex:batchThreshold ?t }
+      BIND(COALESCE(?t, 4) AS ?threshold)
+      {
+        SELECT ?folder (COUNT(?f2) AS ?files) WHERE { ?f2 ex:inFolder ?folder }
+        GROUP BY ?folder
+      }
+      FILTER(?files > ?threshold)
+    } LIMIT 1
+  """ .
+
+ex:batchTheBigFolders a lr:Controller ;
+  rdfs:label "batch the big folders" ;
+  lr:query """
+    SELECT (1 AS ?score) WHERE {
+      GRAPH lr:action { lr:this lr:operation ex:countLinesBatch ;
+                                lr:binds [ lr:var "folder" ; lr:value ?folder ] }
       OPTIONAL { ?s ex:batchThreshold ?t }
       BIND(COALESCE(?t, 4) AS ?threshold)
       {
@@ -21,5 +48,5 @@ ex:batchWhenBig a lr:Controller ;
         GROUP BY ?folder
       }
       FILTER(?files > ?threshold)
-    }
+    } LIMIT 1
   """ .

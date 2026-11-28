@@ -92,11 +92,12 @@ ex:makeB a lr:Operation ; rdfs:label "make b" ;
   lr:where "ex:x a ex:Thing . FILTER NOT EXISTS { ex:x ex:made ?any }" ; lr:insert "ex:x ex:made ex:b" .
 '''
 
+# Operation controllers (D34): each likes one of the two operations.
 CONTROLLERS = PFX + '''
-ex:likeA a lr:Controller ; rdfs:label "like a" ;
-  lr:query "SELECT (COUNT(?x) AS ?score) WHERE {{ ?x ex:made ex:a }}" ; lr:weight {wa} .
-ex:likeB a lr:Controller ; rdfs:label "like b" ;
-  lr:query "SELECT (COUNT(?x) AS ?score) WHERE {{ ?x ex:made ex:b }}" ; lr:weight {wb} .
+ex:likeA a lr:OperationController ; rdfs:label "like a" ;
+  lr:query "SELECT (1 AS ?score) WHERE {{ GRAPH lr:action {{ lr:this lr:operation ex:makeA }} }}" ; lr:weight {wa} .
+ex:likeB a lr:OperationController ; rdfs:label "like b" ;
+  lr:query "SELECT (1 AS ?score) WHERE {{ GRAPH lr:action {{ lr:this lr:operation ex:makeB }} }}" ; lr:weight {wb} .
 '''
 
 
@@ -107,9 +108,9 @@ def test_weights_steer_the_winner(tmp_path, wa, wb, winner):
     (tmp_path / "sheet.ttl").write_text(PFX + "ex:x a ex:Thing .")
     eng = Engine(Project.load(tmp_path, persist=False))
     apps = {a.operation.name: a for a in eng.applications()}
-    # scores hold each controller's weighted contribution, and the total sums them
-    assert apps["make a"].scores == {"like a": wa, "like b": 0}
-    assert apps["make b"].total == wb
+    # op_scores hold each controller's weighted contribution, and op_total sums them
+    assert apps["make a"].op_scores == {"like a": wa, "like b": 0}
+    assert apps["make b"].op_total == wb
     assert eng.step().application.operation.name == winner
 
 

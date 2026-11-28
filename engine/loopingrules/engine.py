@@ -8,10 +8,11 @@ from typing import Callable, Literal as Lit
 from rdflib import Graph, URIRef
 
 from .channels import Message, PostError, messages, mint_post, parse_post
-from .controllers import Controller, load_controllers, scoring_view
+from .controllers import APPLICATION, OPERATION, Controller, load_controllers, operation_view, scoring_view
 from .definitions import Source, conflicts, source
 from .operations import (Application, Operation, condition_violation, enumerate_applications, holds,
                          load_operations)
+from .lint import lint
 from .mirror import make_mirror
 from .project import GEN, Project
 from .readsets import affected, pattern_reads, reads, touched
@@ -35,20 +36,20 @@ class StepResult:
 
 
 def choose(apps: list[Application]) -> Application | None:
-    """The autopilot's pick among the valid applications.
+    """The autopilot's pick among the valid applications (D34): the best operation, then
+    the best of its applications.
 
-    The highest total wins, and ties go to the first one enumerated (by operation IRI, then parameter values). A no-op (D21)
-    must strictly beat every application that changes something: ties go to
-    continuing.
+    - Operations rank by their score (`op_total`). Among equals, an operation with
+      effects comes before a no-op (D21: a no-op must strictly win), then the first
+      enumerated (by operation IRI).
+    - Within the operation, the highest `total` wins; ties go to the first enumerated
+      (by parameter values).
     """
-    def best(xs):
-        return max(xs, key=lambda a: a.total, default=None)  # max keeps the first of equals
     valid = [a for a in apps if a.valid]
-    act = best([a for a in valid if not a.noop])
-    stop = best([a for a in valid if a.noop])
-    if stop is not None and (act is None or stop.total > act.total):
-        return stop
-    return act
+    if not valid:
+        return None
+    lead = min(valid, key=lambda a: (-a.op_total, a.noop))  # min keeps the first of equals
+    return max((a for a in valid if a.operation.iri == lead.operation.iri), key=lambda a: a.total)
 
 
 class _Tick:
@@ -63,7 +64,8 @@ class _Tick:
         p = engine.project
         self.prefixes = prologue(engine.model, p.sheet)
         self.op_prefixes = self.prefixes
-        self.active = [c for c in engine.controllers if c.active]
+        self.active = [c for c in engine.controllers if c.active and c.kind == APPLICATION]
+        self.op_active = [c for c in engine.controllers if c.active and c.kind == OPERATION]
         self._baseline: set | None = None
 
     def baseline(self) -> set:
@@ -96,6 +98,19 @@ class _Tick:
             for c in missing:
                 cache[(app.id, c.iri)] = c.weight * c.score(st, view, self.prefixes)
         app.scores = {c.name: cache[(app.id, c.iri)] for c in self.active}
+
+    def op_scores(self, op: Operation) -> dict[str, float]:
+        """An operation's weighted score from each operation controller (D34), kept across
+        ticks while the change doesn't touch what the controller reads (D33)."""
+        engine = self.engine
+        cache = engine._op_scores
+        missing = [c for c in self.op_active if (op.iri, c.iri) not in cache]
+        if missing:
+            view = engine.view
+            graphs = operation_view(view, op.iri)
+            for c in missing:
+                cache[(op.iri, c.iri)] = c.weight * c.score(view, graphs, self.prefixes)
+        return {c.name: cache[(op.iri, c.iri)] for c in self.op_active}
 
 
 class Engine:
@@ -148,8 +163,12 @@ class Engine:
             for op in self.operations}
         self._ctl_reads = {c.iri: reads(prefixes + c.query) for c in self.controllers}
         self._kept: dict | None = None   # operation -> its candidates, as enumerated
+        self._stale: set = set()         # operations to match again before their candidates are used
         self._scores: dict = {}          # operation -> {(application id, controller IRI): weighted score}
+        self._op_scores: dict = {}       # (operation IRI, operation controller IRI) -> weighted score
+        self._matcher = None             # this tick's matcher (the synced mirror), set by _begin
         self.mirror = make_mirror(self.knowledge)  # None: patterns are matched by rdflib
+        self.lint = lint(self)  # warnings about how the model is written (lint.py)
 
     @property
     def sheet(self) -> Graph:
@@ -159,45 +178,51 @@ class Engine:
     # (D33); tests turn it off to compare.
     reuse = True
 
-    def _enumerate(self) -> list[Application]:
-        """Every operation's applications, with WHEREs and guards on the mirror if there is one.
-
-        An operation whose read set the change since the last call didn't touch keeps its
-        candidates (D33); so do the scores of controllers whose read set it didn't touch.
-        """
+    def _begin(self) -> None:
+        """Start a tick: take the change since the last one, sync the mirror, and decide
+        what it invalidates (D33). Operations are matched later, when they're needed
+        (`_candidates`): one the change touched stays stale until it's matched again."""
         store = self.sheet.store
         change = store.drain() if isinstance(store, RecordingStore) else None
-        matcher = self.mirror.sync(self.sheet, self.view, change) if self.mirror else None
+        self._matcher = self.mirror.sync(self.sheet, self.view, change) if self.mirror else None
         keys = touched(change[0] | change[1]) if change is not None else None
         if not self.reuse or self._kept is None or keys is None:
-            stale = self.operations
-            self._kept, self._scores = {}, {}
-        else:
-            stale = [op for op in self.operations if affected(self._op_reads[op.iri], keys)]
-            dropped = {iri for iri, r in self._ctl_reads.items() if affected(r, keys)}
-            if dropped:
-                for cache in self._scores.values():
-                    for k in [k for k in cache if k[1] in dropped]:
-                        del cache[k]
-        fresh: dict = {op.iri: [] for op in stale}
-        for app in enumerate_applications(self.view, stale, self.model, matcher):
-            fresh[app.operation.iri].append(app)
-        apps = []
-        for op in self.operations:
-            if op.iri in fresh:
-                # A candidate that comes back unchanged (same id, same change up to fresh
-                # minted names) keeps its earlier object, and so its scores.
-                old = {a.id: a for a in self._kept.get(op.iri, [])}
-                kept = []
-                for a in fresh[op.iri]:
-                    before = old.get(a.id)
-                    kept.append(before if before is not None and self._same_change(before, a)
-                                else replace(a, violations=list(a.violations), scores={}))
-                self._kept[op.iri] = kept
-                same = {a.id for a in kept if old.get(a.id) is a}  # their scores still hold
-                self._scores[op.iri] = {k: v for k, v in self._scores.get(op.iri, {}).items() if k[0] in same}
-            apps += [replace(a, violations=list(a.violations), scores={}) for a in self._kept[op.iri]]
-        return self._protect_knowledge(apps)
+            self._kept, self._scores, self._op_scores = {}, {}, {}
+            self._stale = {op.iri for op in self.operations}
+            return
+        self._stale |= {op.iri for op in self.operations if affected(self._op_reads[op.iri], keys)}
+        dropped = {iri for iri, r in self._ctl_reads.items() if affected(r, keys)}
+        if dropped:
+            for cache in self._scores.values():
+                for k in [k for k in cache if k[1] in dropped]:
+                    del cache[k]
+            for k in [k for k in self._op_scores if k[1] in dropped]:
+                del self._op_scores[k]
+
+    def _candidates(self, op: Operation) -> list[Application]:
+        """One operation's applications, matched again only if it's stale (D33).
+
+        A candidate that comes back unchanged (same id, same change up to fresh minted
+        names) keeps its earlier object, and so its scores.
+        """
+        if op.iri in self._stale:
+            old = {a.id: a for a in self._kept.get(op.iri, [])}
+            kept = []
+            for a in enumerate_applications(self.view, [op], self.model, self._matcher):
+                before = old.get(a.id)
+                kept.append(before if before is not None and self._same_change(before, a)
+                            else replace(a, violations=list(a.violations), scores={}))
+            self._kept[op.iri] = kept
+            same = {a.id for a in kept if old.get(a.id) is a}  # their scores still hold
+            self._scores[op.iri] = {k: v for k, v in self._scores.get(op.iri, {}).items() if k[0] in same}
+            self._stale.discard(op.iri)
+        return self._protect_knowledge([replace(a, violations=list(a.violations), scores={})
+                                        for a in self._kept[op.iri]])
+
+    def _enumerate(self) -> list[Application]:
+        """Every operation's applications, with WHEREs and guards on the mirror if there is one."""
+        self._begin()
+        return [a for op in self.operations for a in self._candidates(op)]
 
     def _same_change(self, a: Application, b: Application) -> bool:
         """The same guard result and the same change, up to a renaming of freshly minted names."""
@@ -249,20 +274,22 @@ class Engine:
 
     # --- applications ----------------------------------------------------
     def applications(self) -> list[Application]:
-        """All applications, each validated and scored against its resulting state.
+        """All applications, each validated and scored, for display.
 
         An application is invalid if a guard (lr:requires) blocks it, if one of its
         operation's postconditions (lr:ensures) fails on its resulting state, or if
         its resulting state has SHACL violations that the current state does not
         have (so an already-invalid sheet, see D13, does not block everything).
-        Only valid applications are scored.
+        Each carries its operation's score (`op_scores`, D34); only valid ones are
+        scored within their operation (`scores`).
 
-        This validates every application, for display. Autopilot uses `pick`,
-        which validates only as many as it needs.
+        This matches every operation and validates every application. Autopilot uses
+        `pick`, which matches and validates only as much as it needs.
         """
         apps = self._enumerate()
         tick = _Tick(self)
         for app in apps:
+            app.op_scores = tick.op_scores(app.operation)
             if not app.valid:  # blocked by a guard: no delta to check or score
                 continue
             state = self.resulting_state(app)
@@ -274,25 +301,26 @@ class Engine:
     def pick(self) -> Application | None:
         """The application autopilot would choose: the same as `choose(self.applications())`.
 
-        Validation dominates the cost of a tick, so this scores every candidate
-        first and validates in score order, stopping at the first valid one: about
-        one validation per tick instead of one per candidate.
+        Two steps (D34): rank the operations by their operation controllers, then go
+        down the ranking. Each operation is matched only when its turn comes; its
+        candidates are scored by the controllers and validated in score order, and the
+        first valid one wins. Operations ranked below the winner are never matched.
         """
-        apps = [a for a in self._enumerate() if a.valid]
+        self._begin()
         tick = _Tick(self)
-        for app in apps:
-            tick.score(app, lambda app=app: self.resulting_state(app))
-
-        def by_score(xs):  # stable: among equals, the first enumerated comes first
-            return sorted(xs, key=lambda a: -a.total)
-
-        stop = next((a for a in by_score(a for a in apps if a.noop) if tick.check(a, self.sheet)), None)
-        for app in by_score(a for a in apps if not a.noop):
-            if stop is not None and stop.total > app.total:
-                break  # a no-op must strictly win (D21); everything left scores lower still
-            if tick.check(app, self.resulting_state(app)):
-                return app
-        return stop
+        ranked = sorted(self.operations, key=lambda op: (-sum(tick.op_scores(op).values()), op.noop))
+        for op in ranked:  # sorted is stable: among equals, operation IRI order
+            apps = [a for a in self._candidates(op) if a.valid]
+            if not apps:
+                continue
+            op_scores = tick.op_scores(op)
+            for app in apps:
+                app.op_scores = dict(op_scores)
+                tick.score(app, lambda app=app: self.resulting_state(app))
+            for app in sorted(apps, key=lambda a: -a.total):  # stable: among equals, the first enumerated
+                if tick.check(app, self.sheet if app.noop else self.resulting_state(app)):
+                    return app
+        return None
 
     def resulting_state(self, app: Application) -> Graph:
         """The state after `app`, as a read-only overlay on the sheet (not a copy).

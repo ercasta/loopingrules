@@ -38,19 +38,20 @@ LoopingRules turns this around. The state is a knowledge graph with explicit sem
 
 **One tick:**
 
-1. 🔍 **Enumerate.** Every binding of every operation's `WHERE` is a candidate application.
-2. 🧪 **Simulate.** For each candidate, compute the state it would produce.
-3. 🛡️ **Guard.** Drop candidates whose result breaks the SHACL shapes.
-4. 📊 **Score.** Every active controller scores every candidate, and the scores are summed (each times its `lr:weight`, default 1).
-5. ▶️ **Apply.** In manual mode you choose; on autopilot the highest score wins.
-6. 🔧 **Tools.** Between ticks, the shell commands requested in the sheet are approved, run, and their output is written back as triples.
+1. 📊 **Rank the operations.** Operation controllers score each operation from the current state; the scores are summed (each times its `lr:weight`, default 1).
+2. 🔍 **Enumerate.** Going down the ranking, every binding of the operation's `WHERE` is a candidate application. Operations ranked below the winner are never matched.
+3. 🧪 **Simulate.** For each candidate, compute the state it would produce.
+4. 🎯 **Rank the candidates.** Controllers score the operation's candidates, which are then checked in that order.
+5. 🛡️ **Guard.** A candidate whose result breaks the SHACL shapes is skipped; if none is left, the next operation's turn comes.
+6. ▶️ **Apply.** In manual mode you choose; on autopilot the first valid candidate of the best operation wins.
+7. 🔧 **Tools.** Between ticks, the shell commands requested in the sheet are approved, run, and their output is written back as triples.
 
-Autopilot keeps going until no operation is applicable, until a **stop** wins, or until you stop it. A stop is just an operation with no effects; controllers score it like anything else, and it has to strictly beat every other application to win:
+Autopilot keeps going until no operation is applicable, until a **stop** wins, or until you stop it. A stop is just an operation with no effects; operation controllers score it like any other operation, and it has to strictly beat every operation that has something to do:
 
 ```turtle
 ex:stop a lr:Operation ; rdfs:label "stop" ; lr:where "" .   # always available
 
-ex:enoughIsEnough a lr:Controller ;
+ex:enoughIsEnough a lr:OperationController ;
   lr:query """SELECT (10 AS ?score) WHERE {
                 GRAPH lr:action { lr:this lr:operation ex:stop }
                 GRAPH lr:before { ?goal lr:reached true } }""" .
@@ -86,14 +87,21 @@ ex:forgetFolder a lr:Operation ;
 
 A blocked application is still listed, with the reason ("blocked by: no scan in progress"). Operation patterns use a subset of SPARQL (no subqueries, aggregates, `MINUS`, property paths or `GRAPH`), so that matching can become incremental later.
 
-### A controller
+### Controllers: what to do, then which one
+
+Scoring has two steps. **Operation controllers** decide *what to do*: they score operations, from the situation. **Controllers** decide *which one*: they rank the candidates of the operation that won.
 
 ```turtle
-ex:preferFewPendingCalls a lr:Controller ;
-  lr:query "SELECT ((0 - COUNT(?c)) AS ?score) WHERE { ?c lr:status lr:Pending }" .
+# prefer finishing work over starting more shell calls
+ex:preferFewPendingCalls a lr:OperationController ;
+  lr:query """SELECT ?score WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                VALUES (?op ?score) { (ex:scanFolder -1) (ex:countLines -1) } }""" .
 ```
 
-A controller's default graph is the state the application would produce. It can also look at the application itself through named graphs:
+An operation controller sees the sheet as it is now (its default graph, also `GRAPH lr:before`), and `GRAPH lr:action { lr:this lr:operation <op> }`. Its scores are kept from one tick to the next until what it reads changes.
+
+A controller ranks one operation's candidates. Its default graph is the state the candidate would produce, and it can look at the candidate itself through named graphs:
 
 | Graph | Contents |
 |---|---|
@@ -101,13 +109,16 @@ A controller's default graph is the state the application would produce. It can 
 | `GRAPH lr:inserted`, `GRAPH lr:deleted` | the change |
 | `GRAPH lr:action` | `lr:this lr:operation <op> ; lr:binds [ lr:var "file" ; lr:value <node> ]` |
 
-A controller that only reads the change stays cheap however big the sheet grows. Its scores are also kept from one tick to the next while the application stays the same, so prefer this form:
-
 ```turtle
-ex:rewardCounts a lr:Controller ;
-  lr:weight 2 ;
-  lr:query "SELECT (COUNT(?f) AS ?score) WHERE { GRAPH lr:inserted { ?f ex:lineCount ?n } }" .
+# the planning pack: among the cases that apply, the one with the higher priority
+pl:casePriority a lr:Controller ;
+  lr:query """SELECT ?score WHERE {
+                GRAPH lr:action { lr:this lr:operation pl:planCase ;
+                                  lr:binds ?b . ?b lr:var "case" ; lr:value ?case }
+                ?case pl:priority ?score }""" .
 ```
+
+**The rule of thumb:** decide between operations by the state, and within an operation by its parameters and its change. A comparison between operations that depends on a candidate's details belongs in the operations' `lr:where`. A controller that only reads the change (`GRAPH lr:inserted`/`lr:deleted`) stays cheap however big the sheet grows; `lr check` warns about controllers that read the whole resulting state, and about controllers that can't tell an operation's candidates apart (they were meant as operation controllers).
 
 ### Calling the shell, from the data itself
 
@@ -124,7 +135,7 @@ Goals are just data plus a few authoring habits:
 - **A goal is a resource in the sheet**, e.g. `ex:g1 a ex:CountLinesGoal ; ex:folder ex:target`.
 - **Operations require an unreached goal**, so nothing happens until you state what you want.
 - **An authored "goal reached" operation** sets `lr:reached true` when the goal's condition holds.
-- **Controllers reward reaching the goal**, so autopilot marks it as soon as it can, and then stops, because nothing is applicable any more.
+- **An operation controller rewards reaching the goal**, so autopilot marks it as soon as it can, and then stops, because nothing is applicable any more.
 - **Subgoals** are operations that insert more goals.
 
 ```turtle
@@ -175,7 +186,7 @@ Every change is **saved automatically** in an append-only journal, `.lr/history.
 ## Packs: share complete features, as plain triples
 
 **Everything is SPO.** Operations, shapes and controllers are already RDF, so a project or a **pack** is just a set of Turtle files, and file names don't matter. The engine sorts the triples by convention:
-- a subject `a lr:Operation`, `a lr:Controller`, or a shape (`sh:NodeShape`, `sh:targetClass`, …) is a definition, together with the blank nodes it uses;
+- a subject `a lr:Operation`, `a lr:OperationController`, `a lr:Controller`, or a shape (`sh:NodeShape`, `sh:targetClass`, …) is a definition, together with the blank nodes it uses;
 - `a lr:Package` is the manifest;
 - **everything else is knowledge:** read-only facts that sit beside the sheet. Operations, controllers and shapes can see them, but nothing can change them, and they're never journaled.
 
@@ -188,8 +199,8 @@ A **pack** declares what it extends, and can carry anything except state: new op
 ```
 
 ```bash
-lr import exports/folder-scan-0.3.0.lr.zip my-scan
-lr add-layer exports/big-folders-0.1.0.lr.zip my-scan    # → my-scan/layers/big-folders/
+lr import exports/folder-scan-0.4.0.lr.zip my-scan
+lr add-layer exports/big-folders-0.2.0.lr.zip my-scan    # → my-scan/layers/big-folders/
 ```
 
 `lr add-layer` refuses a pack that doesn't fit:
@@ -199,7 +210,7 @@ lr add-layer exports/big-folders-0.1.0.lr.zip my-scan    # → my-scan/layers/bi
 
 A pack's declared commands are trusted only with `--trust-declared`. To remove a pack, delete its folder under `layers/`.
 
-**The example: steering.** The base model, [`folder-scan`](examples/folder-scan), offers two ways to count lines: one `wc` call per file, or a single batch `wc -l 'folder'/*.txt`. The pack [`big-folders`](examples/big-folders) adds one controller: *"if a folder has more than N files, prefer the batch"*. With 7 files, autopilot makes **one** batch call; with 3, nothing changes.
+**The example: steering.** The base model, [`folder-scan`](examples/folder-scan), offers two ways to count lines: one `wc` call per file, or a single batch `wc -l 'folder'/*.txt`. The pack [`big-folders`](examples/big-folders) adds two controllers: *"if a folder has more than N files, batching is worth it"* (an operation controller) and *"batch the big folders first"*. With 7 files, autopilot makes **one** batch call; with 3, nothing changes.
 
 ![A pack steering the choice: batch counting wins because of the big-folders controller](doc/ui-layers.png)
 
@@ -407,8 +418,8 @@ engine/.venv/Scripts/lr run examples/folder-scan
 ```bash
 engine/.venv/Scripts/lr export examples/folder-scan            # → folder-scan-0.1.0.lr.zip
 engine/.venv/Scripts/lr export examples/folder-scan --sheet none
-engine/.venv/Scripts/lr import exports/folder-scan-0.3.0.lr.zip my-copy [--trust-declared]
-engine/.venv/Scripts/lr add-layer exports/big-folders-0.1.0.lr.zip my-copy
+engine/.venv/Scripts/lr import exports/folder-scan-0.4.0.lr.zip my-copy [--trust-declared]
+engine/.venv/Scripts/lr add-layer exports/big-folders-0.2.0.lr.zip my-copy
 ```
 
 | Option | Effect |
@@ -441,7 +452,7 @@ examples/ ready-to-run projects
 my-project/
   sheet.ttl         # the seed state (yours, never rewritten)
   model.ttl         # SHACL shapes + lr:Operations      ┐ any *.ttl: sorted by type,
-  controllers.ttl   # lr:Controllers                    │ so names are just habits
+  controllers.ttl   # controllers, both kinds (D34)     │ so names are just habits
   knowledge.ttl     # read-only facts                   │
   package.ttl       # optional manifest, for sharing    ┘
   README.md         # optional

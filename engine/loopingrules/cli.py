@@ -45,11 +45,14 @@ def apps_table(eng: Engine) -> Table:
     t.add_column("operation", style="bold cyan")
     t.add_column("bindings")
     t.add_column("Δ", justify="right")
-    t.add_column("score", justify="right")
+    t.add_column("operation score", justify="right")
+    t.add_column("score within", justify="right")
     t.add_column("valid")
-    for a in sorted(eng.applications(), key=lambda a: -a.total):
+    # D34: operations by their score (effects before stopping on ties), then within each
+    for a in sorted(eng.applications(), key=lambda a: (-a.op_total, a.noop, -a.total)):
         t.add_row(a.operation.name, _bindings(a, eng.sheet),
                   f"[red]-{len(a.deletes)}[/] [green]+{len(a.inserts)}[/]",
+                  f"{a.op_total:g}",
                   f"{a.total:g}" if a.valid else "–",
                   "[green]✓[/]" if a.valid else f"[red]✗ {len(a.violations)}[/]")
     return t
@@ -77,6 +80,8 @@ def cmd_run(args, console: Console) -> int:
         return Confirm.ask("     approve?", console=console)
 
     eng = Engine(project, approver=approver)
+    for w in eng.lint:
+        console.print(f"[yellow]lint[/] {w}")
     console.print(Panel.fit(f"[bold]LoopingRules[/] autopilot · project [cyan]{args.project}[/]\n"
                             f"{len(eng.operations)} operations · {len(eng.controllers)} controllers · "
                             f"{len(eng.sheet)} triples", border_style="magenta"))
@@ -88,12 +93,12 @@ def cmd_run(args, console: Console) -> int:
             tick += 1
             a = r.application
             console.print(f"[dim]tick {tick:>3}[/]  [bold cyan]{a.operation.name:<18}[/] "
-                          f"score [bold]{a.total:>4g}[/]  {_bindings(a, eng.sheet)}")
+                          f"score [bold]{a.op_total:>4g}[/]/{a.total:<4g}  {_bindings(a, eng.sheet)}")
         elif r.status == "awaiting-approval":
             console.print("[yellow]⏸ paused: a tool call is awaiting approval[/]")
         elif r.status == "stopped":
             console.print(f"[green]■ stopped[/] after {tick} ticks — "
-                          f"[bold cyan]{r.application.operation.name}[/] won (score {r.application.total:g})")
+                          f"[bold cyan]{r.application.operation.name}[/] won (score {r.application.op_total:g})")
         else:
             console.print(f"[green]■ done[/] after {tick} ticks — no applicable operations left")
 
@@ -236,6 +241,8 @@ def cmd_check(args, console: Console) -> int:
     if not args.quiet:
         for v in r.warnings:
             out.print(f"  [yellow]warning[/] {v['focus']} {v['path'] or ''} {v['message']}")
+        for w in r.lint:
+            out.print(f"  [yellow]lint[/] {w}")
         for n in r.notes:
             out.print(f"  [dim]note[/] {n}")
     return r.exit_code

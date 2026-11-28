@@ -835,7 +835,7 @@ A changed triple `(s, p, o)` touches key `p`, and `(rdf:type, o)` when `p` is `r
 **What still grows:** the per-candidate work of a re-matched operation (its candidates' effects, then copying candidates), ~34 ms at 400 files. Removing it needs matching at the level of single candidates: incremental matching proper (Rete, DBSP).
 
 ### D34. Two-step scoring: rank the operations, then the winner's applications
-*Status: proposed (2026-11-28, sixth session). Amends D20, D21 and D23. Input: `engine/benchmarks/survey_controllers.py`.*
+*Status: built (2026-11-28, sixth session). Amends D20, D21 and D23. Code: `controllers.py` (`lr:OperationController`, `operation_view`), `Engine._begin`/`_candidates`/`pick`, `engine.choose`, `readsets.py` (levels), `lint.py`; tests: `test_d34.py`, and `test_reuse.py` now picks first. Input: `engine/benchmarks/survey_controllers.py`.*
 
 **Problem:** controllers score every candidate of every operation. Every candidate is built (matched, effects computed, resulting state), and every controller runs on it. The cost grows with the number of operations loaded *and* the number of candidates, even though most controllers can't tell most candidates apart.
 
@@ -912,6 +912,26 @@ So loading more packs adds operations whose cost is mostly one cached score each
 - Manual mode is unchanged.
 
 **Learning (D20):** the user's choices give two levels of preference. Between operations, the chosen operation is preferred over higher-ranked ones that were applicable. Within an operation, the chosen application is preferred over the operation's other candidates.
+
+**As built:**
+- **Matching is lazy across ticks too.** A tick starts by taking the change and syncing the mirror (`_begin`); an operation is matched only when the ranking reaches it (`_candidates`). An operation the change touched stays stale until it's matched, however many ticks later. `test_reuse.py` now calls `pick` before the full enumeration, so operations `pick` skipped are checked against a from-scratch run too.
+- **The no-op check** in `pick` validates a no-op on the sheet, as before; ties between operations go to effects, then to IRI order, in both `pick` and `choose` (and the UI's copy of the rule).
+- **Load refuses** an operation controller that reads `lr:binds`, `GRAPH lr:inserted`/`lr:deleted` (also inside `FILTER (NOT) EXISTS`), or a graph named by a variable.
+- **The lint** runs at load (`Engine.lint`); `lr check` reports it (and `--json` has it), `lr run` prints it, and `lr serve` logs it to the Activity panel. It never changes an exit code. The examples are lint-free (tested).
+- **The UI** shows "operation score · score within" on each application, the operation controllers' rows first, and tags each controller "operations" or "within". The API adds `opScores`/`opTotal` and each controller's `kind`; log entries carry the operation's score (`score`) and the score within (`within`).
+- **The migration changed no run:** tick-by-tick traces of folder-scan, folder-scan + big-folders, folder-scan-goal and a Rubik scramble + solve are identical before and after. Examples bumped: folder-scan 0.4.0, big-folders, folder-scan-goal, tutorial and rubik-show 0.2.0; exports regenerated.
+- **`benchmarks/folder_scan_whole_state_controllers.ttl`** (D33's originals) are `lr:Controller`s that compare operations by the resulting state, which D34 doesn't allow: they now rank only within each operation, so `bench_scaling.py folder-whole` runs a different sequence and its numbers aren't comparable with earlier ones. The lint flags them, as it should. They're kept for `test_reuse.py`, which only needs reuse to match a from-scratch run.
+
+**Measured** (same machine, before → after):
+
+| Workload | ms per tick | Candidates built per tick |
+|---|---|---|
+| folder-scan, 100 files (`survey_controllers.py`) | 17.4 → **11.7** | 85 → 36 |
+| folder-scan, 400 files (`bench_scaling.py folder`) | 46 → **35** | |
+| folder-scan-goal, 30 files | 38.4 → **8.6** (scoring 27 → 0) | 17 → 7 |
+| Rubik solve, seed 3 (`bench_rubik_solve.py`) | 20.0–20.4 s → **15.2 s** (31 ms/tick); matching 17 → 9 ms/tick | 1.7 → 1.1 |
+
+Rubik gains through lazy matching alone: its operations rank by IRI, and the ones after the winner aren't matched any more.
 
 **Rejected:**
 - **Inferring the kind from what a controller reads.** A stray read of the resulting state would silently move a controller to step 2 and change the run. Declaring it costs one triple, and a mistake becomes a load error or a lint warning.

@@ -51,7 +51,7 @@ def test_pick_matches_the_eager_choice_at_every_tick(tmp_path, example, layer):
         assert (lazy and lazy.id) == (eager and eager.id)
         if lazy is None:
             break
-        assert lazy.total == eager.total
+        assert (lazy.op_total, lazy.total) == (eager.op_total, eager.total)
         eng.apply(lazy, run_tools=False)
         ticks += 1
     assert ticks > 3
@@ -69,10 +69,11 @@ ex:small a lr:Operation ; rdfs:label "small" ;
   lr:where "?b a ex:Box . FILTER NOT EXISTS { ?b ex:size ?s }" ; lr:insert "?b ex:size 1" .
 ex:stop a lr:Operation ; rdfs:label "stop" ; lr:where "" .
 '''
+# Operation controllers (D34): each operation scores the sizes it inserts.
 CONTROLLERS = PFX + '''
-ex:sizes a lr:Controller ; rdfs:label "sizes" ;
-  lr:query "SELECT (COUNT(*) AS ?score) WHERE {{ GRAPH lr:inserted {{ ?b ex:size ?s }} }}" .
-ex:stopping a lr:Controller ; rdfs:label "stopping" ;
+ex:sizes a lr:OperationController ; rdfs:label "sizes" ;
+  lr:query "SELECT ?score WHERE {{ GRAPH lr:action {{ lr:this lr:operation ?op }} VALUES (?op ?score) {{ (ex:big 2) (ex:small 1) }} }}" .
+ex:stopping a lr:OperationController ; rdfs:label "stopping" ;
   lr:query "SELECT ({stop} AS ?score) WHERE {{ GRAPH lr:action {{ lr:this lr:operation ex:stop }} }}" .
 '''
 

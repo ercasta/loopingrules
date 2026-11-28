@@ -13,11 +13,9 @@ static: for every (controller, operation) pair in the examples, the cheapest lev
         - state:     reads the resulting state for keys the operation writes.
         Conservative: anything unclear counts as the more expensive level.
 
-dynamic (folder, goal, rubik): ms per tick by phase, candidates and controller calls per
-        tick, and what "tiers" would do: rank first by the cheap part of the score
-        (gated + operation + params controllers), keep the best, then add the rest.
-        Reports how many candidates survive the first round and whether the winner
-        would be the same as with today's sums.
+dynamic (folder, goal, rubik): ms per tick by phase, candidates built and controller
+        calls per tick. (Before D34 this also simulated "tiers": a cheap first round of
+        controllers; see D34 for what it found.)
 """
 
 from __future__ import annotations
@@ -32,122 +30,21 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from rdflib import URIRef, Variable
-from rdflib.paths import Path as RPath
-from rdflib.plugins.sparql.parserutils import CompValue
 
 import loopingrules.controllers as controllers
 import loopingrules.operations as operations
+from rdflib import URIRef
+from loopingrules.store import prologue
 from loopingrules.engine import Engine
 from loopingrules.project import Project
-from loopingrules.readsets import ALL, pattern_reads
-from loopingrules.store import prepared, prologue
+from loopingrules.readsets import LEVELS, controller_shape, level, op_writes
 from loopingrules.tools.shell import ShellTool
-from loopingrules.vocab import LR
 
 import bench_scaling as bs
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
-LEVELS = ["gated", "operation", "params", "delta", "state"]
-CHEAP = {"gated", "operation", "params"}
 
-# --- static analysis -----------------------------------------------------------------
-
-_OPTIONALISH = {"LeftJoin", "Union", "Minus", "AggregateJoin", "Group", "Filter"}
-
-
-def _key(p, o):
-    if isinstance(p, RPath) or not isinstance(p, URIRef):
-        return ALL
-    if p == URIRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type") and isinstance(o, URIRef):
-        return (p, o)
-    return p
-
-
-def _patterns(node, ctx: str, mandatory: bool, out: list, values: dict) -> None:
-    """Collect (context, mandatory, s, p, o) for every triple pattern; VALUES into `values`."""
-    if isinstance(node, CompValue):
-        name = node.name
-        if name == "Graph":
-            t = node.get("term")
-            sub = {LR.before: "before", LR.inserted: "inserted", LR.deleted: "deleted",
-                   LR.action: "action"}.get(t, "var" if isinstance(t, Variable) else "state")
-            _patterns(node.get("p"), sub, mandatory, out, values)
-            return
-        if name in ("values", "ToMultiSet"):
-            for row in node.get("res") or []:
-                if isinstance(row, dict):
-                    for k, v in row.items():
-                        values.setdefault(k, set()).add(v)
-        for t in node.get("triples") or [] if isinstance(node.get("triples"), list) else []:
-            if isinstance(t, (list, tuple)) and len(t) == 3:
-                out.append((ctx, mandatory, *t))
-        if name == "Filter":  # the pattern stays mandatory; the expression (EXISTS) doesn't
-            _patterns(node.get("p"), ctx, mandatory, out, values)
-            _patterns(node.get("expr"), ctx, False, out, values)
-            for k, v in vars(node).items():
-                if k != "name":
-                    _patterns(v, ctx, False, out, values)
-            return
-        if name == "LeftJoin":
-            _patterns(node.get("p1"), ctx, mandatory, out, values)
-            _patterns(node.get("p2"), ctx, False, out, values)
-            _patterns(node.get("expr"), ctx, False, out, values)
-            return
-        sub = mandatory and name not in _OPTIONALISH
-        for k, v in node.items():
-            if k != "triples":
-                _patterns(v, ctx, sub, out, values)
-        for k, v in vars(node).items():
-            if k != "name":
-                _patterns(v, ctx, False, out, values)
-    elif isinstance(node, dict):
-        for v in node.values():
-            _patterns(v, ctx, mandatory, out, values)
-    elif isinstance(node, (list, tuple, set, frozenset)):
-        for v in node:
-            _patterns(v, ctx, mandatory, out, values)
-
-
-def controller_shape(query: str) -> dict:
-    out: list = []
-    values: dict = {}
-    _patterns(prepared(query).algebra, "state", True, out, values)
-    gate = None  # the operations a mandatory lr:this lr:operation allows, None: any
-    for ctx, mand, s, p, o in out:
-        if ctx == "action" and mand and s == LR.this and p == LR.operation:
-            ops = {o} if isinstance(o, URIRef) else values.get(o)
-            if ops:
-                gate = set(ops) if gate is None else gate & set(ops)
-    reads = {c: {_key(p, o) for ctx, _, s, p, o in out if ctx == c}
-             for c in ("state", "before", "inserted", "deleted", "action", "var")}
-    binds = any(ctx == "action" and p == LR.binds for ctx, _, s, p, o in out)
-    return {"gate": gate, "reads": reads, "binds": binds}
-
-
-def op_writes(op, prefixes: str) -> frozenset:
-    keys = set()
-    for tpl in [op.delete, op.insert] + [x for st in op.steps for x in (st.delete, st.insert)]:
-        keys |= pattern_reads(tpl, prefixes)
-    return frozenset(keys)
-
-
-def _hits(read: set, writes: frozenset) -> bool:
-    return bool(read) and (ALL in read or ALL in writes or not read.isdisjoint(writes))
-
-
-def level(shape: dict, op, writes: frozenset) -> str:
-    if shape["gate"] is not None and op.iri not in shape["gate"]:
-        return "gated"
-    r = shape["reads"]
-    if r["var"] or _hits(r["state"], writes):
-        return "state"
-    if _hits(r["inserted"] | r["deleted"], writes):
-        return "delta"
-    if shape["binds"]:
-        return "params"
-    return "operation"
-
+# --- static analysis: readsets.controller_shape / level -------------------------------
 
 def classify(eng: Engine) -> dict:
     """{(controller IRI, operation IRI): level} for the engine's active controllers."""
@@ -195,26 +92,27 @@ class Survey:
         self.cls = classify(eng)
         self.ticks = 0
         self.cands = 0
-        self.survivors = 0
-        self.same = 0
-        self.top_ties = 0
         self.calls = Counter()  # level -> controller calls
         self.zero = Counter()   # level -> calls that scored 0
         self._apps: list = []
         survey = self
-        orig_enum, orig_pick = Engine._enumerate, Engine.pick
+        orig_begin, orig_cands, orig_pick = Engine._begin, Engine._candidates, Engine.pick
 
-        def enum(self_):
-            apps = orig_enum(self_)
-            survey._apps = apps
+        def begin(self_):  # a tick starts: collect the candidates it builds (D34: lazily)
+            survey._apps = []
+            return orig_begin(self_)
+
+        def cands(self_, op):
+            apps = orig_cands(self_, op)
+            survey._apps += apps
             return apps
 
         def pick(self_):
             best = orig_pick(self_)
             survey.after_pick(best)
             return best
-        Engine._enumerate, Engine.pick = enum, pick
-        self._restore = (orig_enum, orig_pick)
+        Engine._begin, Engine._candidates, Engine.pick = begin, cands, pick
+        self._restore = (orig_begin, orig_cands, orig_pick)
         import loopingrules.engine as em
         self._orig_score, self._orig_tick_score = controllers.Controller.score, em._Tick.score
         self._current_op = None
@@ -233,32 +131,22 @@ class Survey:
 
     def restore(self):
         import loopingrules.engine as em
-        Engine._enumerate, Engine.pick = self._restore
+        Engine._begin, Engine._candidates, Engine.pick = self._restore
         controllers.Controller.score = self._orig_score
         em._Tick.score = self._orig_tick_score
 
     def after_pick(self, best) -> None:
-        apps = [a for a in self._apps if a.valid and a.scores]
-        if not apps or best is None:
+        if best is None:
             return
         self.ticks += 1
-        self.cands += len(apps)
-        by_name = {c.name: c.iri for c in self.eng.controllers}
-
-        def cheap(a):
-            return sum(v for n, v in a.scores.items() if self.cls[(by_name[n], a.operation.iri)] in CHEAP)
-        top = max(cheap(a) for a in apps)
-        surv = [a for a in apps if cheap(a) == top]
-        self.survivors += len(surv)
-        best_total = max(a.total for a in apps)
-        self.top_ties += sum(1 for a in apps if a.total == best_total)
-        self.same += any(a.id == best.id for a in surv)
+        self.cands += len(self._apps)  # candidates built: since D34, only for operations reached
 
 
 def phase_instrument() -> None:
     bs.instrument()
     operations._effects = bs.timed("effects", operations._effects)
-    Engine._enumerate = bs.timed("reuse", Engine._enumerate)
+    Engine._begin = bs.timed("reuse", Engine._begin)
+    Engine._candidates = bs.timed("reuse", Engine._candidates)
 
 
 PHASES = ["match", "steps", "effects", "reuse", "score", "shacl", "sync", "other"]
@@ -270,9 +158,7 @@ def report(name: str, survey: Survey, ticks: int, seconds: float) -> None:
     print("    ms/tick: " + ", ".join(f"{p} {1000 * bs.spent.get(p, 0) / t:.1f}" for p in PHASES))
     s = survey
     n = max(s.ticks, 1)
-    print(f"    candidates/tick {s.cands / n:.1f}; tied at the top {s.top_ties / n:.1f}; "
-          f"survive a cheap first round {s.survivors / n:.1f}; "
-          f"winner among them {s.same}/{s.ticks}")
+    print(f"    candidates built per tick {s.cands / n:.1f}")
     calls = sum(s.calls.values())
     print(f"    controller calls/tick {calls / n:.1f}: " + ", ".join(
         f"{lv} {s.calls[lv] / n:.1f} ({s.zero[lv]} zero)" for lv in LEVELS + ['?'] if s.calls[lv]))
