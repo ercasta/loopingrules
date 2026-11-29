@@ -937,6 +937,74 @@ Rubik gains through lazy matching alone: its operations rank by IRI, and the one
 - **Inferring the kind from what a controller reads.** A stray read of the resulting state would silently move a controller to step 2 and change the run. Declaring it costs one triple, and a mistake becomes a load error or a lint warning.
 - **Tiers or bounds over summed scores.** The survey found no example where a cheap first round tells candidates apart, and in folder-scan-goal tiers changed the winner in 70 of 92 ticks. The two-step split gets the pruning from the structure instead.
 
+### D35. Proposers: a proposal phase between ticks, triggered by the change
+*Status: proposed (2026-11-29, seventh session). Generalizes D20 and D34; keeps D4, D9 for the built-in proposer, D30 and D33. Input: `engine/benchmarks/bench_gil.py`.*
+
+**Problem:** controllers score candidates the engine has already found by matching every `lr:where`. Some choices are better made by something that *proposes* directly:
+- a solver that knows the next Rubik move;
+- an LLM reading the sheet;
+- a learned or random policy;
+- the user, who already proposes through manual apply.
+
+Matching everything to then keep one is also the main cost of a Rubik tick.
+
+**The most general form:** a controller maps the sheet to an application (operation + bindings). Each tick, N black boxes produce candidates with scores, and the engine chooses one: the best, or a sample.
+
+**Decision (proposed): proposing is an engine phase.** A tick becomes:
+
+```
+change ─► dispatch index ─► consulted proposers (in parallel) ─► distributions ─► arbiter ─► validate ─► apply
+```
+
+1. **Proposers** are declared as data: what they are (built in, a tool, an endpoint), a **trigger**, a **temperature** and a **weight**.
+2. **Triggers decide who is consulted, and only consulted proposers compete.** A proposer the engine didn't consult doesn't take part in choosing the winner that tick, and nothing is carried over.
+   - A trigger is one or a few **triple patterns with constants**, such as `?s rk:facelet ?o` or `ex:target ?p ?o`: no joins, filters or SPARQL. Triggers compile into a dispatch index from predicate, subject and object to proposers, so deciding who to consult costs time proportional to the change, not to the number of proposers.
+   - **Edge triggers** fire when the tick's change (D33) touched a pattern. **Level triggers** fire when a pattern matches the current state (one index lookup), for "consult me whenever a goal is open".
+   - The test for a trigger: it must be much cheaper than computing the proposal. Anything that needs a query belongs inside the proposer.
+3. **"Consulted" is the engine's decision; "recomputed" is the proposer's own.** A proposer may memoize. The built-in matcher keeps D33's candidate reuse inside itself.
+4. **Each proposer's output is a softmax.** The proposer returns raw scores for its proposals, and the engine applies the softmax with the proposer's temperature, so a black box can't break the guarantee.
+   - **An abstain option ("pass")** may be included in a proposer's softmax. Without it, a proposer with one mediocre proposal would report it at 1.0. With it, weak proposals give most of their probability to "pass".
+   - **Temperature → 0 is argmax.** It gives one proposal probability 1.
+5. **The arbiter mixes the distributions by proposer weight:** P(a) = Σ_p w_p · softmax_p(a) / Σ_p w_p. Weights are data and can be toggled, like controllers.
+   - **Max mode** takes the argmax of the mix, breaking ties by proposer IRI, then D30's order.
+   - **Sample mode** draws from the mix with a seeded RNG, and the log records the seed.
+6. **The engine is the referee.** Every proposal is validated against the current sheet: `lr:where` with the given bindings (one ASK, no enumeration), the effects, and the SHACL guard (D4).
+   - An invalid proposal is logged with its reason, and its probability goes to "pass": a proposer that keeps proposing illegal applications loses visibly. (The alternative, renormalizing within the proposer, hides that.)
+   - If the winner turns out invalid, the next one is tried, in max mode by probability, in sample mode by drawing again without it.
+7. **A deadline per phase.** A proposer that misses it is an **error**: its output is dropped for that tick, and the log and UI name it and the time it took. Nothing arrives late.
+8. **Two run modes:**
+   - **Deterministic:** no deadline; the engine waits for every consulted proposer. Traces, tests, benchmarks and `lr check` use this mode.
+   - **Live:** with the deadline.
+
+   Replay (D17) works in both, because the journal records what was applied.
+9. **Provenance:** each tick records its proposals as data (proposer, score, probability, valid or rejected and why, chosen or not). The log and the Applications panel show it. It is not written into the sheet, so ticks don't churn the sheet.
+
+**Today's engine is a special case.** The built-in proposer is D34 (operation controllers, then controllers within the winner, with lazy matching) at temperature → 0, so it proposes its winner with probability 1. Its trigger is a level trigger: "an operation has candidates, or the change touched its read set". With only the built-in proposer, every run is unchanged.
+
+**Parallelism:**
+- CPython 3.13 and later has a free-threaded build (PEP 703; officially supported since 3.14), but it isn't the default. Our venv is the default 3.13 build, with the GIL.
+- Native code that releases the GIL runs in parallel anyway. Measured with `bench_gil.py`, 4 threads, on 8 logical cores:
+
+  | Library | Serial | 4 threads | Speed-up |
+  |---|---|---|---|
+  | pyoxigraph (Rust) | 17.4 s | 4.8 s | ×3.6 |
+  | rdflib (pure Python) | 22.5 s | 26.0 s | ×0.9 |
+
+- So pyoxigraph releases the GIL while it queries. **What runs in parallel:**
+  - proposers that query the mirror;
+  - native, out-of-process or remote proposers.
+
+  **What doesn't:** rdflib and pySHACL work, including the guard, which is the largest part of a Rubik tick. Making that parallel, or simply fast, means moving it to native code, not threading the Python.
+- Within D9 ("models and controllers are pure data"), external proposers are tools: they need trust (`LR_TRUST`) and approval (D10), like the shell.
+
+**Open choices:**
+- How an external proposer is declared and called: a tool call with a reply format, or an in-process plug-in for trusted native code.
+- Whether D34 controllers can also rank proposals from external proposers. Scores within the built-in proposer stay as they are.
+- What the trigger language includes beyond constant triple patterns. For example, "a subject of type X" needs a join; it may be worth supporting through a type index.
+- Learning (D6, D20): sample mode plus provenance is the data a learned proposer would need.
+
+**First test:** a Rubik solver as an external proposer with an edge trigger on facelet changes, against today's search by controllers. Compare ms per tick, moves, and the share of proposals rejected by validation. It exercises triggers, validation without enumeration, the softmax mix and the deadline.
+
 ## Open questions
 
 - **Q3. Ties and no-ops.** Partly settled by D21: empty deltas are excluded except for no-op operations, and a tie between a no-op and an application with effects goes to continuing. Other ties: the first application, in a fixed order (operation IRI, then parameter values: D30).
