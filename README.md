@@ -2,10 +2,10 @@
 
 **A semantic spreadsheet. You describe the moves; the engine plays them.**
 
-LoopingRules replaces rows and columns with **RDF triples** and replaces hand-written workflows with **rules**. You declare:
+LoopingRules replaces rows and columns with **RDF triples** and replaces hand-written workflows with **operations**. You declare:
 - what a valid world looks like,
-- which moves are possible,
-- which outcomes you prefer.
+- which moves are possible (operations),
+- who proposes the next move, and which outcomes you prefer (proposers and controllers).
 
 Then you either drive the computation one step at a time, or put it on **autopilot** and watch it loop until there's nothing left to do.
 
@@ -13,7 +13,7 @@ Then you either drive the computation one step at a time, or put it on **autopil
 
 *Above: the `folder-scan` example in mid-run. On the left is the **sheet**, where the triples the last tick changed glow green. In the middle are the **applications** that could fire next: each one shows its delta and how every controller scores the state it would produce, and the autopilot's pick is outlined. On the right are the **controllers** you can switch on and off, and the **activity** log.*
 
-The example lists the files in a folder with `ls`, registers and classifies each one, and counts the lines of the `.txt` files with `wc`. There is no workflow script: it's 5 rules, a few SHACL shapes and 2 scoring queries.
+The example lists the files in a folder with `ls`, registers and classifies each one, and counts the lines of the `.txt` files with `wc`. There is no workflow script: it's 5 operations, a few SHACL shapes and 2 scoring queries.
 
 > **New here?** Run `lr tutorial`. It's an interactive tutorial that is itself a LoopingRules model ([more below](#learn-by-doing-the-tutorial)).
 
@@ -23,7 +23,7 @@ The example lists the files in a folder with `ls`, registers and classifies each
 
 A workflow describes **one path**. Every new case needs a new script, and the meaning of the data gets lost in the glue code.
 
-LoopingRules turns this around. The state is a knowledge graph with explicit semantics. The rules are small, local and reusable, and the engine works out which ones apply right now. New situations need new rules, not a rewrite.
+LoopingRules turns this around. The state is a knowledge graph with explicit semantics. The operations are small, local and reusable, and the engine works out which ones apply right now. New situations need new operations, not a rewrite.
 
 ## How it works
 
@@ -37,16 +37,24 @@ LoopingRules turns this around. The state is a knowledge graph with explicit sem
 | **Proposer** | Something that **proposes** applications: the engine's own matching, a query, or code such as a solver. The engine checks every proposal. | SPARQL `CONSTRUCT`, or registered code |
 | **Tool** | A way to act on the outside world: the sheet requests a call, the engine runs it, the result becomes triples. | RDF |
 
+**Who decides what.** Operations say what *can* happen. Proposers say what *should* happen next: each proposes applications (an operation and its bindings), never effects. The engine is the only one that writes: it checks a proposal against the shapes, computes its effects and applies them. Controllers are preferences: they score operations and candidates.
+
+```
+               ┌ built-in proposer: operation controllers → match → controllers ┐
+current sheet ─┼ query proposers (SPARQL CONSTRUCT)                              ├─ net ─► select ─► check ─► apply
+               └ code proposers (solvers, planners, models)                      ┘
+```
+
 **One tick:**
 
-1. 📊 **Rank the operations.** Operation controllers score each operation from the current state; the scores are summed (each times its `lr:weight`, default 1).
-2. 🔍 **Enumerate.** Going down the ranking, every binding of the operation's `WHERE` is a candidate application. Operations ranked below the winner are never matched.
-3. 🎯 **Rank the candidates.** Controllers score the operation's candidates, from the current state and each candidate's bindings.
-4. 🛡️ **Check, in that order.** The engine computes a candidate's effects only when its turn comes. A candidate whose result breaks the SHACL shapes is skipped; if none is left, the next operation's turn comes.
-5. ▶️ **Apply.** In manual mode you choose; on autopilot the first valid candidate of the best operation wins.
+1. 📣 **Propose.** The proposers whose triggers fire read the current sheet and propose. The engine's own matching is one of them, the **built-in proposer**: operation controllers rank the operations, the operations are matched in that order, and controllers rank each operation's candidates. Operations ranked below the winner are never matched.
+2. 🕸️ **Combine.** Proposers form a net: a proposer can read other proposers' proposals and pass them on, change them, or hold them back. Only the proposals nobody reads reach the selection.
+3. 🏁 **Select.** Operation controllers' preferences rank every proposal, whoever made it; then each proposal's probability.
+4. 🛡️ **Check, in that order.** The engine computes a proposal's effects only when its turn comes. A proposal whose result breaks the SHACL shapes is skipped, and the next one's turn comes.
+5. ▶️ **Apply.** In manual mode you choose; on autopilot the first valid proposal wins.
 6. 🔧 **Tools.** Between ticks, the shell commands requested in the sheet are approved, run, and their output is written back as triples.
 
-With [proposers](#proposers-when-something-else-knows-what-to-do), steps 1–3 are one proposer among others, and the engine checks whatever they propose.
+With no proposers declared, only the built-in proposes: a model needs nothing but operations and, if it wants, controllers.
 
 Autopilot keeps going until no operation is applicable, until a **stop** wins, or until you stop it. A stop is just an operation with no effects; operation controllers score it like any other operation, and it has to strictly beat every operation that has something to do:
 
@@ -91,7 +99,7 @@ A blocked application is still listed, with the reason ("blocked by: no scan in 
 
 ### Controllers: what to do, then which one
 
-Scoring has two steps. **Operation controllers** decide *what to do*: they score operations, from the situation. **Controllers** decide *which one*: they rank the candidates of the operation that won.
+Controllers are how the built-in proposer chooses, and operation controllers also rank every proposal at the selection. Scoring has two steps. **Operation controllers** decide *what to do*: they score operations, from the situation. **Controllers** decide *which one*: they rank the candidates of the operation that won.
 
 ```turtle
 # prefer finishing work over starting more shell calls
@@ -114,11 +122,11 @@ pl:casePriority a lr:Controller ;
                 ?case pl:priority ?score }""" .
 ```
 
-**The rule of thumb:** decide between operations by the state, and within an operation by its parameters. A comparison between operations that depends on a candidate's details belongs in the operations' `lr:where`. `lr check` warns about controllers that can't tell an operation's candidates apart (they were meant as operation controllers).
+**In short:** decide between operations by the state, and within an operation by its parameters. A comparison between operations that depends on a candidate's details belongs in the operations' `lr:where`. `lr check` warns about controllers that can't tell an operation's candidates apart (they were meant as operation controllers).
 
 ### Proposers: when something else knows what to do
 
-Matching every operation and scoring the candidates is one way to choose. Sometimes something else knows better: a solver, a planner, a model. A **proposer** proposes applications (an operation and its bindings), never effects. The engine checks every proposal like any application, and computes and applies its effects itself.
+Matching every operation and scoring the candidates is the built-in proposer's way to choose. Sometimes something else knows better: a solver, a planner, a model. A **proposer** proposes applications among the operations the model declares, never effects, so it can't break the sheet's consistency: the engine checks every proposal like any application, and computes and applies its effects itself.
 
 ```turtle
 rs:solver a lr:Proposer ; rdfs:label "solver" ;
@@ -175,7 +183,7 @@ Models and controllers are **pure data**: RDF, SPARQL and SHACL. Sharing one car
 - an argument cannot contain quotes or newlines;
 - nothing can be appended to the command.
 
-So `wc -l < 'x'; rm -rf /` never matches. Trust belongs to **you**, not to the project: rules are stored in `~/.loopingrules/trust.ttl` (or `$LR_TRUST`), scoped to the project's path. A shared project can't bring its own approvals. The headless `lr run` honours the same rules.
+So `wc -l < 'x'; rm -rf /` never matches. Trust belongs to **you**, not to the project: trusted templates are stored in `~/.loopingrules/trust.ttl` (or `$LR_TRUST`), scoped to the project's path. A shared project can't bring its own approvals. The headless `lr run` honours the same templates.
 
 ## Your shapes are your autocomplete
 
@@ -229,7 +237,7 @@ Knowledge rows show up in the sheet marked with their source (`⧉ knowledge`, o
 
 ![arch-check after a run: each module's layer is read-only knowledge, next to the facts the run collected about it](doc/ui-knowledge.png)
 
-## Check your code with rules: `lr check`
+## Check your code: `lr check`
 
 `lr check` runs a project to rest, starting fresh from its seed and writing nothing, then reports. It's made for CI, pre-commit and coding-agent hooks:
 
@@ -242,7 +250,7 @@ Knowledge rows show up in the sheet marked with their source (`⧉ knowledge`, o
 [`arch-check`](examples/arch-check) is LoopingRules checking LoopingRules:
 - **Architecture:** its layering is knowledge. There are five ranked layers, from core to front, and each module has a layer.
 - **Facts:** two declared commands, `ls` and `grep`, collect each module's imports.
-- **Findings:** rules report any import from a higher layer, and any module without a layer.
+- **Findings:** operations report any import from a higher layer, and any module without a layer.
 
 ```bash
 $ lr check examples/arch-check --trust-declared
