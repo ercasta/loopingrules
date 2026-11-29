@@ -68,7 +68,7 @@
 - ***The SPARQL solver is gone.** `examples/rubik-solver` solves the cube with code that reads the colours without SPARQL (131 ticks, 2.2 s, against 490 ticks and 15.6 s). `rubik-show` paces it with a query proposer (`show:pace`). `gen_method.py` became `method.py`. The planning pack (D31) stays, with no example. The slow suite went from 4 min 52 s to 22 s; the default one is ~71 s.*
 - *`bench_gil.py`: pyoxigraph releases the GIL (×3.6 on 4 threads); rdflib doesn't.*
 
-*Updated 2026-11-29, eighth session:*
+*Updated 2026-11-29, eighth session (D37–D40; ended with the user choosing SHACL's cost as the next target):*
 - *README and docs say **operations**, never "rules" (the user's wording); the allowlist's entries are **trusted templates** in prose (the code still says `Rule`/`rules()`, and `/api/trust` returns `"rules"`).*
 - ***D37 is built:** a code proposer declares `lr:implementation "file.py#Name"` (next to its `.ttl`) and `lr:reads` patterns; the engine gives the code only the matching triples (`read_graph`), never the store, so a WASM sandbox can come later without changing proposers. Code runs only once the user approves it: per project, in the trust file, pinned to the file's SHA-256 (`TrustStore.trust_code`/`code_trusted`; `proposer_code.py` loads it). `lr run` asks at start (y/a/n), `lr serve` has an *Allow* button (Proposers panel, with the last tick's proposals), `lr check` is incomplete with unapproved code (`--trust-code` runs it). The user agreed: sandboxing (WASM) is a later tier, not now.*
 - *`mix` no longer counts a part that proposed nothing (the solver's move showed 50% because the idle built-in diluted it); rankings are unchanged.*
@@ -81,7 +81,18 @@
 - ***D40 is built:** the Query view (read-only SPARQL on sheet + knowledge + derived, prefixes declared; `/api/query`), Turtle paste into the sheet (one undoable edit, blank nodes minted) or the model (whole definitions; `ex:new a lr:Operation` in the model view opens a template that loads) via `/api/paste`, `lr:` vocabulary autocomplete in the model view (`LR_VOCAB_SHAPES`, `/api/suggest?model=true`), controller and shape previews. The three capability steps the user agreed after the "augmented spreadsheet" question (D38 derivations, D39 live authoring, D40) are done.*
 
 **Next session: start here:**
-0. **Ask the user what's next.** The agreed list is done. Candidates: the net's inner outputs in the UI (D37); a WASM tier for proposer code; incremental derivations; SHACL cost per tick; a non-cube example.
+0. **The user chose: attack SHACL's cost.** It's now the largest part of a tick. Measured at the end of the eighth session (`survey_controllers.py folder rubik`, `PYTHONHASHSEED=0`):
+
+   | Workload | ms/tick | SHACL | Calls | Per call |
+   |---|---|---|---|---|
+   | folder-scan, 100 files | 10.3 | 3.8 (37%) | 149 focused validations in 120 ticks | 2.5 ms for ~1.8 focus nodes, 69 shape triples |
+   | Rubik solve (solver proposer, seed 3) | 15.2 | 5.8 (38%) | 132 focused + 132 full | 4.7 ms for ~25 focus nodes; 0.9 ms for the full "other" shape (the scramble list) |
+
+   - **The cost is pySHACL's fixed overhead**, not the data: ~2.5 ms to validate two nodes. Validation is already incremental (D32: only the nodes a change touches, local shapes split from the others).
+   - **Recommended approach (discuss first):** a native checker for the *local* subset that `split_shapes` already identifies (a predicate path or its inverse; minCount, maxCount, datatype, class, in, pattern, nodeKind, min/max inclusive/exclusive, length, hasValue, ...). Each constraint is a few lines of Python on the focus node's values: microseconds instead of milliseconds. pySHACL stays for the other shapes and as the reference.
+   - **How to keep it right:** compare the native checker's violations with pySHACL's (`violation_key`, messages included) on every example and on random states, as `test_incremental_shacl` does for D32. Report the same messages (`sh:message`, or pySHACL's default wording, which the UI shows).
+   - Also worth checking: the baseline (`sheet_violations`, a full validation) runs only when a resulting state has violations; derivations validate once per tick (D38).
+1. **Other candidates the user can pick later:** the net's inner outputs in the UI (D37); a WASM tier for proposer code; incremental derivations; a non-cube example.
 1. **The rest of D37 / proposer UX:** the UI shows the selection, not the net's inner outputs (what a gate held back); proposals aren't journaled. A WASM tier when a pack's code should run without approval.
 2. **A solver tick is now the engine's own work:** the SHACL guard ~6.5 ms, the move's lookup and effects ~5.5 ms (of ~17). Compiling the local SHACL subset to queries on the mirror (§5) is still the SHACL option.
 3. **Open in D36:** the temperature of the operation preferences at the selection (T → 0 keeps D34; a finite T lets a strong proposer outvote a weak preference).
