@@ -94,9 +94,21 @@ def test_lr_terms_are_refused(tmp_path):
     refused(*make(tmp_path, "facts", out), "lr:", "belong to the engine")
 
 
-def test_minted_names_are_refused(tmp_path):
+def test_new_minted_names_are_refused(tmp_path):
     out = f"ex:t ex:size 3 . ex:t ex:part <{GEN}0001> ."
-    refused(*make(tmp_path, "facts", out), "minted names")
+    refused(*make(tmp_path, "facts", out), "never mint its own")
+
+
+def test_existing_minted_names_may_be_referred_to(tmp_path):
+    """A tool given a task's minted IRI (e.g. a scope) may state facts about it."""
+    (tmp_path / "model.ttl").write_text(MODEL)
+    (tmp_path / "sheet.ttl").write_text(PFX + 'ex:t ex:command "facts" .')
+    task = URIRef(f"{GEN}feed")
+    p = Project.load(tmp_path, persist=False)
+    p.sheet.add((task, RDF.type, ex("Task")))
+    eng = Engine(p, shell=ShellTool(lambda c: (0, f"[] ex:scope <{task}> .", "")), approver=lambda c: True)
+    eng.run(max_ticks=10)
+    assert len(list(eng.sheet.subjects(ex("scope"), task))) == 1
 
 
 def test_oversized_output_is_refused(tmp_path):

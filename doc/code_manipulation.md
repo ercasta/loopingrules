@@ -68,6 +68,8 @@ The only engine change the first example needs. D14 splits stdout into lines, wh
 
 ## Step 2 (tools): `pyast`
 
+*Built: D43 (2026-11-29). Entities are `<urn:py:module.qualname>`, params `<...#name>`; the body hangs from a scoped `py:Body`; `x: T = e` and `x op= e` are assignments; calls' arguments are `py:arg [ py:index | py:keyword ; py:value ]`.*
+
 `python -m loopingrules.tools.pyast <file> <qualname> --scope <task IRI>`, stdlib `ast` only. It prints, as Turtle:
 - the function as a code entity (not scoped): `py:Function`, `py:qualname`, `py:inFile`, `py:line`, its `py:param`s (`py:name`, `py:index`);
 - its body (scoped): statements with `py:index`, `py:Assign` (`py:target "x"`, `py:value ?expr`, simple names only at first), `py:Return` (`py:value`), `py:Call` (`py:func` as a dotted name, `py:arg` with `py:index`), expressions in the `math:` vocabulary, `py:Name`, `py:Attribute`, `math:const`.

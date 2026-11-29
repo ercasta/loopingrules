@@ -1307,11 +1307,29 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 **Refused:** the call becomes `lr:Failed`, the reason is added after the tool's own stderr lines, and nothing from the output is added, when the output:
 - doesn't parse;
 - uses `lr:` terms (a tool can't forge calls, statuses or messages; the same rule as posts);
-- uses minted (`gen:`) names, which could collide with the engine's own;
+- uses minted (`gen:`) names that aren't in the sheet: a tool may refer to a minted name it was given (a task's IRI, as a scope), never mint its own, which could collide with the engine's;
 - has more than `ShellTool(max_triples=)` triples (100,000 by default);
 - **adds violations of the shapes**, when validation is on (D41). It is checked as a paste is (`Engine.new_violations`, which the paste endpoint now also uses), because shapes guard every change, and a tool must not leave operations blocked by violations they didn't cause. This was the user's choice.
 
 The call, its status and the added triples are one journaled `tool` transaction, which undo reverts. `PendingCall` carries the format (`format`, and `"format"` in `as_dict()`); the approval banner doesn't show it yet.
+
+### D43. pyast: a Python function as triples, its body scoped to a task
+
+*Status: built (2026-11-29).* Step 2 of `doc/code_manipulation.md`. `python -m loopingrules.tools.pyast <file> <qualname> --scope <task IRI> [--module <name>]` prints Turtle for a call with `lr:stdoutFormat lr:Turtle` (D42). It uses only the standard library's `ast`.
+
+**Two layers, two lifetimes:**
+- **The code entity, not scoped.** `<urn:py:{module}.{qualname}>` is a `py:Function` with `py:module`, `py:qualname`, `py:name`, `py:inFile`, `py:line`, `py:inClass` (a `py:Class` with the same naming), and `py:param <...#name>` (a `py:Param` with `py:name`, `py:index`, and `py:kind` for `vararg`, `keywordOnly` and `kwarg`). The IRI is fixed by the code's own names, so every load lands on the same entity, and links to it (mappings, findings) stay valid across loads. The module defaults to the file's stem.
+- **The body, scoped:** every node has `py:scope <task>` and `py:line`. A `py:Body` has `py:function` and `py:statement`s with `py:index`. Every triple's subject is either an entity or a scoped node, so the cleanup (`DELETE { ?n ?p ?o } WHERE { ?n py:scope ?task ; ?p ?o }`) leaves nothing dangling.
+
+**Statements:** `py:Assign` (`py:target "x"`, `py:value`) for `x = e`, `x: T = e`, and `x op= e` (as `x = x op e`); `py:Return`. A docstring and `pass` are skipped.
+
+**Expressions** use the `math:` vocabulary shared with business definitions: `math:op` `math:add|sub|mul|div|pow` with `math:left`/`math:right`, `math:neg` with `math:arg`, `math:const` for int and float literals. Code leaves: `py:Name` (`py:id`), `py:Attribute` (`py:attr`, `py:value`), `py:Call` (`py:func` as a dotted name, `py:arg [ py:index | py:keyword ; py:value ]`).
+
+**Anything else** (`if`, loops, comparisons, subscripts, string constants, ...) is a `py:Unsupported` node with `py:kind` (the `ast` class name), in place of the statement or expression. Operations can then report "can't check this yet" instead of a wrong answer.
+
+**Namespaces:** `py:` = `https://loopingrules.org/py#`, `math:` = `https://loopingrules.org/math#`, outside `lr:`, which D42 refuses from tools.
+
+**D42 adjusted:** a tool may refer to a minted (`gen:`) name that is already in the sheet, because a task's IRI, used as the scope, is usually minted. It still may not make up minted names.
 
 ## Open questions
 

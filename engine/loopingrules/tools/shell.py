@@ -13,7 +13,7 @@ triples are added to the sheet, with `?call lr:produced n` (how many were new). 
 model's and the sheet's prefixes are declared before the output, blank nodes become
 minted names, and the output is refused (the call lr:Failed, the reason in
 lr:stderrLine, nothing added) if it doesn't parse, uses lr: terms or minted (gen:)
-names, has more than `max_triples` triples, or adds violations of the shapes.
+names that aren't in the sheet yet, has more than `max_triples` triples, or adds violations of the shapes.
 """
 
 from __future__ import annotations
@@ -107,7 +107,7 @@ class ShellTool:
         _lines(g, call.iri, LR.stderrLine, err)
         if call.format == LR.Turtle and code == 0:
             try:
-                triples = parse_output(out, self.max_triples, *prefixes, g)
+                triples = parse_output(out, self.max_triples, *prefixes, g, existing=g)
                 added = triples - set(g)
                 reasons = check(added) if check and added else []
                 if reasons:
@@ -124,11 +124,13 @@ class ShellTool:
         g.set((call.iri, LR.status, DONE))
 
 
-def parse_output(text: str, max_triples: int, *prefix_sources: Graph) -> set[tuple]:
+def parse_output(text: str, max_triples: int, *prefix_sources: Graph,
+                 existing: Graph | None = None) -> set[tuple]:
     """A tool's Turtle output as triples, blank nodes minted (D42).
 
     Prefixes bound in the sources are declared first (the first binding of a prefix
-    wins); the output's own @prefix lines redefine them. Raises ToolOutputError.
+    wins); the output's own @prefix lines redefine them. Minted (gen:) names may be
+    referred to only if they are already in `existing`. Raises ToolOutputError.
     """
     known: dict[str, str] = {}
     for src in prefix_sources:
@@ -148,8 +150,10 @@ def parse_output(text: str, max_triples: int, *prefix_sources: Graph) -> set[tup
         for x in t:
             if isinstance(x, URIRef) and str(x).startswith(str(LR)):
                 raise ToolOutputError(f"the output may not use {x.n3()}: lr: terms belong to the engine")
-            if isinstance(x, URIRef) and str(x).startswith(str(GEN)):
-                raise ToolOutputError(f"the output may not use {x.n3()}: minted names belong to the engine")
+            if (isinstance(x, URIRef) and str(x).startswith(str(GEN)) and not
+                    (existing is not None and ((x, None, None) in existing or (None, None, x) in existing))):
+                raise ToolOutputError(f"the output may not use {x.n3()}: a tool may refer to minted names "
+                                      "that exist, never mint its own")
         out.add(tuple(names.setdefault(x, mint()) if isinstance(x, BNode) else x for x in t))
     return out
 
