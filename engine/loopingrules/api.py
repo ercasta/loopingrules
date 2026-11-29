@@ -141,6 +141,7 @@ class Session:
             self._log("info", f"lint: {w}")
         self._apps: tuple[int, list[Application]] | None = None
         self.report: dict | None = None  # the last tick's proposal phase (D35, D37)
+        self.checked: tuple[int, list[dict]] | None = None  # D41: (version, violations) of the last "check now"
 
     # --- events --------------------------------------------------------
     async def broadcast(self, event: dict) -> None:
@@ -354,17 +355,23 @@ class PreviewIn(BaseModel):
     text: str
 
 
+class ValidationIn(BaseModel):
+    on: bool | None = None  # None: as the model says (lr:validate)
+
+
 class AutopilotIn(BaseModel):
     delay_ms: int | None = None
     listen: bool | None = None
 
 
 def create_app(project_path: str | Path, trust_path: str | Path | None = None,
-               watch_files: float | None = 1.0) -> FastAPI:
+               watch_files: float | None = 1.0, validate: bool | None = None) -> FastAPI:
     """`watch_files`: how often (seconds) to check the model files for edits made
-    elsewhere (D39); None: never."""
+    elsewhere (D39); None: never. `validate`: whether the shapes guard each step (D41);
+    None: as the model says."""
     trust = TrustStore(project_path, trust_path)
     engine = Engine(Project.load(project_path), code_trust=trust.code_trusted)  # D37
+    engine.set_validation(validate)
     session = Session(engine)
     editor = ModelEditor(engine)  # D39
     session.editor = editor
@@ -433,6 +440,7 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             "undo": _undo_label(engine.project.last_undoable()),
             "journal": len(engine.project.journal),
             "directEdits": direct_edits,
+            "validation": engine.validation, "modelValidation": engine.model_validation,  # D41
             "listen": session.listen,
             "messages": {ch: len(engine.messages(ch)) for ch in ("in", "out")},
         }
@@ -442,7 +450,10 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
         g = engine.sheet
         async with session.lock:
             await asyncio.to_thread(engine.refresh)  # derived triples up to date (D38)
-            violations = await asyncio.to_thread(engine.sheet_violations)
+            # D41: with validation off, violations are found only when asked ("check now")
+            checked = engine.validation or (session.checked is not None and session.checked[0] == session.version)
+            violations = (await asyncio.to_thread(engine.sheet_violations) if engine.validation
+                          else session.checked[1] if checked else [])
         def order(t):  # named subjects first, then blank nodes in creation order
             s = t[0]
             sub = (1, int(session.terms.short(s)[3:])) if isinstance(s, BNode) else (0, session.terms.short(s))
@@ -462,7 +473,29 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
                         for d in engine.dropped_derivations()],
             "removed": session.removed,
             "violations": [{**v, "focus": _short_n3(session, v["focus"])} for v in violations],
+            "validation": engine.validation, "checked": checked,
         }
+
+    @app.post("/api/validation")
+    async def set_validation(body: ValidationIn):
+        """Turn the SHACL guard on or off for this session (D41); `on: null` follows the model."""
+        async with session.lock:
+            await asyncio.to_thread(engine.set_validation, body.on)
+        session._apps = None
+        session.version += 1
+        session._log("info", "validation " + ("on" if engine.validation else "off: the shapes don't guard"))
+        await session.broadcast({"type": "sheet-changed", "version": session.version, "inserted": 0, "deleted": 0})
+        return {"validation": engine.validation, "modelValidation": engine.model_validation}
+
+    @app.post("/api/check")
+    async def check_now():
+        """Validate the sheet now, whether validation is on or off (D41)."""
+        async with session.lock:
+            await asyncio.to_thread(engine.refresh)
+            found = await asyncio.to_thread(engine.sheet_violations)
+        session.checked = (session.version, found)
+        return {"version": session.version,
+                "violations": [{**v, "focus": _short_n3(session, v["focus"])} for v in found]}
 
     vocab_shapes = Graph().parse(data=LR_VOCAB_SHAPES, format="turtle")
 
@@ -866,6 +899,8 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
 
         def check():
             engine.refresh()
+            if not engine.validation:  # D41: checked only when asked
+                return []
             state = Overlay(engine.view, (), added)
             found = engine.blocking(engine.validate_change(state, set(added), terms=True))
             if not found:

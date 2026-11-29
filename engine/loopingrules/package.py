@@ -65,6 +65,7 @@ class Manifest:
     extends: str | None = None
     library: bool = False  # lr:library true: a pack for any project (D31)
     direct_edits: bool = True  # lr:directEdits false = app mode (D25)
+    validate: bool = True  # lr:validate false = the shapes don't guard (D41)
 
     @property
     def is_pack(self) -> bool:
@@ -82,7 +83,8 @@ class Manifest:
                    may_run=sorted(str(x) for x in g.objects(pkg, LR.mayRun)),
                    extends=str(g.value(pkg, LR.extends)) if g.value(pkg, LR.extends) is not None else None,
                    library=str(g.value(pkg, LR.library, default="false")).lower() == "true",
-                   direct_edits=str(g.value(pkg, LR.directEdits, default="true")).lower() != "false")
+                   direct_edits=str(g.value(pkg, LR.directEdits, default="true")).lower() != "false",
+                   validate=str(g.value(pkg, LR.validate, default="true")).lower() != "false")
 
     def to_graph(self) -> Graph:
         g = Graph()
@@ -103,6 +105,8 @@ class Manifest:
             g.add((pkg, LR.library, Literal(True)))
         if not self.direct_edits:
             g.add((pkg, LR.directEdits, Literal(False)))
+        if not self.validate:
+            g.add((pkg, LR.validate, Literal(False)))
         return g
 
 

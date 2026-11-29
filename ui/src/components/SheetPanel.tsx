@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type ModelTriple, type ModelView, type ObjectConstraint, type Sheet, type Suggestion } from "../api";
+import {
+  api,
+  type ModelTriple,
+  type ModelView,
+  type ObjectConstraint,
+  type Sheet,
+  type Suggestion,
+  type Violation,
+} from "../api";
 import { Combobox } from "./Combobox";
 import { LiteralEditor } from "./LiteralEditor";
 import { PasteDialog } from "./PasteDialog";
@@ -45,14 +53,23 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
     wrapRef.current?.querySelector("tr.changed")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [sheet?.version]);
 
+  // D41: with validation off, violations are known only after "check now" (for that version)
+  const [checkResult, setCheckResult] = useState<{ version: number; violations: Violation[] } | null>(null);
+  const violations: Violation[] | null = !sheet
+    ? null
+    : sheet.validation || sheet.checked
+      ? sheet.violations
+      : checkResult?.version === sheet.version
+        ? checkResult.violations
+        : null;
   const violationsBySubject = useMemo(() => {
     const m = new Map<string, string[]>();
-    for (const v of sheet?.violations ?? []) {
+    for (const v of violations ?? []) {
       if (!v.focus) continue;
       m.set(v.focus, [...(m.get(v.focus) ?? []), v.message || `${v.path}: ${v.component}`]);
     }
     return m;
-  }, [sheet]);
+  }, [violations]);
 
   const messageSubjects = useMemo(
     () => new Set((sheet?.triples ?? []).filter((t) => t.p.n3 === LR_CHANNEL).map((t) => t.s.n3)),
@@ -166,10 +183,36 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
               ƒ {sheet.dropped.length} dropped
             </span>
           )}
-          {sheet && sheet.violations.length > 0 ? (
-            <span className="stat bad">⚠ {sheet.violations.length} violations</span>
+          {sheet && violations === null ? (
+            <span className="stat warn" title="Validation is off: the shapes don't guard each step (D41)">
+              validation off
+            </span>
+          ) : violations && violations.length > 0 ? (
+            <span className="stat bad">⚠ {violations.length} violations</span>
           ) : (
             <span className="stat good">✓ valid</span>
+          )}
+          {sheet && !sheet.validation && (
+            <button
+              className="btn ghost small"
+              title="Validate the sheet now against the shapes"
+              onClick={() => api.checkNow().then(setCheckResult, onError)}
+            >
+              check now
+            </button>
+          )}
+          {sheet && (
+            <label
+              className="show-messages"
+              title="Whether the shapes guard each step (D41). Off: operations may break them; check on request."
+            >
+              <input
+                type="checkbox"
+                checked={sheet.validation}
+                onChange={(e) => api.setValidation(e.target.checked).catch(onError)}
+              />
+              validate
+            </label>
           )}
         </div>
         )}

@@ -357,6 +357,7 @@ gen:7b7e31e6 lr:channel lr:out ; a lr:Say ;
 - **Commands are checked by your shapes.** A post that breaks them is refused, with the violations.
 - **Listening.** With *listen* on, autopilot doesn't stop when nothing is left to do: it waits for the next message.
 - **App mode.** A package can declare `lr:directEdits false`. The sheet becomes read-only, and input goes through the Messages panel. You can still unlock editing for a session.
+- **Validation off.** A package can declare `lr:validate false`, or you can pass `--no-validate` (or untick *validate* in the sheet's header). The shapes then stop guarding each step: operations may break them, and violations are found only when you ask (*check now*, or at the end of `lr run` and `lr check`). Turning it back on is safe: existing violations don't block, only new ones do.
 
 ![A model in app mode, listening: answers in the Messages panel, and a malformed command refused by its shape](doc/ui-channels.png)
 

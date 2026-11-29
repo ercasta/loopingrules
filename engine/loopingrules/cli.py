@@ -105,10 +105,13 @@ def cmd_run(args, console: Console) -> int:
         return Confirm.ask("     approve?", console=console)
 
     eng = Engine(project, approver=approver, code_trust=code_trust(args, trust))
+    eng.set_validation(args.validate)
     if not args.trust_code:
         approve_code(eng, trust, console, ask=True)
     for w in eng.lint:
         console.print(f"[yellow]lint[/] {w}")
+    if not eng.validation:
+        console.print("[yellow]validation off[/]: the shapes don't guard this run; the sheet is checked at the end")
     console.print(Panel.fit(f"[bold]LoopingRules[/] autopilot · project [cyan]{args.project}[/]\n"
                             f"{len(eng.operations)} operations · {len(eng.controllers)} controllers · "
                             f"{len(eng.sheet)} triples", border_style="magenta"))
@@ -225,6 +228,7 @@ def cmd_listen(args, console: Console) -> int:
         return False
 
     eng = Engine(Project.load(args.project), approver=approver, code_trust=code_trust(args, trust))
+    eng.set_validation(args.validate)
     for pr in eng.proposers:
         if pr.status == "needs approval":
             log.print(f"[yellow]proposer {pr.name}[/]: its code ({pr.implementation}) isn't approved, so it won't "
@@ -244,7 +248,7 @@ def cmd_serve(args, console: Console) -> int:
     console.print(f"[dim]matching: {describe()}[/]")
     if not UI_DIST.exists():
         console.print("[yellow]ui/dist not found: API only (run `npm run build` in ui/, or use `npm run dev`)[/]")
-    uvicorn.run(create_app(args.project), host=args.host, port=args.port, log_level="warning")
+    uvicorn.run(create_app(args.project, validate=args.validate), host=args.host, port=args.port, log_level="warning")
     return 0
 
 
@@ -255,7 +259,7 @@ def cmd_check(args, console: Console) -> int:
     from .check import check
 
     r = check(args.project, trust_declared=args.trust_declared, max_ticks=args.max_ticks,
-              trust_code=args.trust_code)
+              trust_code=args.trust_code, validate=args.validate)
     if args.json:
         print(json.dumps(r.as_dict(), indent=2, ensure_ascii=False))
         return r.exit_code
@@ -395,8 +399,12 @@ def main(argv: list[str] | None = None) -> int:
                        help="read lr:in messages from stdin and print lr:out messages (D25)")
     p_run.add_argument("--trust-code", action="store_true",
                        help="run the project's declared proposer code this time, without asking (D37)")
+    p_run.add_argument("--validate", action=argparse.BooleanOptionalAction, default=None,
+                       help="whether the shapes guard each step (default: as the model says, lr:validate; D41)")
     p_serve = sub.add_parser("serve", help="serve the API and web UI")
     p_serve.add_argument("project")
+    p_serve.add_argument("--validate", action=argparse.BooleanOptionalAction, default=None,
+                       help="whether the shapes guard each step (default: as the model says, lr:validate; D41)")
     p_serve.add_argument("--host", default="127.0.0.1")
     p_serve.add_argument("--port", type=int, default=8765)
     p_chk = sub.add_parser("check", help="run a project to rest from its seed and report; exit 0/1/2 (CI, hooks)")
@@ -406,6 +414,8 @@ def main(argv: list[str] | None = None) -> int:
     p_chk.add_argument("--max-ticks", type=int, default=1000)
     p_chk.add_argument("--trust-code", action="store_true",
                        help="run the project's declared proposer code, approved or not (D37)")
+    p_chk.add_argument("--validate", action=argparse.BooleanOptionalAction, default=None,
+                       help="whether the shapes guard each step (default: as the model says, lr:validate; D41)")
     p_chk.add_argument("--json", action="store_true", help="machine-readable output")
     p_chk.add_argument("--quiet", action="store_true", help="only failures")
     p_chk.add_argument("--stderr", action="store_true", help="write the report to stderr (for agent hooks)")

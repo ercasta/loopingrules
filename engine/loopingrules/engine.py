@@ -92,7 +92,7 @@ class _Tick:
         if failed:
             app.valid, app.violations = False, [condition_violation("lr:ensures", c) for c in failed]
             return False
-        if app.noop:  # its state is the sheet: it cannot add violations
+        if app.noop or not self.engine.validation:  # the sheet's state, or the guard is off (D41)
             app.valid, app.violations = True, []
             return True
         found = self.engine.blocking(self.engine.validate_change(state, app.deletes | app.inserts, terms=True))
@@ -199,6 +199,11 @@ class Engine:
         for prefix, ns in self.model.namespaces():
             if prefix and prefix not in have and str(ns) not in have:
                 self.sheet.bind(prefix, ns)
+        # D41: the SHACL guard can be switched off; lr:validate false on the package is the
+        # model's default, set_validation() overrides it for a session
+        pkg = next(iter(self.project.model.subjects(RDF.type, LR.Package)), None)
+        self.model_validation = pkg is None or str(
+            self.project.model.value(pkg, LR.validate, default="true")).lower() != "false"
         self.shapes = Graph()
         self.shapes += self.model
         self.shapes.parse(data=BUILTIN_SHAPES, format="turtle")
@@ -232,6 +237,26 @@ class Engine:
     @property
     def sheet(self) -> Graph:
         return self.project.sheet
+
+    # --- validation on or off (D41) ----------------------------------------
+    _validation_override: bool | None = None
+
+    @property
+    def validation(self) -> bool:
+        """Whether the SHACL shapes guard applications, posts and derived triples. When off,
+        violations are found only when asked (sheet_violations, lr check)."""
+        return self.model_validation if self._validation_override is None else self._validation_override
+
+    def set_validation(self, on: bool | None) -> None:
+        """Turn the guard on or off for this session; None: as the model says. Turning it on
+        checks the derived triples kept while it was off (an invalid one is dropped)."""
+        was = self.validation
+        self._validation_override = on
+        if self.validation and not was and self.derivations:
+            self.refresh()  # the mirror up to the sheet, the pending change carried
+            d = self._derive(None, recheck=True)
+            (cs, cd) = self._carry
+            self._carry = (cs, _compose(cd, d))
 
     # Keep candidates and scores across ticks when the change didn't touch what they read
     # (D33); tests turn it off to compare.
@@ -317,10 +342,11 @@ class Engine:
         return Union(self.sheet, self.knowledge) if len(self.knowledge) else self.sheet
 
     # --- derivations (D38) -------------------------------------------------
-    def _derive(self, changed: set | None) -> tuple[set, set]:
+    def _derive(self, changed: set | None, recheck: bool = False) -> tuple[set, set]:
         """Recompute the derivations a change touches (all of them when `changed` is None),
-        in order, dropping derived triples that break a shape. Returns the derived graph's
-        (added, removed)."""
+        in order, dropping derived triples that break a shape (only while validation is on,
+        D41). `recheck`: check every derived triple, not only those that changed. Returns
+        the derived graph's (added, removed)."""
         if not self.derivations:
             return set(), set()
         D, g = self.derived, self.derived.graph
@@ -372,7 +398,9 @@ class Engine:
                 for t in new:
                     put(t)
                 ran.append(d)
-                if d.iri in self._derive_checked:
+                if d.iri in self._derive_checked and self.validation:
+                    if recheck:
+                        check |= new
                     # what may now break a shape: its triples that changed or were dropped,
                     # and stated triples with its predicates that changed
                     check |= (old ^ new) | {x.triple for x in D.dropped.get(d.iri, [])}
@@ -747,8 +775,10 @@ class Engine:
             return
         apply_delta(self.sheet, app.deletes, app.inserts)
         nm = self.sheet.namespace_manager
+        unchecked = {} if self.validation else {"validated": "false"}  # D41: the guard was off
         self.project.record(app.inserts, app.deletes, kind=kind, label=app.operation.name,
-                            bindings=" ".join(f"?{k}={v.n3(nm)}" for k, v in sorted(app.bindings.items())))
+                            bindings=" ".join(f"?{k}={v.n3(nm)}" for k, v in sorted(app.bindings.items())),
+                            **unchecked)
         if run_tools:
             self.tool_phase()
 
@@ -783,7 +813,7 @@ class Engine:
         triples, root = parse_post(text, self.model, self.sheet)
         added, iri = mint_post(triples, root)
         state = Overlay(self.view, (), added)
-        found = self.blocking(self.validate_change(state, set(added), terms=True))
+        found = self.blocking(self.validate_change(state, set(added), terms=True)) if self.validation else []
         if found:
             baseline = {violation_key(v) for v in self.sheet_violations()}
             new = [v for v in found if violation_key(v) not in baseline]

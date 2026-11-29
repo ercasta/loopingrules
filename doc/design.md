@@ -1272,6 +1272,27 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 - The model view's autocomplete comes from shapes of the `lr:` vocabulary (`LR_VOCAB_SHAPES`): an operation suggests `lr:where`, `lr:insert`, `lr:params`...; `lr:proposes` suggests operations. These shapes are never used to validate a model: loading checks definitions itself, with better messages.
 - Previews: a controller's score on each current candidate (an operation controller: on each operation); a shape's violations in the current sheet. Editing a literal under a blank node (a guard's `lr:ask`, a shape's property) previews the whole definition it belongs to.
 
+### D41. Validation can be switched off; the shapes are then checked on request
+
+*Status: built (2026-11-29).* The SHACL guard (D4) is on by default, but a model or a user may not want it on every step: the shapes may only describe data quality, or a run may need to pass through invalid states.
+
+**The switch:**
+- **The model's default:** `lr:validate false` on the package (`package.ttl`), next to `lr:directEdits` (D25). Exports keep it.
+- **A session's override:** `lr run`, `lr check` and `lr serve` take `--validate` / `--no-validate`; the UI has a *validate* checkbox in the sheet's header (`POST /api/validation`, `on: null` follows the model). The override survives model reloads (D39). `Engine.set_validation(on | None)`.
+
+**When it's off:**
+- Applications aren't validated: every match a guard (`lr:requires`) and the postconditions (`lr:ensures`) allow is valid. Guards, postconditions and protected knowledge (D28) still apply: they belong to operations, not to the shapes.
+- Posts to `lr:in` and pasted triples aren't checked.
+- Derived triples (D38) are kept as computed, never dropped.
+- Violations are found only on request: *check now* in the UI (`POST /api/check`; the result holds until the sheet changes), and `lr run` and `lr check` at the end of a run. `lr check` fails on them as before.
+- Each tick's journal entry carries `validated "false"`, so the history shows which steps ran unguarded.
+
+**Turning it back on** is safe: only violations an application *adds* block it (D13), so a sheet that became invalid doesn't freeze; autopilot just stops making it worse. Derived triples are all checked again at that moment, and the invalid ones are dropped.
+
+**Not done:** per-shape control (e.g. `sh:Warning` shapes never guarding). One switch for the whole project is enough for now.
+
+**Measured** (`survey_controllers.py folder rubik`, the guard switched off): folder-scan, 100 files, 8.6 → 5.0 ms per tick; the Rubik solve 15.1 → 8.8 ms. Both runs take the same number of ticks as with validation on: in these examples the guard never refuses the chosen candidate.
+
 ## Open questions
 
 - **Q3. Ties and no-ops.** Partly settled by D21: empty deltas are excluded except for no-op operations, and a tie between a no-op and an application with effects goes to continuing. Other ties: the first application, in a fixed order (operation IRI, then parameter values: D30).

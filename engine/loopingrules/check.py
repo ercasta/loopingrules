@@ -64,7 +64,7 @@ def _severity(v: dict) -> str:
 
 def check(project: str | Path, trust_declared: bool = False, max_ticks: int = 1000,
           trust_path: str | Path | None = None, shell: ShellTool | None = None,
-          on_step=None, trust_code: bool = False) -> CheckResult:
+          on_step=None, trust_code: bool = False, validate: bool | None = None) -> CheckResult:
     result = CheckResult()
     try:
         proj = Project.load(project, persist=False)
@@ -79,6 +79,7 @@ def check(project: str | Path, trust_declared: bool = False, max_ticks: int = 10
 
         eng = Engine(proj, shell=shell, approver=approver,
                      code_trust=(lambda ref: True) if trust_code else trust.code_trusted)
+        eng.set_validation(validate)  # D41: the guard; the sheet is checked at the end either way
         result.lint = list(eng.lint)
         result.unapproved = [f"{pr.name} ({pr.implementation})" for pr in eng.proposers
                              if pr.status == "needs approval"]

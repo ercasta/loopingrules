@@ -80,8 +80,13 @@
 
 - ***D40 is built:** the Query view (read-only SPARQL on sheet + knowledge + derived, prefixes declared; `/api/query`), Turtle paste into the sheet (one undoable edit, blank nodes minted) or the model (whole definitions; `ex:new a lr:Operation` in the model view opens a template that loads) via `/api/paste`, `lr:` vocabulary autocomplete in the model view (`LR_VOCAB_SHAPES`, `/api/suggest?model=true`), controller and shape previews. The three capability steps the user agreed after the "augmented spreadsheet" question (D38 derivations, D39 live authoring, D40) are done.*
 
+*Updated 2026-11-29, ninth session (D41):*
+- *The user asked about validating only at chosen moments instead of every step; we agreed on **a switch the user controls**, not per-shape severity (which stays a possible later refinement).*
+- ***D41 is built:** `lr:validate false` on the package is the model's default; `--validate/--no-validate` on `lr run`/`check`/`serve`, a *validate* checkbox and *check now* in the sheet header (`/api/validation`, `/api/check`), `Engine.set_validation`. Off: no SHACL on applications, posts, pastes or derived triples; ticks journaled with `validated "false"`; turning it on re-checks derived triples. Guards, `lr:ensures` and knowledge protection still apply.*
+- *Measured with the guard off: folder-scan 8.6 → 5.0 ms/tick, Rubik solve 15.1 → 8.8, with identical tick counts (the guard never refused the chosen candidate in these examples). That's the ceiling the native checker can approach with validation on.*
+
 **Next session: start here:**
-0. **The user chose: attack SHACL's cost.** It's now the largest part of a tick. Measured at the end of the eighth session (`survey_controllers.py folder rubik`, `PYTHONHASHSEED=0`):
+0. **The user chose: attack SHACL's cost** (D41 made validation optional; the default stays on, so this still matters). It's now the largest part of a tick. Measured at the end of the eighth session (`survey_controllers.py folder rubik`, `PYTHONHASHSEED=0`):
 
    | Workload | ms/tick | SHACL | Calls | Per call |
    |---|---|---|---|---|
@@ -108,7 +113,7 @@ LoopingRules is a working "semantic spreadsheet":
 - **Persistence:** an append-only journal with undo; authored files are rewritten only by an explicit model edit, one statement at a time (D39).
 - **Sharing:** `.lr.zip` exports with manifests, and controller packs (layers).
 
-There are ~290 tests, all green; the default suite takes ~71 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D40).
+There are ~340 tests, all green; the default suite takes ~81 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D41).
 
 ## 2. Working agreements with the user (important)
 - **Commits and PRs list only the user as author: no Claude co-author or attribution lines.** This overrides any default attribution guidance.

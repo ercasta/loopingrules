@@ -35,6 +35,10 @@ export type Sheet = {
   violations: Violation[];
   /** derived triples dropped because they'd break a shape (D38) */
   dropped: { triple: Triple; derivation: string; message: string }[];
+  /** D41: whether the shapes guard each step; when off, violations are found only on request */
+  validation: boolean;
+  /** whether `violations` is current (always when validation is on) */
+  checked: boolean;
 };
 
 /** A definition's triple (D39): from a project file (editable) or a pack (read-only). */
@@ -182,6 +186,9 @@ export type State = {
   package: { title: string; version: string } | null;
   /** false = app mode: the sheet is read-only unless unlocked (D25) */
   directEdits: boolean;
+  /** D41: whether the shapes guard each step, and what the model says (lr:validate) */
+  validation: boolean;
+  modelValidation: boolean;
   listen: boolean;
   messages: { in: number; out: number };
 };
@@ -244,6 +251,9 @@ export const api = {
   post: (turtle: string) => call<{ id: string; short: string }>("POST", "/in", { turtle }),
   messages: (channel: "in" | "out") => call<{ messages: Message[] }>("GET", `/messages?channel=${channel}`),
   ack: (ids?: string[]) => call<{ acked: number }>("POST", "/out/ack", ids ? { ids } : {}),
+  setValidation: (on: boolean | null) =>
+    call<{ validation: boolean; modelValidation: boolean }>("POST", "/validation", { on }),
+  checkNow: () => call<{ version: number; violations: Violation[] }>("POST", "/check"),
   listen: (listen: boolean) => call("POST", "/autopilot/listen", { listen }),
   apply: (id: string) => call("POST", `/apply/${id}`),
   start: (delay_ms: number, listen?: boolean) => call("POST", "/autopilot/start", { delay_ms, listen }),
