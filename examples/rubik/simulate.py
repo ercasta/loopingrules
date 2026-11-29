@@ -3,7 +3,7 @@ try the method on many scrambles.
 
     python examples/rubik/simulate.py [N]          (default: 300 scrambles)
 
-examples/rubik-solver's proposer (design D35) plans with `solve`. The rules, in order:
+examples/rubik-solver's proposer (design D35) plans with `solve`. The method's steps, in order:
 - a stage ends when its goal holds in every frame (that goes first);
 - otherwise, among the cases of the stage whose conditions hold in some view, the
   highest priority wins; ties go to the case, then the view, in name order;

@@ -6,7 +6,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 # The tutorial (design D26) is an ordinary model:
-#   - shapes: the rules of the learner's world, and of the commands it accepts;
+#   - shapes: what a valid world is for the learner, and of the commands it accepts;
 #   - tutorial operations: present a lesson, answer messages, check exercises;
 #   - world operations: what the learner's world can do, unlocked lesson by lesson;
 #   - a no-op "wait", so autopilot can rest until the learner does something.

@@ -36,7 +36,7 @@ class PostError(ValueError):
 def parse_post(text: str, *prefix_sources: Graph) -> tuple[list[tuple], BNode]:
     """Parse and check a post; return its triples (with blank nodes) and the root.
 
-    Rules (D25): every subject is a blank node of the snippet, there is exactly one
+    Conditions (D25): every subject is a blank node of the snippet, there is exactly one
     root (a blank node that is not the object of another triple), and no lr: term
     is used except lr:text, lr:replyTo and lr:Say.
     """

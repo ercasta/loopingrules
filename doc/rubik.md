@@ -1,6 +1,6 @@
 # Rubik: a rich example
 
-*Status: built (2026-11-29): `examples/rubik`, `examples/rubik-viewer`, `examples/rubik-show`, `examples/rubik-solver`, `engine/tests/test_rubik.py`. **Since D36 the cube is solved by an external proposer** (`examples/rubik-solver`, step 6). The solver written as rules (steps 4–5, on the planning pack) was removed. Those sections are kept as the history of what it taught.*
+*Status: built (2026-11-29): `examples/rubik`, `examples/rubik-viewer`, `examples/rubik-show`, `examples/rubik-solver`, `engine/tests/test_rubik.py`. **Since D36 the cube is solved by an external proposer** (`examples/rubik-solver`, step 6). The solver written as SPARQL operations (steps 4–5, on the planning pack) was removed. Those sections are kept as the history of what it taught.*
 
 ## Goal
 A complete example built from separate, shareable parts:
@@ -51,17 +51,17 @@ rubik            project   cube, moves, solver
   - one step, `?map rk:of ?face ; rk:from ?f ; rk:to ?t . ?f rk:colour ?c`, deletes `?f rk:colour ?c` and inserts `?t rk:colour ?c` (from and to are swapped for a prime turn);
   - a step's rows apply together, all deletes and then all inserts, so the 20 colours move as one permutation (D22).
 - **History:** each executed move is recorded as `[] a rk:Executed ; rk:move mv:R ; rk:seq …` (a minted node), so the packs can react to it.
-  - Without aggregates (D23) a rule can't compute "max + 1". So `rk:seq` comes from a counter on `rk:cube`, which the turn deletes and re-inserts as `n + 1`.
+  - Without aggregates (D23) an operation can't compute "max + 1". So `rk:seq` comes from a counter on `rk:cube`, which the turn deletes and re-inserts as `n + 1`.
 
 ### Commands (`lr:in`, D25)
 - `[] a rk:Scramble ; rk:moves ( mv:R mv:U2 … )` appends the moves to the plan.
   - The viewer generates the random sequence. That keeps the model deterministic.
   - A post may contain lists, because their nodes are the post's own blank nodes.
-- `[] a rs:Solve` starts the solver, from the `rubik-solver` pack (step 6). Like every command, it only matches when the plan is empty, so commands posted during a run wait their turn. (Until D36: `[] a rk:Solve`, the rules solver.)
+- `[] a rs:Solve` starts the solver, from the `rubik-solver` pack (step 6). Like every command, it only matches when the plan is empty, so commands posted during a run wait their turn. (Until D36: `[] a rk:Solve`, the SPARQL solver.)
 - `[] a rk:Reset` restores the solved colours.
 
-### The solver: the beginner method, as rules *(the original design; replaced, see step 6)*
-- **Searching won't work.** A cube can't be solved by greedy scores from controllers. The rules are **macro-operators**: each one recognises a case and appends a known algorithm, or a single setup turn, to the plan.
+### The solver: the beginner method, as operations *(the original design; replaced, see step 6)*
+- **Searching won't work.** A cube can't be solved by greedy scores from controllers. The operations are **macro-operators**: each one recognises a case and appends a known algorithm, or a single setup turn, to the plan.
 - **Stages** are a convention in the sheet (`rk:cube rk:stage stage:Cross`). An authored operation advances to the next stage when the current one's condition holds (the D16 pattern):
   1. white cross;
   2. white corners;
@@ -211,8 +211,8 @@ rubik            project   cube, moves, solver
 - **Test:** 6 random scrambles reach the first two layers, in at most 4×4 + 4×6 + 4×2×7 turns.
 - **Cost:** flat. With 61 cases over 3 stages, planning is ~62 ms and turns ~27 ms, as with 46 cases. A first-two-layers solve takes 71–99 ticks, 2.5–3.3 s.
 
-## Step 4, stages 4–7 (the last layer): as built. The rules solve the cube.
-**Goal of this phase** (agreed with the user): not to discover algorithms, but to see whether the rules can express and run a complex procedure, and to find out what that needs. Hand-written textbook algorithms are fine. Next: extract what the solver needs into a general **planning pack**.
+## Step 4, stages 4–7 (the last layer): as built. The operations solve the cube.
+**Goal of this phase** (agreed with the user): not to discover algorithms, but to see whether the operations can express and run a complex procedure, and to find out what that needs. Hand-written textbook algorithms are fine. Next: extract what the solver needs into a general **planning pack**.
 
 - **The last layer is iterative.** A few textbook algorithms are applied to the case at hand, then the solver looks again:
 
@@ -224,8 +224,8 @@ rubik            project   cube, moves, solver
   | 7. yellow corners oriented | twist it (`R' D' R D`), bring the next one round (`U`), align the top (`U`) | |
 
 - **`gen_method.py` now describes stages as data** (`Stage`, `Case`): stages 1–3 are searched, stages 4–7 are written by hand. There are 72 cases in all.
-- **`simulate.py`** emulates the solver's rules in Python, in the same order, and reads the same stage data: 1000 scrambles in seconds. All 1000 are solved, in 60–196 turns (mean 130) and 13–45 plans (mean 31).
-- **Test:** 6 random scrambles are solved by the rules through all 7 stages, with no SHACL violations.
+- **`simulate.py`** emulates the solver's operations in Python, in the same order, and reads the same stage data: 1000 scrambles in seconds. All 1000 are solved, in 60–196 turns (mean 130) and 13–45 plans (mean 31).
+- **Test:** 6 random scrambles are solved by the operations through all 7 stages, with no SHACL violations.
 - **Cost:** a full solve is 169–198 ticks in **5.5–6.1 s** (~32 ms per tick; planning ~43 ms, turns ~29 ms).
   - With the new need forms written as a `UNION` inside `FILTER NOT EXISTS`, planning took ~390 ms. Two `FILTER NOT EXISTS` blocks, one per kind, say the same and took ~43 ms. **Oxigraph and `UNION` don't mix well** (see also D30); worth a note for authors, or a rewrite in the engine.
 
@@ -257,10 +257,10 @@ Found by removing each feature in the simulator (100 scrambles each):
 - **The cube's side is three operations** (`solver.ttl`): `rk:solve` starts a run, `rk:answer` reads the cube for every pending check, and `rk:do` makes a move. `rk:turn` now only runs absolute plans (scrambles). The show pack holds back `rk:do` as well as `rk:turn`.
 - **`simulate.py`** follows the pack's semantics: 1000/1000 solved, mean 20 plans (was 31: stage 7 is now one plan).
 - **Tests:** the 6 scrambles are solved through the pack. The installed copy in `layers/planning` is checked against `examples/planning`.
-- **Cost:** ~490–550 ticks, 29–39 s per solve. See D31 for the four steps from the first working version (111 s), and for the pattern-writing rules they taught.
+- **Cost:** ~490–550 ticks, 29–39 s per solve. See D31 for the four steps from the first working version (111 s), and for the pattern-writing guidelines they taught.
 
 ## Step 6: the solver as an external proposer (D35, D36)
-- **Why:** the rules solver spent most of its ~490 ticks on bookkeeping (checks, the pack's stack, stages), each tick matching dozens of operations. A solver is the job of code.
+- **Why:** the SPARQL solver spent most of its ~490 ticks on bookkeeping (checks, the pack's stack, stages), each tick matching dozens of operations. A solver is the job of code.
 - **`examples/rubik-solver`** declares `rs:solver a lr:Proposer` (data) and its operations: `rs:start`, `rs:move` and `rs:done`, the last guarded by "the cube is solved". Its code (`proposer.py`, registered by whoever runs the engine) does the following:
   - reads the 54 colours from the store, without SPARQL;
   - plans once with the beginner method (`examples/rubik/method.py`, followed by `simulate.py`);
@@ -272,7 +272,7 @@ Found by removing each feature in the simulator (100 scrambles each):
 
   The planning pack stays in `examples/planning` (D31).
 - **`rubik-show`** paces the solver with a query proposer, `show:pace`: `lr:input rs:solver`, and `show:wait` while a turn hasn't been shown (D36). Its operation controller still paces the built-in's `rk:turn` (scrambles).
-- **Cost** (seed 3): 131 ticks, 2.2 s, 17 ms per tick. The rules solver took 490 ticks and 15.6 s for the same 129 turns. The slow test suite (6 solves) went from 4 min 52 s to 22 s.
+- **Cost** (seed 3): 131 ticks, 2.2 s, 17 ms per tick. The SPARQL solver took 490 ticks and 15.6 s for the same 129 turns. The slow test suite (6 solves) went from 4 min 52 s to 22 s.
 
 ## Engine changes needed (small)
 - *(done in step 2)* **`POST /api/out/ack` must wake a listening autopilot** (`session.input_event.set()`, as the other mutations do). Today an ack doesn't, so `show:wait` would never be re-evaluated.
@@ -280,7 +280,7 @@ Found by removing each feature in the simulator (100 scrambles each):
 
 ## Risk: performance
 - A beginner solve is about 100–150 turns plus the planning ticks, so 200–300 ticks.
-- The recognition rules are join-heavy, and every operation is matched on every tick (handoff §5: matching is the bottleneck).
+- The recognition operations are join-heavy, and every operation is matched on every tick (handoff §5: matching is the bottleneck).
 - **Measure the time per tick right after step 1**, with geometry and turns only, and again as the solver stages land. If it's too slow, that is the case for cross-tick reuse of matches (handoff §5, option c).
 
 ## Build order (each step agreed before building)
@@ -289,5 +289,5 @@ Found by removing each feature in the simulator (100 scrambles each):
 3. `rubik-show`: paced display.
 4. The solver, one stage at a time, each with its test over random scrambles.
 5. The solver on the planning pack (D31).
-6. The solver as an external proposer (D35, D36); the rules solver removed.
+6. The solver as an external proposer (D35, D36); the SPARQL solver removed.
 5. READMEs, screenshots, exports (`exports/rubik-*.lr.zip`), and optionally `rubik-replay`.

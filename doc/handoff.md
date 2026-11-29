@@ -5,7 +5,7 @@
 *Updated 2026-11-28, at the end of the second session:*
 - *The operations/controllers review became D20–D23 and is built.*
 - *Performance work is paused after lazy validation and overlays (§5). The next option there is reusing matches across ticks.*
-- ***Next focus: the UI and integration wishes in `doc/hmi_improv.md`**: a graph view, `in:`/`out:` channels, a tutorial written as rules, knowledge in packs, an MCP server, and pre-commit hooks.*
+- ***Next focus: the UI and integration wishes in `doc/hmi_improv.md`**: a graph view, `in:`/`out:` channels, a tutorial written as operations, knowledge in packs, an MCP server, and pre-commit hooks.*
 
 *Updated 2026-11-28, third session (`doc/hmi_improv.md` work):*
 - *D24 (named graphs) was drafted, then **deferred**. Graphs don't scope names, and none of the planned features needs them.*
@@ -41,10 +41,10 @@
   - *It drove two more fixes: steps also run on the mirror (D30 phase 2, with substitutions instead of `VALUES` for in-scope bindings: Oxigraph doesn't push `VALUES` into `UNION`s), and a cheap `__bool__` on `Overlay`/`Union` (pySHACL's `if graph:` counted every knowledge triple).*
   - *A Rubik tick now averages ~36 ms (was ~210 at the start of the session).*
 - ***Rubik stage 3 (middle layer) is built** too, again knowledge only: 15 cases, 7 of which only take a misplaced edge out to the top layer, and the solver then plans the insertion. Per-tick costs stayed flat with 61 cases.*
-- ***Rubik stages 4–7 are built: the rules solve the cube** (169–198 ticks, ~6 s). The last layer uses textbook algorithms written by hand, which is fine: the point is whether rules can express and run a complex procedure, not discovering algorithms. `simulate.py` emulates the rules for quick method design.*
+- ***Rubik stages 4–7 are built: the operations solve the cube** (169–198 ticks, ~6 s). The last layer uses textbook algorithms written by hand, which is fine: the point is whether operations can express and run a complex procedure, not discovering algorithms. `simulate.py` emulates the operations for quick method design.*
   - *The procedure needed five things the method couldn't express before: negative conditions, any-of conditions, case priority (a controller), a stage that keeps its frame, and explicit operation priority (a controller). See `doc/rubik.md`, "What the procedure needed".*
 - ***D31 is built: the planning pack** (`examples/planning`, a library pack, `lr:library true`). Methods, stages, cases and named procedures (`Repeat`, `Until`) run on a call stack. The pack and the domain talk only through requests and answers in the sheet (`pl:Check` → `pl:result`, `pl:doing` → done): the user's design, with no engine change. The cube is solved through it (29–39 s per solve), and a counter domain tests it in `test_d31.py`.*
-  - *Pattern-writing rules learned on the way (oxigraph): start expensive patterns from a positive triple, keep `UNION` branches self-contained, use star patterns inside `NOT EXISTS`. See D31.*
+  - *Pattern-writing guidelines learned on the way (oxigraph): start expensive patterns from a positive triple, keep `UNION` branches self-contained, use star patterns inside `NOT EXISTS`. See D31.*
 - ***D32 is built: incremental SHACL.** Local shapes are validated only at the nodes a change can affect, and the others in full. A Rubik solve takes 23–25 s (was 29–35). SHACL is ~38% of a tick now, mostly pySHACL's per-call overhead. The default test suite runs in ~2 min; `pytest --slow` adds the full Rubik solves.*
 - ***D33 is built: candidates and scores are kept across ticks.** It uses read sets computed at load, and changes recorded by the sheet's store (no more diffing). Idle operations and irrelevant data are now free. Folder-scan at 400 files is 46 ms per tick (was 333), with its controllers rewritten to read only the change (example 0.3.0). A Rubik solve takes ~20 s.*
 - *Also: library packs (`lr:library true`), slow tests behind `pytest --slow`, patterns parsed once at load (engine start 7.7 → 1.5 s), and the scaling benchmark `bench_scaling.py`. The last commit is fc9d250.*
@@ -65,7 +65,7 @@
   - ***choosing reads only the current state**: `lr:inserted`/`lr:deleted` are retired for controllers, and effects are built only for the candidate being checked.*
 - ***D35 is built:** `proposers.py`, `Engine.decide`. A proposer is declared as data; code is registered by the host (`Engine(project, proposers={iri: code})`), never loaded from a model (D9).*
 - ***D36 is built**, in five steps, each verified with tick-by-tick traces. Folder-scan builds 1 candidate per tick instead of 36. Query proposers (`lr:query` CONSTRUCT over `GRAPH lr:proposals`) need no code. When a proposer reads the built-in (`lr:builtinProposer`), it outputs every candidate in D34's order (option A); a pass-through reproduces D34 exactly. Controllers outside their operation gate score 0 without running.*
-- ***The rules solver is gone.** `examples/rubik-solver` solves the cube with code that reads the colours without SPARQL (131 ticks, 2.2 s, against 490 ticks and 15.6 s). `rubik-show` paces it with a query proposer (`show:pace`). `gen_method.py` became `method.py`. The planning pack (D31) stays, with no example. The slow suite went from 4 min 52 s to 22 s; the default one is ~71 s.*
+- ***The SPARQL solver is gone.** `examples/rubik-solver` solves the cube with code that reads the colours without SPARQL (131 ticks, 2.2 s, against 490 ticks and 15.6 s). `rubik-show` paces it with a query proposer (`show:pace`). `gen_method.py` became `method.py`. The planning pack (D31) stays, with no example. The slow suite went from 4 min 52 s to 22 s; the default one is ~71 s.*
 - *`bench_gil.py`: pyoxigraph releases the GIL (×3.6 on 4 threads); rdflib doesn't.*
 
 **Next session: start here:**
@@ -259,7 +259,7 @@ Growth exponent = log-log slope of ms per tick against size (1 = linear):
 - **rdflib keeps a translated `FILTER (NOT) EXISTS` in the attribute `graph`.** The dict key `graph` still holds the parse tree, without its nested filters. Anything that walks the algebra (`readsets.py`) must follow attributes too.
 - **Rewriting files from Python scripts:** `Path.write_text` on Windows writes CRLF, and `read_text` without `encoding="utf-8"` reads cp1252, which garbled a `∪` once. Use `read_text(encoding="utf-8")` and `write_bytes(s.encode("utf-8"))`.
 - **Run the test suites one at a time.** Running both matchers' suites in the background together ran the machine out of memory, and Claude Code killed them.
-- **Oxigraph pattern rules** (D31):
+- **Oxigraph pattern guidelines** (D31):
   - start expensive patterns from a positive triple, since filters are applied after building rows;
   - keep `UNION` branches self-contained;
   - use star patterns inside `NOT EXISTS`, since `EXISTS` bodies don't use the outer bindings.

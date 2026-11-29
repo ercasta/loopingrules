@@ -11,7 +11,7 @@ tut:progress tut:current tut:L0 .
 tut:welcome lr:channel lr:out ; a lr:Say ;
   lr:text """Welcome to LoopingRules!
 
-This tutorial runs itself, as rules. To start it, tick "listen" in the top bar, then press ▶ Autopilot. From then on, the tutorial reacts to every edit you make and every message you send.""" .
+This tutorial runs itself, as operations. To start it, tick "listen" in the top bar, then press ▶ Autopilot. From then on, the tutorial reacts to every edit you make and every message you send.""" .
 
 # --- lessons -------------------------------------------------------------------
 
@@ -70,7 +70,7 @@ Your own edits may break a shape; the sheet just shows the violations. Operation
 
 Make the sheet valid again: give everyone a name. (If everyone already has one, you're ahead of the tutorial.)""" ;
   tut:hint """Add (ex:grace, ex:name, "Grace"). The sheet header says ✓ valid when every shape is satisfied.""" ;
-  tut:praise """Valid again. Shapes are the rules of your world, and they guard every step the engine takes.""" .
+  tut:praise """Valid again. Shapes say what a valid world is, and they guard every step the engine takes.""" .
 
 tut:L5 a tut:Lesson ; tut:order 5 ; tut:next tut:L6 ;
   tut:intro """Lesson 5 · Operations

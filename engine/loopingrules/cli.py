@@ -72,7 +72,7 @@ def cmd_run(args, console: Console) -> int:
     def approver(call: PendingCall) -> bool:
         console.print(f"   [yellow]⚙ shell[/] [bold]{call.command}[/]")
         if rule := trust.match(call.command):
-            console.print(f"     approved by trust rule [green]{rule.template}[/]")
+            console.print(f"     approved by trusted template [green]{rule.template}[/]")
             return True
         if args.yes:
             console.print("     approve? [y/n] [green]y[/] [dim](--yes)[/]")
@@ -189,7 +189,7 @@ def cmd_listen(args, console: Console) -> int:
     def approver(call: PendingCall) -> bool:
         # stdin carries messages, so there is no one to ask: the allowlist (or --yes) decides
         if rule := trust.match(call.command):
-            log.print(f"[yellow]⚙ shell[/] {call.command} [green](trust rule {rule.template})[/]")
+            log.print(f"[yellow]⚙ shell[/] {call.command} [green](trusted template {rule.template})[/]")
             return True
         if args.yes:
             log.print(f"[yellow]⚙ shell[/] {call.command} [green](--yes)[/]")

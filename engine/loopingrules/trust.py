@@ -1,10 +1,10 @@
 """Approval allowlist: command templates the user trusts (design D10).
 
-A rule is a command template where each `{}` placeholder must sit inside single
+A trusted template is a command template where each `{}` placeholder must sit inside single
 quotes, e.g.  wc -l < '{}'.  A placeholder matches any text without a single quote
 or a newline, so a matching command can never break out of its quoted argument.
 
-Trust belongs to the *user*, not to the project: rules are stored in a user-level
+Trust belongs to the *user*, not to the project: templates are stored in a user-level
 file (default ~/.loopingrules/trust.ttl, override with LR_TRUST) and scoped to the
 project's absolute path. A shared project folder therefore cannot carry approvals.
 """

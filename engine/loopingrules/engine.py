@@ -579,7 +579,7 @@ class Engine:
     def post(self, text: str):
         """Post a message to lr:in; returns its minted IRI.
 
-        Raises PostError if the snippet breaks the posting rules, or if it would add
+        Raises PostError if the snippet breaks the posting conditions, or if it would add
         SHACL violations (a malformed command is refused, unlike a direct edit).
         """
         triples, root = parse_post(text, self.model, self.sheet)

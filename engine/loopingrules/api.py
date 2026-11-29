@@ -258,7 +258,7 @@ class Session:
             self.approval_event.set()
 
     async def run_trusted(self) -> None:
-        """Run pending calls that now match a trust rule (e.g. right after adding one)."""
+        """Run pending calls that now match a trusted template (e.g. right after adding one)."""
         await self._mutate(self.engine.tool_phase)
         if not self.engine.pending_calls():
             self.approval_event.set()
@@ -305,7 +305,7 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None) -
     app.state.session = session
 
     def trusted(call):
-        """Approver: run calls matching a trust rule, leave the rest pending."""
+        """Approver: run calls matching a trusted template, leave the rest pending."""
         rule = trust.match(call.command)
         if rule is None:
             return None
@@ -452,7 +452,7 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None) -
 
     @app.post("/api/in")
     async def post_in(body: PostIn):
-        """Post a message to lr:in (D25). Refused (422) if it breaks the posting rules or the shapes."""
+        """Post a message to lr:in (D25). Refused (422) if it breaks the posting conditions or the shapes."""
         try:
             iri = await session._mutate(lambda: engine.post(body.turtle))
         except PostError as e:
@@ -575,7 +575,7 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None) -
         try:
             trust.remove(rule_id)
         except KeyError:
-            raise HTTPException(404, "no such rule")
+            raise HTTPException(404, "no such trusted template")
         await session.broadcast({"type": "trust-changed"})
         return {"rules": trust_json()}
 

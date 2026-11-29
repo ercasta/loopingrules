@@ -10,7 +10,7 @@ An export is a flat zip:
     sheet.ttl         optional: a seed sheet (never in a pack)
     README.md         optional
 
-Never included: the runtime state (.lr/) and trust rules (they belong to the user).
+Never included: the runtime state (.lr/) and trusted templates (they belong to the user).
 
 A *pack* declares lr:extends "<title>" (the base project's, or an installed pack's).
 It may carry anything but a sheet: operations, shapes, controllers, knowledge. It

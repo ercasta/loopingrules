@@ -1,8 +1,8 @@
 """`lr check`: run a project to rest from its seed, and report (design D29).
 
 - Starts fresh from the seed and writes nothing (no .lr/ appears).
-- Runs autopilot until it rests. Tool calls run only if they match the user's trust
-  rules, or the templates the project and its packs declare (with trust_declared).
+- Runs autopilot until it rests. Tool calls run only if they match the user's trusted
+  templates, or the templates the project and its packs declare (with trust_declared).
 - Fails on SHACL violations of the final state (sh:Violation; warnings and infos are
   only reported), and on findings: lr:out messages of type lr:Finding. The SHACL guard
   keeps operations from ever making the state invalid, so a model that checks

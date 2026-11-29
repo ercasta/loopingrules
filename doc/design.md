@@ -79,7 +79,7 @@ An operation is an RDF resource whose parts are SPARQL fragments:
 
 ### D8. Autopilot stops only when nothing is applicable, or when the user stops it
 - There is no local-optimum stop: autopilot always runs the best application, even when its resulting score is lower than the current state's.
-- Consequence: a model can loop forever, for example between two operations that undo each other. The user stopping it is the safety net. We may add loop *detection* later as an indicator, not as a stop rule.
+- Consequence: a model can loop forever, for example between two operations that undo each other. The user stopping it is the safety net. We may add loop *detection* later as an indicator, not as a stop condition.
 - **Amended by D21:** a model can also let controllers choose to stop, by authoring a no-op operation. Models without one keep the behaviour above.
 
 ### D9. Models and controllers are pure data, with no user code
@@ -165,7 +165,7 @@ Lessons from `examples/folder-scan-goal`:
 - **No blank nodes at runtime.** Fresh nodes from INSERT templates and tool results are minted as `urn:lr:gen:<8 hex>` (prefix `gen:`). Blank nodes in the seed are minted on load, and `_:x` typed in the UI becomes `gen:u_x`. Without this, journal entries could not refer to a node across reloads.
 
 ### D18. Sharing: `.lr.zip` exports
-- **An export is a zip with a fixed set of files:** `package.ttl` (manifest), `model.ttl`, optional `controllers.ttl`, optional `sheet.ttl` (the seed, the current state, or none), optional `README.md`. The journal and trust rules are never included.
+- **An export is a zip with a fixed set of files:** `package.ttl` (manifest), `model.ttl`, optional `controllers.ttl`, optional `sheet.ttl` (the seed, the current state, or none), optional `README.md`. The journal and trusted templates are never included.
 - **The manifest declares `lr:mayRun` command templates.** Import shows them, and nothing is trusted unless the user asks (`--trust-declared`). A call that matches no declared template still goes through normal approval, but the banner flags it as undeclared.
 - **Import is defensive:**
   - exact file names only, so no paths or folders (prevents zip-slip);
@@ -416,7 +416,7 @@ gen:m2 lr:channel lr:out ; a lr:Say ; lr:text "Added." ; lr:replyTo gen:m1 .    
 
 **Reading `out:`** (UI, `GET /api/out`, the WebSocket, `lr receive`, MCP):
 - Messages are returned with what they say about themselves, plus the triples of `gen:` nodes they point to.
-- **Order:** messages are listed in the order they appeared, i.e. by the transaction that added them. The API knows this from the journal, so order isn't stored in the data. Rules can't compute "max + 1" anyway: aggregates are outside D23.
+- **Order:** messages are listed in the order they appeared, i.e. by the transaction that added them. The API knows this from the journal, so order isn't stored in the data. Operations can't compute "max + 1" anyway: aggregates are outside D23.
 - **Acknowledging** deletes the message: a journaled edit of kind `ack`.
   - Programmatic readers (`lr receive`, MCP) ack by default.
   - The UI panel shows `out:` as a log and acks only when the user clears it.
@@ -606,7 +606,7 @@ A **Graph** tab next to the Sheet shows the same triples as a graph, built with 
 `lr check <project> [--trust-declared] [--max-ticks N] [--json] [--quiet] [--stderr]`:
 - **It starts fresh from the seed and writes nothing:** it doesn't read the journal, and no `.lr/` folder appears. The same commit always gives the same result.
 - **It runs autopilot until it rests** (D8, D21).
-- **Tool calls run only if they're trusted:** they must match the user's trust rules (D10), or, with `--trust-declared`, the `lr:mayRun` templates of the project and its packs. Anything else is refused, because nobody is there to approve it.
+- **Tool calls run only if they're trusted:** they must match the user's trusted templates (D10), or, with `--trust-declared`, the `lr:mayRun` templates of the project and its packs. Anything else is refused, because nobody is there to approve it.
 - **Exit codes:**
   - **0 passed;**
   - **1 failed:** SHACL violations in the final state, or findings;
@@ -692,7 +692,7 @@ Validating in place (pySHACL no longer copies the data graph) gave ~20% before t
 - **This replaced the proposed engine feature (named patterns).** The domain's knowledge of how a condition is checked stays in the domain, with no engine change.
 - **What it gives besides decoupling:**
   - the questions and answers are visible in the sheet;
-  - anyone can answer: rules, a tool, or a person through `lr:in`.
+  - anyone can answer: operations, a tool, or a person through `lr:in`.
 
 **Orchestration:**
 - **The order is in the preconditions.** Every operation waits through its own pattern: nothing pending, nothing being done, the right phase. The run's phase is `pl:Look`, then `pl:Question`.
@@ -726,12 +726,12 @@ Validating in place (pySHACL no longer copies the data graph) gave ~20% before t
 
 \* Slower at that step, because the phase fix wasn't in yet: every tick paid for the planning patterns.
 
-**Rules for authors** (also in the pack's README). Oxigraph builds every candidate row before applying `FILTER NOT EXISTS`, and evaluates a `UNION` (and `EXISTS` bodies) without the outer bindings:
+**Guidelines for authors** (also in the pack's README). Oxigraph builds every candidate row before applying `FILTER NOT EXISTS`, and evaluates a `UNION` (and `EXISTS` bodies) without the outer bindings:
 - start an expensive pattern from a positive triple that's missing when it doesn't apply;
 - keep `UNION` branches self-contained;
 - prefer star patterns on one node to joins inside `NOT EXISTS`.
 
-A possible engine improvement: rewrite patterns to follow these rules, or evaluate `EXISTS` with the outer bindings.
+A possible engine improvement: rewrite patterns to follow these guidelines, or evaluate `EXISTS` with the outer bindings.
 
 **Cost now:** a Rubik solve is ~490–550 ticks, 29–39 s (the direct solver took ~170–200 ticks, ~6 s). Each move takes 2 ticks of ~50–60 ms, and moves are most of the solve. Options, if it matters:
 - fold dispatch into the domain's action, which would be a second, direct protocol;
@@ -1116,7 +1116,7 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 - **Gating the built-in proposer:** settled as option A (see As built, item 3).
 - **The UI:** how to show a tick's net (proposals at each proposer, then the selection and the check).
 
-**As built** (in five steps, each checked against tick-by-tick traces of folder-scan, big-folders, folder-scan-goal, rubik, rubik-show and the solver proposer: all unchanged, except where step 5 removed the rules solver):
+**As built** (in five steps, each checked against tick-by-tick traces of folder-scan, big-folders, folder-scan-goal, rubik, rubik-show and the solver proposer: all unchanged, except where step 5 removed the SPARQL solver):
 1. **Current state, effects only for the winner.** Matching yields bindings (`match`); guards and effects come with `build`, when a candidate is checked. A candidate built in one tick stays built while its operation isn't stale. Load refuses a controller reading `lr:inserted`, `lr:deleted` or a graph named by a variable. The lint's "reads the resulting state" warning and the controller levels "delta" and "state" are gone.
 2. **The net.**
    - `lr:input` names inputs, `lr:builtinProposer` included. `Net` orders proposers into levels, refuses cycles, and finds the sinks.
@@ -1130,7 +1130,7 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
    - The solver now proposes a move again when it wasn't made, instead of planning again; planning again took ~250 ms per held tick.
    - **Pitfall for query authors:** a `CONSTRUCT` template's constant triples are produced for *every* solution. A proposal that only some branch should make needs a variable that only that branch binds (`BIND(show:waiting AS ?w)`).
    - Evaluating "is a turn unshown?" in a subquery, once per tick, took the pacer from 74 to 14 ms.
-7. **The rules solver is removed:**
+7. **The SPARQL solver is removed:**
    - `examples/rubik` loses `solver.ttl`, `method.ttl` and `layers/planning`;
    - `gen_method.py` becomes `method.py`;
    - `bench_rubik_solve.py` now times the proposer solve;
