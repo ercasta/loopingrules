@@ -19,7 +19,7 @@ from .proposers import (BUILTIN, Dispatch, Net, Proposal, Proposer, Record, Tick
 from .lint import lint
 from .mirror import RdflibMatcher, make_mirror
 from .project import GEN, Project
-from .readsets import affected, pattern_reads, reads, touched
+from .readsets import affected, controller_shape, pattern_reads, reads, touched
 from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, apply_delta, prepared, prologue,
                     recording_copy)
 from .tools.shell import PendingCall, ShellTool
@@ -103,7 +103,9 @@ class _Tick:
             view = engine.view
             graphs = scoring_view(view, app)
             for c in missing:
-                cache[(app.id, c.iri)] = c.weight * c.score(view, graphs, self.prefixes)
+                gate = engine._ctl_gate.get(c.iri)
+                cache[(app.id, c.iri)] = (0.0 if gate is not None and app.operation.iri not in gate
+                                          else c.weight * c.score(view, graphs, self.prefixes))
         app.scores = {c.name: cache[(app.id, c.iri)] for c in self.active}
 
     def op_scores(self, op: Operation) -> dict[str, float]:
@@ -116,7 +118,9 @@ class _Tick:
             view = engine.view
             graphs = operation_view(view, op.iri)
             for c in missing:
-                cache[(op.iri, c.iri)] = c.weight * c.score(view, graphs, self.prefixes)
+                gate = engine._ctl_gate.get(c.iri)
+                cache[(op.iri, c.iri)] = (0.0 if gate is not None and op.iri not in gate
+                                          else c.weight * c.score(view, graphs, self.prefixes))
         return {c.name: cache[(op.iri, c.iri)] for c in self.op_active}
 
 
@@ -190,6 +194,9 @@ class Engine:
                                       *(pattern_reads(st.where, prefixes) for st in op.steps))
             for op in self.operations}
         self._ctl_reads = {c.iri: reads(prefixes + c.query) for c in self.controllers}
+        # The operations a controller's required `lr:this lr:operation` allows (None: any):
+        # for the others its query has no row, so its score is 0 without running it.
+        self._ctl_gate = {c.iri: controller_shape(prefixes + c.query)["gate"] for c in self.controllers}
         self._kept: dict | None = None   # operation -> its candidates, as enumerated
         self._stale: set = set()         # operations to match again before their candidates are used
         self._scores: dict = {}          # operation -> {(application id, controller IRI): weighted score}

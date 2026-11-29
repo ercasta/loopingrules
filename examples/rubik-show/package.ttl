@@ -3,7 +3,7 @@
 
 <urn:lr:package> a lr:Package ;
   dcterms:title "rubik-show" ;
-  lr:version "0.2.0" ;
+  lr:version "0.3.0" ;
   lr:extends "rubik-viewer" ;
   dcterms:description "A policy: make one turn, wait until the viewer has shown it, make the next." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;

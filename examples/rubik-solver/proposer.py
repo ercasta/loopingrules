@@ -7,7 +7,8 @@ It doesn't use SPARQL: it reads the 54 `rk:colour` triples from the store's inde
 plans the whole solve with the beginner method (examples/rubik/simulate.py, the same
 method the planning pack follows), and proposes one move per tick. It keeps its plan
 while the cube is where the plan expects it; otherwise (someone else turned the cube)
-it plans again. Once the cube is solved it proposes rs:done.
+it plans again. A move that wasn't made (a pacer held it back) is proposed again. Once
+the cube is solved it proposes rs:done.
 """
 
 from __future__ import annotations
@@ -34,8 +35,9 @@ class Solver:
     def __init__(self):
         self.method = simulate.stages()
         self.letter: dict | None = None  # colour -> the letter of its home face
-        self.plan: list[str] = []         # moves still to make
-        self.expect: dict | None = None   # the state the plan expects now
+        self.plan: list[str] = []         # moves still to make, from `at`
+        self.at: dict | None = None       # the state the plan starts from
+        self.expect: dict | None = None   # the state after the move it proposed last
         self.plans = 0                    # how many times it planned (for reports)
 
     def read(self, view) -> dict:
@@ -46,14 +48,19 @@ class Solver:
     def __call__(self, view):
         state = self.read(view)
         if state == simulate.SOLVED:
-            self.plan, self.expect = [], None
+            self.plan, self.at, self.expect = [], None, None
             return [Proposal(RS.done, {}, 1.0)]
-        if state != self.expect or not self.plan:
+        if self.plan and state == self.expect:  # the move it proposed last was made
+            self.plan.pop(0)
+            self.at = state
+        if not self.plan or state != self.at:  # new, or turned by someone else: plan again
             log: list[str] = []
             ok, why, _, _ = simulate.solve(state, self.method, log=log)
             if not ok:
                 raise RuntimeError(f"the beginner method can't solve this cube: {why}")
-            self.plan, self.plans = log, self.plans + 1
-        move = self.plan.pop(0)
+            self.plan, self.plans, self.at = log, self.plans + 1, state
+        # Propose the next move. If it isn't made (another proposer won, or a pacer held it
+        # back), the cube is still at `self.at`, and the same move is proposed again.
+        move = self.plan[0]
         self.expect = simulate.turn(state, move)
         return [Proposal(RS.move, {"mv": MV[move]}, 1.0)]

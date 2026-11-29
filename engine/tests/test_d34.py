@@ -141,13 +141,19 @@ def test_no_lint_for_parameter_and_operation_controllers(tmp_path):
           lr:query """SELECT (COUNT(?x) AS ?score) WHERE { ?x ex:done true }""" .''') == []
 
 
-@pytest.mark.parametrize("example, packs", [("folder-scan", ("big-folders",)), ("folder-scan-goal", ()),
-                                            ("tutorial", ()), ("rubik", ("rubik-show",))])
-def test_the_examples_are_lint_free(tmp_path, example, packs):
+SHOW_WITHOUT_SOLVER = ("proposer 'pace the solver with the display' takes input from "
+                       "https://example.org/rubik/solver#solver, which isn't declared: that input is empty")
+
+
+@pytest.mark.parametrize("example, packs, expected", [
+    ("folder-scan", ("big-folders",), []), ("folder-scan-goal", (), []), ("tutorial", (), []),
+    ("rubik", ("rubik-show",), [SHOW_WITHOUT_SOLVER]),  # D36: it paces the solver when there is one
+])
+def test_the_examples_are_lint_free(tmp_path, example, packs, expected):
     import shutil
     from test_lazy_pick import ROOT
     d = tmp_path / example
     shutil.copytree(ROOT / example, d, ignore=shutil.ignore_patterns(".lr", "*.py", "app", "node_modules"))
     for pack in packs:
         shutil.copytree(ROOT / pack, d / "layers" / pack, ignore=shutil.ignore_patterns("app", "node_modules", "*.py"))
-    assert Engine(Project.load(d, persist=False)).lint == []
+    assert Engine(Project.load(d, persist=False)).lint == expected

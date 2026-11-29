@@ -176,3 +176,38 @@ def test_preferences_apply_to_every_proposal(tmp_path):
     eng = make(tmp_path, ttl, {"taker": lambda v: [take("b")]})
     eng.builtin_weight = 0.1  # the taker is far likelier, but its operation is dispreferred
     assert eng.step().application.operation.name == "pick"
+
+
+# --- the display pacer over the Rubik solver (examples/rubik-show + rubik-solver) -------
+
+def test_the_pacer_interleaves_the_solver_s_moves_with_the_display(tmp_path):
+    import sys
+    sys.path.insert(0, str(ROOT / "rubik-solver"))
+    from proposer import IRI, Solver
+    from rdflib import Namespace
+    viz = Namespace("https://example.org/rubik/viz#")
+    proj = tmp_path / "rubik"
+    shutil.copytree(ROOT / "rubik", proj, ignore=shutil.ignore_patterns(".lr", "*.py", "__pycache__"))
+    for pack in ("rubik-viewer", "rubik-show", "rubik-solver"):
+        (proj / "layers" / pack).mkdir(parents=True)
+        for f in (ROOT / pack).glob("*.ttl"):
+            shutil.copy(f, proj / "layers" / pack / f.name)
+    eng = Engine(Project.load(proj, persist=False), proposers={IRI: Solver()})
+    assert eng.lint == []
+    eng.post("[] a rk:Scramble ; rk:moves ( mv:R mv:U ) .")
+    eng.post("[] a rs:Solve .")
+    moves, said, rounds = [], set(), 0
+    text = URIRef("https://loopingrules.org/ns#text")
+    while rounds < 8:  # the scramble's 2 turns, the start, then solver moves (D35 tests the whole solve)
+        r = eng.run(max_ticks=20)
+        rounds += 1
+        said |= {str(o) for o in eng.sheet.objects(None, text)}
+        turns = [m for m in eng.messages("out") if viz.Turn in m.types]
+        # every stop leaves exactly one turn waiting to be shown: one move at a time
+        assert r.status == "stopped" and r.application.operation.name == "wait for the viewer"
+        assert len(turns) == 1
+        moves.append(str(eng.sheet.value(turns[0].iri, viz.move)).rsplit("#", 1)[1])
+        eng.ack([m.iri for m in eng.messages("out")])
+    assert moves[:2] == ["R", "U"]  # the scramble, paced by the controller
+    assert len(moves) == 8          # then the solver's moves, one at a time, paced by show:pace
+    assert "Solving, with the solver." in said

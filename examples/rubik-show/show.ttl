@@ -3,9 +3,11 @@
 @prefix rk:   <https://example.org/rubik#> .
 @prefix viz:  <https://example.org/rubik/viz#> .
 @prefix show: <https://example.org/rubik/show#> .
+@prefix rs:   <https://example.org/rubik/solver#> .
 
 # Pace the plan with the display (design: doc/rubik.md, part 3).
-# No new state and no engine code: one no-op and one controller.
+# No new state and no engine code: one no-op, one controller, and a query proposer for
+# the solver's moves (at the end of this file).
 #
 # - The next turn is held back while the last one hasn't been announced, or the
 #   viewer hasn't acknowledged its viz:Turn yet.
@@ -27,3 +29,26 @@ show:holdThePlan a lr:OperationController ; rdfs:label "hold the next move until
         { ?msg lr:channel lr:out ; a viz:Turn }
       }
     } LIMIT 1 """ .
+
+# The solver (examples/rubik-solver) proposes its moves outside the built-in matching, so
+# the controller above can't hold them back. A proposer that reads the solver's
+# proposals does (design D36). The solver doesn't know about it; this pack names the
+# solver as its input. Without the solver pack, that input is empty.
+# - While a turn hasn't been announced or shown, it proposes show:wait instead.
+# - Otherwise it passes the solver's proposals through unchanged.
+# (A CONSTRUCT template's constant triples are made for every solution: the wait
+# proposal uses ?w, which only the holding branch binds.)
+show:pace a lr:Proposer ; rdfs:label "pace the solver with the display" ;
+  lr:input rs:solver ;
+  lr:query """
+    CONSTRUCT { ?p ?x ?y . ?b ?u ?v .
+                ?w a lr:Proposal ; lr:operation show:wait ; lr:probability 1.0 . }
+    WHERE {
+      { SELECT ?hold WHERE {   # once per tick, not once per proposal
+          BIND(EXISTS { { ?e a rk:Executed . FILTER NOT EXISTS { ?e viz:announced true } }
+                        UNION { ?msg lr:channel lr:out ; a viz:Turn } } AS ?hold) } }
+      { FILTER (!?hold)
+        GRAPH lr:proposals { ?p a lr:Proposal ; ?x ?y . OPTIONAL { ?p lr:binds ?b . ?b ?u ?v } } }
+      UNION
+      { FILTER (?hold) BIND(show:waiting AS ?w) }
+    } """ .
