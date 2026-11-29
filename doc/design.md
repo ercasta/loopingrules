@@ -1057,6 +1057,65 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 - **"Bypass SPARQL" holds for proposing, not for checking.** What's left of a tick is the engine's own SPARQL and SHACL: `lr:where` and the effects' steps, then the guard. Effects that need no query (a known permutation of colours) and the SHACL work are the next costs, as in the handoff's §5.
 - **Not done:** `lr run`/`lr serve` can't register proposer code yet (a trusted `--proposer IRI=module:name`, scoped like `LR_TRUST`), and the UI doesn't show proposals.
 
+### D36. Choosing reads only the current state; effects only for the winner; chains of stages
+*Status: proposed (2026-11-29, seventh session). Amends D20, D34 and D35; retires D20's change and result graphs for scoring. Input: D35's measurements.*
+
+**Problem:**
+- **Work that isn't needed.** To choose one application, the engine computes the effects of every candidate of the operations it matches, and sometimes a resulting state for each, only for controllers to read them. Folder-scan builds 36 candidates per tick to apply one.
+- **External proposals skip the model's preferences.** In D35 they bypass the operation controllers. So `rubik-show`'s pacing (hold the next move until the viewer has shown the last) doesn't apply to the solver proposer.
+
+**Decision (proposed):**
+1. **Choosing reads only the current state.**
+   - Proposers, operation controllers and controllers see the sheet plus knowledge, and the application's operation and bindings (`GRAPH lr:action`).
+   - `GRAPH lr:inserted`, `GRAPH lr:deleted`, and the resulting state as the default graph are retired for scoring. Load refuses a controller that reads them, as D34 refuses it for operation controllers.
+   - In the examples this changes nothing. No controller reads the change. `pl:casePriority` reads `pl:priority`, which is knowledge, so the current state gives the same answer.
+2. **Proposals are operations, effects are the engine's.**
+   - A proposer proposes an operation the model defines, with its bindings. It never proposes a delta, which could break consistency.
+   - The engine computes the effects from the operation's own templates and steps, and applies them.
+3. **Effects only for the winner.**
+   - Matching yields bindings only: `lr:where` solutions grouped by `lr:params`.
+   - Going down the ranking, the engine checks one candidate at a time: guards (`lr:requires`), effects, knowledge (D28), `lr:ensures`, SHACL (D4). The first that passes is applied.
+   - A candidate whose delta turns out empty fails this check ("changes nothing") and the next one is tried. The winner is the same as D21's rule, which dropped such candidates before ranking.
+   - D33 keeps bindings instead of built candidates, which is cheaper.
+   - `applications()`, for the UI's full list, still builds and checks everything, on demand.
+4. **Chains: generators, then stages.** A tick builds a distribution, reshapes it, then checks the winner:
+
+   ```
+   built-in matcher ─┐
+   proposers (D35) ──┴─► mix ─► stage ─► stage ─► … ─► check the first (or a draw) ─► apply
+   ```
+
+   - **Generators:** the built-in matcher (with D34's controllers ranking within an operation) and the D35 proposers. The mix is D35's: a softmax per generator, weighted.
+   - **Stages** take the distribution and reshape it. They see the current state and the proposals, never effects. Order is declared: `lr:after` between stages, with ties by IRI. A stage is consulted only when its trigger fires (D35's triggers); otherwise it passes the distribution through.
+   - **Operation preferences are a stage.** The D34 operation controllers become the first stage: each proposal's probability is multiplied by exp(operation score / T) and the distribution renormalized. With T → 0 the operation score decides first and the earlier probability breaks ties, which is D34's two steps. So the model's preferences apply to every proposal, whoever made it.
+   - **Gates are a stage written as data:**
+
+     ```turtle
+     show:pace a lr:Gate ; rdfs:label "one move at a time on the display" ;
+       lr:trigger [ lr:predicate rdf:type ; lr:object viz:Turn ; lr:on lr:state ] ;
+       lr:when   """ ?msg lr:channel lr:out ; a viz:Turn """ ;   # ASK on the current state
+       lr:holds  rk:turn , rs:move ;     # while it holds, these operations' probability…
+       lr:instead show:wait .            # …goes to this operation (bindings: none)
+     ```
+
+     `show:wait` is an ordinary operation, so it's checked like any other. As a D21 no-op it lets a listening autopilot rest until the viewer's ack wakes it. The result interleaves "move, show, move, show" without the solver knowing about displays, and `rubik-show` stays a model-only pack.
+   - **Code stages** (a stage implemented like a D35 proposer, given the distribution) are left for when a gate isn't enough.
+5. **Drop the SPARQL Rubik solver.** D35 showed that a solver as code is the right tool for the cube.
+   - From `examples/rubik`, remove `solver.ttl`, `method.ttl`, `layers/planning` and `rk:Solve`. Keep `gen_method.py` as the method's source for `simulate.py` and the proposer.
+   - Solving is `examples/rubik-solver`; `rubik-show` becomes a gate over it.
+   - The planning pack (D31) stays as a generic pack, without an example, until a non-cube example uses it.
+   - Tests, benchmarks (`bench_rubik_solve.py`, `survey_controllers.py`) and `doc/rubik.md` follow.
+
+**Expected:**
+- folder-scan builds one candidate's effects per tick instead of 36.
+- A Rubik solver tick loses the planning operations' re-matching (about 3 of the built-in's 5 ms). Its cost becomes the winner's effects and SHACL.
+- The no-op check and D21's tie rule hold as before. Folder-scan, big-folders, folder-scan-goal and tutorial should run identically tick by tick, checked by trace as for D34.
+
+**Open:**
+- The stage temperature for operation preferences: T → 0 keeps D34. A finite T lets a strong proposer outvote a weak preference.
+- Whether a gate may also add an operation that no generator proposed. Here it only moves probability to `lr:instead`.
+- The UI: how to show a tick's chain (proposals, reshaped by stage, then checked).
+
 ## Open questions
 
 - **Q3. Ties and no-ops.** Partly settled by D21: empty deltas are excluded except for no-op operations, and a tie between a no-op and an application with effects goes to continuing. Other ties: the first application, in a fixed order (operation IRI, then parameter values: D30).
