@@ -1057,7 +1057,7 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 - **"Bypass SPARQL" holds for proposing, not for checking.** What's left of a tick is the engine's own SPARQL and SHACL: `lr:where` and the effects' steps, then the guard. Effects that need no query (a known permutation of colours) and the SHACL work are the next costs, as in the handoff's §5.
 - **Not done:** `lr run`/`lr serve` can't register proposer code yet (a trusted `--proposer IRI=module:name`, scoped like `LR_TRUST`), and the UI doesn't show proposals.
 
-### D36. Choosing reads only the current state; effects only for the winner; chains of stages
+### D36. Choosing reads only the current state; effects only for the winner; a net of proposers
 *Status: proposed (2026-11-29, seventh session). Amends D20, D34 and D35; retires D20's change and result graphs for scoring. Input: D35's measurements.*
 
 **Problem:**
@@ -1069,7 +1069,7 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
    - Proposers, operation controllers and controllers see the sheet plus knowledge, and the application's operation and bindings (`GRAPH lr:action`).
    - `GRAPH lr:inserted`, `GRAPH lr:deleted`, and the resulting state as the default graph are retired for scoring. Load refuses a controller that reads them, as D34 refuses it for operation controllers.
    - In the examples this changes nothing. No controller reads the change. `pl:casePriority` reads `pl:priority`, which is knowledge, so the current state gives the same answer.
-2. **Proposals are operations, effects are the engine's** (at every stage).
+2. **Proposals are operations, effects are the engine's** (at every proposer).
    - A proposer proposes an operation the model defines, with its bindings. It never proposes a delta, which could break consistency.
    - The engine computes the effects from the operation's own templates and steps, and applies them.
 3. **Effects only for the winner.**
