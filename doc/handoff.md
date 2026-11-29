@@ -80,6 +80,8 @@
 
 - ***D40 is built:** the Query view (read-only SPARQL on sheet + knowledge + derived, prefixes declared; `/api/query`), Turtle paste into the sheet (one undoable edit, blank nodes minted) or the model (whole definitions; `ex:new a lr:Operation` in the model view opens a template that loads) via `/api/paste`, `lr:` vocabulary autocomplete in the model view (`LR_VOCAB_SHAPES`, `/api/suggest?model=true`), controller and shape previews. The three capability steps the user agreed after the "augmented spreadsheet" question (D38 derivations, D39 live authoring, D40) are done.*
 
+*Updated 2026-11-29, tenth session (D42–D44):* tool output as Turtle (D42), `pyast` (D43), `examples/accrual-check` finds the 365-vs-360 bug (D44). Then the user set the guiding shape for code manipulation: **an hourglass per goal, driven by goal knowledge and thought patterns** (`doc/code_manipulation.md`). See "start here", items 0.4–0.6.
+
 *Updated 2026-11-29, ninth session (D41):*
 - *The user asked about validating only at chosen moments instead of every step; we agreed on **a switch the user controls**, not per-shape severity (which stays a possible later refinement).*
 - ***D41 is built:** `lr:validate false` on the package is the model's default; `--validate/--no-validate` on `lr run`/`check`/`serve`, a *validate* checkbox and *check now* in the sheet header (`/api/validation`, `/api/check`), `Engine.set_validation`. Off: no SHACL on applications, posts, pastes or derived triples; ticks journaled with `validated "false"`; turning it on re-checks derived triples. Guards, `lr:ensures` and knowledge protection still apply.*
@@ -93,7 +95,15 @@
    2. ~~**Tool: `pyast`**~~ **Done, D43** (tenth session): `tools/pyast.py`, `tests/test_pyast.py` (including the engine running it through the shell). D42 now lets a tool refer to minted names that exist (the scope).
    3. ~~**Example: `examples/accrual-check`**~~ **Done, D44** (tenth session). The definition is a formula string (the user's choice; knowledge can't hold blank nodes, D28). 19 operations, `sympy_eq`, sympy as the `code` extra, `tests/test_accrual_check.py` (real tools through the shell, ~24 s: marked slow, run with `pytest --slow`). The shell now runs `python` as the engine's own Python (PATH) and decodes UTF-8.
    4. **Read "The guiding shape: an hourglass per goal" in `doc/code_manipulation.md` first** (agreed with the user after D44): no single working format; each goal has its own hourglass (input variants → funnel → waist → inferences), waists share elements, and **proposers and controllers drive each goal to its waist**; funnel stages are generic operations, not wired to one task type.
-   5. **Next (reordered):** a second goal over the same code (architecture at call level, `pyfacts`) together with goal-driven steering (accrual-check's stages made generic); then provenance (findings name the line); then conditionals. Discuss first. Measured: ~9 ms/tick engine vs ~0.9 s per tool run (Python start-up).
+   5. **Then the user added: waists are driven by goal knowledge and general thought patterns** (making a plan, a list of steps, comparing via common ground, abstracting to a rule's vocabulary), not by a recipe written per goal. I had proposed one query proposer per goal holding its stage sequence (generic stages with `lr:params "task"`, `lr:proposes`, one project `examples/bank-check` with layers py-stages/accrual/layering); the user interrupted it, since that is still wiring. See the section's last paragraphs.
+   6. **Next, proposed and not yet agreed (discuss first; the user hadn't chosen when the session ended):**
+      1. a vocabulary for **stage descriptions** (what each stage consumes/produces, as data) and **goal knowledge** (what the answer is expressed in), attached to accrual-check's existing stages;
+      2. two **thought patterns** as packs: *common ground* (compare) and *plan → execute → monitor* (reusing D31's planning pack for following plans; *making* plans is new);
+      3. accrual-check rebuilt on them (same answers, no wired order);
+      4. **the test:** a second goal (call-level layering over the same code, with a `pyfacts` tool) added with goal knowledge only.
+      - Keep it small: coarse stage descriptions, few patterns, short chains, not search.
+      - Facts that matter: layers live in `layers/<name>` per project and packs can't extend packs (D19), so a shared stage pack means one project or copies. Operations named in a proposer's `lr:proposes` are never run by the built-in matching. Query proposers need no code (D36).
+      - Measured: ~9 ms/tick engine vs ~0.9 s per tool run (Python start-up).
 0b. **SHACL's cost** (native checker for local shapes) was the previous next step; it's now a candidate, not the focus. D41 made validation optional; the default stays on. It's now the largest part of a tick. Measured at the end of the eighth session (`survey_controllers.py folder rubik`, `PYTHONHASHSEED=0`):
 
    | Workload | ms/tick | SHACL | Calls | Per call |

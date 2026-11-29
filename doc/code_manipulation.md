@@ -40,6 +40,13 @@ Different waists can share elements (the `py:` declarations, `math:` expressions
 - **The goal selects and orders the stages:** controllers, operation controllers and proposers (D34–D37) read the goal and prefer the stages that lead to its waist, and leave aside the ones it doesn't need (no `math:` write-out for an architecture goal). A proposer can also propose the uncertain steps, such as a mapping from code names to business terms.
 - **Goal-specific knowledge stays in the goal's pack:** the definition, its variables, `chk:codeName`, the report.
 
+**Waists are driven by knowledge of the goal and by general thought patterns** (the user's addition). Not a recipe written per goal, which is still wiring, one level up. Three kinds of knowledge combine:
+- **goal knowledge:** what the goal is about and what its answer is expressed in (conformance: comparing expressions over the definition's variables; layering: a rule over module dependencies);
+- **stage descriptions:** what each funnel stage consumes and produces, in vocabulary terms, as data;
+- **thought patterns,** general and domain-free: *compare via common ground*, *abstract to the rule's vocabulary*, *make a plan, a list of steps; do them, check each one, replan or say stuck*, *decompose into subgoals*.
+
+The waist follows from the goal knowledge, a pattern chains stages to it, and the result is an explicit plan in the sheet, visible and editable, which execution follows. D31's planning pack covers *following* a plan; *making* one from stage descriptions is new. Kept small: coarse stage descriptions, few patterns, short chains, not search. **The test: a new goal should need only goal knowledge**, with no new stages, proposer or recipe.
+
 **Consequences for the design:**
 - **Project, don't convert.** The source stays; each goal builds its waist next to it as a view scoped to the task (`py:scope`) and deletes it afterwards. Waist nodes keep a link to the source they came from (provenance), so a consumer can act, for example name the line of the `365`, and later change it.
 - **A shared waist element means the same thing in every goal that uses it.** `math:div` is exact division everywhere; a goal that cares about float or `Decimal` behaviour uses another element (`py:floatDiv`, say), not a reinterpretation.
