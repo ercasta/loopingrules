@@ -42,3 +42,48 @@ lr:ShellCallShape a sh:NodeShape ;
                 sh:in ( lr:Pending lr:Done lr:Rejected lr:Failed ) ] ;
   sh:property [ sh:path lr:exitCode ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
 """
+
+# The lr: vocabulary as shapes: autocomplete for the model view (D40). Never used to
+# validate a model (loading checks definitions itself, with better messages).
+LR_VOCAB_SHAPES = """
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+lr:OperationVocab a sh:NodeShape ; sh:targetClass lr:Operation ;
+  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
+  sh:property [ sh:path lr:where ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "the precondition: a SPARQL pattern (D23 subset)" ] ;
+  sh:property [ sh:path lr:insert ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "triples to add (a template)" ] ;
+  sh:property [ sh:path lr:delete ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "triples to remove (a template)" ] ;
+  sh:property [ sh:path lr:params ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "the variables that identify an application, space separated" ] ;
+  sh:property [ sh:path lr:requires ; sh:description "a guard: [ rdfs:label ; lr:ask ]" ] ;
+  sh:property [ sh:path lr:ensures ; sh:description "a postcondition: [ rdfs:label ; lr:ask ]" ] ;
+  sh:property [ sh:path lr:steps ; sh:maxCount 1 ; sh:description "ordered steps: ( [ lr:where ; lr:delete ; lr:insert ] ... )" ] .
+
+lr:ControllerVocab a sh:NodeShape ; sh:targetClass lr:Controller , lr:OperationController ;
+  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
+  sh:property [ sh:path lr:query ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "SPARQL SELECT ?score" ] ;
+  sh:property [ sh:path lr:weight ; sh:maxCount 1 ; sh:description "its score is multiplied by this (default 1)" ] ;
+  sh:property [ sh:path lr:active ; sh:maxCount 1 ; sh:datatype xsd:boolean ; sh:description "on by default" ] .
+
+lr:ProposerVocab a sh:NodeShape ; sh:targetClass lr:Proposer ;
+  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
+  sh:property [ sh:path lr:proposes ; sh:class lr:Operation ; sh:description "an operation only proposers propose" ] ;
+  sh:property [ sh:path lr:trigger ; sh:description "[ lr:subject ; lr:predicate ; lr:object ; lr:on lr:change|lr:state ]" ] ;
+  sh:property [ sh:path lr:input ; sh:description "a proposer whose proposals it reads (or lr:builtinProposer)" ] ;
+  sh:property [ sh:path lr:query ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "a CONSTRUCT of lr:Proposals" ] ;
+  sh:property [ sh:path lr:implementation ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "file.py#Name, next to its .ttl (D37)" ] ;
+  sh:property [ sh:path lr:reads ; sh:description "a triple pattern its code is given (D37)" ] ;
+  sh:property [ sh:path lr:temperature ; sh:maxCount 1 ; sh:description "softmax temperature (0: argmax)" ] ;
+  sh:property [ sh:path lr:weight ; sh:maxCount 1 ; sh:description "its weight in the mix (default 1)" ] .
+
+lr:DerivationVocab a sh:NodeShape ; sh:targetClass lr:Derivation ;
+  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
+  sh:property [ sh:path lr:query ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "a CONSTRUCT: the triples it derives (D38)" ] .
+"""

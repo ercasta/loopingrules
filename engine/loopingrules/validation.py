@@ -26,7 +26,8 @@ def validate(data: Graph, shapes: Graph, focus: list | None = None, terms: bool 
         def v(p):
             x = results.value(r, p)
             return x.n3(data.namespace_manager) if x is not None else None
-        extra = {"terms": tuple(results.value(r, p) for p in (SH.focusNode, SH.resultPath, SH.value))}             if terms else {}
+        extra = ({"terms": tuple(results.value(r, p) for p in (SH.focusNode, SH.resultPath, SH.value))}
+                 if terms else {})
         out.append({
             **extra,
             "focus": v(SH.focusNode),

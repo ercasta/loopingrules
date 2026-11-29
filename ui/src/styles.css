@@ -677,3 +677,25 @@ code.sparql {
 .preview-error { color: var(--bad); white-space: pre-wrap; }
 .literal-editor footer { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
 .literal-editor footer .dim { flex: 1; font-size: 11px; }
+
+/* ---- D40: the query box ---- */
+.panel.query { display: flex; flex-direction: column; min-height: 0; }
+.panel.query .small { font-size: 11px; }
+.panel.query .dim { color: var(--dim); }
+.panel.query .history { margin-left: auto; max-width: 240px; font-size: 11px; }
+.query-box { border-bottom: 1px solid var(--line); display: flex; flex-direction: column; }
+.query-box textarea {
+  font-family: var(--mono); font-size: 13px; line-height: 1.5; min-height: 190px; resize: vertical;
+  border: none; padding: 12px 14px; background: transparent; color: var(--text); outline: none;
+}
+.query-actions { display: flex; align-items: center; gap: 8px; padding: 6px 12px 10px; justify-content: flex-end; }
+.query-result { overflow: auto; flex: 1; padding: 10px 12px; }
+.query-result .preview-head { font-weight: 700; color: var(--muted); margin-bottom: 6px; font-size: 12px; }
+.query-result .ask { font-family: var(--mono); font-size: 22px; font-weight: 700; padding: 12px; }
+.query-result .ask.yes { color: var(--good); }
+.query-result .ask.no { color: var(--bad); }
+.linkish { cursor: pointer; }
+.linkish:hover { text-decoration: underline; }
+.preview-score { display: flex; gap: 8px; justify-content: space-between; font-size: 11px; }
+.preview-score b.pos { color: var(--good); }
+.preview-score b.neg { color: var(--bad); }

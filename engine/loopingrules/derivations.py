@@ -57,7 +57,7 @@ def load_derivations(g: Graph, layer: str | None = None) -> list[Derivation]:
         if q.algebra.name != "ConstructQuery":
             raise ValueError(f"derivation {name}: lr:query must be a CONSTRUCT")
         writes, preds = set(), set()
-        for s, p, o in q.algebra.template:
+        for s, p, o in q.algebra.template or ():  # an empty CONSTRUCT { } has none
             if not isinstance(p, URIRef):
                 raise ValueError(f"derivation {name}: the template's predicates must be constants")
             if isinstance(s, BNode) or isinstance(o, BNode):

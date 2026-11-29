@@ -25,8 +25,10 @@ from .authoring import ModelEditor, ModelError, preview, root_of
 from .channels import PostError
 from .engine import Engine
 from .operations import Application
-from .project import GEN, Project
-from .store import prepared, prologue
+from .project import GEN, Project, skolemize
+from .store import Overlay, prepared, prologue
+from .validation import violation_key
+from .vocab import LR_VOCAB_SHAPES
 from .package import PackageError, declared, export_bytes, manifests, read_manifest
 from .security import check_query
 from .suggest import Suggester
@@ -335,6 +337,17 @@ class ModelEditIn(BaseModel):
     force: bool = False
 
 
+class QueryIn(BaseModel):
+    query: str
+
+
+class PasteIn(BaseModel):
+    turtle: str
+    model: bool = False   # into the model (D39) instead of the sheet
+    dry_run: bool = False  # parse and check only: what would be added
+    force: bool = False
+
+
 class PreviewIn(BaseModel):
     s: str
     p: str
@@ -451,11 +464,14 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             "violations": [{**v, "focus": _short_n3(session, v["focus"])} for v in violations],
         }
 
+    vocab_shapes = Graph().parse(data=LR_VOCAB_SHAPES, format="turtle")
+
     @app.get("/api/suggest")
-    async def suggest(field: str, s: str = "", p: str = "", q: str = ""):
-        """Autocomplete for the add-row, derived from the SHACL shapes (D15)."""
-        g, t = engine.view, session.terms
-        sug = Suggester(engine.shapes, g)
+    async def suggest(field: str, s: str = "", p: str = "", q: str = "", model: bool = False):
+        """Autocomplete for the add-row, derived from the SHACL shapes (D15); for the model
+        view, from the shapes of the lr: vocabulary over the model (D40)."""
+        g, t = (engine.model, session.terms) if model else (engine.view, session.terms)
+        sug = Suggester(vocab_shapes if model else engine.shapes, g)
 
         def term_or_none(text: str):
             try:
@@ -773,11 +789,96 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             out["applications"] = [session.app_json(a) for a in out["applications"]]
         if "triples" in out:
             out["triples"] = [session.terms.triple(x) for x in out["triples"]]
+        if "scores" in out:
+            out["scores"] = [{**x, "bindings": {k: session.terms.short(v) for k, v in x["bindings"].items()}}
+                             for x in out["scores"]]
         if "proposals" in out:
             out["proposals"] = [{"operation": session.terms.short(x.operation),
                                  "bindings": {k: session.terms.short(v) for k, v in x.bindings.items()},
                                  "score": x.score} for x in out["proposals"]]
         return out
+
+    # --- the query box and Turtle paste (D40) -------------------------------
+    QUERY_LIMIT = 500
+
+    @app.post("/api/query")
+    async def query(body: QueryIn):
+        """A read-only SPARQL query on the view (sheet, knowledge, derived triples), with the
+        model's prefixes declared. SELECT: rows of terms; CONSTRUCT/DESCRIBE: triples; ASK."""
+        text = prologue(engine.model, engine.sheet) + body.query
+
+        def run():
+            engine.refresh()
+            check_query(text, "query")
+            q = prepared(text)
+            return q.algebra.name, engine.view.query(q)
+        async with session.lock:
+            try:
+                kind, result = await asyncio.to_thread(run)
+            except Exception as e:
+                raise HTTPException(400, str(e) or e.__class__.__name__)
+        t = session.terms
+        if kind == "AskQuery":
+            return {"kind": "ask", "value": bool(result.askAnswer)}
+        if kind in ("ConstructQuery", "DescribeQuery"):
+            triples = sorted(result.graph, key=key)
+            return {"kind": "triples", "count": len(triples), "truncated": len(triples) > QUERY_LIMIT,
+                    "triples": [t.triple(x) for x in triples[:QUERY_LIMIT]]}
+        names = [str(v) for v in result.vars]
+        rows = list(result)
+        return {"kind": "select", "vars": names, "count": len(rows), "truncated": len(rows) > QUERY_LIMIT,
+                "rows": [[t.term(x) if x is not None else None for x in row] for row in rows[:QUERY_LIMIT]]}
+
+    def parse_turtle(text: str) -> Graph:
+        g = Graph()
+        nl = chr(10)
+        prefixes = "".join(f"@prefix {p}: <{ns}> .{nl}" for p, ns in engine.model.namespaces() if p)
+        prefixes += "".join(f"@prefix {p}: <{ns}> .{nl}" for p, ns in engine.sheet.namespaces() if p)
+        try:
+            g.parse(data=prefixes + text, format="turtle")
+        except Exception as e:
+            raise HTTPException(400, f"not valid Turtle: {e}")
+        return g
+
+    @app.post("/api/paste")
+    async def paste(body: PasteIn):
+        """Turtle pasted into the sheet (one journaled, undoable edit; blank nodes become
+        minted names) or into the model (definitions, written to their files, D39)."""
+        if not direct_edits and not body.force:
+            raise HTTPException(403, "this model is in app mode: direct edits are off (unlock editing)")
+        g = parse_turtle(body.turtle)
+        if not len(g):
+            raise HTTPException(400, "nothing to add")
+        t = session.terms
+        if body.model:
+            triples = sorted(g, key=key)
+            if body.dry_run:
+                return {"count": len(triples), "triples": [t.triple(x) for x in triples], "violations": []}
+            async with session.lock:
+                try:
+                    files = await asyncio.to_thread(editor.edit, triples, (), "paste")
+                except ModelError as e:
+                    raise HTTPException(422, str(e))
+            await model_changed(f"model: pasted {len(triples)} triples ({', '.join(f.name for f in files)})")
+            return {"count": len(triples)}
+        skolemize(g)
+        added = sorted(set(g) - set(engine.sheet), key=key)
+
+        def check():
+            engine.refresh()
+            state = Overlay(engine.view, (), added)
+            found = engine.blocking(engine.validate_change(state, set(added), terms=True))
+            if not found:
+                return []
+            baseline = {violation_key(v) for v in engine.sheet_violations()}
+            return [v for v in found if violation_key(v) not in baseline]
+        async with session.lock:
+            violations = await asyncio.to_thread(check)
+        out = {"count": len(added), "triples": [t.triple(x) for x in added], "violations": violations}
+        if body.dry_run or not added:
+            return out
+        await session._mutate(lambda: engine.edit(add=added), log=session._log("edit", f"pasted {len(added)} triples"))
+        return {"count": len(added), "violations": violations}
 
     @app.post("/api/controllers/{name}/toggle")
     async def toggle(name: str):

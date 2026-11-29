@@ -3,6 +3,7 @@ import { api, connectEvents, type Application, type Message, type Sheet, type St
 import { ApplicationsPanel } from "./components/ApplicationsPanel";
 import { ApprovalBanner } from "./components/ApprovalBanner";
 import { IOPanel } from "./components/IOPanel";
+import { QueryPanel } from "./components/QueryPanel";
 import { SheetPanel } from "./components/SheetPanel";
 import { Sidebar } from "./components/Sidebar";
 
@@ -28,7 +29,7 @@ export function App() {
   const [speed, setSpeed] = useState(400);
   const [out, setOut] = useState<Message[]>([]);
   const [unlocked, setUnlocked] = useState(false); // app mode only; resets on reload (D25)
-  const [view, setView] = useState<"sheet" | "graph">("sheet");
+  const [view, setView] = useState<"sheet" | "graph" | "query">("sheet");
   const [sheetFilter, setSheetFilter] = useState<{ text: string; n: number }>({ text: "", n: 0 });
   const refreshTimer = useRef<number | undefined>(undefined);
   const [theme, setTheme] = useState<"light" | "dark">(
@@ -102,12 +103,15 @@ export function App() {
             v<b>{state?.version ?? 0}</b>
           </span>
         </div>
-        <div className="seg views" title="Sheet or graph view of the same triples">
+        <div className="seg views" title="The same triples as a sheet or a graph, or queried with SPARQL">
           <button className={view === "sheet" ? "on" : ""} onClick={() => setView("sheet")}>
             ▦ Sheet
           </button>
           <button className={view === "graph" ? "on" : ""} onClick={() => setView("graph")}>
             ◈ Graph
+          </button>
+          <button className={view === "query" ? "on" : ""} onClick={() => setView("query")}>
+            ? Query
           </button>
         </div>
         <span className={`status status-${status}`}>
@@ -179,7 +183,7 @@ export function App() {
         </div>
       )}
 
-      <main className={`layout view-${view}`}>
+      <main className={`layout view-${view === "query" ? "sheet" : view}`}>
         {view === "graph" ? (
           <Suspense fallback={<section className="panel graph">Loading the graph…</section>}>
             <GraphPanel
@@ -191,6 +195,14 @@ export function App() {
               }}
             />
           </Suspense>
+        ) : view === "query" ? (
+          <QueryPanel
+            version={sheet?.version ?? 0}
+            onShowInSheet={(subject) => {
+              setSheetFilter((f) => ({ text: subject, n: f.n + 1 }));
+              setView("sheet");
+            }}
+          />
         ) : (
           <SheetPanel
             sheet={sheet}
@@ -201,7 +213,7 @@ export function App() {
             filter={sheetFilter}
           />
         )}
-        {view === "sheet" && (
+        {view !== "graph" && (
           <ApplicationsPanel
             apps={apps}
             loading={appsLoading}

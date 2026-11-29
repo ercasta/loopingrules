@@ -119,6 +119,38 @@ function PreviewView({ p }: { p: Preview | null }) {
       </>
     );
   }
+  if (p.kind === "controller") {
+    return (
+      <>
+        <div className="preview-head">its score on {p.count} current candidate{p.count === 1 ? "" : "s"}</div>
+        {(p.scores ?? []).map((x, i) => (
+          <div key={i} className="preview-score">
+            <code>
+              {x.operation}{" "}
+              {Object.entries(x.bindings)
+                .map(([k, v]) => `?${k}=${v}`)
+                .join(" ")}
+            </code>
+            <b className={x.score > 0 ? "pos" : x.score < 0 ? "neg" : ""}>{x.score > 0 ? `+${x.score}` : x.score}</b>
+          </div>
+        ))}
+      </>
+    );
+  }
+  if (p.kind === "shape") {
+    return (
+      <>
+        <div className="preview-head">
+          {p.count === 0 ? "the sheet conforms to this shape" : `${p.count} violation${p.count === 1 ? "" : "s"} in the sheet`}
+        </div>
+        {(p.violations ?? []).map((v, i) => (
+          <div key={i} className="preview-error">
+            {v.focus} {v.path ?? ""}: {v.message || v.component}
+          </div>
+        ))}
+      </>
+    );
+  }
   if (p.kind === "proposer") {
     return (
       <>

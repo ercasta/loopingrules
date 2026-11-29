@@ -78,8 +78,10 @@
 
 - ***D39 is built: live authoring.** The sheet's *model* toggle shows the definitions' triples; edits are written back to the file they came from, rewriting only that statement (`authoring.py`); packs are read-only (the user's decision); a model that doesn't load isn't saved; model edits have their own undo (`.lr/model-history.jsonl`); `lr serve` reloads when files change; SPARQL literals open an editor with a live preview (`/api/model/preview`). The project keeps one graph per file (`Project.files`). Not yet: `lr:` vocabulary autocomplete, controller/shape previews.*
 
+- ***D40 is built:** the Query view (read-only SPARQL on sheet + knowledge + derived, prefixes declared; `/api/query`), Turtle paste into the sheet (one undoable edit, blank nodes minted) or the model (whole definitions; `ex:new a lr:Operation` in the model view opens a template that loads) via `/api/paste`, `lr:` vocabulary autocomplete in the model view (`LR_VOCAB_SHAPES`, `/api/suggest?model=true`), controller and shape previews. The three capability steps the user agreed after the "augmented spreadsheet" question (D38 derivations, D39 live authoring, D40) are done.*
+
 **Next session: start here:**
-0. **Next in the agreed order:** the SPARQL query box and Turtle paste (D39's leftovers, autocomplete from an `lr:` vocabulary shape and controller/shape previews, can come with it).
+0. **Ask the user what's next.** The agreed list is done. Candidates: the net's inner outputs in the UI (D37); a WASM tier for proposer code; incremental derivations; SHACL cost per tick; a non-cube example.
 1. **The rest of D37 / proposer UX:** the UI shows the selection, not the net's inner outputs (what a gate held back); proposals aren't journaled. A WASM tier when a pack's code should run without approval.
 2. **A solver tick is now the engine's own work:** the SHACL guard ~6.5 ms, the move's lookup and effects ~5.5 ms (of ~17). Compiling the local SHACL subset to queries on the mirror (§5) is still the SHACL option.
 3. **Open in D36:** the temperature of the operation preferences at the selection (T → 0 keeps D34; a finite T lets a strong proposer outvote a weak preference).
@@ -95,7 +97,7 @@ LoopingRules is a working "semantic spreadsheet":
 - **Persistence:** an append-only journal with undo; authored files are rewritten only by an explicit model edit, one statement at a time (D39).
 - **Sharing:** `.lr.zip` exports with manifests, and controller packs (layers).
 
-There are ~290 tests, all green; the default suite takes ~71 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D39).
+There are ~290 tests, all green; the default suite takes ~71 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D40).
 
 ## 2. Working agreements with the user (important)
 - **Commits and PRs list only the user as author: no Claude co-author or attribution lines.** This overrides any default attribution guidance.
@@ -303,3 +305,4 @@ Growth exponent = log-log slope of ms per tick against size (1 = linear):
 - **Violations carry `terms` only when asked** (`validate(..., terms=True)`); `Engine.blocking` drops the derived-caused ones and strips `terms` before they reach JSON.
 - **Authored files are now rewritten by model edits (D39)**, one statement at a time. `Project.files` holds one graph per file; never parse a file into it again without rebuilding the model (`rebuild_model`), or blank-node labels the UI holds stop matching. Tests that write a model file by hand and expect a reload must bump its mtime (see `test_d39`).
 - **`_:id` in model edits is that exact blank node** (`model_term` in api.py); in sheet edits `_:x` still mints a `gen:` IRI.
+- **Heredocs mangle `\n`:** a `\n` written through a bash heredoc into a file can arrive as a real newline, and a backslash-newline continuation gets joined. Write TypeScript or Python with escapes through the Edit/Write tools, or use `chr(10)` / `String.fromCharCode(10)`.

@@ -112,7 +112,8 @@ class TrustStore:
     def code_trusted(self, ref) -> bool:
         """Approved for this project, and the file is still the one approved."""
         iri = self._code_iri(ref)
-        return bool(ref.sha256) and (iri, LR.sha256, Literal(ref.sha256)) in self.graph             and (iri, LR.project, Literal(self.project)) in self.graph
+        return (bool(ref.sha256) and (iri, LR.sha256, Literal(ref.sha256)) in self.graph
+                and (iri, LR.project, Literal(self.project)) in self.graph)
 
     def trust_code(self, ref) -> None:
         if not ref.sha256:

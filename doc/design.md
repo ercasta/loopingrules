@@ -1252,7 +1252,25 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 - Checked on every example: each of the 440 definitions is found, and rewriting it unchanged gives back the same triples.
 - API: `GET /api/model`, `POST /api/model/edit`, `/api/model/undo`, `/api/model/preview`; `lr serve` polls the files every second.
 - UI: the sheet's **model** toggle; a definition's literal opens the editor with the live preview; undo of the last model edit in the model view (the sheet's Undo stays for the sheet).
-- **Not yet:** autocomplete from a shape of the `lr:` vocabulary (the add row suggests from the sheet's shapes); previewing a controller's scores and a shape's violations (they're checked to load, nothing more).
+- **Then, in D40:** autocomplete from shapes of the `lr:` vocabulary, and previews of a controller's scores and a shape's violations.
+
+### D40. The query box and Turtle paste; the model view's vocabulary and previews
+
+*Status: built (2026-11-29).* The third of the agreed steps after D38 and D39: exploring and entering triples in bulk, in SPO terms.
+
+**The query box** (a third view, next to Sheet and Graph):
+- Read-only SPARQL on the view: the sheet, the knowledge and the derived triples (D38), with the model's and the sheet's prefixes already declared. `SELECT` gives rows of terms (an IRI shows in the sheet on click), `CONSTRUCT`/`DESCRIBE` give triples, `ASK` gives true or false. The first 500 rows or triples are shown.
+- Refused: updates (it's a query box), `SERVICE` and `FROM` (D18). No time limit: a query runs in the engine's lock, between ticks.
+- The last 20 queries are kept in the browser.
+
+**Turtle paste** (the *Paste…* button by the add row):
+- Into the sheet: one journaled edit, so *Undo* reverts it whole. Blank nodes become minted names (`gen:`), as the journal needs. Checked as you type: what would be added, and the violations it would cause (shown, not refused, like any direct edit).
+- Into the model (in the model view, D39): definitions, written to their files. A definition is added whole, since its type alone doesn't load (an operation needs `lr:where`): adding `ex:new a lr:Operation` in the model view opens the paste dialog with the smallest definition of that type that loads.
+- App mode: needs unlocking, like any direct edit.
+
+**D39's leftovers:**
+- The model view's autocomplete comes from shapes of the `lr:` vocabulary (`LR_VOCAB_SHAPES`): an operation suggests `lr:where`, `lr:insert`, `lr:params`...; `lr:proposes` suggests operations. These shapes are never used to validate a model: loading checks definitions itself, with better messages.
+- Previews: a controller's score on each current candidate (an operation controller: on each operation); a shape's violations in the current sheet. Editing a literal under a blank node (a guard's `lr:ask`, a shape's property) previews the whole definition it belongs to.
 
 ## Open questions
 

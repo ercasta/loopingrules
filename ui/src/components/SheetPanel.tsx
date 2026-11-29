@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type ModelTriple, type ModelView, type ObjectConstraint, type Sheet, type Suggestion } from "../api";
 import { Combobox } from "./Combobox";
 import { LiteralEditor } from "./LiteralEditor";
+import { PasteDialog } from "./PasteDialog";
 import { TermView } from "./TermView";
 
 const LR_CHANNEL = "<https://loopingrules.org/ns#channel>";
@@ -33,6 +34,8 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
   const [modelMode, setModelMode] = useState(false);
   const [model, setModel] = useState<ModelView | null>(null);
   const [editing, setEditing] = useState<ModelTriple | null>(null);
+  const [pasting, setPasting] = useState(false);
+  const [pasteInitial, setPasteInitial] = useState<string | undefined>(undefined);
   useEffect(() => {
     if (modelMode) api.model().then(setModel, onError);
   }, [modelMode, sheet?.version]);
@@ -75,22 +78,32 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
   useEffect(() => {
     if (!draft.s.trim()) return setMissing([]);
     const t = window.setTimeout(() => {
-      api.suggest("p", draft.s, "", "").then((r) => setMissing(r.missing), () => setMissing([]));
+      api.suggest("p", draft.s, "", "", modelMode).then((r) => setMissing(r.missing), () => setMissing([]));
     }, 150);
     return () => window.clearTimeout(t);
-  }, [draft.s, sheet?.version]);
+  }, [draft.s, sheet?.version, modelMode]);
 
   useEffect(() => {
     if (!draft.p.trim()) return setObjInfo(null);
     const t = window.setTimeout(() => {
-      api.suggest("o", draft.s, draft.p, "").then((r) => setObjInfo(r), () => setObjInfo(null));
+      api.suggest("o", draft.s, draft.p, "", modelMode).then((r) => setObjInfo(r), () => setObjInfo(null));
     }, 150);
     return () => window.clearTimeout(t);
-  }, [draft.s, draft.p, sheet?.version]);
+  }, [draft.s, draft.p, sheet?.version, modelMode]);
 
   const objectProblem = checkObject(draft.o, objInfo?.constraint);
 
   const add = async () => {
+    // A new definition can't be built one triple at a time (its type alone doesn't load):
+    // start from a template of that type, in the paste dialog (D40).
+    if (modelMode && ["a", "rdf:type"].includes(draft.p.trim()) && !model?.triples.some((t) => t.s.short === draft.s.trim())) {
+      const tpl = definitionTemplate(draft.s.trim(), draft.o.trim());
+      if (tpl) {
+        setPasteInitial(tpl);
+        setPasting(true);
+        return;
+      }
+    }
     try {
       if (modelMode) await api.modelEdit([draft], [], appMode);
       else await api.addTriple(draft.s, draft.p, draft.o, appMode);
@@ -272,6 +285,18 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
         </table>
       </div>
 
+      {pasting && (
+        <PasteDialog
+          model={modelMode}
+          initial={pasteInitial}
+          force={appMode}
+          onClose={() => {
+            setPasting(false);
+            setPasteInitial(undefined);
+          }}
+          onError={onError}
+        />
+      )}
       {editing && <LiteralEditor triple={editing} force={appMode} onClose={() => setEditing(null)} onError={onError} />}
 
       {appMode && (
@@ -333,7 +358,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
           <Combobox
             value={draft.s}
             onChange={(v) => setDraft((d) => ({ ...d, s: v }))}
-            load={(q) => api.suggest("s", "", "", q).then((r) => r.items)}
+            load={(q) => api.suggest("s", "", "", q, modelMode).then((r) => r.items)}
             contextKey=""
             placeholder="subject  ex:thing"
             onPicked={() => pRef.current?.focus()}
@@ -342,7 +367,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
             ref={pRef}
             value={draft.p}
             onChange={(v) => setDraft((d) => ({ ...d, p: v }))}
-            load={(q) => api.suggest("p", draft.s, "", q).then((r) => r.items)}
+            load={(q) => api.suggest("p", draft.s, "", q, modelMode).then((r) => r.items)}
             contextKey={draft.s}
             placeholder="predicate  a"
             onPicked={() => oRef.current?.focus()}
@@ -351,7 +376,9 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
             ref={oRef}
             value={draft.o}
             onChange={(v) => setDraft((d) => ({ ...d, o: v }))}
-            load={(q) => (draft.p ? api.suggest("o", draft.s, draft.p, q).then((r) => r.items) : Promise.resolve([]))}
+            load={(q) =>
+              draft.p ? api.suggest("o", draft.s, draft.p, q, modelMode).then((r) => r.items) : Promise.resolve([])
+            }
             contextKey={draft.s + "|" + draft.p}
             placeholder={'object  "text" · 42 · ex:Class'}
             invalid={objectProblem}
@@ -359,11 +386,38 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
           <button className="btn primary" disabled={!draft.s || !draft.p || !draft.o}>
             + Add
           </button>
+          <button
+            type="button"
+            className="btn ghost"
+            title={modelMode ? "Paste definitions as Turtle (D40)" : "Paste triples as Turtle, as one undoable edit (D40)"}
+            onClick={() => setPasting(true)}
+          >
+            Paste…
+          </button>
         </form>
         {objectProblem && <div className="assist problem">⚠ {objectProblem}</div>}
       </div>
     </section>
   );
+}
+
+/** The smallest definition of a type that loads, to start a new one from (D40). */
+function definitionTemplate(s: string, type: string): string | null {
+  const name = s.includes(":") ? s.split(":").pop() : s;
+  const head = `${s} a ${type} ;\n  rdfs:label "${name}" ;\n`;
+  switch (type) {
+    case "lr:Operation":
+      return `${head}  lr:where """\n    \n  """ ;\n  lr:insert """\n    \n  """ .\n`;
+    case "lr:Controller":
+    case "lr:OperationController":
+      return `${head}  lr:query """\n    SELECT (0 AS ?score) WHERE { }\n  """ .\n`;
+    case "lr:Derivation":
+      return `${head}  lr:query """\n    CONSTRUCT { } WHERE { }\n  """ .\n`;
+    case "lr:Proposer":
+      return `${head}  lr:input lr:builtinProposer ;\n  lr:query """\n    CONSTRUCT { } WHERE { }\n  """ .\n`;
+    default:
+      return null;
+  }
 }
 
 function TermLike({ text }: { text: string }) {

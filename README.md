@@ -173,6 +173,14 @@ Tick **model** in the sheet and it shows the model's own triples: operations, co
 - **Edits made in your text editor count too:** `lr serve` reloads the model when a file changes.
 - **Packs are read-only:** to change what a pack does, change the project.
 
+### Ask the sheet: the query box, and Turtle paste
+
+The **Query** view runs read-only SPARQL on everything the engine reads: the sheet, the knowledge and the derived triples, with the model's prefixes already declared. `SELECT` gives rows of terms, `CONSTRUCT` gives triples, `ASK` gives true or false.
+
+![The query box: files and lines per extension, counted in SPARQL](doc/ui-query.png)
+
+**Paste…** (next to the add row) adds Turtle in bulk, checked as you type: in the sheet as one undoable edit, or in the model view as whole definitions. In the model view, typing `ex:new a lr:Operation` opens it with the smallest operation that loads, to start from.
+
 ### Calling the shell, from the data itself
 
 ```turtle
@@ -540,7 +548,7 @@ my-project/
 - [ ] A WASM tier for proposer code that runs without approval
 - [x] Derivations: derived triples (aggregates included) kept up to date by the engine (D38)
 - [x] Live authoring: the model edited in the sheet, written back to its files, with a live preview (D39)
-- [ ] A SPARQL query box and Turtle paste
+- [x] A SPARQL query box and Turtle paste; the `lr:` vocabulary in the model view (D40)
 
 The design notes are in [`doc/design.md`](doc/design.md), the original vision in [`doc/info.md`](doc/info.md), and the current plan in [`doc/plan-v0.md`](doc/plan-v0.md).
 

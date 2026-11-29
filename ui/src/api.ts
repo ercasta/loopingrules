@@ -44,7 +44,9 @@ export type ModelView = { triples: ModelTriple[]; undo: string | null };
 
 /** What a draft would do on the current state (D39). */
 export type Preview = {
-  kind?: "operation" | "derivation" | "proposer" | "controller" | "other";
+  kind?: "operation" | "derivation" | "proposer" | "controller" | "shape" | "other";
+  scores?: { operation: string; bindings: Record<string, string>; score: number }[];
+  violations?: Violation[];
   error?: string;
   note?: string;
   count?: number;
@@ -52,6 +54,14 @@ export type Preview = {
   triples?: Triple[];
   proposals?: { operation: string; bindings: Record<string, string>; score: number }[];
 };
+
+/** A query box result (D40). */
+export type QueryResult =
+  | { kind: "select"; vars: string[]; rows: (Term | null)[][]; count: number; truncated: boolean }
+  | { kind: "triples"; triples: Triple[]; count: number; truncated: boolean }
+  | { kind: "ask"; value: boolean };
+
+export type PasteResult = { count: number; triples?: Triple[]; violations?: Violation[] };
 
 export type Application = {
   id: string;
@@ -220,8 +230,14 @@ export const api = {
       "GET",
       `/applications${contains ? `?contains=${encodeURIComponent(contains)}` : ""}`,
     ),
-  suggest: (field: "s" | "p" | "o", s: string, p: string, q: string) =>
-    call<SuggestResult>("GET", `/suggest?${new URLSearchParams({ field, s, p, q })}`),
+  suggest: (field: "s" | "p" | "o", s: string, p: string, q: string, model = false) =>
+    call<SuggestResult>(
+      "GET",
+      `/suggest?${new URLSearchParams({ field, s, p, q, ...(model ? { model: "true" } : {}) })}`,
+    ),
+  query: (query: string) => call<QueryResult>("POST", "/query", { query }),
+  paste: (turtle: string, model: boolean, dry_run: boolean, force = false) =>
+    call<PasteResult>("POST", "/paste", { turtle, model, dry_run, force }),
   addTriple: (s: string, p: string, o: string, force = false) => call("POST", "/sheet/triples", { s, p, o, force }),
   deleteTriple: (t: Triple, force = false) =>
     call("POST", "/sheet/delete", { s: t.s.n3, p: t.p.n3, o: t.o.n3, force }),

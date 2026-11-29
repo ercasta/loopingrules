@@ -442,7 +442,10 @@ def preview(engine, subject, predicate, text: str) -> dict:
     from .store import prepared, prologue
 
     model = engine.project.model
-    draft = definition_graph(model, subject)
+    root = root_of(model, subject) if isinstance(subject, BNode) else subject  # e.g. lr:requires [ ... ]
+    if root is None:
+        return {"error": "that node doesn't belong to a definition"}
+    draft = definition_graph(model, root)
     for prefix, ns in engine.model.namespaces():
         draft.bind(prefix, ns, override=False)
     old = list(draft.triples((subject, predicate, None)))
@@ -451,7 +454,8 @@ def preview(engine, subject, predicate, text: str) -> dict:
     for t in old:
         draft.remove(t)
     draft.add((subject, predicate, Literal(text)))
-    types = set(draft.objects(subject, RDF.type))
+    types = set(draft.objects(root, RDF.type))
+    subject = root
     view = engine.view
     try:
         if LR.Operation in types:
@@ -472,8 +476,25 @@ def preview(engine, subject, predicate, text: str) -> dict:
             props = read_proposals(result.graph)
             return {"kind": "proposer", "count": len(props), "proposals": props[:PREVIEW_LIMIT]}
         if types & {LR.Controller, LR.OperationController}:
-            load_controllers(draft)
-            return {"kind": "controller", "note": "it loads; its scores show on the applications once saved"}
+            from .controllers import OPERATION, operation_view, scoring_view
+            [c] = load_controllers(draft)
+            prefixes = prologue(engine.model, engine.sheet)
+            apps = engine.applications()
+            scores = []
+            if c.kind == OPERATION:
+                for op in {a.operation.iri: a.operation for a in apps}.values():
+                    scores.append({"operation": op.name, "bindings": {},
+                                   "score": c.score(view, operation_view(view, op.iri), prefixes)})
+            else:
+                for a in apps[:PREVIEW_LIMIT]:
+                    scores.append({"operation": a.operation.name, "bindings": a.bindings,
+                                   "score": c.score(view, scoring_view(view, a), prefixes)})
+            return {"kind": "controller", "count": len(scores), "scores": scores}
+        from .validation import SH, validate
+        if (types & {SH.NodeShape, SH.PropertyShape} or (subject, SH.path, None) in draft
+                or (subject, SH.targetClass, None) in draft):
+            found = validate(view, draft)
+            return {"kind": "shape", "count": len(found), "violations": found[:PREVIEW_LIMIT * 4]}
         return {"kind": "other", "note": "nothing to preview for this kind of definition"}
     except Exception as e:
         return {"error": str(e) or e.__class__.__name__}
