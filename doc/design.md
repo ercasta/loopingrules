@@ -1064,12 +1064,12 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 - **Work that isn't needed.** To choose one application, the engine computes the effects of every candidate of the operations it matches, and sometimes a resulting state for each, only for controllers to read them. Folder-scan builds 36 candidates per tick to apply one.
 - **External proposals skip the model's preferences.** In D35 they bypass the operation controllers. So `rubik-show`'s pacing (hold the next move until the viewer has shown the last) doesn't apply to the solver proposer.
 
-**Decision (proposed):**
+**Decision (proposed; revised the same day: gates are regular proposers, and the chain is configuration):**
 1. **Choosing reads only the current state.**
    - Proposers, operation controllers and controllers see the sheet plus knowledge, and the application's operation and bindings (`GRAPH lr:action`).
    - `GRAPH lr:inserted`, `GRAPH lr:deleted`, and the resulting state as the default graph are retired for scoring. Load refuses a controller that reads them, as D34 refuses it for operation controllers.
    - In the examples this changes nothing. No controller reads the change. `pl:casePriority` reads `pl:priority`, which is knowledge, so the current state gives the same answer.
-2. **Proposals are operations, effects are the engine's.**
+2. **Proposals are operations, effects are the engine's** (at every stage).
    - A proposer proposes an operation the model defines, with its bindings. It never proposes a delta, which could break consistency.
    - The engine computes the effects from the operation's own templates and steps, and applies them.
 3. **Effects only for the winner.**
@@ -1078,28 +1078,28 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
    - A candidate whose delta turns out empty fails this check ("changes nothing") and the next one is tried. The winner is the same as D21's rule, which dropped such candidates before ranking.
    - D33 keeps bindings instead of built candidates, which is cheaper.
    - `applications()`, for the UI's full list, still builds and checks everything, on demand.
-4. **Chains: generators, then stages.** A tick builds a distribution, reshapes it, then checks the winner:
-
-   ```
-   built-in matcher ─┐
-   proposers (D35) ──┴─► mix ─► stage ─► stage ─► … ─► check the first (or a draw) ─► apply
-   ```
-
-   - **Generators:** the built-in matcher (with D34's controllers ranking within an operation) and the D35 proposers. The mix is D35's: a softmax per generator, weighted.
-   - **Stages** take the distribution and reshape it. They see the current state and the proposals, never effects. Order is declared: `lr:after` between stages, with ties by IRI. A stage is consulted only when its trigger fires (D35's triggers); otherwise it passes the distribution through.
-   - **Operation preferences are a stage.** The D34 operation controllers become the first stage: each proposal's probability is multiplied by exp(operation score / T) and the distribution renormalized. With T → 0 the operation score decides first and the earlier probability breaks ties, which is D34's two steps. So the model's preferences apply to every proposal, whoever made it.
-   - **Gates are a stage written as data:**
+4. **A chain of proposers: engine configuration.**
+   - **The chain is a list of stages.** Each stage is one proposer, or several in parallel, mixed by weight as in D35. It's written as data in the project manifest, and only the engine reads it:
 
      ```turtle
-     show:pace a lr:Gate ; rdfs:label "one move at a time on the display" ;
-       lr:trigger [ lr:predicate rdf:type ; lr:object viz:Turn ; lr:on lr:state ] ;
-       lr:when   """ ?msg lr:channel lr:out ; a viz:Turn """ ;   # ASK on the current state
-       lr:holds  rk:turn , rs:move ;     # while it holds, these operations' probability…
-       lr:instead show:wait .            # …goes to this operation (bindings: none)
+     <urn:lr:package> lr:chain ( ( lr:builtinProposer rs:solver ) lr:preferences show:pace ) .
      ```
 
-     `show:wait` is an ordinary operation, so it's checked like any other. As a D21 no-op it lets a listening autopilot rest until the viewer's ack wakes it. The result interleaves "move, show, move, show" without the solver knowing about displays, and `rubik-show` stays a model-only pack.
-   - **Code stages** (a stage implemented like a D35 proposer, given the distribution) are left for when a gate isn't enough.
+     With no `lr:chain`, the default is today's behaviour: every proposer in one parallel stage, then `lr:preferences`.
+   - **Every stage is a regular proposer, and its input is the graph plus the proposals so far, as data.** No separate kind for gates or stages:
+
+     ```turtle
+     GRAPH lr:proposals {
+       [] a lr:Proposal ; lr:operation rs:move ; lr:binds [ lr:var "mv" ; lr:value mv:R ] ;
+          lr:probability 1.0 ; lr:by rs:solver . }
+     ```
+
+   - **What a stage returns replaces its input.** To pass a proposal through, it returns it again. A stage whose trigger doesn't fire passes its input through unchanged. For the first stage that's the same as D35's "not consulted, doesn't compete", since its input is empty.
+   - **Built-in proposers:**
+     - `lr:builtinProposer` is the matcher; within an operation, D34's controllers rank its candidates.
+     - `lr:preferences` holds the D34 operation controllers: it multiplies each proposal's probability by exp(operation score / T) and renormalizes. With T → 0 the operation score decides first and the earlier probability breaks ties, which is D34's two steps. So the model's preferences apply to every proposal, whoever made it.
+   - **Query proposers (data).** Besides host-registered code (D35), a proposer can be `a lr:Proposer ; lr:query "CONSTRUCT { …proposals… } WHERE { … }"`. It reads the current state and `GRAPH lr:proposals`, and the engine runs it like a controller query. Packs then stay pure data (D9).
+   - **The display pacer is a query proposer at the end of the chain.** When an unacknowledged `viz:Turn` is waiting, it returns `show:wait` (a D21 no-op; a listening autopilot rests until the viewer's ack). Otherwise it returns its input. This interleaves "move, show, move, show" without the solver knowing about displays, and `rubik-show` stays a model-only pack.
 5. **Drop the SPARQL Rubik solver.** D35 showed that a solver as code is the right tool for the cube.
    - From `examples/rubik`, remove `solver.ttl`, `method.ttl`, `layers/planning` and `rk:Solve`. Keep `gen_method.py` as the method's source for `simulate.py` and the proposer.
    - Solving is `examples/rubik-solver`; `rubik-show` becomes a gate over it.
@@ -1113,8 +1113,9 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 
 **Open:**
 - The stage temperature for operation preferences: T → 0 keeps D34. A finite T lets a strong proposer outvote a weak preference.
-- Whether a gate may also add an operation that no generator proposed. Here it only moves probability to `lr:instead`.
-- The UI: how to show a tick's chain (proposals, reshaped by stage, then checked).
+- Whether a later stage may propose an operation no earlier stage proposed. The pacer does: `show:wait`. It's checked like any proposal, so it's safe, but it means a stage can act as a generator.
+- Where packs' proposers go in the chain when the project declares no `lr:chain`. The default puts them all in the first stage, which is wrong for a pacer. A pack could suggest a position (`lr:stage lr:last`), and the project's `lr:chain` overrides it.
+- The UI: how to show a tick's chain (proposals at each stage, then the check).
 
 ## Open questions
 
