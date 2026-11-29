@@ -39,32 +39,36 @@ def holds(state: dict, frame: str, need) -> bool:
     return any(same) if kind == "like" else not all(same)
 
 
-def run(state: dict, proc, frame: str, budget: list):
-    """Carry out a procedure in a view, as the pack's stack does; returns (state, turns)."""
+def run(state: dict, proc, frame: str, budget: list, log: list | None = None):
+    """Carry out a procedure in a view, as the pack's stack does; returns (state, turns).
+    The absolute moves made are appended to `log`, if given."""
     turns = 0
     for step in proc.steps:
         if budget[0] <= 0:
             raise RuntimeError("too many steps")
         budget[0] -= 1
         if isinstance(step, str):
-            state = turn(state, FRAMES[frame]["move"][step])
+            move = FRAMES[frame]["move"][step]
+            state = turn(state, move)
             turns += 1
+            if log is not None:
+                log.append(move)
         elif isinstance(step, Proc):
-            state, t = run(state, step, frame, budget)
+            state, t = run(state, step, frame, budget, log)
             turns += t
         elif isinstance(step, Repeat):
             for _ in range(step.times):
-                state, t = run(state, step.do, frame, budget)
+                state, t = run(state, step.do, frame, budget, log)
                 turns += t
         else:  # Until: check first
             while not all(holds(state, frame, n) for n in step.until):
-                state, t = run(state, step.do, frame, budget)
+                state, t = run(state, step.do, frame, budget, log)
                 turns += t
     return state, turns
 
 
-def solve(state: dict, method, max_plans: int = 200):
-    """(solved?, why, turns, plans)"""
+def solve(state: dict, method, max_plans: int = 200, log: list | None = None):
+    """(solved?, why, turns, plans); the absolute moves made are appended to `log`, if given."""
     turns = plans = 0
     budget = [100_000]
     for st in method:
@@ -77,7 +81,7 @@ def solve(state: dict, method, max_plans: int = 200):
                 return False, f"stuck in stage {st.name}: no case fits", turns, plans
             case, frame = max(matches, key=lambda m: m[0].priority)  # max keeps the first of equals
             try:
-                state, t = run(state, case.do, frame, budget)
+                state, t = run(state, case.do, frame, budget, log)
             except RuntimeError:
                 return False, f"a procedure doesn't end in stage {st.name}", turns, plans
             turns += t

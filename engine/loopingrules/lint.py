@@ -2,6 +2,8 @@
 
 Warnings never refuse a model; `lr check`, `lr run` and `lr serve` print them.
 
+Proposers (D35): a declared proposer with no implementation registered.
+
 Controllers (D34):
 - an lr:Controller that scores every candidate of each operation the same can't change
   which application wins: it was probably meant as an lr:OperationController;
@@ -39,5 +41,14 @@ def lint_controllers(controllers, operations, prefixes: str) -> list[str]:
     return out
 
 
+def lint_proposers(proposers) -> list[str]:
+    """A declared proposer without code is never consulted (D35), and the operations only
+    it proposes are proposed by no one."""
+    return [f"proposer {pr.name!r} has no implementation registered, so it's never consulted"
+            + (f": nothing proposes {', '.join(sorted(str(o) for o in pr.proposes))}" if pr.proposes else "")
+            for pr in proposers if pr.impl is None]
+
+
 def lint(engine) -> list[str]:
-    return lint_controllers(engine.controllers, engine.operations, prologue(engine.model, engine.sheet))
+    return (lint_controllers(engine.controllers, engine.operations, prologue(engine.model, engine.sheet))
+            + lint_proposers(engine.proposers))

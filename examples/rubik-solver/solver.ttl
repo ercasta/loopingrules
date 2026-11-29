@@ -1,0 +1,66 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rk:   <https://example.org/rubik#> .
+@prefix pl:   <https://loopingrules.org/planning#> .
+@prefix rs:   <https://example.org/rubik/solver#> .
+
+# A solver as an external proposer (design D35). A pack for examples/rubik.
+# - [] a rs:Solve on lr:in starts a job (rs:start, an ordinary operation).
+# - While the job runs, the proposer rs:solver is consulted every tick (a state trigger).
+#   Its code (proposer.py) reads the 54 colours directly, without SPARQL, plans with the
+#   beginner method and proposes the next move (rs:move), or rs:done once the cube is solved.
+# - rs:move and rs:done are proposed only by the solver: the built-in matching skips them.
+#   The engine still checks every proposal like any application: lr:where with the
+#   bindings, lr:requires, the effects and the shapes.
+
+rs:solver a lr:Proposer ; rdfs:label "solver" ;
+  lr:proposes rs:move , rs:done ;
+  lr:trigger [ lr:subject rs:job ; lr:predicate rdf:type ; lr:object rs:Solving ; lr:on lr:state ] ;
+  lr:temperature 0 ;
+  lr:weight 1 .
+
+rs:start a lr:Operation ; rdfs:label "start the solver" ;
+  lr:params "m" ;
+  lr:where  """ ?m lr:channel lr:in ; a rs:Solve .
+                rk:cube rk:plan rdf:nil .
+                FILTER NOT EXISTS { ?run a pl:Run }
+                FILTER NOT EXISTS { rs:job a rs:Solving } """ ;
+  lr:insert """ rs:job a rs:Solving .
+                [] lr:channel lr:out ; a lr:Say ; lr:replyTo ?m ; lr:text "Solving, with the solver." . """ ;
+  lr:steps ( [ lr:where """ ?m ?p ?o . """ ; lr:delete """ ?m ?p ?o . """ ] ) .
+
+# One move, as rk:do turns the cube (solver.ttl in examples/rubik).
+rs:move a lr:Operation ; rdfs:label "solver move" ;
+  lr:params "mv" ;
+  lr:where  """ rs:job a rs:Solving . ?mv a rk:Move .
+                rk:cube rk:turns ?n . BIND(?n + 1 AS ?n2) """ ;
+  lr:delete """ rk:cube rk:turns ?n . """ ;
+  lr:insert """ rk:cube rk:turns ?n2 .
+                [] a rk:Executed ; rk:move ?mv ; rk:seq ?n2 . """ ;
+  lr:steps (
+    [ lr:where  """ ?mv rk:face ?face .
+                    ?map rk:of ?face .
+                    { ?mv rk:dir rk:cw .  ?map rk:from ?f ; rk:to ?t . }
+                    UNION
+                    { ?mv rk:dir rk:ccw . ?map rk:from ?t ; rk:to ?f . }
+                    ?f rk:colour ?c . """ ;
+      lr:delete """ ?f rk:colour ?c . """ ;
+      lr:insert """ ?t rk:colour ?c . """ ]
+    [ lr:where  """ ?mv rk:twice true ; rk:face ?face .
+                    ?map rk:of ?face ; rk:from ?f ; rk:to ?t .
+                    ?f rk:colour ?c . """ ;
+      lr:delete """ ?f rk:colour ?c . """ ;
+      lr:insert """ ?t rk:colour ?c . """ ]
+  ) .
+
+# The end of the job. The guard is the engine's check that the solver is right.
+rs:done a lr:Operation ; rdfs:label "solver done" ;
+  lr:params "" ;
+  lr:where  """ rs:job a rs:Solving . """ ;
+  lr:requires [ rdfs:label "the cube is solved" ;
+                lr:ask """ rk:cube a rk:Cube .
+                           FILTER NOT EXISTS { ?p a rk:Position ; rk:face ?f ; rk:colour ?c .
+                                               ?f rk:homeColour ?h . FILTER (?c != ?h) } """ ] ;
+  lr:delete """ rs:job a rs:Solving . """ ;
+  lr:insert """ [] lr:channel lr:out ; a lr:Say ; lr:text "Solved." . """ .

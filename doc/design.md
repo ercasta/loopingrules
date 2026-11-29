@@ -938,7 +938,7 @@ Rubik gains through lazy matching alone: its operations rank by IRI, and the one
 - **Tiers or bounds over summed scores.** The survey found no example where a cheap first round tells candidates apart, and in folder-scan-goal tiers changed the winner in 70 of 92 ticks. The two-step split gets the pruning from the structure instead.
 
 ### D35. Proposers: a proposal phase between ticks, triggered by the change
-*Status: proposed (2026-11-29, seventh session). Generalizes D20 and D34; keeps D4, D9 for the built-in proposer, D30 and D33. Input: `engine/benchmarks/bench_gil.py`.*
+*Status: built, as an experiment (2026-11-29, seventh session): the engine, not yet the CLI, API or UI. Generalizes D20 and D34; keeps D4, D9, D30 and D33. Code: `proposers.py`, `Engine.decide`, `operations.application_for`, `lint.lint_proposers`; the pack `examples/rubik-solver`; tests: `test_d35.py`. Benchmarks: `bench_gil.py`, `bench_rubik_proposer.py`.*
 
 **Problem:** controllers score candidates the engine has already found by matching every `lr:where`. Some choices are better made by something that *proposes* directly:
 - a solver that knows the next Rubik move;
@@ -1004,6 +1004,58 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 - Learning (D6, D20): sample mode plus provenance is the data a learned proposer would need.
 
 **First test:** a Rubik solver as an external proposer with an edge trigger on facelet changes, against today's search by controllers. Compare ms per tick, moves, and the share of proposals rejected by validation. It exercises triggers, validation without enumeration, the softmax mix and the deadline.
+
+**As built:**
+- **Declaration as data, code from the host (D9).** `a lr:Proposer` is a definition, so packs carry it:
+  - `lr:proposes`: the operations it proposes, which the built-in matching then skips;
+  - `lr:trigger [ lr:subject / lr:predicate / lr:object ; lr:on lr:change | lr:state ]`;
+  - `lr:temperature` (default 0) and `lr:weight` (default 1).
+
+  The implementation is registered by whoever runs the engine: `Engine(project, proposers={iri: callable})`. The callable gets the view (sheet + knowledge, read only) and returns `[Proposal(operation, bindings, score)]`, or `(proposals, pass score)` to abstain in part.
+- **Load refuses:**
+  - a proposer with no trigger, or a trigger with no constant;
+  - `lr:on` other than `lr:change` or `lr:state`;
+  - a negative weight or temperature;
+  - unknown proposed operations.
+
+  **The lint** warns about a proposer with no code registered: it's never consulted, and nothing proposes its operations.
+- **The tick** (`Engine.decide`, used by `step` when an active proposer has code):
+  - `_begin` (D33) takes the change;
+  - the dispatch index decides who is consulted (on the first tick, with no change known, every change trigger fires);
+  - the built-in proposer is D34's `pick` (`_pick`), always consulted, with probability 1 for its winner and weight `Engine.builtin_weight`;
+  - the arbiter mixes by weight. In max mode, ties go to the proposer IRI, then the application. Sampling is `Engine.sampling` with the seeded `Engine.rng`.
+- **Checking a proposal** (`application_for`):
+  - `lr:where` with the bindings bound (on the mirror, falling back to rdflib);
+  - the bindings must be exactly `lr:params`;
+  - then guards, effects, knowledge (D28), `lr:ensures` and SHACL, as for any application.
+
+  The reason for a rejection goes into the tick's report.
+- **Modes:** `Engine.deadline = None` (deterministic) consults one proposer after the other, after the built-in one. With a deadline, the external proposers run in a thread pool while the built-in one runs in the engine's thread. A missed deadline, or an exception, is an error in the report, and that proposer's proposals are dropped.
+- **Provenance:** `StepResult.report` lists who was consulted and every proposal: proposer, score, mixed probability, and status (chosen, invalid with why, not checked). It isn't journaled or shown in the UI yet.
+- **With no proposer code registered, the engine runs exactly as before:** `step` calls `pick`. The 243 earlier tests pass, and the Rubik planning solve takes the same 490 ticks.
+
+**Measured** (`bench_rubik_proposer.py`, same scrambles, same beginner method, so the same turns):
+
+| Seed | Planning pack (D31) | Solver proposer | Turns |
+|---|---|---|---|
+| 3 | 490 ticks, 15.6 s | **131 ticks, 2.4 s** | 129 |
+| 7 | 452 ticks, 14.9 s | **122 ticks, 2.3 s** | 120 |
+| 11 | 612 ticks, 15.8 s | **174 ticks, 3.6 s** | 172 |
+
+- The solver plans once per solve; reading the cube and proposing costs **0.3 ms** a tick.
+- A proposer tick costs about 19 ms:
+  - the SHACL guard on the move: about 7;
+  - **the built-in proposer finding it has nothing: 5–6**;
+  - the proposal's `lr:where` and effects (the steps' SPARQL): about 4.5;
+  - apply and journal: about 0.7.
+- The planning pack's extra ticks (checks, stack, stages) are gone. Each remaining tick is a move.
+
+**Learned:**
+- **Always consulting the built-in proposer costs most of a tick when an external proposer is driving.** Every move touches the colours, so every operation that reads them goes stale. With no winner, `_pick` falls through and re-matches all of them. Options:
+  - give the built-in proposer real triggers (its operations' read sets, through the dispatch index), so it's consulted only when they change;
+  - consult it lazily, only when no external proposal is valid. This changes the mix: its weight would only count when it's consulted.
+- **"Bypass SPARQL" holds for proposing, not for checking.** What's left of a tick is the engine's own SPARQL and SHACL: `lr:where` and the effects' steps, then the guard. Effects that need no query (a known permutation of colours) and the SHACL work are the next costs, as in the handoff's §5.
+- **Not done:** `lr run`/`lr serve` can't register proposer code yet (a trusted `--proposer IRI=module:name`, scoped like `LR_TRUST`), and the UI doesn't show proposals.
 
 ## Open questions
 

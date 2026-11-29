@@ -293,6 +293,33 @@ def _effects(sheet: Graph, op: Operation, rows: list[dict], params: dict, prefix
     return state
 
 
+def application_for(sheet: Graph, op: Operation, params: dict[str, Node], model: Graph,
+                    matcher=None) -> "Application | str":
+    """The application of `op` with these parameters, without enumerating the others (a
+    proposal, D35): `lr:where` with the parameters bound, the guards, the effects. Returns
+    the reason as a string if there is none."""
+    from .mirror import Mirror
+    if op.params is not None and set(params) != set(op.params):
+        return f"its bindings ({', '.join(sorted(params))}) aren't the operation's parameters"
+    prefixes = prologue(model, sheet)
+    rows = matcher.solutions(op.where, prefixes, params) if isinstance(matcher, Mirror) else None
+    if rows is None:
+        rows = _solutions(sheet, op.where, prefixes, params)
+    if not rows:
+        return "lr:where doesn't hold with these bindings"
+    rows = [{**row, **params} for row in rows]
+    app_id = _app_id(op, params)
+    failed = [c for c in op.requires if not (matcher.holds(c.ask, params, prefixes) if matcher
+                                             else _holds(sheet, c.ask, params, prefixes))]
+    if failed:
+        return "lr:requires: " + "; ".join(c.label for c in failed)
+    from .mirror import RdflibMatcher
+    delta = _effects(sheet, op, rows, params, prefixes, matcher or RdflibMatcher(sheet))
+    if not delta.deleted and not delta.added and not op.noop:
+        return "it changes nothing"
+    return Application(app_id, op, params, delta.deleted, delta.added)
+
+
 def enumerate_applications(sheet: Graph, ops: list[Operation], model: Graph,
                            matcher=None) -> list[Application]:
     """One application per parameter tuple of every operation, with its effective delta.
