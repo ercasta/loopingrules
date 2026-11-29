@@ -1,6 +1,6 @@
 # Rubik: a rich example
 
-*Status: design (2026-11-28). Steps 1–3 and the first solver stage are built: `examples/rubik`, `examples/rubik-viewer`, `examples/rubik-show`, `engine/tests/test_rubik.py`.*
+*Status: built (2026-11-29): `examples/rubik`, `examples/rubik-viewer`, `examples/rubik-show`, `examples/rubik-solver`, `engine/tests/test_rubik.py`. **Since D36 the cube is solved by an external proposer** (`examples/rubik-solver`, step 6). The solver written as rules (steps 4–5, on the planning pack) was removed. Those sections are kept as the history of what it taught.*
 
 ## Goal
 A complete example built from separate, shareable parts:
@@ -57,10 +57,10 @@ rubik            project   cube, moves, solver
 - `[] a rk:Scramble ; rk:moves ( mv:R mv:U2 … )` appends the moves to the plan.
   - The viewer generates the random sequence. That keeps the model deterministic.
   - A post may contain lists, because their nodes are the post's own blank nodes.
-- `[] a rk:Solve` starts the solver. Like every command, it only matches when the plan is empty, so commands posted during a run wait their turn.
+- `[] a rs:Solve` starts the solver, from the `rubik-solver` pack (step 6). Like every command, it only matches when the plan is empty, so commands posted during a run wait their turn. (Until D36: `[] a rk:Solve`, the rules solver.)
 - `[] a rk:Reset` restores the solved colours.
 
-### The solver: the beginner method, as rules
+### The solver: the beginner method, as rules *(the original design; replaced, see step 6)*
 - **Searching won't work.** A cube can't be solved by greedy scores from controllers. The rules are **macro-operators**: each one recognises a case and appends a known algorithm, or a single setup turn, to the plan.
 - **Stages** are a convention in the sheet (`rk:cube rk:stage stage:Cross`). An authored operation advances to the next stage when the current one's condition holds (the D16 pattern):
   1. white cross;
@@ -97,7 +97,7 @@ rubik            project   cube, moves, solver
   - The export of the pack contains only its `.ttl` files and `README.md`, so the app stays outside it.
 - **It uses only the D25 channels, never direct edits:**
   - it reads `lr:out` from the WebSocket (`/api/events`) and from `GET /api/messages?channel=out`;
-  - it posts `rk:Scramble`, `rk:Solve`, `rk:Reset` and `viz:Sync` with `POST /api/in`;
+  - it posts `rk:Scramble`, `rk:Reset` and `viz:Sync` with `POST /api/in`;
   - after a `viz:Turn` has finished animating, it acknowledges it (`POST /api/out/ack`). **The ack means "displayed".**
 - **The cube:**
   - 26 cubies; a turn rotates its layer around a pivot, with tweening, then snaps the cubies back to the grid;
@@ -244,7 +244,7 @@ Found by removing each feature in the simulator (100 scrambles each):
 
 **Also learned:** before this phase, the order in which cases were tried was the alphabetical order of their IRIs, an invisible priority. Two of the five needs above showed up as "it works, by luck of naming". Priority belongs in controllers.
 
-## Step 5: the solver on the planning pack (D31)
+## Step 5: the solver on the planning pack (D31) *(removed in step 6)*
 - **The method is written for the pack:** stages, cases and named procedures (`sexy`, `sune`, `yellowCross` = `F, sexy, F'`, …), with `pl:Repeat` and `pl:Until`. Stage 7 is one case:
 
   ```
@@ -258,6 +258,21 @@ Found by removing each feature in the simulator (100 scrambles each):
 - **`simulate.py`** follows the pack's semantics: 1000/1000 solved, mean 20 plans (was 31: stage 7 is now one plan).
 - **Tests:** the 6 scrambles are solved through the pack. The installed copy in `layers/planning` is checked against `examples/planning`.
 - **Cost:** ~490–550 ticks, 29–39 s per solve. See D31 for the four steps from the first working version (111 s), and for the pattern-writing rules they taught.
+
+## Step 6: the solver as an external proposer (D35, D36)
+- **Why:** the rules solver spent most of its ~490 ticks on bookkeeping (checks, the pack's stack, stages), each tick matching dozens of operations. A solver is the job of code.
+- **`examples/rubik-solver`** declares `rs:solver a lr:Proposer` (data) and its operations: `rs:start`, `rs:move` and `rs:done`, the last guarded by "the cube is solved". Its code (`proposer.py`, registered by whoever runs the engine) does the following:
+  - reads the 54 colours from the store, without SPARQL;
+  - plans once with the beginner method (`examples/rubik/method.py`, followed by `simulate.py`);
+  - proposes one move per tick. A move a pacer held back is proposed again.
+- **The engine checks every proposal** like any application. A test has a lying solver propose `rs:done` on a scrambled cube: the guard refuses it.
+- **Removed:**
+  - `solver.ttl`, `method.ttl`, `layers/planning` and `rk:Solve`;
+  - `gen_method.py`, which is now `method.py`: the method as Python data.
+
+  The planning pack stays in `examples/planning` (D31).
+- **`rubik-show`** paces the solver with a query proposer, `show:pace`: `lr:input rs:solver`, and `show:wait` while a turn hasn't been shown (D36). Its operation controller still paces the built-in's `rk:turn` (scrambles).
+- **Cost** (seed 3): 131 ticks, 2.2 s, 17 ms per tick. The rules solver took 490 ticks and 15.6 s for the same 129 turns. The slow test suite (6 solves) went from 4 min 52 s to 22 s.
 
 ## Engine changes needed (small)
 - *(done in step 2)* **`POST /api/out/ack` must wake a listening autopilot** (`session.input_event.set()`, as the other mutations do). Today an ack doesn't, so `show:wait` would never be re-evaluated.
@@ -273,4 +288,6 @@ Found by removing each feature in the simulator (100 scrambles each):
 2. `rubik-viewer`: the pack, the app, and the ack fix. Scramble from the viewer and watch it.
 3. `rubik-show`: paced display.
 4. The solver, one stage at a time, each with its test over random scrambles.
+5. The solver on the planning pack (D31).
+6. The solver as an external proposer (D35, D36); the rules solver removed.
 5. READMEs, screenshots, exports (`exports/rubik-*.lr.zip`), and optionally `rubik-replay`.

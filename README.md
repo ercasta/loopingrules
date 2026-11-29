@@ -33,18 +33,20 @@ LoopingRules turns this around. The state is a knowledge graph with explicit sem
 | **Model** | What a valid state is, plus the available operations. | SHACL + SPARQL |
 | **Operation** | A precondition plus a delta, i.e. which triples it deletes and which it inserts. | SPARQL `WHERE` / `DELETE` / `INSERT` |
 | **Application** | One concrete match of an operation against the sheet. | — |
-| **Controller** | A query that **scores an application**: the state it would produce, or the change itself. | SPARQL `SELECT ?score` |
+| **Controller** | A query that **scores** an operation or an application, from the current state. | SPARQL `SELECT ?score` |
+| **Proposer** | Something that **proposes** applications: the engine's own matching, a query, or code such as a solver. The engine checks every proposal. | SPARQL `CONSTRUCT`, or registered code |
 | **Tool** | A way to act on the outside world: the sheet requests a call, the engine runs it, the result becomes triples. | RDF |
 
 **One tick:**
 
 1. 📊 **Rank the operations.** Operation controllers score each operation from the current state; the scores are summed (each times its `lr:weight`, default 1).
 2. 🔍 **Enumerate.** Going down the ranking, every binding of the operation's `WHERE` is a candidate application. Operations ranked below the winner are never matched.
-3. 🧪 **Simulate.** For each candidate, compute the state it would produce.
-4. 🎯 **Rank the candidates.** Controllers score the operation's candidates, which are then checked in that order.
-5. 🛡️ **Guard.** A candidate whose result breaks the SHACL shapes is skipped; if none is left, the next operation's turn comes.
-6. ▶️ **Apply.** In manual mode you choose; on autopilot the first valid candidate of the best operation wins.
-7. 🔧 **Tools.** Between ticks, the shell commands requested in the sheet are approved, run, and their output is written back as triples.
+3. 🎯 **Rank the candidates.** Controllers score the operation's candidates, from the current state and each candidate's bindings.
+4. 🛡️ **Check, in that order.** The engine computes a candidate's effects only when its turn comes. A candidate whose result breaks the SHACL shapes is skipped; if none is left, the next operation's turn comes.
+5. ▶️ **Apply.** In manual mode you choose; on autopilot the first valid candidate of the best operation wins.
+6. 🔧 **Tools.** Between ticks, the shell commands requested in the sheet are approved, run, and their output is written back as triples.
+
+With [proposers](#proposers-when-something-else-knows-what-to-do), steps 1–3 are one proposer among others, and the engine checks whatever they propose.
 
 Autopilot keeps going until no operation is applicable, until a **stop** wins, or until you stop it. A stop is just an operation with no effects; operation controllers score it like any other operation, and it has to strictly beat every operation that has something to do:
 
@@ -101,13 +103,7 @@ ex:preferFewPendingCalls a lr:OperationController ;
 
 An operation controller sees the sheet as it is now (its default graph, also `GRAPH lr:before`), and `GRAPH lr:action { lr:this lr:operation <op> }`. Its scores are kept from one tick to the next until what it reads changes.
 
-A controller ranks one operation's candidates. Its default graph is the state the candidate would produce, and it can look at the candidate itself through named graphs:
-
-| Graph | Contents |
-|---|---|
-| `GRAPH lr:before` | the sheet as it is now |
-| `GRAPH lr:inserted`, `GRAPH lr:deleted` | the change |
-| `GRAPH lr:action` | `lr:this lr:operation <op> ; lr:binds [ lr:var "file" ; lr:value <node> ]` |
+A controller ranks one operation's candidates. It sees the sheet as it is now, and the candidate through `GRAPH lr:action { lr:this lr:operation <op> ; lr:binds [ lr:var "file" ; lr:value <node> ] }`. Controllers never see a candidate's effects: the engine computes effects only for the candidate it's about to check.
 
 ```turtle
 # the planning pack: among the cases that apply, the one with the higher priority
@@ -118,7 +114,22 @@ pl:casePriority a lr:Controller ;
                 ?case pl:priority ?score }""" .
 ```
 
-**The rule of thumb:** decide between operations by the state, and within an operation by its parameters and its change. A comparison between operations that depends on a candidate's details belongs in the operations' `lr:where`. A controller that only reads the change (`GRAPH lr:inserted`/`lr:deleted`) stays cheap however big the sheet grows; `lr check` warns about controllers that read the whole resulting state, and about controllers that can't tell an operation's candidates apart (they were meant as operation controllers).
+**The rule of thumb:** decide between operations by the state, and within an operation by its parameters. A comparison between operations that depends on a candidate's details belongs in the operations' `lr:where`. `lr check` warns about controllers that can't tell an operation's candidates apart (they were meant as operation controllers).
+
+### Proposers: when something else knows what to do
+
+Matching every operation and scoring the candidates is one way to choose. Sometimes something else knows better: a solver, a planner, a model. A **proposer** proposes applications (an operation and its bindings), never effects. The engine checks every proposal like any application, and computes and applies its effects itself.
+
+```turtle
+rs:solver a lr:Proposer ; rdfs:label "solver" ;
+  lr:proposes rs:move , rs:done ;     # only proposers propose these
+  lr:trigger [ lr:subject rs:job ; lr:predicate rdf:type ; lr:object rs:Solving ; lr:on lr:state ] .
+```
+
+- **Triggers decide who's consulted.** A trigger is a triple pattern: `lr:on lr:change` fires when a tick's change touched it, and `lr:on lr:state` fires while it holds. Only consulted proposers compete.
+- **A proposer is a query or code.** A query proposer is a SPARQL `CONSTRUCT` of `lr:Proposal`s, so it's pure data. A code proposer is registered by whoever runs the engine (`Engine(project, proposers={iri: code})`), never loaded from a model.
+- **Proposers form a net.** A proposer can read others' proposals (`lr:input`, including `lr:builtinProposer`, the engine's own matching), and its output replaces theirs. Only proposals nobody reads reach the selection, where the operation controllers still apply.
+- **Example:** `examples/rubik-solver` solves the cube with code that proposes one move per tick. `rubik-show`'s query proposer reads the solver's moves and holds each back until the viewer has shown the last one.
 
 ### Calling the shell, from the data itself
 
@@ -482,6 +493,8 @@ my-project/
 - [ ] Named graphs (full SPOG quads): deferred, see D24
 - [x] An allowlist for approving tool calls automatically
 - [ ] Controllers learned from your manual choices (anti-unification, RIPPER)
+- [x] Proposers: solvers, queries and gates that propose what to do, in a net; the engine checks every proposal (D35, D36)
+- [ ] Registering proposer code from `lr run` / `lr serve`, and showing proposals in the UI
 
 The design notes are in [`doc/design.md`](doc/design.md), the original vision in [`doc/info.md`](doc/info.md), and the current plan in [`doc/plan-v0.md`](doc/plan-v0.md).
 

@@ -62,7 +62,7 @@ def project_copy(base: str, packs: tuple = ()) -> Path:
 
 
 STATIC = [("folder-scan", ()), ("folder-scan", ("big-folders",)), ("folder-scan-goal", ()),
-          ("tutorial", ()), ("rubik", ()), ("rubik", ("rubik-show",))]
+          ("tutorial", ()), ("rubik", ("rubik-solver",)), ("rubik", ("rubik-show",))]
 
 
 def static() -> None:
@@ -107,6 +107,14 @@ class Survey:
             survey.after_pick(best)
             return best
         Engine._begin, Engine._candidates, Engine.pick = begin, cands, pick
+        orig_decide = Engine.decide
+
+        def decide(self_):
+            best, report = orig_decide(self_)
+            survey.after_pick(best)
+            return best, report
+        Engine.decide = decide
+        self._orig_decide = orig_decide
         self._restore = (orig_begin, orig_cands, orig_pick)
         import loopingrules.engine as em
         self._orig_score, self._orig_tick_score = controllers.Controller.score, em._Tick.score
@@ -136,6 +144,7 @@ class Survey:
     def restore(self):
         import loopingrules.engine as em
         Engine._begin, Engine._candidates, Engine.pick = self._restore
+        Engine.decide = self._orig_decide
         controllers.Controller.score = self._orig_score
         import loopingrules.operations as ops
         ops.build = em.build = self._orig_build
@@ -199,18 +208,20 @@ def dyn_folder(base: str, n_files: int, max_ticks: int) -> None:
 
 
 def dyn_rubik(seed: int = 3) -> None:
-    eng = Engine(Project.load(project_copy("rubik"), persist=False))
+    sys.path.insert(0, str(EXAMPLES / "rubik-solver"))
+    from proposer import IRI, Solver
+    eng = Engine(Project.load(project_copy("rubik", ("rubik-solver",)), persist=False), proposers={IRI: Solver()})
     rng = random.Random(seed)
     moves = [rng.choice([f + s for f in "UDFBRL" for s in ("", "i", "2")]) for _ in range(25)]
     eng.post("[] a rk:Scramble ; rk:moves ( " + " ".join("mv:" + m for m in moves) + " ) .")
     eng.run()
-    eng.post("[] a rk:Solve .")
+    eng.post("[] a rs:Solve .")
     survey = Survey(eng)
     bs.spent.clear()
     t, k = time.perf_counter(), 0
     while eng.step().status == "applied":
         k += 1
-    report(f"rubik solve (seed {seed})", survey, k, time.perf_counter() - t)
+    report(f"rubik solve by the solver proposer (seed {seed})", survey, k, time.perf_counter() - t)
     survey.restore()
 
 

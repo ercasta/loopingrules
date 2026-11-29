@@ -12,8 +12,6 @@ from loopingrules.project import Project
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "rubik"
 RK = Namespace("https://example.org/rubik#")
-PL = Namespace("https://loopingrules.org/planning#")
-PLANNING = Path(__file__).resolve().parents[2] / "examples" / "planning"
 POS = Namespace("https://example.org/rubik/pos#")
 
 FACES = "UDFBRL"
@@ -254,45 +252,52 @@ def test_show_over_stdin(tmp_path):
     assert int(eng.sheet.value(RK.cube, RK.turns)) == 3
 
 
-# --- the solver (doc/rubik.md, step 4) --------------------------------------------
+# --- the solver: examples/rubik-solver, an external proposer (D35; doc/rubik.md, step 4) ---
 
-def solve(eng, max_ticks=1000):
-    eng.post("[] a rk:Solve .")
+SOLVER = EXAMPLE.parent / "rubik-solver"
+
+
+def solver_engine(tmp_path, *packs) -> Engine:
+    """rubik with the rubik-solver pack (and `packs`), its code registered."""
+    import sys
+    if str(SOLVER) not in sys.path:
+        sys.path.insert(0, str(SOLVER))
+    from proposer import IRI, Solver
+    return Engine(Project.load(project_with(tmp_path, SOLVER, *packs), persist=False), proposers={IRI: Solver()})
+
+
+@pytest.fixture
+def solver(tmp_path):
+    return solver_engine(tmp_path)
+
+
+def solve(eng, max_ticks=400):
+    eng.post("[] a rs:Solve .")
     result = eng.run(max_ticks=max_ticks)
     assert result.status == "done", result
-    assert not list(eng.sheet.subjects(None, PL.Run))  # the run finished, and went
-    assert not list(eng.sheet.subjects(None, PL.Check))
+    assert not list(eng.sheet.subjects(None, RS.Solving))  # the job finished, and went
     return [m.text for m in eng.messages("out")]
 
 
-STAGES = ["white cross", "white corners", "middle layer", "yellow cross", "yellow edges",
-          "yellow corners placed", "yellow corners oriented"]
+RS = Namespace("https://example.org/rubik/solver#")
 
 
 # one solve by default; the other five with --slow
 @pytest.mark.parametrize("seed", [0] + [pytest.param(s, marks=pytest.mark.slow) for s in range(1, 6)])
-def test_solver_solves_the_cube(eng, seed):
+def test_solver_solves_the_cube(solver, seed):
     rng = random.Random(seed)
-    play(eng, [rng.choice(ALL_MOVES) for _ in range(25)])
-    assert not solved(eng)
-    before = int(eng.sheet.value(RK.cube, RK.turns))
-    said = solve(eng)
-    assert solved(eng)
-    assert [f"Done: {s}." for s in STAGES] == [m for m in said if m.startswith("Done:")]
-    assert "Finished." in said
-    assert eng.sheet_violations() == []
+    play(solver, [rng.choice(ALL_MOVES) for _ in range(25)])
+    assert not solved(solver)
+    before = int(solver.sheet.value(RK.cube, RK.turns))
+    said = solve(solver)
+    assert solved(solver)
+    assert said[-1] == "Solved."
+    assert solver.sheet_violations() == []
     # simulate.py: 60-196 turns over 1000 scrambles
-    assert int(eng.sheet.value(RK.cube, RK.turns)) - before <= 250
+    assert int(solver.sheet.value(RK.cube, RK.turns)) - before <= 250
 
 
-def test_solving_a_solved_cube_makes_no_turns(eng):
-    said = solve(eng)
-    assert int(eng.sheet.value(RK.cube, RK.turns)) == 0
-    assert "Done: white cross." in said
-
-
-def test_the_installed_planning_pack_is_the_pack():
-    """examples/rubik/layers/planning is a copy of examples/planning: keep them equal."""
-    for f in ("package.ttl", "planning.ttl"):
-        assert (EXAMPLE / "layers" / "planning" / f).read_bytes() == (PLANNING / f).read_bytes(), f
-
+def test_solving_a_solved_cube_makes_no_turns(solver):
+    said = solve(solver)
+    assert int(solver.sheet.value(RK.cube, RK.turns)) == 0
+    assert said == ["Solving, with the solver.", "Solved."]

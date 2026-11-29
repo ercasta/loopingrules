@@ -1,16 +1,17 @@
-"""Benchmark: the Rubik solver (examples/rubik), a matching-heavy workload.
+"""Benchmark: a Rubik solve (examples/rubik + rubik-solver), by the solver proposer (D35).
 
-    .venv/Scripts/python benchmarks/bench_rubik_solve.py [--profile] [seeds...]   (default seed: 3)
+    .venv/Scripts/python benchmarks/bench_rubik_solve.py [seeds...]   (default seed: 3)
 
-For each seed: a 25-move scramble, then a solve. Reports ticks and ms/tick per
-operation. The planning ticks ("plan a case", "next stage") match every case of
-the stage in 4 frames, with nested FILTER NOT EXISTS over knowledge: they are the
-cost to watch. Nothing touches the disk.
+For each seed: a 25-move scramble, then [] a rs:Solve. The proposer reads the cube without
+SPARQL and proposes each move; the engine checks it (where, guards, effects, SHACL).
+Reports ticks, turns, total time and ms/tick, and where a tick's time goes. Nothing
+touches the disk. (Until D36 this benchmarked the planning pack's solve in SPARQL:
+~490 ticks and ~15 s for seed 3, against ~130 ticks and ~2.4 s here.)
 """
 
-import cProfile
+from __future__ import annotations
+
 import os
-import pstats
 import random
 import shutil
 import subprocess
@@ -20,57 +21,84 @@ import time
 from collections import Counter
 from pathlib import Path
 
+import loopingrules.engine as em
 from loopingrules.engine import Engine
 from loopingrules.project import Project
 
-EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "rubik"
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+sys.path.insert(0, str(EXAMPLES / "rubik-solver"))
+from proposer import IRI, Solver  # noqa: E402
+
 MOVES = [f + s for f in "UDFBRL" for s in ("", "i", "2")]
+spent: Counter = Counter()
 
 
-def run(seed: int) -> tuple[Counter, Counter]:
-    d = Path(tempfile.mkdtemp()) / "rubik"
-    shutil.copytree(EXAMPLE, d, ignore=shutil.ignore_patterns(".lr", "*.py"))
-    eng = Engine(Project.load(d, persist=False))
-    rng = random.Random(seed)
-    moves = [rng.choice(MOVES) for _ in range(25)]
-    eng.post("[] a rk:Scramble ; rk:moves ( " + " ".join("mv:" + m for m in moves) + " ) .")
-    eng.run()
-    eng.post("[] a rk:Solve .")
-    spent, count = Counter(), Counter()
-    while True:
+def timed(name, fn):
+    def wrapper(*a, **kw):
         t = time.perf_counter()
+        try:
+            return fn(*a, **kw)
+        finally:
+            spent[name] += time.perf_counter() - t
+    return wrapper
+
+
+def instrument() -> None:
+    Engine._begin = timed("begin (change, mirror)", Engine._begin)
+    Engine._pick = timed("built-in proposer", Engine._pick)
+    Engine._consult = timed("solver", Engine._consult)
+    em.application_for = timed("check: where + effects", em.application_for)
+    em._Tick.check = timed("check: ensures + SHACL", em._Tick.check)
+    Engine.apply = timed("apply + journal", Engine.apply)
+
+
+def scrambled(seed: int, packs: tuple = (), proposers: dict | None = None) -> Engine:
+    d = Path(tempfile.mkdtemp()) / "rubik"
+    shutil.copytree(EXAMPLES / "rubik", d, ignore=shutil.ignore_patterns(".lr", "*.py", "__pycache__"))
+    for pack in packs:
+        shutil.copytree(EXAMPLES / pack, d / "layers" / pack, ignore=shutil.ignore_patterns("*.py", "__pycache__"))
+    eng = Engine(Project.load(d, persist=False), proposers=proposers)
+    rng = random.Random(seed)
+    eng.post("[] a rk:Scramble ; rk:moves ( " + " ".join("mv:" + rng.choice(MOVES) for _ in range(25)) + " ) .")
+    eng.run()
+    return eng
+
+
+def solve(eng: Engine, command: str) -> tuple[int, float, int, bool]:
+    turns0 = int(next(eng.sheet.objects(None, eng.sheet.namespace_manager.expand_curie("rk:turns"))))
+    eng.post(command)
+    spent.clear()
+    t, n = time.perf_counter(), 0
+    while True:
         r = eng.step()
-        dt = time.perf_counter() - t
+        if r.report and r.report.errors:
+            print("   ", r.report.errors)
         if r.status != "applied":
             break
-        spent[r.application.operation.name] += dt
-        count[r.application.operation.name] += 1
-    shutil.rmtree(d.parent, ignore_errors=True)
-    return spent, count
+        n += 1
+    dt = time.perf_counter() - t
+    turns = int(next(eng.sheet.objects(None, eng.sheet.namespace_manager.expand_curie("rk:turns")))) - turns0
+    rk = "https://example.org/rubik#"
+    from rdflib import URIRef
+    solved = all((p, URIRef(rk + "colour"), c) in eng.sheet
+                 for f, c in eng.view.subject_objects(URIRef(rk + "homeColour"))
+                 for p in eng.view.subjects(URIRef(rk + "face"), f)
+                 if (p, URIRef("http://www.w3.org/1999/02/22-rdf-syntax-ns#type"), URIRef(rk + "Position")) in eng.view)
+    return n, dt, turns, solved
 
 
 def main() -> None:
-    # Ties between applications go to the first enumerated, and enumeration order
-    # follows set order, so the solve path depends on the hash seed: pin it.
     if os.environ.get("PYTHONHASHSEED") != "0":
         os.environ["PYTHONHASHSEED"] = "0"
         sys.exit(subprocess.call([sys.executable, *sys.argv]))
-    args = sys.argv[1:]
-    profile = "--profile" in args
-    seeds = [int(a) for a in args if a != "--profile"] or [3]
-    prof = cProfile.Profile() if profile else None
+    seeds = [int(a) for a in sys.argv[1:]] or [3]
+    instrument()
     for seed in seeds:
-        if prof:
-            prof.enable()
-        spent, count = run(seed)
-        if prof:
-            prof.disable()
-        n, total = sum(count.values()), sum(spent.values())
-        print(f"seed {seed}: {n} ticks, {total:.1f} s, {1000 * total / n:.0f} ms/tick")
-        for op in count:
-            print(f"  {op:16} {count[op]:4} ticks  {1000 * spent[op] / count[op]:6.0f} ms/tick")
-    if prof:
-        pstats.Stats(prof).sort_stats("cumulative").print_stats(20)
+        solver = Solver()
+        n, dt, turns, ok = solve(scrambled(seed, ("rubik-solver",), {IRI: solver}), "[] a rs:Solve .")
+        print(f"seed {seed}: {n:4} ticks  {turns:4} turns  {dt:6.2f} s  {1000 * dt / n:5.1f} ms/tick  solved: {ok}"
+              f"  (planned {solver.plans}x)")
+        print("    ms/tick: " + ", ".join(f"{k} {1000 * v / n:.1f}" for k, v in spent.most_common()))
 
 
 if __name__ == "__main__":

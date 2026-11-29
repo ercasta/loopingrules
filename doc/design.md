@@ -668,7 +668,7 @@ Validating in place (pySHACL no longer copies the data graph) gave ~20% before t
 *Update (same day, Rubik stage 2):* with steps on the mirror and a cheap `__bool__` on `Overlay`/`Union` (pySHACL's `if graph:` was counting every knowledge triple), a Rubik tick averages ~36 ms (turns ~27 ms, planning ~65 ms) over two stages and 46 cases. See `doc/rubik.md`.
 
 ### D31. A planning pack: methods, stages, cases and procedures; modules talk through requests and answers
-*Status: built (2026-11-28). Code: `examples/planning` (a library pack); tests: `test_d31.py` (a counter domain), `test_rubik.py` (the cube solved through the pack). Input: the Rubik solver (`doc/rubik.md`, "What the procedure needed"), and two points from the user: algorithms should be written as named procedures, and modules should talk by depositing requests and answers in the graph.*
+*Status: built (2026-11-28). Code: `examples/planning` (a library pack); tests: `test_d31.py` (a counter domain). Until D36, `test_rubik.py` solved the cube through the pack; since D36 the cube is solved by a proposer, and the pack has no example. It's still tested, and waits for a non-cube example. Input: the Rubik solver (`doc/rubik.md`, "What the procedure needed"), and two points from the user: algorithms should be written as named procedures, and modules should talk by depositing requests and answers in the graph.*
 
 **Goal:** a general pack for following a *method*: reach a series of subgoals, each by recognising the situation and carrying out a known procedure. It's procedural knowledge, written as data, as in a textbook. It's not search.
 
@@ -938,7 +938,7 @@ Rubik gains through lazy matching alone: its operations rank by IRI, and the one
 - **Tiers or bounds over summed scores.** The survey found no example where a cheap first round tells candidates apart, and in folder-scan-goal tiers changed the winner in 70 of 92 ticks. The two-step split gets the pruning from the structure instead.
 
 ### D35. Proposers: a proposal phase between ticks, triggered by the change
-*Status: built, as an experiment (2026-11-29, seventh session): the engine, not yet the CLI, API or UI. Generalizes D20 and D34; keeps D4, D9, D30 and D33. Code: `proposers.py`, `Engine.decide`, `operations.application_for`, `lint.lint_proposers`; the pack `examples/rubik-solver`; tests: `test_d35.py`. Benchmarks: `bench_gil.py`, `bench_rubik_proposer.py`.*
+*Status: built, as an experiment (2026-11-29, seventh session): the engine, not yet the CLI, API or UI. Generalizes D20 and D34; keeps D4, D9, D30 and D33. Code: `proposers.py`, `Engine.decide`, `operations.application_for`, `lint.lint_proposers`; the pack `examples/rubik-solver`; tests: `test_d35.py`. Benchmarks: `bench_gil.py`, `bench_rubik_proposer.py` (since D36, `bench_rubik_solve.py`).*
 
 **Problem:** controllers score candidates the engine has already found by matching every `lr:where`. Some choices are better made by something that *proposes* directly:
 - a solver that knows the next Rubik move;
@@ -1058,7 +1058,7 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 - **Not done:** `lr run`/`lr serve` can't register proposer code yet (a trusted `--proposer IRI=module:name`, scoped like `LR_TRUST`), and the UI doesn't show proposals.
 
 ### D36. Choosing reads only the current state; effects only for the winner; a net of proposers
-*Status: proposed (2026-11-29, seventh session). Amends D20, D34 and D35; retires D20's change and result graphs for scoring. Input: D35's measurements.*
+*Status: built (2026-11-29, seventh session). Amends D20, D31 (its only example is gone), D34 and D35; retires D20's change and result graphs for scoring. Code: `operations.match`/`build`, `Engine._candidates`/`_build`/`decide`/`_builtin_all`/`_run_query`, `proposers.Net`, `readsets.controller_problems`; `examples/rubik-show` (`show:pace`), `examples/rubik-solver`; tests: `test_d36.py`, `test_d20.py` (rewritten). Input: D35's measurements.*
 
 **Problem:**
 - **Work that isn't needed.** To choose one application, the engine computes the effects of every candidate of the operations it matches, and sometimes a resulting state for each, only for controllers to read them. Folder-scan builds 36 candidates per tick to apply one.
@@ -1113,8 +1113,44 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 
 **Open:**
 - **The temperature for operation preferences:** T → 0 keeps D34. A finite T lets a strong proposer outvote a weak preference.
-- **Gating the built-in proposer.** It carries the commands (sync, reset, announcing). A pacer that takes it as input must pass those through. Alternatively, a gate could name only some operations of its input. Decide from the pacer.
+- **Gating the built-in proposer:** settled as option A (see As built, item 3).
 - **The UI:** how to show a tick's net (proposals at each proposer, then the selection and the check).
+
+**As built** (in five steps, each checked against tick-by-tick traces of folder-scan, big-folders, folder-scan-goal, rubik, rubik-show and the solver proposer: all unchanged, except where step 5 removed the rules solver):
+1. **Current state, effects only for the winner.** Matching yields bindings (`match`); guards and effects come with `build`, when a candidate is checked. A candidate built in one tick stays built while its operation isn't stale. Load refuses a controller reading `lr:inserted`, `lr:deleted` or a graph named by a variable. The lint's "reads the resulting state" warning and the controller levels "delta" and "state" are gone.
+2. **The net.**
+   - `lr:input` names inputs, `lr:builtinProposer` included. `Net` orders proposers into levels, refuses cycles, and finds the sinks.
+   - An undeclared input is empty, with a lint warning. `rubik-show` names `rs:solver` without requiring its pack.
+   - A proposer with inputs and no trigger is consulted on every tick.
+   - Code proposers with inputs get `impl(view, inputs)`. Query proposers (`lr:query`, a `CONSTRUCT`) get the inputs as `GRAPH lr:proposals`, with IRIs (`urn:lr:proposal:N`) so they can pass through unchanged. A proposer may return probabilities instead of scores, as a pass-through does; they're only renormalized.
+3. **The built-in proposer (option A).** When nobody reads it, it outputs its D34 winner, already checked, as before. When a proposer reads it, it outputs every candidate, unbuilt, in D34's order, carried as `rank`, with equal probabilities. Passed through unchanged, that reproduces D34's runs exactly (tested on folder-scan, big-folders and folder-scan-goal).
+4. **The selection** ranks by operation preference (D34's operation controllers, over every proposal), then effects before a no-op, then probability, proposer IRI and rank.
+5. **Controllers skip operations outside their gate.** D34's static analysis gives each controller the operations a required `lr:this lr:operation` allows. For any other operation its query has no row, so it scores 0 without running. `rubik-show`'s controller was running on 31 operations per tick; a paced tick went from 146 to 52 ms.
+6. **The pacer** is a query proposer in `rubik-show`. Each "move, announce, wait for the ack" cycle is tested.
+   - The solver now proposes a move again when it wasn't made, instead of planning again; planning again took ~250 ms per held tick.
+   - **Pitfall for query authors:** a `CONSTRUCT` template's constant triples are produced for *every* solution. A proposal that only some branch should make needs a variable that only that branch binds (`BIND(show:waiting AS ?w)`).
+   - Evaluating "is a turn unshown?" in a subquery, once per tick, took the pacer from 74 to 14 ms.
+7. **The rules solver is removed:**
+   - `examples/rubik` loses `solver.ttl`, `method.ttl` and `layers/planning`;
+   - `gen_method.py` becomes `method.py`;
+   - `bench_rubik_solve.py` now times the proposer solve;
+   - the Rubik cases in `test_mirror`, `test_incremental_shacl` and `test_reuse` solve through the proposer.
+
+**Measured:**
+
+| Workload | Before D36 | After |
+|---|---|---|
+| folder-scan, 100 files (`survey_controllers.py`) | 11.2 ms/tick, 36 candidates built | **8.1 ms/tick, 1 built** |
+| folder-scan-goal, 30 files | 8.5 ms/tick | 8.1 ms/tick |
+| Rubik solve, solver proposer, seed 3 | 18.5 ms/tick (the built-in idle: 5.4) | **16.9 ms/tick** (the built-in idle: 2.0) |
+| rubik-show + viewer + solver, a paced tick | 146 ms | **52 ms** |
+| Test suite: default / slow (6 Rubik solves) | ~2 min / 4 min 52 s | **71 s / 22 s** |
+
+**Still open:**
+- the temperature of the operation preferences (T → 0 keeps D34);
+- the UI for a tick's net;
+- `lr run`/`lr serve` registering proposer code;
+- a solver tick's cost is now the engine's own work: the SHACL guard (~6.5 ms) and the move's lookup and effects (~5.5 ms).
 
 ## Open questions
 

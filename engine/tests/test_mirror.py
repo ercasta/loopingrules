@@ -23,7 +23,7 @@ EX = Namespace("https://example.org/")
 def same_enumeration(eng: Engine) -> int:
     """Enumerate with the mirror and with rdflib; return how many applications there are."""
     with_mirror = eng._enumerate()
-    plain = eng._protect_knowledge(enumerate_applications(eng.view, eng.operations, eng.model))
+    plain = eng._protect_knowledge(enumerate_applications(eng.view, eng.builtin_operations, eng.model))
     def unminted(triples):  # minted names are fresh on every enumeration
         return frozenset(tuple(URIRef("urn:lr:gen:*") if str(x).startswith("urn:lr:gen:") else x for x in t)
                          for t in triples)
@@ -50,20 +50,18 @@ def test_folder_scan_matches_alike_at_every_tick(tmp_path, example, layer):
     assert ticks > 3
 
 
-# The first 20 ticks of a solve cover a round of questions, planning and the first
-# moves; the whole solve (~500 ticks, enumerated twice each: ~4 min) with --slow.
-# test_planning_pack_matches_alike_at_every_tick covers every pack operation, cheaply.
+# The first 20 ticks of a solve (by the solver proposer, D35); the whole solve with --slow.
+# test_planning_pack_matches_alike_at_every_tick covers every planning pack operation.
 @pytest.mark.parametrize("limit", [20, pytest.param(None, marks=pytest.mark.slow)])
 def test_rubik_matches_alike_at_every_tick(tmp_path, limit):
-    d = tmp_path / "rubik"
-    shutil.copytree(ROOT / "rubik", d, ignore=shutil.ignore_patterns(".lr", "*.py", "__pycache__"))
-    eng = Engine(Project.load(d, persist=False))
+    from test_rubik import solver_engine
+    eng = solver_engine(tmp_path)
     rng = random.Random(7)
-    moves = " ".join("mv:" + rng.choice("UDFBRL") + rng.choice(["", "i", "2"]) for _ in range(8))
+    moves = " ".join("mv:" + rng.choice("UDFBRL") + rng.choice(["", "i", "2"]) for _ in range(25))
     eng.post(f"[] a rk:Scramble ; rk:moves ( {moves} ) .")
     while eng.step().status == "applied":
         same_enumeration(eng)
-    eng.post("[] a rk:Solve .")
+    eng.post("[] a rs:Solve .")
     ticks = 0
     while limit is None or ticks < limit:
         same_enumeration(eng)

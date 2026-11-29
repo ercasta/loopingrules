@@ -1,49 +1,31 @@
-"""Generate the beginner method as knowledge, for the planning pack (design D31).
+"""The beginner method, as data: stages, cases and procedures (examples/rubik).
 
-    python examples/rubik/gen_method.py
+    from method import stages
 
-Writes method.ttl next to this script (committed). Everything is written as the
-beginner method writes it: white on D, in relative names (rpos:, rmv:). The
-frames in geometry.ttl map them to this cube.
+Used by simulate.py and by the solver (examples/rubik-solver, design D35). Everything is
+written as the beginner method writes it: white on D, in relative names (positions like
+"U8", moves like "Ri"). The frames (gen_geometry.frames) map them to this cube.
 
-- A **condition** ("need") says that some sticker at relative positions has (rk:like)
-  or hasn't (rk:unlike) the colour of a relative centre: `need:x rk:at rpos:U8 ;
-  rk:like rpos:D5` means "the sticker at U8 is white" (D5 is the white centre). The
-  rubik project answers the pack's checks of them (solver.ttl).
-- A **case** (pl:Case) has conditions and a procedure; a **stage** (pl:Stage) has a
-  goal (conditions that must hold in every view) and a next stage.
-- A **procedure** (pl:Procedure) is a list of relative moves, procedures, and loops
-  (pl:Repeat, pl:Until). Its list nodes are named: knowledge can't have blank nodes.
+- A **condition** ("need") says that some sticker at relative positions has (like) or
+  hasn't (unlike) the colour of a relative centre: like("U8", c="D5") means "the sticker
+  at U8 is white" (D5 is the white centre).
+- A **case** has conditions and a procedure; a **stage** has a goal (conditions that must
+  hold in every view).
+- A **procedure** is a list of relative moves, procedures, and loops (Repeat, Until).
 
 For stages 1-3, procedures are found by search: the shortest sequence that solves
 the case's target and leaves alone what earlier stages, and the other targets of
 this stage, solved. The last layer is written by hand, from the textbook.
+
+(Until D36 this file generated method.ttl, the same method as knowledge for the planning
+pack, D31, which followed it in SPARQL. The planning pack stays in examples/planning.)
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
 from gen_geometry import facelets, frames, move_map, move_names
-
-HERE = Path(__file__).resolve().parent
-
-PREFIXES = """\
-@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix rk:    <https://example.org/rubik#> .
-@prefix rpos:  <https://example.org/rubik/rpos#> .
-@prefix rmv:   <https://example.org/rubik/rmv#> .
-@prefix stage: <https://example.org/rubik/stage#> .
-@prefix case:  <https://example.org/rubik/case#> .
-@prefix need:  <https://example.org/rubik/need#> .
-@prefix proc:  <https://example.org/rubik/proc#> .
-@prefix step:  <https://example.org/rubik/step#> .
-@prefix steps: <https://example.org/rubik/steps#> .
-@prefix frame: <https://example.org/rubik/frame#> .
-@prefix pl:    <https://loopingrules.org/planning#> .
-"""
 
 MOVES = {m: move_map(m) for m in move_names()}
 INVERSE = {m: (m[0] if m.endswith("i") else m if m.endswith("2") else m + "i") for m in MOVES}
@@ -348,76 +330,3 @@ def stages() -> list[Stage]:
 
 
 # --- output -----------------------------------------------------------------------
-
-def emit_need(out: list[str], name: str, need) -> None:
-    ats, kind, centre = need
-    out.append(f"{name} rk:at {', '.join('rpos:' + a for a in ats)} ; rk:{kind} rpos:{centre} .")
-
-
-def emit_needs(out: list[str], owner: str, prop: str, needs) -> str:
-    """Emit `owner`'s needs, named after it; returns the property clause, or ""."""
-    names = [f"need:{owner}_{i}" for i in range(len(needs))]
-    for nn, need in zip(names, needs):
-        emit_need(out, nn, need)
-    return f" {prop} {', '.join(names)} ;" if names else ""
-
-
-def emit_proc(out: list[str], proc: Proc, done: set) -> None:
-    """A procedure, and the procedures and loops it uses (each once)."""
-    if proc.name in done:
-        return
-    done.add(proc.name)
-    items = []
-    for i, step in enumerate(proc.steps):
-        if isinstance(step, str):
-            items.append(f"rmv:{step}")
-        elif isinstance(step, Proc):
-            emit_proc(out, step, done)
-            items.append(f"proc:{step.name}")
-        elif isinstance(step, Repeat):
-            emit_proc(out, step.do, done)
-            out.append(f"step:{step.name} a pl:Repeat ; pl:times {step.times} ; pl:do proc:{step.do.name} .")
-            items.append(f"step:{step.name}")
-        else:
-            emit_proc(out, step.do, done)
-            when = emit_needs(out, step.name, "pl:until", step.until)
-            out.append(f"step:{step.name} a pl:Until ;{when} pl:do proc:{step.do.name} .")
-            items.append(f"step:{step.name}")
-    # the list nodes are named, since knowledge can't have blank nodes
-    first = f"steps:{proc.name}_0" if items else "rdf:nil"
-    out.append(f"proc:{proc.name} a pl:Procedure ; rdfs:label \"{proc.label}\" ; pl:steps {first} .")
-    for i, item in enumerate(items):
-        rest = f"steps:{proc.name}_{i + 1}" if i + 1 < len(items) else "rdf:nil"
-        out.append(f"steps:{proc.name}_{i} rdf:first {item} ; rdf:rest {rest} .")
-
-
-def main() -> None:
-    all_stages = stages()
-    out = [PREFIXES, "# Generated by gen_method.py: do not edit by hand.\n"]
-    views = ", ".join(f"frame:f{f}" for f in sorted(frames()))
-    out.append(f"rk:beginnerMethod a pl:Method ; rdfs:label \"beginner method (layer by layer)\" ;\n"
-               f"  pl:firstStage stage:{all_stages[0].name} ; pl:view {views} .\n")
-
-    out.append("# --- stages ------------------------------------------------------------------")
-    for i, st in enumerate(all_stages):
-        nxt = f" pl:next stage:{all_stages[i + 1].name} ;" if i + 1 < len(all_stages) else ""
-        goal = emit_needs(out, f"{st.name}Goal", "pl:goal", st.goal)
-        out.append(f"stage:{st.name} a pl:Stage ; rdfs:label \"{st.label}\" ;{nxt}{goal[:-2]} .")
-
-    done: set = set()
-    for i, st in enumerate(all_stages):
-        title = f"stage {i + 1}: {st.label}"
-        out.append(f"\n# --- {title} " + "-" * (72 - len(title)))
-        for case in st.cases:
-            emit_proc(out, case.do, done)
-            when = emit_needs(out, case.name, "pl:when", case.needs)
-            prio = f" pl:priority {case.priority} ;" if case.priority else ""
-            out.append(f"case:{case.name} a pl:Case ; pl:stage stage:{st.name} ; rdfs:label \"{case.label}\" ;"
-                       f"{when}{prio} pl:do proc:{case.do.name} .")
-        print(f"{st.name}: {len(st.cases)} cases")
-
-    (HERE / "method.ttl").write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
-
-
-if __name__ == "__main__":
-    main()

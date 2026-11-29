@@ -108,15 +108,21 @@ def test_planning_pack_counter_with_an_edit_and_an_undo(tmp_path):
 
 
 def test_rubik_with_posts(tmp_path):
-    d = tmp_path / "rubik"
-    shutil.copytree(ROOT / "rubik", d, ignore=shutil.ignore_patterns(".lr", "*.py", "__pycache__"))
-    eng = Engine(Project.load(d, persist=False))
+    from test_rubik import solver_engine
+    eng = solver_engine(tmp_path)
     rng = random.Random(11)
-    moves = " ".join("mv:" + rng.choice("UDFBRL") + rng.choice(["", "i", "2"]) for _ in range(4))
+    moves = " ".join("mv:" + rng.choice("UDFBRL") + rng.choice(["", "i", "2"]) for _ in range(25))
     eng.post(f"[] a rk:Scramble ; rk:moves ( {moves} ) .")
     assert run(eng) >= 4
-    eng.post("[] a rk:Solve .")
-    assert run(eng, limit=25) == 25
+    eng.post("[] a rs:Solve .")
+    # the solver's moves come from a proposer (D35): step, checking the built-in each tick
+    ticks = 0
+    while ticks < 25:
+        same_as_from_scratch(eng)
+        if eng.step().status != "applied":
+            break
+        ticks += 1
+    assert ticks == 25
 
 
 def test_tutorial(tmp_path):

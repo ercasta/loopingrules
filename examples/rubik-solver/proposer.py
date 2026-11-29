@@ -4,8 +4,8 @@
     Engine(project, proposers={"https://example.org/rubik/solver#solver": Solver()})
 
 It doesn't use SPARQL: it reads the 54 `rk:colour` triples from the store's index,
-plans the whole solve with the beginner method (examples/rubik/simulate.py, the same
-method the planning pack follows), and proposes one move per tick. It keeps its plan
+plans the whole solve with the beginner method (examples/rubik/method.py, followed by
+simulate.py), and proposes one move per tick. It keeps its plan
 while the cube is where the plan expects it; otherwise (someone else turned the cube)
 it plans again. A move that wasn't made (a pacer held it back) is proposed again. Once
 the cube is solved it proposes rs:done.

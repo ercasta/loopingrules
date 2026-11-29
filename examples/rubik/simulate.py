@@ -1,14 +1,13 @@
-"""Try the method on many scrambles in seconds, by emulating the solver's rules in Python.
+"""Follow the beginner method (method.py) in Python: the solver's core, and a quick way to
+try the method on many scrambles.
 
     python examples/rubik/simulate.py [N]          (default: 300 scrambles)
 
-For designing the method (gen_method.py) quickly. The rules in solver.ttl are what
-actually solve the cube, and engine/tests/test_rubik.py tests them; this emulates
-the planning pack (design D31) and them, in the same order:
+examples/rubik-solver's proposer (design D35) plans with `solve`. The rules, in order:
 - a stage ends when its goal holds in every frame (that goes first);
 - otherwise, among the cases of the stage whose conditions hold in some view, the
-  highest pl:priority wins; ties go to the case, then the view, in IRI order;
-- the case's procedure runs in that view: moves, calls, pl:Repeat, and pl:Until
+  highest priority wins; ties go to the case, then the view, in name order;
+- the case's procedure runs in that view: moves, calls, Repeat, and Until
   (which checks its conditions first, in the same view).
 """
 
@@ -18,7 +17,7 @@ import random
 import sys
 
 from gen_geometry import facelets, frames, move_map, move_names
-from gen_method import Proc, Repeat, stages
+from method import Proc, Repeat, stages
 
 MOVES = {m: move_map(m) for m in move_names()}
 FRAMES = frames()  # front face -> {"pos": relative -> absolute facelet, "move": relative -> absolute move}

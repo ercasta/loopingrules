@@ -2,7 +2,6 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix lr:   <https://loopingrules.org/ns#> .
 @prefix rk:   <https://example.org/rubik#> .
-@prefix pl:   <https://loopingrules.org/planning#> .
 @prefix rs:   <https://example.org/rubik/solver#> .
 
 # A solver as an external proposer (design D35). A pack for examples/rubik.
@@ -24,13 +23,12 @@ rs:start a lr:Operation ; rdfs:label "start the solver" ;
   lr:params "m" ;
   lr:where  """ ?m lr:channel lr:in ; a rs:Solve .
                 rk:cube rk:plan rdf:nil .
-                FILTER NOT EXISTS { ?run a pl:Run }
                 FILTER NOT EXISTS { rs:job a rs:Solving } """ ;
   lr:insert """ rs:job a rs:Solving .
                 [] lr:channel lr:out ; a lr:Say ; lr:replyTo ?m ; lr:text "Solving, with the solver." . """ ;
   lr:steps ( [ lr:where """ ?m ?p ?o . """ ; lr:delete """ ?m ?p ?o . """ ] ) .
 
-# One move, as rk:do turns the cube (solver.ttl in examples/rubik).
+# One move: the colours move as in rk:turn (examples/rubik/model.ttl).
 rs:move a lr:Operation ; rdfs:label "solver move" ;
   lr:params "mv" ;
   lr:where  """ rs:job a rs:Solving . ?mv a rk:Move .

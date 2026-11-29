@@ -4,7 +4,6 @@
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
 @prefix lr:   <https://loopingrules.org/ns#> .
 @prefix rk:   <https://example.org/rubik#> .
-@prefix pl:   <https://loopingrules.org/planning#> .
 @prefix face: <https://example.org/rubik/face#> .
 @prefix pos:  <https://example.org/rubik/pos#> .
 @prefix slot: <https://example.org/rubik/slot#> .
@@ -39,8 +38,8 @@ rk:ScrambleShape a sh:NodeShape ;
 
 # One generic turn: take the next move of the plan and permute 20 colours.
 # - The plan is a list of absolute moves (mv:R), e.g. a scramble's. Its list nodes
-#   are deleted as they are used. (The solver's moves come through the planning
-#   pack instead: see rk:do in solver.ttl.)
+#   are deleted as they are used. (The solver's moves come through its own
+#   operation instead: see examples/rubik-solver.)
 # - A step applies all its deletes, then all its inserts, so the colours move together.
 rk:turn a lr:Operation ; rdfs:label "turn" ;
   lr:params "l mv" ;
@@ -71,23 +70,21 @@ rk:turn a lr:Operation ; rdfs:label "turn" ;
       lr:delete """ ?l rdf:first ?x ; rdf:rest ?r . """ ]
   ) .
 
-# A scramble (or any list of moves) becomes the plan. It waits while a plan or a solve runs.
+# A scramble (or any list of moves) becomes the plan. It waits while a plan runs.
 rk:scramble a lr:Operation ; rdfs:label "scramble" ;
   lr:params "m" ;
   lr:where  """ ?m lr:channel lr:in ; a rk:Scramble ; rk:moves ?moves .
-                rk:cube rk:plan rdf:nil .
-                FILTER NOT EXISTS { ?run a pl:Run } """ ;
+                rk:cube rk:plan rdf:nil . """ ;
   lr:delete """ rk:cube rk:plan rdf:nil . """ ;
   lr:insert """ rk:cube rk:plan ?moves .
                 [] lr:channel lr:out ; a lr:Say ; lr:replyTo ?m ; lr:text "Scrambling." . """ ;
   lr:steps ( [ lr:where """ ?m ?p ?o . """ ; lr:delete """ ?m ?p ?o . """ ] ) .
 
-# Back to the solved colours. It waits while a plan or a solve runs.
+# Back to the solved colours. It waits while a plan runs.
 rk:reset a lr:Operation ; rdfs:label "reset" ;
   lr:params "m" ;
   lr:where  """ ?m lr:channel lr:in ; a rk:Reset .
-                rk:cube rk:plan rdf:nil .
-                FILTER NOT EXISTS { ?run a pl:Run } """ ;
+                rk:cube rk:plan rdf:nil . """ ;
   lr:insert """ [] lr:channel lr:out ; a lr:Say ; lr:replyTo ?m ; lr:text "Reset to solved." . """ ;
   lr:steps (
     [ lr:where """ ?p rk:colour ?c . """ ; lr:delete """ ?p rk:colour ?c . """ ]

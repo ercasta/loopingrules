@@ -59,14 +59,13 @@ def test_planning_pack_counter(tmp_path):
 
 
 def test_rubik_scramble_and_first_ticks_of_a_solve(tmp_path):
-    d = tmp_path / "rubik"
-    shutil.copytree(ROOT / "rubik", d, ignore=shutil.ignore_patterns(".lr", "*.py", "__pycache__"))
-    eng = Engine(Project.load(d, persist=False))
+    from test_rubik import solver_engine
+    eng = solver_engine(tmp_path)
     rng = random.Random(5)
-    moves = " ".join("mv:" + rng.choice("UDFBRL") + rng.choice(["", "i", "2"]) for _ in range(4))
+    moves = " ".join("mv:" + rng.choice("UDFBRL") + rng.choice(["", "i", "2"]) for _ in range(25))
     eng.post(f"[] a rk:Scramble ; rk:moves ( {moves} ) .")
     assert run_comparing(eng) >= 4
-    eng.post("[] a rk:Solve .")
+    eng.post("[] a rs:Solve .")
     assert run_comparing(eng, limit=12) == 12
 
 
