@@ -68,8 +68,13 @@
 - ***The SPARQL solver is gone.** `examples/rubik-solver` solves the cube with code that reads the colours without SPARQL (131 ticks, 2.2 s, against 490 ticks and 15.6 s). `rubik-show` paces it with a query proposer (`show:pace`). `gen_method.py` became `method.py`. The planning pack (D31) stays, with no example. The slow suite went from 4 min 52 s to 22 s; the default one is ~71 s.*
 - *`bench_gil.py`: pyoxigraph releases the GIL (×3.6 on 4 threads); rdflib doesn't.*
 
+*Updated 2026-11-29, eighth session:*
+- *README and docs say **operations**, never "rules" (the user's wording); the allowlist's entries are **trusted templates** in prose (the code still says `Rule`/`rules()`, and `/api/trust` returns `"rules"`).*
+- ***D37 is built:** a code proposer declares `lr:implementation "file.py#Name"` (next to its `.ttl`) and `lr:reads` patterns; the engine gives the code only the matching triples (`read_graph`), never the store, so a WASM sandbox can come later without changing proposers. Code runs only once the user approves it: per project, in the trust file, pinned to the file's SHA-256 (`TrustStore.trust_code`/`code_trusted`; `proposer_code.py` loads it). `lr run` asks at start (y/a/n), `lr serve` has an *Allow* button (Proposers panel, with the last tick's proposals), `lr check` is incomplete with unapproved code (`--trust-code` runs it). The user agreed: sandboxing (WASM) is a later tier, not now.*
+- *`mix` no longer counts a part that proposed nothing (the solver's move showed 50% because the idle built-in diluted it); rankings are unchanged.*
+
 **Next session: start here:**
-1. **Wire proposers to the CLI, API and UI.** `lr run`/`lr serve` can't register proposer code yet: it needs a trusted option such as `--proposer IRI=module:name`, scoped like `LR_TRUST`. The UI doesn't show proposals; `StepResult.report` has them, and they aren't journaled.
+1. **The rest of D37 / proposer UX:** the UI shows the selection, not the net's inner outputs (what a gate held back); proposals aren't journaled. A WASM tier when a pack's code should run without approval.
 2. **A solver tick is now the engine's own work:** the SHACL guard ~6.5 ms, the move's lookup and effects ~5.5 ms (of ~17). Compiling the local SHACL subset to queries on the mirror (§5) is still the SHACL option.
 3. **Open in D36:** the temperature of the operation preferences at the selection (T → 0 keeps D34; a finite T lets a strong proposer outvote a weak preference).
 4. **Still open from before:** forbidding variable predicates in `lr:where`/guards (most of the built-in's remaining idle matching comes from `?m ?p ?o` steps), the pattern lint, and a non-cube example (now also for the planning pack, which has none).
@@ -84,7 +89,7 @@ LoopingRules is a working "semantic spreadsheet":
 - **Persistence:** an append-only journal with undo; authored files are never rewritten.
 - **Sharing:** `.lr.zip` exports with manifests, and controller packs (layers).
 
-There are ~290 tests, all green; the default suite takes ~71 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D36).
+There are ~290 tests, all green; the default suite takes ~71 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D37).
 
 ## 2. Working agreements with the user (important)
 - **Commits and PRs list only the user as author: no Claude co-author or attribution lines.** This overrides any default attribution guidance.
@@ -114,7 +119,8 @@ engine/.venv/Scripts/lr run examples/folder-scan --yes  # headless
 |---|---|
 | `engine/loopingrules/engine.py` | tick: `pick` (D34: rank operations, match lazily, score, build and check in order) or `decide` (D35/D36: the net of proposers, the selection, the check); tool phase; journaling (`_journaled`, `edit`, `undo`) |
 | `operations.py` | parse operations; `match` (bindings) and `build` (guards + effects, D36); `application_for` (a proposal); templates filled in Python; fresh nodes minted |
-| `proposers.py` | D35/D36: `lr:Proposer` loading, triggers (`Dispatch`), the net (`Net`), softmax and mixing, proposals as data (`GRAPH lr:proposals`) |
+| `proposers.py` | D35/D36: `lr:Proposer` loading, triggers (`Dispatch`), the net (`Net`), softmax and mixing, proposals as data (`GRAPH lr:proposals`); D37: `lr:reads`, `read_graph` |
+| `proposer_code.py` | D37: `CodeRef` (file, name, SHA-256) and `load` for a proposer's declared `lr:implementation` |
 | `controllers.py` | SPARQL scoring; `lr:OperationController` (ranks operations) and `lr:Controller` (ranks within one), D34; layers (`layer=` field) |
 | `readsets.py` | read sets (D33); controller gates and levels (D34); `controller_problems` (D36: controllers read only the current state) |
 | `lint.py` | warnings about how a model is written (D34–D36); `Engine.lint` |
@@ -123,11 +129,11 @@ engine/.venv/Scripts/lr run examples/folder-scan --yes  # headless
 | `project.py` | project folder, `.lr/` journal + snapshot, undo, minting (`gen:`), layers |
 | `package.py` | export/import, manifest (`lr:mayRun`, `lr:extends`), `add_layer` |
 | `security.py` | refuses `SERVICE` / `FROM`; disables `SPARQL_LOAD_GRAPHS` |
-| `trust.py` | allowlist templates (`'{}'` = one quoted argument), stored per user |
+| `trust.py` | allowlist templates (`'{}'` = one quoted argument), stored per user; approvals of proposer code (D37) |
 | `suggest.py` | SHACL-driven autocomplete |
 | `api.py` | FastAPI + WebSocket; `Session._mutate` diffs and broadcasts |
 | `cli.py` | `apps`, `run`, `serve`, `export`, `import`, `add-layer` |
-| `ui/src/` | `App.tsx`, `components/` (Sheet, Applications, Sidebar, ApprovalBanner, Combobox, TermView) |
+| `ui/src/` | `App.tsx`, `components/` (Sheet, Applications, Sidebar, ProposersPanel, ApprovalBanner, Combobox, TermView) |
 | `examples/` | `folder-scan` (0.3.0), `folder-scan-goal`, `big-folders` (controller pack), `hello-channels`, `tutorial`, `arch-check`, `rubik` + `rubik-viewer` (pack + Three.js `app/`) + `rubik-show` (policy pack, `show:pace`) + `rubik-solver` (the solver proposer, D35), `planning` (D31, no example since D36) |
 | `engine/benchmarks/` | `bench_folder_scan.py` (growing sheet), `bench_scaling.py`, `bench_rubik_solve.py` (the solver proposer), `survey_controllers.py`, `bench_gil.py` |
 | `exports/` | downloadable `.lr.zip` examples, generated with `lr export` |
@@ -277,3 +283,9 @@ Growth exponent = log-log slope of ms per tick against size (1 = linear):
 - **A proposer that is held back is consulted again next tick.** Code proposers should keep their state and re-propose, not recompute (the solver used to re-plan, ~250 ms per held tick).
 - **Undeclared inputs are empty, with a lint warning.** `rubik-show` without `rubik-solver` warns about `rs:solver`; `test_d34`'s lint-free test expects exactly that.
 - **Traces:** the scratch `trace.py` approach (operation + bindings per tick, minted names masked, `PYTHONHASHSEED=0`) verified every D36 step. Its Rubik cases used `rk:Solve`, which no longer exists.
+
+### Gotchas from the eighth session
+- **Code proposers get `read_graph(view, pr.reads)`, not the view.** A code proposer without `lr:reads` sees an empty graph (lint warns). Host-registered code (`Engine(proposers=)`) gets the same, but needs no approval.
+- **Packs from `.lr.zip` never carry `.py`.** To use `rubik-solver` from the CLI, copy the folder into `layers/`; its `proposer.py` finds `simulate.py` in the project folder (or `examples/rubik`).
+- **Loaded proposer modules stay in the process** (`proposer_code._loaded`, keyed by file + hash); revoking an approval stops calling the code but doesn't unload it.
+- **Demo:** `LR_TRUST=<scratch>/trust.ttl lr serve <copy of rubik with layers/rubik-solver>`; the screenshot is `doc/ui-proposers.png`.

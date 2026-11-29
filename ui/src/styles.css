@@ -589,3 +589,46 @@ tr:hover .icon { opacity: 1; }
   margin-left: 6px; font-size: 10px; font-family: var(--mono); color: var(--accent-2);
   border: 1px solid var(--line-2); border-radius: 999px; padding: 0 6px;
 }
+
+/* ---- D35-D37: proposers and the last tick's proposals ---- */
+.proposers { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.proposer .pname { font-weight: 600; font-size: 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
+.proposer .layer {
+  margin-left: 6px; font-size: 10px; font-weight: 700; color: var(--accent);
+  border: 1px solid var(--accent-line); background: var(--accent-bg); border-radius: 999px; padding: 0 7px;
+}
+.proposer .dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--line-2); }
+.proposer .dot.on { background: var(--good); }
+.proposer .dot.off { background: var(--warn); }
+.proposer .pstatus { font-size: 11px; color: var(--dim); margin: 3px 0 0 15px; display: flex; align-items: center; gap: 4px; }
+.proposer .pstatus code { font-size: 10px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proposer .pstatus .trusted { margin-left: 0; }
+.proposer .pstatus .icon { opacity: 0.5; }
+.proposer .pstatus .icon:hover { opacity: 1; }
+.proposer .pstatus.bad { color: var(--bad); }
+.approve-code {
+  margin: 5px 0 0 15px; padding: 6px 8px; border-radius: 7px; font-size: 11px; color: var(--text);
+  background: var(--warn-bg); border: 1px solid var(--warn-line); display: flex; align-items: center; gap: 8px;
+}
+.approve-code span { flex: 1; }
+.approve-code code { color: var(--code-warn-fg); font-size: 10px; }
+.btn.small { padding: 3px 10px; font-size: 11px; }
+.btn.good { color: #fff; background: var(--good); border-color: var(--good); }
+.report { padding: 0 12px 10px; border-bottom: 1px solid var(--line); }
+.report-head { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.report-error { font-size: 11px; color: var(--bad); margin-bottom: 3px; }
+.records { list-style: none; margin: 0; padding: 0; max-height: 160px; overflow: auto; }
+.records li {
+  display: grid; grid-template-columns: minmax(0, 70px) minmax(0, 1fr) 38px 14px; gap: 6px; align-items: baseline;
+  font-size: 11px; padding: 2px 4px; border-radius: 5px;
+}
+.records li.chosen { background: var(--good-soft); }
+.records li.invalid { color: var(--dim); text-decoration: line-through; }
+.records .who { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.records .what { font-family: var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.records .lb { color: var(--dim); margin-left: 5px; }
+.records .prob { font-family: var(--mono); text-align: right; color: var(--muted); }
+.records .st { text-align: center; }
+.records li.chosen .st { color: var(--good); }
+.records li.invalid .st { color: var(--bad); }
+.records li.empty { display: block; color: var(--dim); }

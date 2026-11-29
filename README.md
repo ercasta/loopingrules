@@ -135,9 +135,14 @@ rs:solver a lr:Proposer ; rdfs:label "solver" ;
 ```
 
 - **Triggers decide who's consulted.** A trigger is a triple pattern: `lr:on lr:change` fires when a tick's change touched it, and `lr:on lr:state` fires while it holds. Only consulted proposers compete.
-- **A proposer is a query or code.** A query proposer is a SPARQL `CONSTRUCT` of `lr:Proposal`s, so it's pure data. A code proposer is registered by whoever runs the engine (`Engine(project, proposers={iri: code})`), never loaded from a model.
+- **A proposer is a query or code.** A query proposer is a SPARQL `CONSTRUCT` of `lr:Proposal`s, so it's pure data. A code proposer names a Python file next to its `.ttl` (`lr:implementation "proposer.py#Solver"`), and is given only the triples it declares it reads (`lr:reads`), never the store.
+- **Code runs only once you approve it.** Approvals are yours, not the project's: they're stored per project in your trust file and pinned to the file's hash, so a changed file asks again. `lr run` asks at start, `lr serve` shows an *Allow* button, and `lr check` reports unapproved code as incomplete (or runs it with `--trust-code`). Exports never carry code.
 - **Proposers form a net.** A proposer can read others' proposals (`lr:input`, including `lr:builtinProposer`, the engine's own matching), and its output replaces theirs. Only proposals nobody reads reach the selection, where the operation controllers still apply.
 - **Example:** `examples/rubik-solver` solves the cube with code that proposes one move per tick. `rubik-show`'s query proposer reads the solver's moves and holds each back until the viewer has shown the last one.
+
+![The Proposers panel: the solver's code, approved, and the last tick's proposal it won with](doc/ui-proposers.png)
+
+*The Rubik cube with the solver pack, mid-solve. The **Proposers** panel shows the solver's code, approved for this project, and the last tick: who was consulted, and each proposal that reached the selection with its probability and fate.*
 
 ### Calling the shell, from the data itself
 
@@ -502,7 +507,8 @@ my-project/
 - [x] An allowlist for approving tool calls automatically
 - [ ] Controllers learned from your manual choices (anti-unification, RIPPER)
 - [x] Proposers: solvers, queries and gates that propose what to do, in a net; the engine checks every proposal (D35, D36)
-- [ ] Registering proposer code from `lr run` / `lr serve`, and showing proposals in the UI
+- [x] Proposer code declared by the project, given only what it reads, approved per project; proposals in the UI (D37)
+- [ ] A WASM tier for proposer code that runs without approval
 
 The design notes are in [`doc/design.md`](doc/design.md), the original vision in [`doc/info.md`](doc/info.md), and the current plan in [`doc/plan-v0.md`](doc/plan-v0.md).
 

@@ -1,8 +1,11 @@
 import type { ReactNode } from "react";
-import { api, type Controller, type LogEntry, type TrustRule } from "../api";
+import { api, type Controller, type LogEntry, type Proposer, type TickReport, type TrustRule } from "../api";
+import { ProposersPanel } from "./ProposersPanel";
 
 type Props = {
   controllers: Controller[];
+  proposers: Proposer[];
+  report: TickReport | null;
   trust: TrustRule[];
   log: LogEntry[];
   onError: (e: unknown) => void;
@@ -10,7 +13,7 @@ type Props = {
   io?: ReactNode;
 };
 
-export function Sidebar({ controllers, trust, log, onError, io }: Props) {
+export function Sidebar({ controllers, proposers, report, trust, log, onError, io }: Props) {
   return (
     <aside className="panel side">
       {io && (
@@ -63,6 +66,8 @@ export function Sidebar({ controllers, trust, log, onError, io }: Props) {
           </div>
         ))}
       </div>
+
+      {proposers.length > 0 && <ProposersPanel proposers={proposers} report={report} onError={onError} />}
 
       <header className="panel-head">
         <h2>

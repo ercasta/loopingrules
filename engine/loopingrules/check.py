@@ -8,8 +8,12 @@
   keeps operations from ever making the state invalid, so a model that checks
   something reports what it found as findings.
 
+- Proposer code (D37) runs only if the user approved it for this project, or with
+  trust_code; code that isn't approved makes the check incomplete.
+
 Exit codes: 0 passed, 1 failed (violations or findings), 2 incomplete (a tool call
-was refused, the tick limit was reached, or the project did not load).
+was refused, proposer code wasn't approved, the tick limit was reached, or the project
+did not load).
 """
 
 from __future__ import annotations
@@ -34,11 +38,12 @@ class CheckResult:
     findings: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)  # other lr:out messages
     refused: list[str] = field(default_factory=list)
+    unapproved: list[str] = field(default_factory=list)  # proposer code not approved (D37)
     incomplete: str | None = None
 
     @property
     def exit_code(self) -> int:
-        if self.incomplete or self.refused:
+        if self.incomplete or self.refused or self.unapproved:
             return 2
         return 1 if self.violations or self.findings else 0
 
@@ -49,7 +54,7 @@ class CheckResult:
     def as_dict(self) -> dict:
         return {"status": self.status, "exit": self.exit_code, "ticks": self.ticks,
                 "violations": self.violations, "warnings": self.warnings, "lint": self.lint, "findings": self.findings,
-                "notes": self.notes, "refused": self.refused, "incomplete": self.incomplete}
+                "notes": self.notes, "refused": self.refused, "unapproved": self.unapproved, "incomplete": self.incomplete}
 
 
 def _severity(v: dict) -> str:
@@ -59,7 +64,7 @@ def _severity(v: dict) -> str:
 
 def check(project: str | Path, trust_declared: bool = False, max_ticks: int = 1000,
           trust_path: str | Path | None = None, shell: ShellTool | None = None,
-          on_step=None) -> CheckResult:
+          on_step=None, trust_code: bool = False) -> CheckResult:
     result = CheckResult()
     try:
         proj = Project.load(project, persist=False)
@@ -72,8 +77,11 @@ def check(project: str | Path, trust_declared: bool = False, max_ticks: int = 10
             result.refused.append(call.command)
             return False
 
-        eng = Engine(proj, shell=shell, approver=approver)
+        eng = Engine(proj, shell=shell, approver=approver,
+                     code_trust=(lambda ref: True) if trust_code else trust.code_trusted)
         result.lint = list(eng.lint)
+        result.unapproved = [f"{pr.name} ({pr.implementation})" for pr in eng.proposers
+                             if pr.status == "needs approval"]
     except (ValueError, OSError) as e:
         result.incomplete = f"the project did not load: {e}"
         return result

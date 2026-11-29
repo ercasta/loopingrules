@@ -14,7 +14,8 @@ from .controllers import APPLICATION, OPERATION, Controller, load_controllers, o
 from .definitions import Source, conflicts, source
 from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
                          load_operations, match)
-from .proposers import (BUILTIN, Dispatch, Net, Proposal, Proposer, Record, TickReport, load_proposers, mix,
+from .proposer_code import CodeRef, code_ref, load
+from .proposers import (BUILTIN, Dispatch, Net, Proposal, Proposer, Record, TickReport, load_proposers, mix, read_graph,
                         normalize, proposals_graph, read_proposals)
 from .lint import lint
 from .mirror import RdflibMatcher, make_mirror
@@ -126,11 +127,15 @@ class _Tick:
 
 class Engine:
     def __init__(self, project: Project, shell: ShellTool | None = None, approver: Approver | None = None,
-                 proposers: dict | None = None):
+                 proposers: dict | None = None, code_trust: Callable | None = None):
         """`proposers`: {proposer IRI: implementation} for the lr:Proposers the model
-        declares (D35). The code comes from whoever runs the engine, never from the model."""
+        declares (D35). The code comes from whoever runs the engine, never from the model.
+        `code_trust(CodeRef) -> bool`: whether to load a proposer's declared
+        lr:implementation (D37); without it, declared code never runs."""
         self.project = project
         self._impls = {URIRef(str(k)): v for k, v in (proposers or {}).items()}
+        self.code_trust = code_trust
+        self._code_impls: dict = {}  # (file, sha256, name) -> the loaded implementation
         self.rng = random.Random(0)  # for sampling (D35); reseed for another run
         if not isinstance(project.sheet.store, RecordingStore):  # see every change (D33)
             project.sheet = recording_copy(project.sheet)
@@ -152,13 +157,14 @@ class Engine:
         self.operations: list[Operation] = []
         self.controllers: list[Controller] = []
         self.proposers: list[Proposer] = []
+        folders = {None: self.project.path, **{layer.name: layer.path for layer in self.project.layers}}
         for src in self.sources:
             for prefix, ns in list(src.definitions.namespaces()) + list(src.knowledge.namespaces()):
                 self.model.bind(prefix, ns, override=False)
             self.model += src.definitions
             self.operations += load_operations(src.definitions, layer=src.layer)
             self.controllers += load_controllers(src.definitions, layer=src.layer)
-            self.proposers += load_proposers(src.definitions, layer=src.layer)
+            self.proposers += load_proposers(src.definitions, layer=src.layer, folder=folders.get(src.layer))
             for t in src.knowledge:
                 self.knowledge.add(t)
                 self.knowledge_source.setdefault(t, "knowledge" if src.layer is None else src.name)
@@ -169,7 +175,7 @@ class Engine:
             unknown = sorted(str(o) for o in pr.proposes if o not in by_iri)
             if unknown:
                 raise ValueError(f"proposer {pr.name} proposes unknown operations: {', '.join(unknown)}")
-            pr.impl = self._impls.get(pr.iri)
+            self._attach(pr)
         self.proposers.sort(key=lambda pr: str(pr.iri))
         self._ops_by_iri = by_iri
         external = {o for pr in self.proposers for o in pr.proposes}
@@ -358,6 +364,31 @@ class Engine:
                     return app
         return None
 
+    def _attach(self, pr: Proposer) -> None:
+        """Give a proposer its code (D37): the host's, else its declared file if trusted."""
+        pr.impl, pr.status = self._impls.get(pr.iri), "ready"
+        if pr.impl is not None or pr.query is not None:
+            return
+        ref = code_ref(pr)
+        if ref is None:
+            pr.status = "no implementation"
+        elif not ref.sha256:
+            pr.status = f"missing file: {ref.file.name}"
+        elif self.code_trust is None or not self.code_trust(ref):
+            pr.status = "needs approval"
+        else:
+            key = (str(ref.file), ref.sha256, ref.attr)
+            try:
+                if key not in self._code_impls:
+                    self._code_impls[key] = load(ref)
+                pr.impl = self._code_impls[key]
+            except Exception as e:  # broken code doesn't stop the model from loading
+                pr.status = f"failed to load: {e!r}"
+
+    def code_refs(self) -> list[CodeRef]:
+        """The declared proposer code of the model (D37), whether approved or not."""
+        return [r for r in (code_ref(pr) for pr in self.proposers if pr.iri not in self._impls) if r is not None]
+
     # --- proposers (D35, D36) -----------------------------------------------
     # Deterministic mode (None): wait for every consulted proposer, one after the other.
     # Live mode (seconds): run each level's code proposers in threads; one that misses the
@@ -476,7 +507,8 @@ class Engine:
         """(function, *arguments) that run one proposer."""
         if pr.query is not None:
             return (self._run_query, pr, inputs or [])
-        return (pr.impl, self.view) if not pr.inputs else (pr.impl, self.view, inputs or [])
+        reads = read_graph(self.view, pr.reads)  # D37: only what it declares
+        return (pr.impl, reads) if not pr.inputs else (pr.impl, reads, inputs or [])
 
     def _run_query(self, pr: Proposer, inputs: list[Proposal]) -> list[Proposal]:
         """A query proposer (D36): its CONSTRUCT on the current state, with the input

@@ -7,6 +7,9 @@ or a newline, so a matching command can never break out of its quoted argument.
 Trust belongs to the *user*, not to the project: templates are stored in a user-level
 file (default ~/.loopingrules/trust.ttl, override with LR_TRUST) and scoped to the
 project's absolute path. A shared project folder therefore cannot carry approvals.
+
+The same file holds the user's approvals of proposer code (design D37): a proposer's
+lr:implementation file, for one project, pinned to the file's SHA-256.
 """
 
 from __future__ import annotations
@@ -68,6 +71,8 @@ class TrustStore:
     def rules(self) -> list[Rule]:
         out = []
         for r in self.graph.subjects(LR.project, Literal(self.project)):
+            if (r, RDF.type, LR.TrustRule) not in self.graph:
+                continue
             template = str(self.graph.value(r, LR.template) or "")
             try:
                 out.append(Rule(_rule_id(r), template, compile_template(template)))
@@ -93,11 +98,37 @@ class TrustStore:
 
     def remove(self, rule_id: str) -> None:
         for r in list(self.graph.subjects(LR.project, Literal(self.project))):
-            if _rule_id(r) == rule_id:
+            if _rule_id(r) == rule_id and (r, RDF.type, LR.TrustRule) in self.graph:
                 self.graph.remove((r, None, None))
                 self._save()
                 return
         raise KeyError(rule_id)
+
+    # --- proposer code (D37) -------------------------------------------------
+    def _code_iri(self, ref) -> URIRef:
+        key = f"{self.project}|{ref.proposer}|{ref.file}"
+        return URIRef(f"urn:lr:trust-code:{hashlib.sha1(key.encode()).hexdigest()[:16]}")
+
+    def code_trusted(self, ref) -> bool:
+        """Approved for this project, and the file is still the one approved."""
+        iri = self._code_iri(ref)
+        return bool(ref.sha256) and (iri, LR.sha256, Literal(ref.sha256)) in self.graph             and (iri, LR.project, Literal(self.project)) in self.graph
+
+    def trust_code(self, ref) -> None:
+        if not ref.sha256:
+            raise FileNotFoundError(f"{ref.file} doesn't exist")
+        iri = self._code_iri(ref)
+        self.graph.remove((iri, None, None))
+        self.graph.add((iri, RDF.type, LR.TrustedCode))
+        self.graph.add((iri, LR.project, Literal(self.project)))
+        self.graph.add((iri, LR.proposer, ref.proposer))
+        self.graph.add((iri, LR.file, Literal(str(ref.file))))
+        self.graph.add((iri, LR.sha256, Literal(ref.sha256)))
+        self._save()
+
+    def revoke_code(self, ref) -> None:
+        self.graph.remove((self._code_iri(ref), None, None))
+        self._save()
 
     def _save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

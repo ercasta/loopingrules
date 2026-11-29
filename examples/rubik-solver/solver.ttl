@@ -7,7 +7,7 @@
 # A solver as an external proposer (design D35). A pack for examples/rubik.
 # - [] a rs:Solve on lr:in starts a job (rs:start, an ordinary operation).
 # - While the job runs, the proposer rs:solver is consulted every tick (a state trigger).
-#   Its code (proposer.py) reads the 54 colours directly, without SPARQL, plans with the
+#   Its code (proposer.py) reads the 54 colours, without SPARQL, plans with the
 #   beginner method and proposes the next move (rs:move), or rs:done once the cube is solved.
 # - rs:move and rs:done are proposed only by the solver: the built-in matching skips them.
 #   The engine still checks every proposal like any application: lr:where with the
@@ -16,6 +16,9 @@
 rs:solver a lr:Proposer ; rdfs:label "solver" ;
   lr:proposes rs:move , rs:done ;
   lr:trigger [ lr:subject rs:job ; lr:predicate rdf:type ; lr:object rs:Solving ; lr:on lr:state ] ;
+  # its code (D37): run once you approve it; it's given only the triples it reads
+  lr:implementation "proposer.py#Solver" ;
+  lr:reads [ lr:predicate rk:colour ] , [ lr:predicate rk:homeColour ] ;
   lr:temperature 0 ;
   lr:weight 1 .
 

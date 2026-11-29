@@ -89,6 +89,38 @@ export type Controller = {
   kind: "operation" | "application";
 };
 
+/** A proposer (designs D35-D37). */
+export type Proposer = {
+  name: string;
+  iri: string;
+  layer: string | null;
+  kind: "query" | "code";
+  /** "ready", "needs approval", "no implementation", "missing file: …", "failed to load: …" */
+  status: string;
+  implementation: string | null;
+  file: string | null;
+  sha256: string | null;
+  approved: boolean;
+  inputs: string[];
+  /** how many lr:reads patterns its code declares (D37) */
+  reads: number;
+};
+
+/** The last tick's proposal phase: who was consulted, what reached the selection. */
+export type TickReport = {
+  tick: number;
+  consulted: string[];
+  errors: string[];
+  records: {
+    proposer: string;
+    operation: string;
+    bindings: Record<string, string>;
+    probability: number;
+    /** "chosen", "invalid: …" or "not checked" */
+    status: string;
+  }[];
+};
+
 export type AutopilotStatus = "idle" | "running" | "awaiting-approval" | "listening" | "done";
 
 /** A message on lr:in or lr:out (design D25). */
@@ -111,6 +143,8 @@ export type State = {
   pending: PendingCall[];
   operations: string[];
   controllers: Controller[];
+  proposers: Proposer[];
+  report: TickReport | null;
   log: LogEntry[];
   trust: TrustRule[];
   undo: string | null;
@@ -182,6 +216,8 @@ export const api = {
   decide: (id: string, approve: boolean, remember?: string) => call("POST", "/approvals", { id, approve, remember }),
   trust: (template: string) => call("POST", "/trust", { template }),
   untrust: (id: string) => call("DELETE", `/trust/${id}`),
+  approveProposer: (name: string) => call("POST", `/proposers/${encodeURIComponent(name)}/approve`),
+  revokeProposer: (name: string) => call("DELETE", `/proposers/${encodeURIComponent(name)}/approve`),
   toggleController: (name: string) => call("POST", `/controllers/${encodeURIComponent(name)}/toggle`),
   undo: () => call("POST", "/undo"),
   exportUrl: (sheet: "seed" | "state" | "none") => `/api/export?sheet=${sheet}`,

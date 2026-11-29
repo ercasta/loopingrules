@@ -10,6 +10,8 @@ type Props = {
   setContains: (s: string) => void;
   containsError: string | null;
   onError: (e: unknown) => void;
+  /** proposers can still propose when the built-in matching has nothing (D35) */
+  hasProposers?: boolean;
 };
 
 const HIDDEN_BINDINGS = new Set(["cmd", "line", "text", "path"]);
@@ -112,7 +114,11 @@ export function ApplicationsPanel(p: Props) {
       <div className="app-list">
         {sorted.length === 0 && (
           <div className="empty">
-            {p.apps.length === 0 ? "Nothing applicable. The loop has come to rest. 🌙" : "No application matches the filters."}
+            {p.apps.length > 0
+              ? "No application matches the filters."
+              : p.hasProposers
+                ? "The built-in matching has nothing to apply. Proposers may still propose: see Proposers."
+                : "Nothing applicable. The loop has come to rest. 🌙"}
           </div>
         )}
         {sorted.map((a) => {

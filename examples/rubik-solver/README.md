@@ -5,7 +5,7 @@ A pack for [`examples/rubik`](../rubik): a solver as an **external proposer** (d
 | File | What |
 |---|---|
 | `solver.ttl` | The proposer's declaration (`rs:solver`: its trigger, temperature and weight), and the operations: `rs:start`, `rs:move`, `rs:done`. |
-| `proposer.py` | The proposer's code. The model never loads it: whoever runs the engine registers it (D9). |
+| `proposer.py` | The proposer's code, declared by `lr:implementation`. It runs only once you approve it for your project (D37). |
 | `package.ttl` | The manifest. |
 
 ## How it works
@@ -16,12 +16,21 @@ A pack for [`examples/rubik`](../rubik): a solver as an **external proposer** (d
 5. **Only the solver proposes `rs:move` and `rs:done`.** The built-in matching skips them.
 
 ## Run it
+Packs installed from a `.lr.zip` never carry code, so copy the whole folder, `proposer.py` included, into the project's `layers/`:
+
+```bash
+cp -r examples/rubik my-cube && cp -r examples/rubik-solver my-cube/layers/
+lr serve my-cube        # Proposers panel: Allow the solver's code (once per project; asked again if the file changes)
+```
+
+Post `[] a rk:Scramble ; rk:moves ( mv:R mv:U2 mv:Fi ) .`, run, then post `[] a rs:Solve .`. From the command line, `lr run my-cube` asks for the approval at start, and `lr check my-cube --trust-code` runs it without storing one.
+
+The code finds `simulate.py` and `method.py` in the project folder (or in `examples/rubik` next to this folder). It's given only what `solver.ttl` declares it reads: the colours and the faces' home colours (design D37). A Python caller can register it directly instead, with no approval:
+
 ```python
 import sys; sys.path.insert(0, "examples/rubik-solver")
 from proposer import IRI, Solver
-eng = Engine(Project.load("path/to/rubik with this pack in layers/"), proposers={IRI: Solver()})
-eng.post("[] a rk:Scramble ; rk:moves ( mv:R mv:U2 mv:Fi ) ."); eng.run()
-eng.post("[] a rs:Solve ."); eng.run()
+eng = Engine(Project.load("my-cube"), proposers={IRI: Solver()})
 ```
 
-`engine/benchmarks/bench_rubik_solve.py` times solves with it. Without the code registered, `lr check` warns that nothing proposes `rs:move` and `rs:done`.
+`engine/benchmarks/bench_rubik_solve.py` times solves with it. Until the code is approved, `lr check` says it's incomplete, and warns that nothing proposes `rs:move` and `rs:done`.

@@ -1148,9 +1148,39 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 
 **Still open:**
 - the temperature of the operation preferences (T → 0 keeps D34);
-- the UI for a tick's net;
-- `lr run`/`lr serve` registering proposer code;
+- the UI for a tick's net (D37 shows the selection, not yet the net's inner outputs);
+- `lr run`/`lr serve` registering proposer code (D37);
 - a solver tick's cost is now the engine's own work: the SHACL guard (~6.5 ms) and the move's lookup and effects (~5.5 ms).
+
+### D37. Proposer code: declared reads, approved per project, shown in the UI
+
+*Status: built (2026-11-29).* Until now only a Python caller could give a proposer its code (`Engine(project, proposers={iri: code})`), so `lr run`, `lr serve` and the UI couldn't use the solver. D37 lets a project name its proposer code, runs it only once the user has approved it, and gives the code only what it declares it reads, so that a sandbox can come later without changing any proposer.
+
+**Declared reads.** A code proposer lists the triples it reads as patterns, like triggers (constants; any of subject, predicate, object may be left out):
+
+```turtle
+rs:solver a lr:Proposer ;
+  lr:reads [ lr:predicate rk:colour ] , [ lr:predicate rk:homeColour ] ;
+  lr:implementation "proposer.py#Solver" .
+```
+
+- The code gets a graph holding only the matching triples of the sheet and the knowledge, never the store. With no `lr:reads` it gets an empty graph, and `lr check` warns.
+- Query proposers are unchanged: the engine runs them, so they read the whole state.
+- **Why now:** a sandbox (WASM, or a separate process) can't read the engine's store; the engine has to hand it the data. With declared reads, proposers already work that way, so a sandbox only adds a runtime. Reads also say what a proposer depends on (a later step: don't call it when nothing it reads changed).
+- **Cost:** the solver's 60 triples are copied per call, well under a millisecond. A proposer that reads most of a large sheet should be a query.
+
+**Declared code.** `lr:implementation "file.py#Name"` names a Python file in the folder of the `.ttl` that declares the proposer (the project's, or the pack's under `layers/`), and a name in it: a class is instantiated with no arguments, a function is used as it is.
+- Exports carry no code (`.py` files are refused, as before), so code only arrives by the user putting it in the folder (a copy, a `git clone`).
+- Code registered by a Python caller (`Engine(..., proposers=)`) still takes precedence, and needs no approval: the caller chose it.
+
+**Approval, per project.** Declared code runs only once approved. The approval is stored in the user's trust file (`~/.loopingrules/trust.ttl` or `$LR_TRUST`, as for trusted templates, D10), scoped to the project's path, and pinned to the file's SHA-256: when the file changes, the engine asks again.
+- It covers the file, not what the file imports: the approval says "I trust the code in this folder".
+- Until approved, the proposer isn't consulted, and the UI and `lr check` say why ("needs approval").
+- `lr run` asks at start (yes, no, always); `lr serve` shows an *Allow* button; `lr check` and `lr run --listen` use stored approvals, or `--trust-code` to approve and store them.
+
+**The UI shows the proposers and the last tick's proposals:** each proposer's kind (built-in, query, code), status (ready, needs approval, no implementation), who was consulted, every proposal that reached the selection with its probability and what became of it (chosen, invalid and why, not checked), and the tick's errors (a failure, a missed deadline).
+
+**Later: a WASM tier.** A pack's code compiled to WASM (C, Rust) could run without approval: no file, network or clock access unless granted, and fuel (counted instructions) gives deadlines that fail at the same point on every machine. With declared reads, the interface is already the one a module needs. Python compiled to WASM (Pyodide) is possible but slow to start.
 
 ## Open questions
 

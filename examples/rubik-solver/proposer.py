@@ -1,9 +1,12 @@
 """The solver's code: an external proposer (design D35) for rs:solver (solver.ttl).
 
+solver.ttl declares it (`lr:implementation "proposer.py#Solver"`, design D37): `lr run`
+and `lr serve` load it once you approve it. A Python caller can also register it:
     from proposer import Solver
     Engine(project, proposers={"https://example.org/rubik/solver#solver": Solver()})
 
-It doesn't use SPARQL: it reads the 54 `rk:colour` triples from the store's index,
+It doesn't use SPARQL: it's given only the triples its lr:reads declare (the 54
+`rk:colour` triples and the faces' `rk:homeColour`),
 plans the whole solve with the beginner method (examples/rubik/method.py, followed by
 simulate.py), and proposes one move per tick. It keeps its plan
 while the cube is where the plan expects it; otherwise (someone else turned the cube)
@@ -18,7 +21,11 @@ from pathlib import Path
 
 from rdflib import Namespace
 
-RUBIK = Path(__file__).resolve().parent.parent / "rubik"
+# simulate.py and method.py are examples/rubik's: next to this folder (examples/), or
+# the project's own folder when this pack is installed in its layers/ (D37).
+_here = Path(__file__).resolve().parent
+RUBIK = next((d for d in (_here.parent / "rubik", _here.parent.parent) if (d / "simulate.py").is_file()),
+             _here.parent / "rubik")
 if str(RUBIK) not in sys.path:
     sys.path.insert(0, str(RUBIK))
 

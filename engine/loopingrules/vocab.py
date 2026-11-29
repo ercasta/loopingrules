@@ -9,10 +9,12 @@ LR = Namespace("https://loopingrules.org/ns#")
 #              lr:steps ( [ lr:where ; lr:delete ; lr:insert ] ... )  -- see operations.py, D22
 # Controllers (D34): lr:OperationController ranks operations (reads the current state
 #              and lr:action's lr:operation); lr:Controller ranks the applications of the
-#              winning operation (named graphs lr:before, lr:inserted, lr:deleted,
-#              lr:action describe the application, D20). Both have
+#              winning operation (the current state, and GRAPH lr:action for the
+#              candidate, D36). Both have
 #              lr:query (SPARQL SELECT returning ?score), lr:active (boolean),
 #              lr:weight (number, default 1; total = sum of weight * score)
+# Proposers (D35-D37): lr:Proposer with lr:proposes, lr:trigger, lr:input, lr:query
+#              or lr:implementation "file.py#Name" with lr:reads; see proposers.py
 # Tool calls:  lr:ShellCall with lr:command, lr:status,
 #              lr:exitCode, lr:stdoutLine / lr:stderrLine -> [ lr:index ; lr:text ]
 # Statuses:    lr:Pending, lr:Done, lr:Rejected, lr:Failed

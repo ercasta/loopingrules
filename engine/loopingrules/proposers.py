@@ -24,18 +24,22 @@ A proposer is declared as data (definitions, so packs carry it):
   through), which are only renormalized.
 
 The code is not in the model (D9). A proposer is either a query (`lr:query`, a SPARQL
-CONSTRUCT run by the engine, reading the current state and GRAPH lr:proposals), or code
-that whoever runs the engine registers for its IRI (`Engine(..., proposers={iri: impl})`):
-    impl(view) -> [Proposal] | ([Proposal], pass score)              (no inputs)
-    impl(view, inputs: [Proposal]) -> the same                        (with inputs)
+CONSTRUCT run by the engine, reading the current state and GRAPH lr:proposals), or code:
+registered by whoever runs the engine for its IRI (`Engine(..., proposers={iri: impl})`),
+or declared with `lr:implementation "file.py#Name"` and run once the user approves it (D37):
+    impl(reads) -> [Proposal] | ([Proposal], pass score)             (no inputs)
+    impl(reads, inputs: [Proposal]) -> the same                       (with inputs)
+`reads` is a graph of only the triples the proposer's `lr:reads` patterns match (D37).
 A pass score (abstain) takes part in the softmax, and so lowers the others' probability.
 """
 
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal
+from pathlib import Path
 from typing import Callable
 
 from rdflib import RDF, RDFS, XSD, Graph, Literal, URIRef
@@ -87,14 +91,39 @@ class Proposer:
     active: bool = True
     inputs: tuple[URIRef, ...] = ()
     query: str | None = None      # a CONSTRUCT: a proposer written as data (D36)
-    impl: Callable | None = None  # registered by the host, never loaded from the model
+    impl: Callable | None = None  # registered by the host, or declared code once approved (D37)
+    reads: tuple[Trigger, ...] = ()       # what its code is given (D37)
+    implementation: str | None = None     # "file.py#Name", in `folder` (D37)
+    folder: Path | None = None            # the folder of the .ttl that declares it
+    status: str = ""                      # ready / needs approval / no implementation / ... (D37)
 
     @property
     def runnable(self) -> bool:
         return self.query is not None or self.impl is not None
 
 
-def load_proposers(g: Graph, layer: str | None = None) -> list[Proposer]:
+IMPLEMENTATION = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*\.py)#([A-Za-z_][A-Za-z0-9_]*)$")
+
+
+def _pattern(g: Graph, node, name: str, what: str) -> tuple:
+    s, p, o = g.value(node, LR.subject), g.value(node, LR.predicate), g.value(node, LR.object)
+    if s is p is o is None:
+        raise ValueError(f"proposer {name}: {what} needs a subject, a predicate or an object")
+    if p is not None and not isinstance(p, URIRef):
+        raise ValueError(f"proposer {name}: {what}'s predicate must be an IRI")
+    return s, p, o
+
+
+def read_graph(view: Graph, reads) -> Graph:
+    """The triples of `view` that the patterns match: all a code proposer is given (D37)."""
+    g = Graph()
+    for t in reads:
+        for triple in view.triples((t.s, t.p, t.o)):
+            g.add(triple)
+    return g
+
+
+def load_proposers(g: Graph, layer: str | None = None, folder: Path | None = None) -> list[Proposer]:
     out = []
     for iri in sorted(set(g.subjects(RDF.type, LR.Proposer)), key=str):
         label = g.value(iri, RDFS.label)
@@ -106,13 +135,12 @@ def load_proposers(g: Graph, layer: str | None = None) -> list[Proposer]:
             on = g.value(node, LR.on)
             if on not in (None, LR.change, LR.state):
                 raise ValueError(f"proposer {name}: lr:on must be lr:change or lr:state")
-            t = Trigger(g.value(node, LR.subject), g.value(node, LR.predicate), g.value(node, LR.object),
-                        STATE if on == LR.state else CHANGE)
-            if t.s is t.p is t.o is None:
-                raise ValueError(f"proposer {name}: a trigger needs a subject, a predicate or an object")
-            if t.p is not None and not isinstance(t.p, URIRef):
-                raise ValueError(f"proposer {name}: a trigger's predicate must be an IRI")
-            triggers.append(t)
+            triggers.append(Trigger(*_pattern(g, node, name, "a trigger"), STATE if on == LR.state else CHANGE))
+        reads = tuple(sorted((Trigger(*_pattern(g, node, name, "lr:reads")) for node in g.objects(iri, LR.reads)),
+                             key=repr))
+        impl = g.value(iri, LR.implementation)
+        if impl is not None and not IMPLEMENTATION.match(str(impl)):
+            raise ValueError(f'proposer {name}: lr:implementation must be "file.py#Name", a file next to its .ttl')
         inputs = tuple(sorted(set(g.objects(iri, LR.input)), key=str))
         if not triggers and not inputs:
             raise ValueError(f"proposer {name} has no lr:trigger and no lr:input: it would never be consulted")
@@ -124,6 +152,8 @@ def load_proposers(g: Graph, layer: str | None = None) -> list[Proposer]:
             check_query(text, f"proposer {name}")
             if prepared(text).algebra.name != "ConstructQuery":
                 raise ValueError(f"proposer {name}: lr:query must be a CONSTRUCT of lr:Proposals")
+            if impl is not None:
+                raise ValueError(f"proposer {name} has both lr:query and lr:implementation")
 
         def number(prop, default):
             v = g.value(iri, prop)
@@ -138,7 +168,8 @@ def load_proposers(g: Graph, layer: str | None = None) -> list[Proposer]:
             raise ValueError(f"proposer {name}: temperature and weight can't be negative")
         out.append(Proposer(iri, name, frozenset(g.objects(iri, LR.proposes)), tuple(sorted(triggers, key=repr)),
                             temperature, weight, layer, inputs=inputs,
-                            query=str(query) if query is not None else None))
+                            query=str(query) if query is not None else None, reads=reads,
+                            implementation=str(impl) if impl is not None else None, folder=folder))
     return out
 
 
@@ -233,10 +264,11 @@ def normalize(pr: Proposer, props: list[Proposal], pass_score: float | None) -> 
 
 
 def mix(parts: list[tuple[list[Proposal], float]]) -> list[Proposal]:
-    """Distributions mixed by weight: P(a) = sum w_i P_i(a) / sum w_i. The same application
+    """Distributions mixed by weight: P(a) = sum w_i P_i(a) / sum w_i, over the parts that
+    proposed something. The same application
     from two parts adds up; it keeps the first part's `by` and the lowest rank."""
     from dataclasses import replace
-    total = sum(w for _, w in parts)
+    total = sum(w for props, w in parts if props and w > 0)  # a part that proposed nothing doesn't dilute
     if total <= 0:
         return []
     out: dict = {}
