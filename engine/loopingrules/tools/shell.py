@@ -7,6 +7,13 @@ After execution the engine writes back:
     ?call lr:status lr:Done ; lr:exitCode 0 ;
           lr:stdoutLine [ lr:index 0 ; lr:text "a.txt" ] ;
           lr:stderrLine [ lr:index 0 ; lr:text "..." ] .
+
+With `?call lr:stdoutFormat lr:Turtle` (D42), stdout is parsed as Turtle instead and its
+triples are added to the sheet, with `?call lr:produced n` (how many were new). The
+model's and the sheet's prefixes are declared before the output, blank nodes become
+minted names, and the output is refused (the call lr:Failed, the reason in
+lr:stderrLine, nothing added) if it doesn't parse, uses lr: terms or minted (gen:)
+names, has more than `max_triples` triples, or adds violations of the shapes.
 """
 
 from __future__ import annotations
@@ -21,10 +28,18 @@ from typing import Callable
 from rdflib import RDF, BNode, Graph, Literal, URIRef
 from rdflib.namespace import XSD
 
-from ..project import mint
+from ..project import GEN, mint
 from ..vocab import DONE, FAILED, LR, PENDING, REJECTED
 
 Executor = Callable[[str], tuple[int, str, str]]
+# Checks triples a tool would add; returns the reasons to refuse them (empty: accepted).
+Checker = Callable[[set], list[str]]
+
+MAX_TRIPLES = 100_000
+
+
+class ToolOutputError(ValueError):
+    pass
 
 
 def find_shell() -> str:
@@ -51,26 +66,37 @@ def subprocess_executor(shell: str | None = None, timeout: float = 60) -> Execut
 class PendingCall:
     iri: URIRef | BNode
     command: str
+    format: URIRef = LR.Lines  # or LR.Turtle (D42)
 
     def as_dict(self) -> dict:
-        return {"id": self.iri.n3(), "tool": "shell", "command": self.command}
+        return {"id": self.iri.n3(), "tool": "shell", "command": self.command,
+                "format": "turtle" if self.format == LR.Turtle else "lines"}
 
 
 class ShellTool:
-    def __init__(self, executor: Executor | None = None):
+    def __init__(self, executor: Executor | None = None, max_triples: int = MAX_TRIPLES):
         self.executor = executor or subprocess_executor()
+        self.max_triples = max_triples
 
     def pending(self, g: Graph) -> list[PendingCall]:
         out = []
         for call in g.subjects(RDF.type, LR.ShellCall):
             if (call, LR.status, PENDING) in g:
-                out.append(PendingCall(call, str(g.value(call, LR.command) or "")))
+                fmt = g.value(call, LR.stdoutFormat)
+                out.append(PendingCall(call, str(g.value(call, LR.command) or ""),
+                                       LR.Turtle if fmt == LR.Turtle else LR.Lines))
         return sorted(out, key=lambda c: c.iri.n3())
 
     def reject(self, g: Graph, call: PendingCall) -> None:
         g.set((call.iri, LR.status, REJECTED))
 
-    def run(self, g: Graph, call: PendingCall) -> None:
+    def run(self, g: Graph, call: PendingCall, prefixes: tuple[Graph, ...] = (),
+            check: Checker | None = None) -> None:
+        """Run the call and write its results into g.
+
+        `prefixes`: graphs whose prefixes Turtle output may use; `check`: the shapes'
+        verdict on the triples Turtle output would add (the engine's, D42).
+        """
         try:
             code, out, err = self.executor(call.command)
         except Exception as e:  # timeout, missing shell, ...
@@ -78,13 +104,58 @@ class ShellTool:
             _lines(g, call.iri, LR.stderrLine, str(e))
             return
         g.set((call.iri, LR.exitCode, Literal(code, datatype=XSD.integer)))
-        _lines(g, call.iri, LR.stdoutLine, out)
         _lines(g, call.iri, LR.stderrLine, err)
+        if call.format == LR.Turtle and code == 0:
+            try:
+                triples = parse_output(out, self.max_triples, *prefixes, g)
+                added = triples - set(g)
+                reasons = check(added) if check and added else []
+                if reasons:
+                    raise ToolOutputError("the output breaks the model's shapes: " + "; ".join(reasons))
+            except ToolOutputError as e:
+                _lines(g, call.iri, LR.stderrLine, str(e), start=len(err.splitlines()))
+                g.set((call.iri, LR.status, FAILED))
+                return
+            for t in added:
+                g.add(t)
+            g.set((call.iri, LR.produced, Literal(len(added), datatype=XSD.integer)))
+        else:
+            _lines(g, call.iri, LR.stdoutLine, out)
         g.set((call.iri, LR.status, DONE))
 
 
-def _lines(g: Graph, call, prop, text: str) -> None:
-    for i, line in enumerate(text.splitlines()):
+def parse_output(text: str, max_triples: int, *prefix_sources: Graph) -> set[tuple]:
+    """A tool's Turtle output as triples, blank nodes minted (D42).
+
+    Prefixes bound in the sources are declared first (the first binding of a prefix
+    wins); the output's own @prefix lines redefine them. Raises ToolOutputError.
+    """
+    known: dict[str, str] = {}
+    for src in prefix_sources:
+        for p, ns in src.namespaces():
+            known.setdefault(p, str(ns))
+    head = "".join(f"@prefix {p}: <{ns}> .\n" for p, ns in known.items() if p and p != "xml")
+    g = Graph()
+    try:
+        g.parse(data=head + text, format="turtle")
+    except Exception as e:
+        raise ToolOutputError(f"the output does not parse as Turtle: {e}") from e
+    if len(g) > max_triples:
+        raise ToolOutputError(f"the output has {len(g)} triples, more than the limit of {max_triples}")
+    names: dict[BNode, URIRef] = {}
+    out = set()
+    for t in g:
+        for x in t:
+            if isinstance(x, URIRef) and str(x).startswith(str(LR)):
+                raise ToolOutputError(f"the output may not use {x.n3()}: lr: terms belong to the engine")
+            if isinstance(x, URIRef) and str(x).startswith(str(GEN)):
+                raise ToolOutputError(f"the output may not use {x.n3()}: minted names belong to the engine")
+        out.add(tuple(names.setdefault(x, mint()) if isinstance(x, BNode) else x for x in t))
+    return out
+
+
+def _lines(g: Graph, call, prop, text: str, start: int = 0) -> None:
+    for i, line in enumerate(text.splitlines(), start):
         node = mint()
         g.add((call, prop, node))
         g.add((node, LR["index"], Literal(i, datatype=XSD.integer)))

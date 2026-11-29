@@ -26,8 +26,7 @@ from .channels import PostError
 from .engine import Engine
 from .operations import Application
 from .project import GEN, Project, skolemize
-from .store import Overlay, prepared, prologue
-from .validation import violation_key
+from .store import prepared, prologue
 from .vocab import LR_VOCAB_SHAPES
 from .package import PackageError, declared, export_bytes, manifests, read_manifest
 from .security import check_query
@@ -899,14 +898,7 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
 
         def check():
             engine.refresh()
-            if not engine.validation:  # D41: checked only when asked
-                return []
-            state = Overlay(engine.view, (), added)
-            found = engine.blocking(engine.validate_change(state, set(added), terms=True))
-            if not found:
-                return []
-            baseline = {violation_key(v) for v in engine.sheet_violations()}
-            return [v for v in found if violation_key(v) not in baseline]
+            return engine.new_violations(added)  # none when validation is off (D41)
         async with session.lock:
             violations = await asyncio.to_thread(check)
         out = {"count": len(added), "triples": [t.triple(x) for x in added], "violations": violations}

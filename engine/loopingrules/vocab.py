@@ -16,7 +16,8 @@ LR = Namespace("https://loopingrules.org/ns#")
 # Proposers (D35-D37): lr:Proposer with lr:proposes, lr:trigger, lr:input, lr:query
 #              or lr:implementation "file.py#Name" with lr:reads; see proposers.py
 # Tool calls:  lr:ShellCall with lr:command, lr:status,
-#              lr:exitCode, lr:stdoutLine / lr:stderrLine -> [ lr:index ; lr:text ]
+#              lr:exitCode, lr:stdoutLine / lr:stderrLine -> [ lr:index ; lr:text ];
+#              lr:stdoutFormat lr:Turtle: stdout added as triples, lr:produced n (D42)
 # Statuses:    lr:Pending, lr:Done, lr:Rejected, lr:Failed
 # Channels (D25): a message is ?m lr:channel lr:in / lr:out, with optional
 #              lr:text, lr:replyTo; lr:Say is a plain text message (channels.py)
@@ -41,7 +42,9 @@ lr:ShellCallShape a sh:NodeShape ;
   sh:property [ sh:path lr:command ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
   sh:property [ sh:path lr:status ; sh:minCount 1 ; sh:maxCount 1 ;
                 sh:in ( lr:Pending lr:Done lr:Rejected lr:Failed ) ] ;
-  sh:property [ sh:path lr:exitCode ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
+  sh:property [ sh:path lr:exitCode ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+  sh:property [ sh:path lr:stdoutFormat ; sh:maxCount 1 ; sh:in ( lr:Lines lr:Turtle ) ] ;
+  sh:property [ sh:path lr:produced ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
 """
 
 # The lr: vocabulary as shapes: autocomplete for the model view (D40). Never used to

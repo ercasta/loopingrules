@@ -803,6 +803,17 @@ class Engine:
                 self.sheet.add(t)
         self._journaled(do, kind="edit")
 
+    def new_violations(self, added) -> list[dict]:
+        """The violations that adding these triples would add (none with validation off)."""
+        if not self.validation:
+            return []
+        added = set(added)
+        found = self.blocking(self.validate_change(Overlay(self.view, (), added), added, terms=True))
+        if not found:
+            return []
+        baseline = {violation_key(v) for v in self.sheet_violations()}
+        return [v for v in found if violation_key(v) not in baseline]
+
     # --- channels (D25) ----------------------------------------------------
     def post(self, text: str):
         """Post a message to lr:in; returns its minted IRI.
@@ -812,13 +823,9 @@ class Engine:
         """
         triples, root = parse_post(text, self.model, self.sheet)
         added, iri = mint_post(triples, root)
-        state = Overlay(self.view, (), added)
-        found = self.blocking(self.validate_change(state, set(added), terms=True)) if self.validation else []
-        if found:
-            baseline = {violation_key(v) for v in self.sheet_violations()}
-            new = [v for v in found if violation_key(v) not in baseline]
-            if new:
-                raise PostError("the message breaks the model's shapes", new)
+        new = self.new_violations(added)
+        if new:
+            raise PostError("the message breaks the model's shapes", new)
         apply_delta(self.sheet, (), added)
         self.project.record(added, (), kind="input", label=iri.n3(self.sheet.namespace_manager))
         return iri
@@ -845,6 +852,12 @@ class Engine:
     def pending_calls(self) -> list[PendingCall]:
         return self.shell.pending(self.sheet)
 
+    def _run_call(self, call: PendingCall) -> None:
+        def check(added: set) -> list[str]:  # D42: tool output is checked like a paste
+            return [f"{v['focus']}{' ' + v['path'] if v['path'] else ''}: {v['message']}"
+                    for v in self.new_violations(added)]
+        self.shell.run(self.sheet, call, prefixes=(self.model, self.sheet), check=check)
+
     def tool_phase(self) -> None:
         """Between ticks: run or reject pending calls the approver decides on."""
         if self.approver is None:
@@ -852,15 +865,15 @@ class Engine:
         for call in self.pending_calls():
             decision = self.approver(call)
             if decision is True:
-                self._journaled(lambda: self.shell.run(self.sheet, call), kind="tool", label=call.command)
+                self._journaled(lambda: self._run_call(call), kind="tool", label=call.command)
             elif decision is False:
                 self._journaled(lambda: self.shell.reject(self.sheet, call), kind="tool-rejected", label=call.command)
 
     def resolve(self, call_id: str, approve: bool) -> None:
         for call in self.pending_calls():
             if call.iri.n3() == call_id:
-                action = self.shell.run if approve else self.shell.reject
-                self._journaled(lambda: action(self.sheet, call),
+                action = self._run_call if approve else (lambda c: self.shell.reject(self.sheet, c))
+                self._journaled(lambda: action(call),
                                 kind="tool" if approve else "tool-rejected", label=call.command)
                 return
         raise KeyError(f"No pending call {call_id}")

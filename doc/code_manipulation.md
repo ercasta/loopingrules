@@ -55,6 +55,8 @@ acc:days      rdfs:label "days" .
 
 ## Step 1 (engine): tool output as Turtle
 
+*Built: D42 (2026-11-29). Also refused: minted (`gen:`) names, and output that adds shape violations when validation is on.*
+
 The only engine change the first example needs. D14 splits stdout into lines, which works for one fact per line (arch-check) and is painful for anything richer.
 
 - A call declares `?call lr:stdoutFormat lr:Turtle`. On exit code 0 the shell tool parses stdout as Turtle and adds the triples to the sheet, instead of `lr:stdoutLine`s (stderr stays lines).

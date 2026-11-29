@@ -190,6 +190,8 @@ _:call lr:status lr:Done ; lr:exitCode 0 ;
        lr:stdoutLine [ lr:index 0 ; lr:text "42" ] .
 ```
 
+A tool that prints Turtle declares `lr:stdoutFormat lr:Turtle`: its output is added to the sheet as triples (with the model's prefixes, blank nodes minted), and `lr:produced` counts them. Output that doesn't parse, uses `lr:` terms or breaks the shapes is refused, and the call is `lr:Failed`.
+
 ## Goal-driven, without a goal engine
 
 Goals are just data plus a few authoring habits:

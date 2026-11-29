@@ -1293,6 +1293,26 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 
 **Measured** (`survey_controllers.py folder rubik`, the guard switched off): folder-scan, 100 files, 8.6 → 5.0 ms per tick; the Rubik solve 15.1 → 8.8 ms. Both runs take the same number of ticks as with validation on: in these examples the guard never refuses the chosen candidate.
 
+### D42. A tool's output as Turtle
+
+*Status: built (2026-11-29).* D14 splits a tool's stdout into `lr:stdoutLine`s. That's right for one fact per line (arch-check), and painful for anything richer, such as the code facts and temporary ASTs of `doc/code_manipulation.md`.
+
+**The convention:** a call declares `?call lr:stdoutFormat lr:Turtle` (the default is `lr:Lines`). On exit code 0, the shell tool parses stdout as Turtle and adds its triples to the sheet, with `?call lr:produced n`: the number of triples that were new, so operations can tell an empty answer from an unanswered call. stderr is still written as lines. With a non-zero exit code, nothing is parsed and stdout is kept as lines, for diagnosis.
+
+**Parsing:**
+- **Prefixes:** the model's and the sheet's prefixes are declared before the output, as for posts (D25), so short outputs stay short. The output's own `@prefix` lines redefine them.
+- **Blank nodes become minted `gen:` names**, as for pastes (D40): the journal needs names.
+- **Unlike a post, the output may describe existing IRIs.** A code tool states facts about entities (`py:` functions) that other operations also refer to.
+
+**Refused:** the call becomes `lr:Failed`, the reason is added after the tool's own stderr lines, and nothing from the output is added, when the output:
+- doesn't parse;
+- uses `lr:` terms (a tool can't forge calls, statuses or messages; the same rule as posts);
+- uses minted (`gen:`) names, which could collide with the engine's own;
+- has more than `ShellTool(max_triples=)` triples (100,000 by default);
+- **adds violations of the shapes**, when validation is on (D41). It is checked as a paste is (`Engine.new_violations`, which the paste endpoint now also uses), because shapes guard every change, and a tool must not leave operations blocked by violations they didn't cause. This was the user's choice.
+
+The call, its status and the added triples are one journaled `tool` transaction, which undo reverts. `PendingCall` carries the format (`format`, and `"format"` in `as_dict()`); the approval banner doesn't show it yet.
+
 ## Open questions
 
 - **Q3. Ties and no-ops.** Partly settled by D21: empty deltas are excluded except for no-op operations, and a tie between a no-op and an application with effects goes to continuing. Other ties: the first application, in a fixed order (operation IRI, then parameter values: D30).

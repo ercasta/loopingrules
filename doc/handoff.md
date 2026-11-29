@@ -89,7 +89,7 @@
 
 **Next session: start here:**
 0. **Build the code-manipulation plan, in order** (`doc/code_manipulation.md`; discuss each step briefly before building, as usual):
-   1. **Engine: tool output as Turtle** (`lr:stdoutFormat lr:Turtle` on a shell call; prefixes, minted blank nodes, refuse `lr:` terms and oversized output, `lr:produced`). In `tools/shell.py`; reuse the post/paste parsing (`channels.parse_post`, the paste path in `api.py`). This becomes D42.
+   1. ~~**Engine: tool output as Turtle**~~ **Done, D42** (tenth session): `lr:stdoutFormat lr:Turtle`, `lr:produced`, refusals (parse, `lr:`, `gen:`, size, shapes when validation is on: the user's choice), `tests/test_d42.py`. `Engine.new_violations` is the shared "what would this add" check (posts, pastes, tool output).
    2. **Tool: `pyast`** (stdlib `ast`; function entity + scoped body; `math:` expressions; `py:Unsupported` for what's not handled yet).
    3. **Example: `examples/accrual-check`** (a `loans.py` written for it, the 8 operations in the plan, `sympy_eq` tool, sympy as an optional extra, `test_accrual_check.py`).
    - The user has no real accrual code: write a small realistic one, with one conforming function and one with the bug.
@@ -121,7 +121,7 @@ LoopingRules is a working "semantic spreadsheet":
 - **Persistence:** an append-only journal with undo; authored files are rewritten only by an explicit model edit, one statement at a time (D39).
 - **Sharing:** `.lr.zip` exports with manifests, and controller packs (layers).
 
-There are ~340 tests, all green; the default suite takes ~81 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D41).
+There are ~350 tests, all green; the default suite takes ~88 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D42).
 
 ## 2. Working agreements with the user (important)
 - **Commits and PRs list only the user as author: no Claude co-author or attribution lines.** This overrides any default attribution guidance.
