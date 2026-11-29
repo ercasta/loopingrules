@@ -56,14 +56,25 @@
   - *Rubik solve 20 → 15 s; folder-scan-goal 38 → 9 ms/tick; folder-scan at 400 files 46 → 35 ms/tick.*
 - *The user's design guideline, now in the README: **decide between operations by the state, within an operation by its parameters and change**; a comparison between operations that depends on a candidate belongs in `lr:where`. Like "don't compute cross products".*
 
+*Updated 2026-11-29, seventh session (proposers):*
+- *We broadened controllers to their most general form: something that maps the sheet to an application. That became **proposers** (D35) and **a net of proposers** (D36). The user's design points, all built:*
+  - *proposing is an engine phase, with **triggers** (constant triple patterns, indexed), so only proposers whose trigger fires are consulted, and only those compete;*
+  - *the engine applies **each proposer's softmax** (temperature 0 = argmax), mixes by weight, takes the max or a seeded sample; a missed deadline is an **error**;*
+  - ***proposers propose operations with bindings, never deltas**: the engine computes and applies effects (consistency);*
+  - ***gates are regular proposers**: each proposer names its inputs (`lr:input`), a gated proposer's raw output never reaches the selection, and one output can feed several proposers (a net);*
+  - ***choosing reads only the current state**: `lr:inserted`/`lr:deleted` are retired for controllers, and effects are built only for the candidate being checked.*
+- ***D35 is built:** `proposers.py`, `Engine.decide`. A proposer is declared as data; code is registered by the host (`Engine(project, proposers={iri: code})`), never loaded from a model (D9).*
+- ***D36 is built**, in five steps, each verified with tick-by-tick traces. Folder-scan builds 1 candidate per tick instead of 36. Query proposers (`lr:query` CONSTRUCT over `GRAPH lr:proposals`) need no code. When a proposer reads the built-in (`lr:builtinProposer`), it outputs every candidate in D34's order (option A); a pass-through reproduces D34 exactly. Controllers outside their operation gate score 0 without running.*
+- ***The rules solver is gone.** `examples/rubik-solver` solves the cube with code that reads the colours without SPARQL (131 ticks, 2.2 s, against 490 ticks and 15.6 s). `rubik-show` paces it with a query proposer (`show:pace`). `gen_method.py` became `method.py`. The planning pack (D31) stays, with no example. The slow suite went from 4 min 52 s to 22 s; the default one is ~71 s.*
+- *`bench_gil.py`: pyoxigraph releases the GIL (×3.6 on 4 threads); rdflib doesn't.*
+
 **Next session: start here:**
-1. **A Rubik tick now:** SHACL ~11.5 ms, matching ~9, effects + bookkeeping ~5 (of ~30). SHACL is the biggest part: compiling the local SHACL subset to queries on the mirror is the option (§5).
-2. **The read-set split** (matching vs. effects, refining D33) is still open, but less urgent: lazy matching already skips most operations. Re-measure before building it.
-3. **Forbid variable predicates in `lr:where` and guards** (amend D23), keep them in steps; reify the Rubik frames in `gen_geometry.py` (`?fr rk:maps [ rk:rel rpos:F2 ; rk:abs pos:X ]`, named nodes).
-4. **A pattern lint**, now in `lint.py` beside the controller lint: nested negation, a `NOT EXISTS` sharing no variable with the rest (suggest `lr:requires`), disconnected patterns.
-5. **Still open:** a second, real non-cube example on the planning pack (a recipe, an assembly procedure). It's also the workload that would show whether pruning *within* an operation (a parameter-level first round) is ever needed.
+1. **Wire proposers to the CLI, API and UI.** `lr run`/`lr serve` can't register proposer code yet: it needs a trusted option such as `--proposer IRI=module:name`, scoped like `LR_TRUST`. The UI doesn't show proposals; `StepResult.report` has them, and they aren't journaled.
+2. **A solver tick is now the engine's own work:** the SHACL guard ~6.5 ms, the move's lookup and effects ~5.5 ms (of ~17). Compiling the local SHACL subset to queries on the mirror (§5) is still the SHACL option.
+3. **Open in D36:** the temperature of the operation preferences at the selection (T → 0 keeps D34; a finite T lets a strong proposer outvote a weak preference).
+4. **Still open from before:** forbidding variable predicates in `lr:where`/guards (most of the built-in's remaining idle matching comes from `?m ?p ?o` steps), the pattern lint, and a non-cube example (now also for the planning pack, which has none).
 - **Agreed earlier: don't forbid `NOT EXISTS`** (materializing negation burdens authors).
-- **README screenshots:** `doc/ui-layers.png` shows D34's scores; `doc/ui.png` still shows the old single score and could be retaken.
+- **README screenshots:** `doc/ui.png` still shows the old single score and could be retaken.
 
 ## 1. State in one paragraph
 LoopingRules is a working "semantic spreadsheet":
@@ -73,7 +84,7 @@ LoopingRules is a working "semantic spreadsheet":
 - **Persistence:** an append-only journal with undo; authored files are never rewritten.
 - **Sharing:** `.lr.zip` exports with manifests, and controller packs (layers).
 
-There are ~250 tests, all green; the default suite takes ~2 min, and `pytest --slow` adds the full Rubik solves (~5 min). Every decision is recorded in `doc/design.md` (D1–D34).
+There are ~290 tests, all green; the default suite takes ~71 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D36).
 
 ## 2. Working agreements with the user (important)
 - **Commits and PRs list only the user as author: no Claude co-author or attribution lines.** This overrides any default attribution guidance.
@@ -101,11 +112,12 @@ engine/.venv/Scripts/lr run examples/folder-scan --yes  # headless
 ## 4. Map of the code
 | Path | What |
 |---|---|
-| `engine/loopingrules/engine.py` | tick: enumerate → resulting state → SHACL → score → apply; tool phase; journaling (`_journaled`, `edit`, `undo`) |
-| `operations.py` | parse operations; `enumerate_applications`; templates filled in Python; fresh nodes minted |
+| `engine/loopingrules/engine.py` | tick: `pick` (D34: rank operations, match lazily, score, build and check in order) or `decide` (D35/D36: the net of proposers, the selection, the check); tool phase; journaling (`_journaled`, `edit`, `undo`) |
+| `operations.py` | parse operations; `match` (bindings) and `build` (guards + effects, D36); `application_for` (a proposal); templates filled in Python; fresh nodes minted |
+| `proposers.py` | D35/D36: `lr:Proposer` loading, triggers (`Dispatch`), the net (`Net`), softmax and mixing, proposals as data (`GRAPH lr:proposals`) |
 | `controllers.py` | SPARQL scoring; `lr:OperationController` (ranks operations) and `lr:Controller` (ranks within one), D34; layers (`layer=` field) |
-| `readsets.py` | read sets (D33); the level a controller's score needs per operation (D34) |
-| `lint.py` | warnings about how a model is written (D34); `Engine.lint` |
+| `readsets.py` | read sets (D33); controller gates and levels (D34); `controller_problems` (D36: controllers read only the current state) |
+| `lint.py` | warnings about how a model is written (D34–D36); `Engine.lint` |
 | `validation.py` | pySHACL wrapper; violations compared against the current state (an application is invalid only if it *adds* violations) |
 | `store.py` | `copy_graph`, `apply_delta`, `prologue`, **`prepared()` query cache** |
 | `project.py` | project folder, `.lr/` journal + snapshot, undo, minting (`gen:`), layers |
@@ -116,8 +128,8 @@ engine/.venv/Scripts/lr run examples/folder-scan --yes  # headless
 | `api.py` | FastAPI + WebSocket; `Session._mutate` diffs and broadcasts |
 | `cli.py` | `apps`, `run`, `serve`, `export`, `import`, `add-layer` |
 | `ui/src/` | `App.tsx`, `components/` (Sheet, Applications, Sidebar, ApprovalBanner, Combobox, TermView) |
-| `examples/` | `folder-scan` (0.3.0), `folder-scan-goal`, `big-folders` (controller pack), `hello-channels`, `tutorial`, `arch-check`, `rubik` + `rubik-viewer` (pack + Three.js `app/`) + `rubik-show` (policy pack) |
-| `engine/benchmarks/` | `bench_folder_scan.py` (growing sheet), `bench_rubik_solve.py` (matching-heavy) |
+| `examples/` | `folder-scan` (0.3.0), `folder-scan-goal`, `big-folders` (controller pack), `hello-channels`, `tutorial`, `arch-check`, `rubik` + `rubik-viewer` (pack + Three.js `app/`) + `rubik-show` (policy pack, `show:pace`) + `rubik-solver` (the solver proposer, D35), `planning` (D31, no example since D36) |
+| `engine/benchmarks/` | `bench_folder_scan.py` (growing sheet), `bench_scaling.py`, `bench_rubik_solve.py` (the solver proposer), `survey_controllers.py`, `bench_gil.py` |
 | `exports/` | downloadable `.lr.zip` examples, generated with `lr export` |
 | `scripts/dev/` | `drive.py` (drives a running server via the API), `shot.py` (headless Edge over CDP → PNG) |
 
@@ -257,3 +269,11 @@ Growth exponent = log-log slope of ms per tick against size (1 = linear):
 - **`pick` no longer calls `_enumerate`** (D34). A tick is `_begin` (drain the change, sync the mirror, mark stale operations) followed by `_candidates(op)` per operation reached. Instrumentation that wrapped `_enumerate` must wrap these two instead (see `survey_controllers.py`).
 - **Checking that a change keeps runs identical:** record the applied operation and bindings at every tick before the change, then compare after it, with minted names masked (`gen:`). That's how D34's migration was verified on four workloads. Keep `PYTHONHASHSEED=0`.
 - **An `lr:Controller` comparing operations** (for example by counting in the resulting state) is silently weaker under D34: it only ranks within each operation. The lint warns about it, so read `lr check`'s lint lines after writing controllers.
+
+### Gotchas from the seventh session
+- **Two choosing paths.** `step` calls `pick` when no active proposer is runnable, and `decide` otherwise. Tests that compare `pick` with a from-scratch run cover only the built-in; with proposers, step with `eng.step()` (see `test_reuse.test_rubik_with_posts`).
+- **Candidates are unbuilt until checked** (D36). `_candidates` returns matched applications (`built=False`); `_build` adds guards and effects. Anything that needs deltas for every candidate (the UI list) goes through `applications()`, which builds them all.
+- **CONSTRUCT templates:** constant triples are produced for every solution. A proposal that only one branch should make needs a variable that only that branch binds. Evaluate per-tick conditions in a subquery, not per input row (the pacer went from 74 to 14 ms).
+- **A proposer that is held back is consulted again next tick.** Code proposers should keep their state and re-propose, not recompute (the solver used to re-plan, ~250 ms per held tick).
+- **Undeclared inputs are empty, with a lint warning.** `rubik-show` without `rubik-solver` warns about `rs:solver`; `test_d34`'s lint-free test expects exactly that.
+- **Traces:** the scratch `trace.py` approach (operation + bindings per tick, minted names masked, `PYTHONHASHSEED=0`) verified every D36 step. Its Rubik cases used `rk:Solve`, which no longer exists.
