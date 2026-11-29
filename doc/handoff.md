@@ -85,8 +85,16 @@
 - ***D41 is built:** `lr:validate false` on the package is the model's default; `--validate/--no-validate` on `lr run`/`check`/`serve`, a *validate* checkbox and *check now* in the sheet header (`/api/validation`, `/api/check`), `Engine.set_validation`. Off: no SHACL on applications, posts, pastes or derived triples; ticks journaled with `validated "false"`; turning it on re-checks derived triples. Guards, `lr:ensures` and knowledge protection still apply.*
 - *Measured with the guard off: folder-scan 8.6 → 5.0 ms/tick, Rubik solve 15.1 → 8.8, with identical tick counts (the guard never refused the chosen candidate in these examples). That's the ceiling the native checker can approach with validation on.*
 
+- ***Then the user changed direction: code manipulation.** The plan is in `doc/code_manipulation.md`. Agreed principles: facts materialized by operations on demand (**not derivations**, too heavy); declarations by default, **ASTs loaded temporarily** (scoped to a task, deleted once the result is kept); tools for parsing and algebra, operations for structure; source never edited by operations. First task: **check that a Python function computes a business definition** written as `math:` expression triples (the accrual example, with a deliberate 365 vs 360 bug).*
+
 **Next session: start here:**
-0. **The user chose: attack SHACL's cost** (D41 made validation optional; the default stays on, so this still matters). It's now the largest part of a tick. Measured at the end of the eighth session (`survey_controllers.py folder rubik`, `PYTHONHASHSEED=0`):
+0. **Build the code-manipulation plan, in order** (`doc/code_manipulation.md`; discuss each step briefly before building, as usual):
+   1. **Engine: tool output as Turtle** (`lr:stdoutFormat lr:Turtle` on a shell call; prefixes, minted blank nodes, refuse `lr:` terms and oversized output, `lr:produced`). In `tools/shell.py`; reuse the post/paste parsing (`channels.parse_post`, the paste path in `api.py`). This becomes D42.
+   2. **Tool: `pyast`** (stdlib `ast`; function entity + scoped body; `math:` expressions; `py:Unsupported` for what's not handled yet).
+   3. **Example: `examples/accrual-check`** (a `loans.py` written for it, the 8 operations in the plan, `sympy_eq` tool, sympy as an optional extra, `test_accrual_check.py`).
+   - The user has no real accrual code: write a small realistic one, with one conforming function and one with the bug.
+   - Measure the temporary AST's cost (triples loaded, journal size, ms per tick) on the example.
+0b. **SHACL's cost** (native checker for local shapes) was the previous next step; it's now a candidate, not the focus. D41 made validation optional; the default stays on. It's now the largest part of a tick. Measured at the end of the eighth session (`survey_controllers.py folder rubik`, `PYTHONHASHSEED=0`):
 
    | Workload | ms/tick | SHACL | Calls | Per call |
    |---|---|---|---|---|
