@@ -1216,6 +1216,44 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 
 **Measured** (`survey_controllers.py folder`, 100 files): 7.6 ms/tick without derivations; with the two: 19.3 ms at first, then 10.6 ms (one validation for all; validate only what a shape can see; the `sh:class` fix; queries on the mirror). The remaining cost is the two aggregates over all files on each tick that changes a file, and validating the folder's totals. Per-group incremental maintenance is a later step if a workload needs it.
 
+### D39. Live authoring: build the model where the data is
+
+*Status: built (2026-11-29). The user agreed to 1 and 2, and decided that **packs are read-only** (6).* Operations, controllers, proposers, derivations and shapes are triples, but today they can only be changed in the `.ttl` files, and `lr serve` must be restarted to see the change. A spreadsheet's power is the tight loop: write a formula, see its value. Here: write an operation, see what it matches.
+
+**1. Where you edit: in the sheet, as triples (recommended).**
+- A **model** toggle (like *known*) shows the definitions' triples in the sheet, grouped by subject, marked with their file (`model.ttl`, or the pack). They're added, edited and deleted like any triple, with autocomplete from a built-in shape of the `lr:` vocabulary (an operation has `lr:where`, `lr:insert`...).
+- A literal that holds SPARQL (`lr:where`, `lr:insert`, `lr:delete`, `lr:query`, `lr:ask`) opens a multi-line editor instead of the one-line cell.
+- *Rejected:* a separate form per kind of definition. It would duplicate the sheet, and the mindset is SPO.
+
+**2. Where an edit goes: into the file it came from, rewriting only that definition (recommended).**
+- The engine finds the definition's statement in its file (a small Turtle statement splitter: strings, `"""` literals, comments and IRIs respected) and replaces just that span with the new triples, pretty-printed in the files' style. Everything else in the file (other definitions, comments between them, prefixes) is byte-for-byte unchanged. Comments *inside* the edited statement are lost; that's the price.
+- A new definition is appended to the project's `model.ttl` (controllers to `controllers.ttl`, derivations to `derivations.ttl`, when those files exist).
+- **Undo:** each model edit is journaled in `.lr/` with the statement's text before and after, so *Undo* restores it (text, not triples: the comments come back too).
+- This changes "authored files are never rewritten by the engine" to "never rewritten except by an explicit model edit, and then only the edited statement".
+- *Rejected:* keeping model edits only in the journal, over unchanged files. The files would silently differ from the running model, `git diff` would show nothing, and an edit in a text editor would conflict with them.
+
+**3. Edits in your editor count too: the engine watches the files (recommended).** `lr serve` checks the project's and packs' `.ttl` modification times between ticks (a cheap poll) and reloads the model when one changes. Editing in VS Code and seeing the applications change in the UI is the same loop, for those who prefer text.
+
+**4. Live preview while you type, before saving.** The multi-line editor sends the draft to `/api/preview`, which answers without changing anything:
+- an operation's `lr:where` (or a whole draft operation): its applications against the current sheet, with their deltas, or the error (parse error, outside the D23 subset, `SERVICE`);
+- a derivation's `lr:query`: the triples it would derive;
+- a controller's `lr:query`: the score it gives each current candidate;
+- a shape: the violations it would report.
+
+**5. Reloading.** A saved edit reloads the model between ticks, under the session lock: candidates, scores and the net are rebuilt, derivations recomputed, the mirror kept (its knowledge is rebuilt if knowledge changed). A model that doesn't load (a conflict, a cycle, a bad query) isn't saved: the editor shows why, and the file keeps its last good text.
+
+**6. Packs and app mode.**
+- **Packs are read-only** (the user's decision): their definitions show in the model view, marked with the pack, with no delete and no editor. To change what a pack does, change the project.
+- In app mode (`lr:directEdits false`, D25) model editing is off until unlocked, like the sheet.
+
+**As built:**
+- `authoring.py`: `statements` (the Turtle statement splitter), `render`/`rewrite` (one definition's statements replaced; rdflib's serializer for the block, prefix lines stripped), `ModelEditor` (edits grouped by definition, new definitions by type to `model.ttl`/`controllers.ttl`/`derivations.ttl`, `@prefix` lines added when a definition uses a namespace its file doesn't declare, blank nodes an edit detaches removed, rollback when the model doesn't load, `.lr/model-history.jsonl` for undo, `check_files` for edits made elsewhere), `preview`.
+- The project keeps one graph per authored file (`Project.files`), so blank nodes keep their identity between what the UI shows and what is edited; the model is their union.
+- Checked on every example: each of the 440 definitions is found, and rewriting it unchanged gives back the same triples.
+- API: `GET /api/model`, `POST /api/model/edit`, `/api/model/undo`, `/api/model/preview`; `lr serve` polls the files every second.
+- UI: the sheet's **model** toggle; a definition's literal opens the editor with the live preview; undo of the last model edit in the model view (the sheet's Undo stays for the sheet).
+- **Not yet:** autocomplete from a shape of the `lr:` vocabulary (the add row suggests from the sheet's shapes); previewing a controller's scores and a shape's violations (they're checked to load, nothing more).
+
 ## Open questions
 
 - **Q3. Ties and no-ops.** Partly settled by D21: empty deltas are excluded except for no-op operations, and a tie between a no-op and an application with effects goes to continuing. Other ties: the first application, in a fixed order (operation IRI, then parameter values: D30).

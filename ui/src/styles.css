@@ -640,3 +640,40 @@ tr:hover .icon { opacity: 1; }
 }
 tr.derived td { font-style: italic; }
 .stat.warn { color: var(--warn); border-color: var(--warn-line); background: var(--warn-bg); cursor: help; }
+
+/* ---- D39: live authoring ---- */
+.model-toggle { margin-left: 4px; }
+.file-tag {
+  margin-left: 8px; font-size: 10px; font-family: var(--mono); color: var(--muted);
+  border: 1px solid var(--line-2); border-radius: 999px; padding: 0 6px; white-space: nowrap;
+}
+td.editable { cursor: text; }
+td.editable:hover { background: var(--accent-soft); }
+code.sparql {
+  display: block; white-space: pre-wrap; font-size: 11px; color: var(--text); max-height: 7.5em; overflow: hidden;
+  background: var(--accent-soft); border-radius: 6px; padding: 4px 6px;
+}
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 50; background: rgba(15, 20, 40, 0.35);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.modal {
+  background: var(--popup-bg); border: 1px solid var(--line-2); border-radius: 12px;
+  box-shadow: 0 20px 50px var(--shadow-strong); width: min(1000px, 100%); max-height: calc(100vh - 32px);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.literal-editor header { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+.literal-editor .dim, .preview .dim { color: var(--dim); }
+.literal-editor textarea {
+  font-family: var(--mono); font-size: 13px; line-height: 1.5; min-height: 180px; resize: vertical;
+  border: none; border-bottom: 1px solid var(--line); padding: 12px 14px; background: transparent; color: var(--text); outline: none;
+}
+.preview { padding: 10px 14px; overflow: auto; flex: 1; min-height: 120px; font-size: 12px; }
+.preview-head { font-weight: 700; margin-bottom: 6px; color: var(--muted); }
+.preview-app { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; font-family: var(--mono); font-size: 11px; }
+.preview-app.invalid { opacity: 0.6; }
+.preview .ins { color: var(--good); font-family: var(--mono); font-size: 11px; }
+.preview .del { color: var(--bad); font-family: var(--mono); font-size: 11px; }
+.preview-error { color: var(--bad); white-space: pre-wrap; }
+.literal-editor footer { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+.literal-editor footer .dim { flex: 1; font-size: 11px; }

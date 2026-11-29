@@ -1,6 +1,7 @@
 """A project is a folder of authored files plus runtime state.
 
-Authored (never rewritten by the engine):
+Authored (rewritten only by an explicit model edit, and then only the edited
+statements: design D39):
     sheet.ttl         the seed state
     *.ttl             everything else: operations, shapes, controllers, the manifest
                       (package.ttl) and knowledge, sorted by type (design D28). The
@@ -140,17 +141,45 @@ class Project:
     layers: list[Layer] = field(default_factory=list)
     snapshot_tx: int = 0
     persist: bool = True
+    files: dict = field(default_factory=dict)  # D39: each project *.ttl but sheet.ttl, parsed on its own
+
+    def model_files(self) -> list[Path]:
+        return sorted(f for f in self.path.glob("*.ttl") if f.name != "sheet.ttl")
+
+    def read_files(self) -> None:
+        """Parse each authored file on its own (D39: edits go back to the file they came
+        from) and rebuild `model` from them. Blank nodes keep their identity as long as a
+        file isn't parsed again."""
+        self.files = {}
+        for f in self.model_files():
+            g = Graph()
+            g.parse(f, format="turtle")
+            self.files[f] = g
+        self.rebuild_model()
+
+    def rebuild_model(self) -> None:
+        model = Graph()
+        model.bind("lr", LR)
+        for g in self.files.values():
+            for prefix, ns in g.namespaces():
+                model.bind(prefix, ns, override=False)
+            model += g
+        self.model = self.controllers = model
+
+    def reload_layers(self) -> None:
+        self.layers = []
+        layers_dir = self.path / "layers"
+        if layers_dir.is_dir():
+            for d in sorted(x for x in layers_dir.iterdir() if x.is_dir() and any(x.glob("*.ttl"))):
+                self.layers.append(Layer(d.name, d, _load_all(d)))
 
     # --- loading ---------------------------------------------------------
     @classmethod
     def load(cls, path: str | Path, persist: bool = True) -> "Project":
         p = Path(path)
-        model = _load_all(p, skip=("sheet.ttl",))
-        proj = cls(p, _load(p / "sheet.ttl"), model, model, persist=persist)
-        layers_dir = p / "layers"
-        if layers_dir.is_dir():
-            for d in sorted(x for x in layers_dir.iterdir() if x.is_dir() and any(x.glob("*.ttl"))):
-                proj.layers.append(Layer(d.name, d, _load_all(d)))
+        proj = cls(p, _load(p / "sheet.ttl"), Graph(), Graph(), persist=persist)
+        proj.read_files()
+        proj.reload_layers()
         proj._restore()
         return proj
 

@@ -7,6 +7,7 @@ triples changed (for UI highlighting) and broadcasts a `sheet-changed` event.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import re
 from pathlib import Path
@@ -20,6 +21,7 @@ from rdflib import RDF, BNode, Graph, Literal, URIRef
 from rdflib.namespace import XSD
 from rdflib.util import from_n3
 
+from .authoring import ModelEditor, ModelError, preview, root_of
 from .channels import PostError
 from .engine import Engine
 from .operations import Application
@@ -118,6 +120,7 @@ def key(t) -> str:
 class Session:
     def __init__(self, engine: Engine):
         self.engine = engine
+        self.editor = None  # the model editor (D39), set by create_app
         self.terms = Terms(engine.sheet)
         self.version = 0
         self.tick = 0
@@ -187,6 +190,27 @@ class Session:
             # D34: the operation's score ranks operations; `total` ranks within one
             "opScores": a.op_scores, "opTotal": a.op_total,
         }
+
+    # --- model files edited elsewhere (D39) ------------------------------
+    async def check_model_files(self) -> str | None:
+        async with self.lock:
+            result = await asyncio.to_thread(self.editor.check_files)
+        if result is None:
+            return None
+        self._apps = None
+        self.version += 1
+        self._log("info", "model reloaded: its files changed" if result == "" else result)
+        self.input_event.set()
+        await self.broadcast({"type": "model-changed", "version": self.version})
+        return result
+
+    async def watch_model_files(self, every: float) -> None:
+        while True:
+            await asyncio.sleep(every)
+            try:
+                await self.check_model_files()
+            except Exception as e:  # keep watching
+                self._log("info", f"watching the model files failed: {e!r}")
 
     # --- autopilot -----------------------------------------------------
     async def _set_status(self, status: str) -> None:
@@ -303,17 +327,43 @@ class TemplateIn(BaseModel):
     template: str
 
 
+class ModelEditIn(BaseModel):
+    """Triples to add to and remove from the definitions (D39). Terms as typed, or n3;
+    `_:id` is that exact blank node of the model."""
+    add: list[TripleIn] = []
+    remove: list[TripleIn] = []
+    force: bool = False
+
+
+class PreviewIn(BaseModel):
+    s: str
+    p: str
+    text: str
+
+
 class AutopilotIn(BaseModel):
     delay_ms: int | None = None
     listen: bool | None = None
 
 
-def create_app(project_path: str | Path, trust_path: str | Path | None = None) -> FastAPI:
+def create_app(project_path: str | Path, trust_path: str | Path | None = None,
+               watch_files: float | None = 1.0) -> FastAPI:
+    """`watch_files`: how often (seconds) to check the model files for edits made
+    elsewhere (D39); None: never."""
     trust = TrustStore(project_path, trust_path)
     engine = Engine(Project.load(project_path), code_trust=trust.code_trusted)  # D37
     session = Session(engine)
+    editor = ModelEditor(engine)  # D39
+    session.editor = editor
     manifest = read_manifest(Path(project_path))
-    app = FastAPI(title="LoopingRules")
+    @contextlib.asynccontextmanager
+    async def lifespan(_app):
+        task = asyncio.create_task(session.watch_model_files(watch_files)) if watch_files else None
+        yield
+        if task:
+            task.cancel()
+
+    app = FastAPI(title="LoopingRules", lifespan=lifespan)
     app.state.session = session
 
     def trusted(call):
@@ -643,6 +693,91 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None) -
         trust.revoke_code(ref)
         await reload_proposers(f"revoked the approval of proposer {name}'s code")
         return {"proposers": proposers_json()}
+
+    # --- live authoring (D39) ---------------------------------------------
+    def model_term(text: str):
+        s = text.strip()
+        if s.startswith("_:") and len(s) > 2:
+            for node, label in session.terms.bnodes.items():  # a label the UI showed
+                if label == s:
+                    return node
+            return BNode(s[2:])  # an n3 form: that exact blank node
+        try:
+            return session.terms.parse(s)
+        except Exception as e:
+            raise HTTPException(400, str(e))
+
+    def model_json():
+        t = session.terms
+        rows = []
+        for src in engine.sources:
+            for tr in src.definitions:
+                root = tr[0] if isinstance(tr[0], URIRef) else root_of(src.definitions, tr[0])
+                row = t.triple(tr)
+                if src.layer is None:
+                    f = editor.file_of(root) if root is not None else None
+                    row["file"] = f.name if f else None
+                else:
+                    row["pack"] = src.name
+                rows.append(((0 if src.layer is None else 1, t.short(root) if root is not None else "",
+                              0 if isinstance(tr[0], URIRef) else 1, t.short(tr[0]), t.short(tr[1]), key(tr)), row))
+        last = editor.last_undoable()
+        return {"triples": [r for _, r in sorted(rows, key=lambda x: x[0])],
+                "undo": last[1].get("label") if last else None}
+
+    @app.get("/api/model")
+    async def model_get():
+        return model_json()
+
+    async def model_changed(text: str) -> None:
+        session._apps = None
+        session.version += 1
+        session._log("edit", text)
+        session.input_event.set()
+        await session.broadcast({"type": "model-changed", "version": session.version})
+
+    @app.post("/api/model/edit")
+    async def model_edit(body: ModelEditIn):
+        if not direct_edits and not body.force:
+            raise HTTPException(403, "this model is in app mode: model edits are off (unlock editing)")
+        add = [tuple(model_term(x) for x in (b.s, b.p, b.o)) for b in body.add]
+        remove = [tuple(model_term(x) for x in (b.s, b.p, b.o)) for b in body.remove]
+        label = "edit " + ", ".join(sorted({session.terms.short(root_of(engine.project.model, t[0]) or t[0])
+                                            for t in add + remove}))
+        async with session.lock:
+            try:
+                files = await asyncio.to_thread(editor.edit, add, remove, label)
+            except ModelError as e:
+                raise HTTPException(422, str(e))
+        await model_changed(f"model: {label} ({', '.join(f.name for f in files)})")
+        return model_json()
+
+    @app.post("/api/model/undo")
+    async def model_undo():
+        async with session.lock:
+            try:
+                label = await asyncio.to_thread(editor.undo)
+            except ModelError as e:
+                raise HTTPException(409, str(e))
+        if label is None:
+            raise HTTPException(404, "no model edit to undo")
+        await model_changed(f"model: undid {label}")
+        return model_json()
+
+    @app.post("/api/model/preview")
+    async def model_preview(body: PreviewIn):
+        s, p = model_term(body.s), model_term(body.p)
+        async with session.lock:
+            out = await asyncio.to_thread(preview, engine, s, p, body.text)
+        if "applications" in out:
+            out["applications"] = [session.app_json(a) for a in out["applications"]]
+        if "triples" in out:
+            out["triples"] = [session.terms.triple(x) for x in out["triples"]]
+        if "proposals" in out:
+            out["proposals"] = [{"operation": session.terms.short(x.operation),
+                                 "bindings": {k: session.terms.short(v) for k, v in x.bindings.items()},
+                                 "score": x.score} for x in out["proposals"]]
+        return out
 
     @app.post("/api/controllers/{name}/toggle")
     async def toggle(name: str):

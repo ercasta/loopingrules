@@ -76,8 +76,10 @@
 - ***D38 is built: derivations.** `lr:Derivation` = a CONSTRUCT (aggregates allowed) whose triples the engine keeps in their own graph, part of the view, recomputed when their read set changes (`Engine._derive`, `refresh`). The user's semantics: **no ownership** (operations may write/delete derived predicates; deleting removes only the stated copy) and **an invalid derived triple disappears, never blocks** (dropped with the reason; comes back when valid). No recursion; template predicates constant; no blank nodes. folder-scan 0.5.0 derives per-folder totals. General SHACL fix: `sh:class` back-links only when a type changed. `doc/ui.png` retaken.*
 - *The user's agreed order after D38: **live authoring of operations in the UI**, then **a SPARQL query box and Turtle paste**. The mindset is SPO, never tables (the user rejected a table view).*
 
+- ***D39 is built: live authoring.** The sheet's *model* toggle shows the definitions' triples; edits are written back to the file they came from, rewriting only that statement (`authoring.py`); packs are read-only (the user's decision); a model that doesn't load isn't saved; model edits have their own undo (`.lr/model-history.jsonl`); `lr serve` reloads when files change; SPARQL literals open an editor with a live preview (`/api/model/preview`). The project keeps one graph per file (`Project.files`). Not yet: `lr:` vocabulary autocomplete, controller/shape previews.*
+
 **Next session: start here:**
-0. **Next in the agreed order:** live authoring (edit operations/controllers/derivations in the UI, reload, see matches as you type), then the query box and Turtle paste.
+0. **Next in the agreed order:** the SPARQL query box and Turtle paste (D39's leftovers, autocomplete from an `lr:` vocabulary shape and controller/shape previews, can come with it).
 1. **The rest of D37 / proposer UX:** the UI shows the selection, not the net's inner outputs (what a gate held back); proposals aren't journaled. A WASM tier when a pack's code should run without approval.
 2. **A solver tick is now the engine's own work:** the SHACL guard ~6.5 ms, the move's lookup and effects ~5.5 ms (of ~17). Compiling the local SHACL subset to queries on the mirror (§5) is still the SHACL option.
 3. **Open in D36:** the temperature of the operation preferences at the selection (T → 0 keeps D34; a finite T lets a strong proposer outvote a weak preference).
@@ -90,10 +92,10 @@ LoopingRules is a working "semantic spreadsheet":
 - **Engine:** a Python engine (rdflib + pySHACL). Operations are SPARQL `WHERE`/`DELETE`/`INSERT`; the SHACL shapes guard every result; controllers are SPARQL queries whose scores are summed; autopilot runs until nothing is applicable.
 - **Interfaces:** a FastAPI server, a React/Vite UI, and the headless `lr` CLI.
 - **Tools and safety:** a shell tool with per-call approval and a template allowlist stored per user, plus a security guard that refuses `SERVICE`/`FROM`.
-- **Persistence:** an append-only journal with undo; authored files are never rewritten.
+- **Persistence:** an append-only journal with undo; authored files are rewritten only by an explicit model edit, one statement at a time (D39).
 - **Sharing:** `.lr.zip` exports with manifests, and controller packs (layers).
 
-There are ~290 tests, all green; the default suite takes ~71 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D38).
+There are ~290 tests, all green; the default suite takes ~71 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D39).
 
 ## 2. Working agreements with the user (important)
 - **Commits and PRs list only the user as author: no Claude co-author or attribution lines.** This overrides any default attribution guidance.
@@ -125,6 +127,7 @@ engine/.venv/Scripts/lr run examples/folder-scan --yes  # headless
 | `operations.py` | parse operations; `match` (bindings) and `build` (guards + effects, D36); `application_for` (a proposal); templates filled in Python; fresh nodes minted |
 | `proposers.py` | D35/D36: `lr:Proposer` loading, triggers (`Dispatch`), the net (`Net`), softmax and mixing, proposals as data (`GRAPH lr:proposals`); D37: `lr:reads`, `read_graph` |
 | `derivations.py` | D38: `lr:Derivation` loading, order (no recursion), `faults` (which derived triples a violation is due to); `Engine._derive`/`refresh` keep them |
+| `authoring.py` | D39: the Turtle statement splitter, rewriting one definition in its file, `ModelEditor` (edits, rollback, undo, watching the files), `preview` |
 | `proposer_code.py` | D37: `CodeRef` (file, name, SHA-256) and `load` for a proposer's declared `lr:implementation` |
 | `controllers.py` | SPARQL scoring; `lr:OperationController` (ranks operations) and `lr:Controller` (ranks within one), D34; layers (`layer=` field) |
 | `readsets.py` | read sets (D33); controller gates and levels (D34); `controller_problems` (D36: controllers read only the current state) |
@@ -298,3 +301,5 @@ Growth exponent = log-log slope of ms per tick against size (1 = linear):
 - **Derived triples are refreshed after each applied tick and by the API's sheet view** (`Engine.refresh`). It drains the store's change record and carries it to the next `_begin`, so staleness, triggers and the mirror still see it. Anything that reads `eng.view` right after an `edit()` outside those paths should call `eng.refresh()` (tests call `_begin()`).
 - **Derivations query the mirror** when it's synced (`Mirror.construct`); `refresh` syncs it first. Their triples are in the mirror (`sync_derived`), and a sheet removal keeps a triple that's still derived.
 - **Violations carry `terms` only when asked** (`validate(..., terms=True)`); `Engine.blocking` drops the derived-caused ones and strips `terms` before they reach JSON.
+- **Authored files are now rewritten by model edits (D39)**, one statement at a time. `Project.files` holds one graph per file; never parse a file into it again without rebuilding the model (`rebuild_model`), or blank-node labels the UI holds stop matching. Tests that write a model file by hand and expect a reload must bump its mtime (see `test_d39`).
+- **`_:id` in model edits is that exact blank node** (`model_term` in api.py); in sheet edits `_:x` still mints a `gen:` IRI.

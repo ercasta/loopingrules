@@ -163,6 +163,16 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 
 `examples/folder-scan` derives the number of `.txt` files and the total lines per folder.
 
+### Live authoring: the model is triples too
+
+Tick **model** in the sheet and it shows the model's own triples: operations, controllers, proposers, derivations and shapes, each marked with its file. Edit them like any triple. A SPARQL literal (`lr:where`, `lr:query`...) opens an editor that shows, as you type, what the draft would do on the current sheet: the applications an operation would have, the triples a derivation would make.
+
+![Editing an operation's lr:where: the live preview shows the application it has right now](doc/ui-authoring.png)
+
+- **An edit goes back into the file it came from.** Only that definition's statement is rewritten; the rest of the file, comments included, stays as it was. A model that doesn't load isn't saved, and the last model edit can be undone.
+- **Edits made in your text editor count too:** `lr serve` reloads the model when a file changes.
+- **Packs are read-only:** to change what a pack does, change the project.
+
 ### Calling the shell, from the data itself
 
 ```turtle
@@ -223,7 +233,7 @@ The SHACL shapes that guard the state also **guide your editing**:
 Every change is **saved automatically** in an append-only journal, `.lr/history.rdfp`: each tick, edit and tool result is one transaction in RDF Patch style (`A`/`D` lines).
 - **Restart** the server and you continue exactly where you were.
 - **↶ Undo** reverts the latest change, also across restarts. It does this by appending the inverse change, so the journal itself is never rewritten.
-- **Your files are never rewritten.** `sheet.ttl`, `model.ttl` and `controllers.ttl` are what you wrote, comments included; `sheet.ttl` is just the starting point. Delete `.lr/` to start over.
+- **Your files are rewritten only when you edit the model,** and then only the edited definition's statement. Running never touches them: `sheet.ttl` is just the starting point, and the state lives in `.lr/`. Delete `.lr/` to start over.
 - **Minted names, not blank nodes.** Things the engine creates get stable names like `gen:3f2a9c1e`, so the journal can always refer to them.
 
 ## Packs: share complete features, as plain triples
@@ -529,7 +539,8 @@ my-project/
 - [x] Proposer code declared by the project, given only what it reads, approved per project; proposals in the UI (D37)
 - [ ] A WASM tier for proposer code that runs without approval
 - [x] Derivations: derived triples (aggregates included) kept up to date by the engine (D38)
-- [ ] Live authoring of operations in the UI; a SPARQL query box and Turtle paste
+- [x] Live authoring: the model edited in the sheet, written back to its files, with a live preview (D39)
+- [ ] A SPARQL query box and Turtle paste
 
 The design notes are in [`doc/design.md`](doc/design.md), the original vision in [`doc/info.md`](doc/info.md), and the current plan in [`doc/plan-v0.md`](doc/plan-v0.md).
 

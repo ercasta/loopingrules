@@ -37,6 +37,22 @@ export type Sheet = {
   dropped: { triple: Triple; derivation: string; message: string }[];
 };
 
+/** A definition's triple (D39): from a project file (editable) or a pack (read-only). */
+export type ModelTriple = Triple & { file?: string | null; pack?: string };
+
+export type ModelView = { triples: ModelTriple[]; undo: string | null };
+
+/** What a draft would do on the current state (D39). */
+export type Preview = {
+  kind?: "operation" | "derivation" | "proposer" | "controller" | "other";
+  error?: string;
+  note?: string;
+  count?: number;
+  applications?: Application[];
+  triples?: Triple[];
+  proposals?: { operation: string; bindings: Record<string, string>; score: number }[];
+};
+
 export type Application = {
   id: string;
   operation: string;
@@ -222,6 +238,14 @@ export const api = {
   untrust: (id: string) => call("DELETE", `/trust/${id}`),
   approveProposer: (name: string) => call("POST", `/proposers/${encodeURIComponent(name)}/approve`),
   revokeProposer: (name: string) => call("DELETE", `/proposers/${encodeURIComponent(name)}/approve`),
+  model: () => call<ModelView>("GET", "/model"),
+  modelEdit: (
+    add: { s: string; p: string; o: string }[],
+    remove: { s: string; p: string; o: string }[],
+    force = false,
+  ) => call<ModelView>("POST", "/model/edit", { add, remove, force }),
+  modelUndo: () => call<ModelView>("POST", "/model/undo"),
+  preview: (s: string, p: string, text: string) => call<Preview>("POST", "/model/preview", { s, p, text }),
   toggleController: (name: string) => call("POST", `/controllers/${encodeURIComponent(name)}/toggle`),
   undo: () => call("POST", "/undo"),
   exportUrl: (sheet: "seed" | "state" | "none") => `/api/export?sheet=${sheet}`,

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type ObjectConstraint, type Sheet, type Suggestion } from "../api";
+import { api, type ModelTriple, type ModelView, type ObjectConstraint, type Sheet, type Suggestion } from "../api";
 import { Combobox } from "./Combobox";
+import { LiteralEditor } from "./LiteralEditor";
 import { TermView } from "./TermView";
 
 const LR_CHANNEL = "<https://loopingrules.org/ns#channel>";
@@ -28,6 +29,13 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
   const [showKnowledge, setShowKnowledge] = useState(true);
   const [draft, setDraft] = useState({ s: "", p: "", o: "" });
   const wrapRef = useRef<HTMLDivElement>(null);
+  // D39: the model's own triples, edited where the data is
+  const [modelMode, setModelMode] = useState(false);
+  const [model, setModel] = useState<ModelView | null>(null);
+  const [editing, setEditing] = useState<ModelTriple | null>(null);
+  useEffect(() => {
+    if (modelMode) api.model().then(setModel, onError);
+  }, [modelMode, sheet?.version]);
 
   // Bring the rows changed by the last tick into view.
   useEffect(() => {
@@ -50,13 +58,13 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
 
   const knowledgeCount = useMemo(() => (sheet?.triples ?? []).filter((t) => t.source).length, [sheet]);
 
-  const rows = useMemo(() => {
+  const rows: ModelTriple[] = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let all = sheet?.triples ?? [];
-    if (!showMessages) all = all.filter((t) => !messageSubjects.has(t.s.n3));
-    if (!showKnowledge) all = all.filter((t) => !t.source);
+    let all: ModelTriple[] = modelMode ? (model?.triples ?? []) : (sheet?.triples ?? []);
+    if (!modelMode && !showMessages) all = all.filter((t) => !messageSubjects.has(t.s.n3));
+    if (!modelMode && !showKnowledge) all = all.filter((t) => !t.source);
     return q ? all.filter((t) => `${t.s.short} ${t.p.short} ${t.o.short}`.toLowerCase().includes(q)) : all;
-  }, [sheet, query, showMessages, showKnowledge, messageSubjects]);
+  }, [sheet, model, modelMode, query, showMessages, showKnowledge, messageSubjects]);
 
   // --- SHACL-driven editing (D15) -------------------------------------
   const pRef = useRef<HTMLInputElement>(null);
@@ -84,7 +92,8 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
 
   const add = async () => {
     try {
-      await api.addTriple(draft.s, draft.p, draft.o, appMode);
+      if (modelMode) await api.modelEdit([draft], [], appMode);
+      else await api.addTriple(draft.s, draft.p, draft.o, appMode);
       setDraft({ s: draft.s, p: "", o: "" });
       pRef.current?.focus();
     } catch (e) {
@@ -105,8 +114,29 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
     <section className="panel sheet">
       <header className="panel-head">
         <h2>
-          <span className="glyph">▦</span> Sheet
+          <span className="glyph">▦</span> {modelMode ? "Model" : "Sheet"}
         </h2>
+        <label
+          className="show-messages model-toggle"
+          title="Show and edit the model's own triples: operations, controllers, proposers, derivations, shapes (D39)"
+        >
+          <input type="checkbox" checked={modelMode} onChange={(e) => setModelMode(e.target.checked)} />
+          model
+        </label>
+        {modelMode ? (
+          <div className="stats">
+            <span className="stat">{model?.triples.length ?? 0} model triples</span>
+            {model?.undo && (
+              <button
+                className="btn ghost small"
+                title="Put the files back as they were before the last model edit"
+                onClick={() => api.modelUndo().then(setModel, onError)}
+              >
+                ↶ {model.undo}
+              </button>
+            )}
+          </div>
+        ) : (
         <div className="stats">
           <span className="stat">{sheet?.triples.length ?? 0} triples</span>
           {changedCount > 0 && <span className="stat good">+{changedCount} last tick</span>}
@@ -129,13 +159,14 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
             <span className="stat good">✓ valid</span>
           )}
         </div>
-        {knowledgeCount > 0 && (
+        )}
+        {!modelMode && knowledgeCount > 0 && (
           <label className="show-messages" title="Read-only facts from knowledge files and packs (D28)">
             <input type="checkbox" checked={showKnowledge} onChange={(e) => setShowKnowledge(e.target.checked)} />
             {knowledgeCount} known
           </label>
         )}
-        {messageSubjects.size > 0 && (
+        {!modelMode && messageSubjects.size > 0 && (
           <label className="show-messages" title="Messages on lr:in / lr:out are shown in the Messages panel">
             <input type="checkbox" checked={showMessages} onChange={(e) => setShowMessages(e.target.checked)} />
             {messageSubjects.size} messages
@@ -190,9 +221,23 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                   <td>
                     <TermView term={t.p} />
                   </td>
-                  <td>
-                    <TermView term={t.o} />
+                  <td
+                    className={modelMode && !t.pack && !locked && t.o.kind === "literal" ? "editable" : ""}
+                    title={modelMode && !t.pack && t.o.kind === "literal" ? "click to edit, with a live preview" : undefined}
+                    onClick={() => modelMode && !t.pack && !locked && t.o.kind === "literal" && setEditing(t)}
+                  >
+                    {modelMode && t.o.kind === "literal" && (t.o.value ?? "").includes(String.fromCharCode(10)) ? (
+                      <code className="sparql">{t.o.value}</code>
+                    ) : (
+                      <TermView term={t.o} />
+                    )}
                     {t.changed && <span className="new-tag">new</span>}
+                    {t.file && <span className="file-tag" title={`defined in ${t.file}: edits rewrite it there (D39)`}>◆ {t.file}</span>}
+                    {t.pack && (
+                      <span className="known-tag" title="from a pack: read-only (D39). Change the project instead.">
+                        ⧉ {t.pack}
+                      </span>
+                    )}
                     {t.derived && (
                       <span className="derived-tag" title={`derived by ${t.derived}: it follows the state (D38)`}>
                         ƒ {t.derived}
@@ -205,8 +250,17 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                     )}
                   </td>
                   <td className="act">
-                    {!locked && !t.source && !t.derived && (
-                      <button className="icon" title="Delete triple" onClick={() => api.deleteTriple(t, appMode).catch(onError)}>
+                    {!locked && !t.source && !t.derived && !t.pack && (
+                      <button
+                        className="icon"
+                        title="Delete triple"
+                        onClick={() =>
+                          (modelMode
+                            ? api.modelEdit([], [{ s: t.s.n3, p: t.p.n3, o: t.o.n3 }], appMode)
+                            : api.deleteTriple(t, appMode)
+                          ).catch(onError)
+                        }
+                      >
                         ×
                       </button>
                     )}
@@ -217,6 +271,8 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
           </tbody>
         </table>
       </div>
+
+      {editing && <LiteralEditor triple={editing} force={appMode} onClose={() => setEditing(null)} onError={onError} />}
 
       {appMode && (
         <div className={`app-mode ${locked ? "" : "unlocked"}`}>

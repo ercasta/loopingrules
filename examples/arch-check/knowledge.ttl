@@ -31,9 +31,11 @@ arch:tools       arch:layer arch:Model .
 arch:proposers   arch:layer arch:Model .
 arch:proposer_code arch:layer arch:Model .
 arch:lint        arch:layer arch:Model .
+arch:derivations arch:layer arch:Model .
 
 # runtime: the engine
 arch:engine      arch:layer arch:Runtime .
+arch:authoring   arch:layer arch:Runtime .
 
 # sharing and checking: built on the engine
 arch:package     arch:layer arch:Sharing .
