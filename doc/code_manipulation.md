@@ -47,6 +47,13 @@ Different waists can share elements (the `py:` declarations, `math:` expressions
 
 The waist follows from the goal knowledge, a pattern chains stages to it, and the result is an explicit plan in the sheet, visible and editable, which execution follows. D31's planning pack covers *following* a plan; *making* one from stage descriptions is new. Kept small: coarse stage descriptions, few patterns, short chains, not search. **The test: a new goal should need only goal knowledge**, with no new stages, proposer or recipe.
 
+**The engine of it: pull, then push** (the user, made explicit). A computation advances as alternating requests and answers:
+- the controller makes a **request for information** win (pull: what do I need to know next?);
+- then it makes an **answer** to that request win (push: provide it);
+- and so on. Answering a request may need new requests first, so requests become sub-requests (demand-driven, like backward chaining), and answers flow back up.
+
+So requests and answers are data in the sheet (as in D31's checks and answers between modules), and the controllers' job is to choose which request to raise next and which answer to give or accept. The waist emerges from this: the goal raises a request in its own terms ("is the function's expression equal to the definition's?"), and answering it pulls sub-requests ("what is the function's expression over the definition's variables?") down to the point where a tool or a stage can answer. Thought patterns are general ways to split a request into sub-requests; goal knowledge says what a request means.
+
 **Consequences for the design:**
 - **Project, don't convert.** The source stays; each goal builds its waist next to it as a view scoped to the task (`py:scope`) and deletes it afterwards. Waist nodes keep a link to the source they came from (provenance), so a consumer can act, for example name the line of the `365`, and later change it.
 - **A shared waist element means the same thing in every goal that uses it.** `math:div` is exact division everywhere; a goal that cares about float or `Decimal` behaviour uses another element (`py:floatDiv`, say), not a reinterpretation.
