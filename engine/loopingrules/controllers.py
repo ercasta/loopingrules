@@ -1,19 +1,16 @@
-"""Controllers: SPARQL SELECT queries that score (designs D20, D34).
+"""Controllers: SPARQL SELECT queries that score (designs D20, D34, D36).
 
 Scoring has two steps (D34):
-1. Operation controllers (lr:OperationController) score operations. They see the current
-   state (the default graph and GRAPH lr:before are both the sheet plus knowledge), and
-   GRAPH lr:action holds only `lr:this lr:operation <op>`. They may not read lr:binds,
-   GRAPH lr:inserted or GRAPH lr:deleted (refused at load).
+1. Operation controllers (lr:OperationController) score operations. GRAPH lr:action
+   holds only `lr:this lr:operation <op>`; they may not read lr:binds (refused at load).
 2. Controllers (lr:Controller) rank the candidates of the operation step 1 chose.
 
-A controller query runs against one application:
-- the default graph is the resulting state;
-- GRAPH lr:before is the current sheet (not copied);
-- GRAPH lr:inserted / GRAPH lr:deleted hold the effective delta;
+Every controller reads only the current state (D36), never an application's effects:
+- the default graph and GRAPH lr:before are the sheet plus knowledge;
 - GRAPH lr:action describes the action:
       lr:this lr:operation <op> ; lr:binds [ lr:var "name" ; lr:value <node> ] .
-Named graphs are built only if a query reaches them.
+GRAPH lr:inserted / lr:deleted (D20) are retired: load refuses a controller that reads
+them. Named graphs are built only if a query reaches them.
 """
 
 from __future__ import annotations
@@ -23,9 +20,9 @@ from dataclasses import dataclass
 from rdflib import RDF, RDFS, BNode, Graph, Literal, URIRef, Variable
 
 from .operations import Application
-from .readsets import operation_controller_problems
+from .readsets import controller_problems
 from .security import check_query
-from .store import NamedGraphs, NamedView, graph_of, prepared, prologue, select
+from .store import NamedGraphs, NamedView, prepared, prologue, select
 from .vocab import LR
 
 _SCORE = Variable("score")
@@ -45,8 +42,6 @@ def scoring_view(sheet: Graph, app: Application) -> NamedGraphs:
 
     return NamedGraphs({
         LR.before: lambda: NamedView(sheet, LR.before),
-        LR.inserted: lambda: graph_of(LR.inserted, app.inserts),
-        LR.deleted: lambda: graph_of(LR.deleted, app.deletes),
         LR.action: action,
     })
 
@@ -115,11 +110,13 @@ def load_controllers(g: Graph, layer: str | None = None) -> list[Controller]:
         check_query(prologue(g) + str(q), f"controller {name}")
         if prepared(prologue(g) + str(q)).algebra.name != "SelectQuery":
             raise ValueError(f"Controller {name}: lr:query must be a SELECT returning ?score")
-        if kind == OPERATION:
-            bad = operation_controller_problems(prologue(g) + str(q))
-            if bad:
-                raise ValueError(f"Operation controller {name} {bad}: it scores operations, "
-                                 "not applications (D34); use an lr:Controller")
+        bad = controller_problems(prologue(g) + str(q), operation=kind == OPERATION)
+        if bad and kind == OPERATION and bad == "reads lr:binds":
+            raise ValueError(f"Operation controller {name} {bad}: it scores operations, "
+                             "not applications (D34); use an lr:Controller")
+        if bad:
+            raise ValueError(f"Controller {name} {bad}: controllers read only the current state "
+                             "and GRAPH lr:action (D36)")
         out.append(Controller(
             iri=iri,
             name=name,

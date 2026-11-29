@@ -113,10 +113,10 @@ def _nodes(node, seen=None):
             yield from _nodes(v, seen)
 
 
-def operation_controller_problems(query: str) -> str | None:
-    """Why a query can't be an operation controller (D34), or None: it may read the state
-    and GRAPH lr:action's operation, but not lr:binds, lr:inserted, lr:deleted, or a
-    graph it names with a variable."""
+def controller_problems(query: str, operation: bool = False) -> str | None:
+    """Why a query can't be a controller, or None. Every controller reads only the current
+    state and GRAPH lr:action (D36): not lr:inserted, lr:deleted, or a graph named by a
+    variable. An operation controller (D34) can't read lr:binds either."""
     for node in _nodes(prepared(query).algebra):
         if node.name == "Graph":
             term = node.get("term")
@@ -125,10 +125,14 @@ def operation_controller_problems(query: str) -> str | None:
             if not isinstance(term, URIRef):
                 return "reads a graph named by a variable"
         triples = node.get("triples")
-        if isinstance(triples, list) and any(
+        if operation and isinstance(triples, list) and any(
                 isinstance(t, (list, tuple)) and len(t) == 3 and t[1] == LR.binds for t in triples):
             return "reads lr:binds"
     return None
+
+
+def operation_controller_problems(query: str) -> str | None:
+    return controller_problems(query, operation=True)
 
 
 # --- the level a controller's score needs, per operation (D34) ------------------------
@@ -136,10 +140,8 @@ def operation_controller_problems(query: str) -> str | None:
 
 GATED = "gated"          # a required `lr:this lr:operation X` excludes the operation
 OPERATION = "operation"  # the same for every candidate of the operation
-PARAMS = "params"        # depends on the parameters (lr:binds) and the current state
-DELTA = "delta"          # reads lr:inserted / lr:deleted for keys the operation writes
-STATE = "state"          # reads the resulting state for keys the operation writes
-LEVELS = [GATED, OPERATION, PARAMS, DELTA, STATE]
+PARAMS = "params"        # depends on the parameters (lr:binds), and the current state
+LEVELS = [GATED, OPERATION, PARAMS]
 
 _CONTEXTS = {LR.before: "before", LR.inserted: "inserted", LR.deleted: "deleted", LR.action: "action"}
 _OPTIONAL = {"LeftJoin", "Union", "Minus", "AggregateJoin", "Group", "Filter"}
@@ -209,28 +211,10 @@ def controller_shape(query: str) -> dict:
     return {"gate": gate, "reads": reads, "binds": binds}
 
 
-def op_writes(op, prefixes: str) -> frozenset:
-    """The keys an operation's templates (its own and its steps') can write."""
-    keys: set = set()
-    for tpl in [op.delete, op.insert] + [x for st in op.steps for x in (st.delete, st.insert)]:
-        keys |= pattern_reads(tpl, prefixes)
-    return frozenset(keys)
-
-
-def _hits(read: set, writes: frozenset) -> bool:
-    return bool(read) and (ALL in read or ALL in writes or not read.isdisjoint(writes))
-
-
-def level(shape: dict, op, writes: frozenset) -> str:
-    """The cheapest level a controller's score needs for one operation. Conservative:
-    when unsure, the more expensive level."""
+def level(shape: dict, op) -> str:
+    """The cheapest level a controller's score needs for one operation. Since D36 a
+    controller reads only the current state and GRAPH lr:action, so its score can vary
+    within an operation only through the parameters."""
     if shape["gate"] is not None and op.iri not in shape["gate"]:
         return GATED
-    r = shape["reads"]
-    if r["var"] or _hits(r["state"], writes):
-        return STATE
-    if _hits(r["inserted"] | r["deleted"], writes):
-        return DELTA
-    if shape["binds"]:
-        return PARAMS
-    return OPERATION
+    return PARAMS if shape["binds"] else OPERATION

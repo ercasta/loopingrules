@@ -12,11 +12,11 @@ from rdflib import Graph, URIRef
 from .channels import Message, PostError, messages, mint_post, parse_post
 from .controllers import APPLICATION, OPERATION, Controller, load_controllers, operation_view, scoring_view
 from .definitions import Source, conflicts, source
-from .operations import (Application, Operation, application_for, condition_violation,
-                         enumerate_applications, holds, load_operations)
+from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
+                         load_operations, match)
 from .proposers import BUILTIN, Dispatch, Proposal, Proposer, Record, TickReport, load_proposers, softmax
 from .lint import lint
-from .mirror import make_mirror
+from .mirror import RdflibMatcher, make_mirror
 from .project import GEN, Project
 from .readsets import affected, pattern_reads, reads, touched
 from .store import Overlay, RecordingStore, Union, apply_delta, prologue, recording_copy
@@ -91,16 +91,17 @@ class _Tick:
         app.valid, app.violations = not new, new
         return app.valid
 
-    def score(self, app: Application, state: Callable[[], Graph]) -> None:
-        """Each entry is the controller's weighted contribution (D23). A score kept from an
-        earlier tick is reused (D33); `state` builds the resulting state only if needed."""
+    def score(self, app: Application) -> None:
+        """Each entry is the controller's weighted contribution (D23), from the current state
+        and the application's bindings (D36). A score kept from an earlier tick is reused (D33)."""
         engine = self.engine
         cache = engine._scores.setdefault(app.operation.iri, {}) if engine.reuse else {}
         missing = [c for c in self.active if (app.id, c.iri) not in cache]
         if missing:
-            st, view = state(), scoring_view(engine.view, app)
+            view = engine.view
+            graphs = scoring_view(view, app)
             for c in missing:
-                cache[(app.id, c.iri)] = c.weight * c.score(st, view, self.prefixes)
+                cache[(app.id, c.iri)] = c.weight * c.score(view, graphs, self.prefixes)
         app.scores = {c.name: cache[(app.id, c.iri)] for c in self.active}
 
     def op_scores(self, op: Operation) -> dict[str, float]:
@@ -225,46 +226,38 @@ class Engine:
                 del self._op_scores[k]
 
     def _candidates(self, op: Operation) -> list[Application]:
-        """One operation's applications, matched again only if it's stale (D33).
+        """One operation's candidates: matched (bindings and solutions), not built (D36).
+        Matched again only if the operation is stale (D33). Scores are kept for candidates
+        that come back, since controllers read only the state and the bindings; `_begin`
+        drops those whose controller reads what changed.
 
-        A candidate that comes back unchanged (same id, same change up to fresh minted
-        names) keeps its earlier object, and so its scores.
+        A candidate built in an earlier tick stays built while its operation isn't stale:
+        its guards, solutions and steps read nothing that changed, so neither did its effects.
         """
         if op.iri in self._stale:
-            old = {a.id: a for a in self._kept.get(op.iri, [])}
-            kept = []
-            for a in enumerate_applications(self.view, [op], self.model, self._matcher):
-                before = old.get(a.id)
-                kept.append(before if before is not None and self._same_change(before, a)
-                            else replace(a, violations=list(a.violations), scores={}))
-            self._kept[op.iri] = kept
-            same = {a.id for a in kept if old.get(a.id) is a}  # their scores still hold
-            self._scores[op.iri] = {k: v for k, v in self._scores.get(op.iri, {}).items() if k[0] in same}
+            self._kept[op.iri] = match(self.view, op, self.model, self._matcher or RdflibMatcher(self.view))
+            ids = {a.id for a in self._kept[op.iri]}
+            self._scores[op.iri] = {k: v for k, v in self._scores.get(op.iri, {}).items() if k[0] in ids}
             self._stale.discard(op.iri)
-        return self._protect_knowledge([replace(a, violations=list(a.violations), scores={})
-                                        for a in self._kept[op.iri]])
+        return [replace(a, violations=list(a.violations), scores={}) for a in self._kept[op.iri]]
+
+    def _build(self, app: Application) -> Application:
+        """Guards and effects for a candidate (D36), and the knowledge it may not delete (D28).
+        Keeps the result on the kept candidate, so later ticks don't build it again."""
+        if not app.built:
+            build(app, self.view, self.model, self._matcher or RdflibMatcher(self.view))
+            kept = next((k for k in self._kept.get(app.operation.iri, ()) if k.id == app.id), None)
+            if kept is not None and not kept.built:
+                kept.deletes, kept.inserts, kept.built = app.deletes, app.inserts, True
+                kept.valid, kept.violations = app.valid, list(app.violations)
+        self._protect_knowledge([app])
+        return app
 
     def _enumerate(self) -> list[Application]:
-        """Every operation's applications, with WHEREs and guards on the mirror if there is one."""
+        """Every operation's applications, built, without those that change nothing."""
         self._begin()
-        return [a for op in self.builtin_operations for a in self._candidates(op)]
-
-    def _same_change(self, a: Application, b: Application) -> bool:
-        """The same guard result and the same change, up to a renaming of freshly minted names."""
-        if a.valid != b.valid or a.deletes != b.deletes or len(a.inserts) != len(b.inserts):
-            return False
-        sheet = self.sheet
-
-        def fresh(x):
-            return (isinstance(x, URIRef) and str(x).startswith(GEN_PREFIX)
-                    and (x, None, None) not in sheet and (None, None, x) not in sheet)
-
-        def canon(triples):
-            nodes = {x for t in triples for x in t if fresh(x)}
-            order = sorted(triples, key=lambda t: tuple("?" if x in nodes else x.n3() for x in t))
-            labels: dict = {}
-            return frozenset(tuple(labels.setdefault(x, len(labels)) if x in nodes else x for x in t) for t in order)
-        return canon(a.inserts) == canon(b.inserts)
+        apps = [self._build(a) for op in self.builtin_operations for a in self._candidates(op)]
+        return [a for a in apps if not empty(a)]
 
     @property
     def view(self) -> Graph:
@@ -318,10 +311,9 @@ class Engine:
             app.op_scores = tick.op_scores(app.operation)
             if not app.valid:  # blocked by a guard: no delta to check or score
                 continue
-            state = self.resulting_state(app)
-            tick.check(app, state)
+            tick.check(app, self.resulting_state(app))
             if app.valid:
-                tick.score(app, lambda: state)
+                tick.score(app)
         return apps
 
     def pick(self) -> Application | None:
@@ -345,8 +337,13 @@ class Engine:
             op_scores = tick.op_scores(op)
             for app in apps:
                 app.op_scores = dict(op_scores)
-                tick.score(app, lambda app=app: self.resulting_state(app))
+                tick.score(app)
+            # D36: build and check in score order; the first that passes wins. One a guard
+            # blocks, or that changes nothing, is passed over (D21: as if never enumerated).
             for app in sorted(apps, key=lambda a: -a.total):  # stable: among equals, the first enumerated
+                self._build(app)
+                if not app.valid or empty(app):
+                    continue
                 if tick.check(app, self.sheet if app.noop else self.resulting_state(app)):
                     return app
         return None

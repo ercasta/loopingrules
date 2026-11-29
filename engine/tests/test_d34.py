@@ -126,16 +126,15 @@ def test_lint_a_controller_that_cannot_rank_within_an_operation(tmp_path):
     assert "'pick first'" in w and "lr:OperationController" in w
 
 
-def test_lint_a_controller_that_reads_the_resulting_state(tmp_path):
+def test_lint_a_controller_that_reads_only_the_state(tmp_path):
+    # D36: the default graph is the current state, the same for every candidate
     [w] = lint_of(tmp_path, '''ex:c a lr:Controller ; rdfs:label "count done" ;
         lr:query """SELECT (COUNT(?x) AS ?score) WHERE { ?x ex:done true }""" .''')
-    assert "resulting state of pick" in w and "lr:inserted" in w
+    assert "'count done'" in w and "lr:OperationController" in w
 
 
-def test_no_lint_for_change_parameter_and_operation_controllers(tmp_path):
+def test_no_lint_for_parameter_and_operation_controllers(tmp_path):
     assert lint_of(tmp_path, '''
-        ex:c a lr:Controller ;
-          lr:query """SELECT (COUNT(?x) AS ?score) WHERE { GRAPH lr:inserted { ?x ex:done true } }""" .
         ex:d a lr:Controller ;
           lr:query """SELECT (1 AS ?score) WHERE { GRAPH lr:action { lr:this lr:binds ?b } }""" .
         ex:e a lr:OperationController ;

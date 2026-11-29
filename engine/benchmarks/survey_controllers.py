@@ -2,16 +2,12 @@
 
     .venv/Scripts/python benchmarks/survey_controllers.py [static] [folder] [goal] [rubik]   (default: all)
 
-static: for every (controller, operation) pair in the examples, the cheapest level its
-        score could be computed at, from what the controller reads and what the
-        operation can write:
+static: for every (controller, operation) pair in the examples, the level its score
+        needs (since D36 controllers read only the current state and GRAPH lr:action):
         - gated:     a mandatory `lr:this lr:operation X` excludes the operation (constant);
-        - operation: the same for every candidate of the operation (reads lr:before, the
-                     knowledge, or state the operation never writes);
-        - params:    depends on the parameters (lr:binds) and the current state;
-        - delta:     reads lr:inserted / lr:deleted for keys the operation writes;
-        - state:     reads the resulting state for keys the operation writes.
-        Conservative: anything unclear counts as the more expensive level.
+        - operation: the same for every candidate of the operation;
+        - params:    depends on the parameters (lr:binds).
+        (Before D36 there were also "delta" and "state" levels; see D34 for what they found.)
 
 dynamic (folder, goal, rubik): ms per tick by phase, candidates built and controller
         calls per tick. (Before D34 this also simulated "tiers": a cheap first round of
@@ -37,7 +33,7 @@ from rdflib import URIRef
 from loopingrules.store import prologue
 from loopingrules.engine import Engine
 from loopingrules.project import Project
-from loopingrules.readsets import LEVELS, controller_shape, level, op_writes
+from loopingrules.readsets import LEVELS, controller_shape, level
 from loopingrules.tools.shell import ShellTool
 
 import bench_scaling as bs
@@ -49,12 +45,11 @@ EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 def classify(eng: Engine) -> dict:
     """{(controller IRI, operation IRI): level} for the engine's active controllers."""
     prefixes = prologue(eng.model, eng.sheet)
-    writes = {op.iri: op_writes(op, prefixes) for op in eng.operations}
     out = {}
     for c in eng.controllers:
         shape = controller_shape(prefixes + c.query)
         for op in eng.operations:
-            out[(c.iri, op.iri)] = level(shape, op, writes[op.iri])
+            out[(c.iri, op.iri)] = level(shape, op)
     return out
 
 
@@ -102,7 +97,7 @@ class Survey:
             survey._apps = []
             return orig_begin(self_)
 
-        def cands(self_, op):
+        def cands(self_, op):  # since D36: matched, not built
             apps = orig_cands(self_, op)
             survey._apps += apps
             return apps
@@ -116,10 +111,19 @@ class Survey:
         import loopingrules.engine as em
         self._orig_score, self._orig_tick_score = controllers.Controller.score, em._Tick.score
         self._current_op = None
+        self.built = 0
+        import loopingrules.operations as ops
+        orig_build = ops.build
 
-        def tick_score(tick, app, state):  # remember whose candidate is being scored
+        def build(app, *a, **kw):
+            survey.built += not app.built
+            return orig_build(app, *a, **kw)
+        ops.build = em.build = build
+        self._orig_build = orig_build
+
+        def tick_score(tick, app, *rest):  # remember whose candidate is being scored
             survey._current_op = app.operation.iri
-            return survey._orig_tick_score(tick, app, state)
+            return survey._orig_tick_score(tick, app, *rest)
 
         def score(c, state, view, prefixes):
             v = survey._orig_score(c, state, view, prefixes)
@@ -133,6 +137,8 @@ class Survey:
         import loopingrules.engine as em
         Engine._begin, Engine._candidates, Engine.pick = self._restore
         controllers.Controller.score = self._orig_score
+        import loopingrules.operations as ops
+        ops.build = em.build = self._orig_build
         em._Tick.score = self._orig_tick_score
 
     def after_pick(self, best) -> None:
@@ -147,9 +153,10 @@ def phase_instrument() -> None:
     operations._effects = bs.timed("effects", operations._effects)
     Engine._begin = bs.timed("reuse", Engine._begin)
     Engine._candidates = bs.timed("reuse", Engine._candidates)
+    Engine._build = bs.timed("build", Engine._build)
 
 
-PHASES = ["match", "steps", "effects", "reuse", "score", "shacl", "sync", "other"]
+PHASES = ["match", "steps", "effects", "build", "reuse", "score", "shacl", "sync", "other"]
 
 
 def report(name: str, survey: Survey, ticks: int, seconds: float) -> None:
@@ -158,7 +165,7 @@ def report(name: str, survey: Survey, ticks: int, seconds: float) -> None:
     print("    ms/tick: " + ", ".join(f"{p} {1000 * bs.spent.get(p, 0) / t:.1f}" for p in PHASES))
     s = survey
     n = max(s.ticks, 1)
-    print(f"    candidates built per tick {s.cands / n:.1f}")
+    print(f"    candidates matched per tick {s.cands / n:.1f}, built {survey.built / n:.1f}")
     calls = sum(s.calls.values())
     print(f"    controller calls/tick {calls / n:.1f}: " + ", ".join(
         f"{lv} {s.calls[lv] / n:.1f} ({s.zero[lv]} zero)" for lv in LEVELS + ['?'] if s.calls[lv]))

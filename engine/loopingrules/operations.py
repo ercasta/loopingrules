@@ -76,6 +76,10 @@ class Application:
     violations: list[dict] = field(default_factory=list)
     scores: dict[str, float] = field(default_factory=dict)  # controllers: rank within the operation
     op_scores: dict[str, float] = field(default_factory=dict)  # operation controllers (D34)
+    # D36: matching gives the bindings and the solutions (`rows`); the guards and the
+    # effects are computed only when the application is checked (`build`).
+    rows: list = field(default_factory=list, repr=False)
+    built: bool = True
 
     @property
     def total(self) -> float:
@@ -308,16 +312,51 @@ def application_for(sheet: Graph, op: Operation, params: dict[str, Node], model:
     if not rows:
         return "lr:where doesn't hold with these bindings"
     rows = [{**row, **params} for row in rows]
-    app_id = _app_id(op, params)
-    failed = [c for c in op.requires if not (matcher.holds(c.ask, params, prefixes) if matcher
-                                             else _holds(sheet, c.ask, params, prefixes))]
-    if failed:
-        return "lr:requires: " + "; ".join(c.label for c in failed)
     from .mirror import RdflibMatcher
-    delta = _effects(sheet, op, rows, params, prefixes, matcher or RdflibMatcher(sheet))
-    if not delta.deleted and not delta.added and not op.noop:
+    app = build(Application(_app_id(op, params), op, params, set(), set(), rows=rows, built=False),
+                sheet, model, matcher or RdflibMatcher(sheet))
+    if not app.valid:
+        return "lr:requires: " + "; ".join(v["message"] for v in app.violations)
+    if empty(app):
         return "it changes nothing"
-    return Application(app_id, op, params, delta.deleted, delta.added)
+    return app
+
+
+def match(sheet: Graph, op: Operation, model: Graph, matcher) -> list[Application]:
+    """One operation's candidates, not built (D36): an application per parameter tuple,
+    with its solutions, in parameter order. Guards and effects come with `build`."""
+    prefixes = prologue(model, sheet)
+    groups: dict[tuple, tuple[dict, list[dict]]] = {}
+    for row in matcher.solutions(op.where, prefixes):
+        params = row if op.params is None else {p: row[p] for p in op.params if p in row}
+        groups.setdefault(tuple(sorted(params.items())), (params, []))[1].append(row)
+    # Applications come in parameter order, not in the store's row order (which follows
+    # set order in rdflib, and differs in oxigraph), so that ties go to the same
+    # application on every run and with either matcher.
+    return [Application(_app_id(op, params), op, params, set(), set(), rows=rows, built=False)
+            for _, (params, rows) in sorted(groups.items(), key=lambda kv: [(k, v.n3()) for k, v in kv[0]])]
+
+
+def build(app: Application, sheet: Graph, model: Graph, matcher) -> Application:
+    """Check the guards and compute the effects of a matched application, in place. A
+    guard that fails makes it invalid, without a delta. Returns it."""
+    if app.built:
+        return app
+    prefixes = prologue(model, sheet)
+    op, params = app.operation, app.bindings
+    failed = [c for c in op.requires if not matcher.holds(c.ask, params, prefixes)]
+    if failed:
+        app.valid, app.violations = False, [condition_violation("lr:requires", c) for c in failed]
+    else:
+        delta = _effects(sheet, op, app.rows, params, prefixes, matcher)
+        app.deletes, app.inserts = delta.deleted, delta.added
+    app.built = True
+    return app
+
+
+def empty(app: Application) -> bool:
+    """A built application that changes nothing (only a no-op operation's may, D21)."""
+    return app.valid and not app.deletes and not app.inserts and not app.noop
 
 
 def enumerate_applications(sheet: Graph, ops: list[Operation], model: Graph,
@@ -335,25 +374,5 @@ def enumerate_applications(sheet: Graph, ops: list[Operation], model: Graph,
     """
     from .mirror import RdflibMatcher
     matcher = matcher or RdflibMatcher(sheet)
-    prefixes = prologue(model, sheet)
-    apps: list[Application] = []
-    for op in ops:
-        groups: dict[tuple, tuple[dict, list[dict]]] = {}
-        for row in matcher.solutions(op.where, prefixes):
-            params = row if op.params is None else {p: row[p] for p in op.params if p in row}
-            groups.setdefault(tuple(sorted(params.items())), (params, []))[1].append(row)
-        # Applications come in parameter order, not in the store's row order (which
-        # follows set order in rdflib, and differs in oxigraph), so that ties go to
-        # the same application on every run and with either matcher.
-        for _, (params, rows) in sorted(groups.items(), key=lambda kv: [(k, v.n3()) for k, v in kv[0]]):
-            app_id = _app_id(op, params)
-            failed = [c for c in op.requires if not matcher.holds(c.ask, params, prefixes)]
-            if failed:
-                apps.append(Application(app_id, op, params, set(), set(), valid=False,
-                                        violations=[condition_violation("lr:requires", c) for c in failed]))
-                continue
-            delta = _effects(sheet, op, rows, params, prefixes, matcher)
-            if not delta.deleted and not delta.added and not op.noop:
-                continue
-            apps.append(Application(app_id, op, params, delta.deleted, delta.added))
-    return apps
+    apps = [build(a, sheet, model, matcher) for op in ops for a in match(sheet, op, model, matcher)]
+    return [a for a in apps if not empty(a)]
