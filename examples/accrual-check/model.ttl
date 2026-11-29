@@ -1,0 +1,249 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix chk:  <https://loopingrules.org/chk#> .
+@prefix py:   <https://loopingrules.org/py#> .
+@prefix math: <https://loopingrules.org/math#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+
+# Does a function compute a business definition? (doc/code_manipulation.md, step 3)
+#
+# A task: ?task a chk:Conformance ; chk:spec ?definition ; chk:module ?m ; chk:qualname "...".
+# Its function's body is loaded as triples scoped to the task (pyast, D43), the
+# operations below work on it, the result is kept and the scope is deleted.
+#
+#   load -> resolve names, inline helpers -> map to the definition's variables
+#        -> write the expression out -> compare (sympy_eq) -> report -> clean up
+#
+# Results that stay: ?task chk:result, the comparison (math:equivalent ...), the
+# mappings (chk:maps, on code entities), the code entities, and the messages.
+
+chk:ConformanceShape a sh:NodeShape ; sh:targetClass chk:Conformance ;
+  sh:property [ sh:path chk:spec ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path chk:module ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path chk:qualname ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+# --- 1. load --------------------------------------------------------------------------
+
+chk:load a lr:Operation ; rdfs:label "load the function" ;
+  lr:where """ ?task a chk:Conformance ; chk:module ?m ; chk:qualname ?q .
+               ?m py:file ?file ; py:name ?mn .
+               FILTER NOT EXISTS { ?task chk:function ?any }
+               BIND(IRI(CONCAT("urn:py:", ?mn, ".", ?q)) AS ?f)
+               BIND(CONCAT("python -m loopingrules.tools.pyast '", ?file, "' '", ?q, "' --module '", ?mn,
+                           "' --scope '", STR(?task), "'") AS ?cmd) """ ;
+  lr:insert """ ?task chk:function ?f .
+                [] a lr:ShellCall ; lr:command ?cmd ; lr:status lr:Pending ; lr:stdoutFormat lr:Turtle ;
+                   chk:loadFor ?task . """ .
+
+# A helper the body calls (pyast resolved it: py:calls), loaded for that one call site,
+# so its parameters can be bound to that call's arguments.
+chk:loadHelper a lr:Operation ; rdfs:label "load a called helper" ;
+  lr:where """ ?c a py:Call ; py:scope ?task ; py:calls ?h .
+               ?task chk:module ?m . ?m py:file ?file ; py:name ?mn .
+               FILTER NOT EXISTS { ?task chk:result ?r }
+               FILTER NOT EXISTS { ?x chk:siteOf ?c }
+               BIND(STRAFTER(STR(?h), CONCAT("urn:py:", ?mn, ".")) AS ?q)
+               BIND(CONCAT("python -m loopingrules.tools.pyast '", ?file, "' '", ?q, "' --module '", ?mn,
+                           "' --scope '", STR(?task), "' --site '", STR(?c), "'") AS ?cmd) """ ;
+  lr:insert """ [] a lr:ShellCall ; lr:command ?cmd ; lr:status lr:Pending ; lr:stdoutFormat lr:Turtle ;
+                   chk:loadFor ?task ; chk:siteOf ?c . """ .
+
+# --- 2. resolve names (straight-line code: the last assignment before the use) ---------
+
+chk:resolveAssigned a lr:Operation ; rdfs:label "resolve a name: an earlier assignment" ;
+  lr:where """ ?n a py:Name ; py:id ?x ; py:stmt ?s .
+               FILTER NOT EXISTS { ?n py:ref ?any }
+               ?b py:statement ?s . ?s py:index ?i .
+               ?b py:statement ?a . ?a a py:Assign ; py:target ?x ; py:index ?j ; py:value ?v .
+               FILTER(?j < ?i)
+               FILTER NOT EXISTS { ?b py:statement ?a2 . ?a2 a py:Assign ; py:target ?x ; py:index ?k .
+                                   FILTER(?k > ?j && ?k < ?i) } """ ;
+  lr:insert """ ?n py:ref ?v . """ .
+
+# A parameter of the function under check: a variable, to be mapped.
+chk:resolveParam a lr:Operation ; rdfs:label "resolve a name: a parameter" ;
+  lr:where """ ?n a py:Name ; py:id ?x ; py:stmt ?s .
+               FILTER NOT EXISTS { ?n py:ref ?any }
+               ?b py:statement ?s ; py:function ?f . ?s py:index ?i .
+               FILTER NOT EXISTS { ?b py:site ?site }
+               ?f py:param ?p . ?p py:name ?x .
+               FILTER NOT EXISTS { ?b py:statement ?a . ?a a py:Assign ; py:target ?x ; py:index ?j .
+                                   FILTER(?j < ?i) } """ ;
+  lr:insert """ ?n py:ref ?p . """ .
+
+# A parameter of an inlined helper: the call's argument (a method's self isn't one).
+chk:resolveArgument a lr:Operation ; rdfs:label "resolve a name: a call's argument" ;
+  lr:where """ ?n a py:Name ; py:id ?x ; py:stmt ?s .
+               FILTER NOT EXISTS { ?n py:ref ?any }
+               ?b py:statement ?s ; py:function ?f ; py:site ?c . ?s py:index ?i .
+               ?f py:param ?p . ?p py:name ?x ; py:index ?k .
+               FILTER NOT EXISTS { ?b py:statement ?a . ?a a py:Assign ; py:target ?x ; py:index ?j .
+                                   FILTER(?j < ?i) }
+               OPTIONAL { ?f py:inClass ?cls }
+               BIND(IF(BOUND(?cls), ?k - 1, ?k) AS ?ai)
+               ?c py:arg ?arg . ?arg py:index ?ai ; py:value ?v . """ ;
+  lr:insert """ ?n py:ref ?v . """ .
+
+# A call's value is its helper's return value, once the helper is loaded for it.
+chk:resolveCall a lr:Operation ; rdfs:label "inline a call" ;
+  lr:where """ ?c a py:Call .
+               FILTER NOT EXISTS { ?c py:ref ?any }
+               ?b py:site ?c ; py:statement ?r . ?r a py:Return ; py:value ?v . """ ;
+  lr:insert """ ?c py:ref ?v . """ .
+
+# --- 3. map code to the definition's variables -------------------------------------------
+# By name: the variable's rdfs:label or chk:codeName. Mappings are on code entities
+# (parameters, fields), so they stay. An authored chk:maps wins: nothing is added then.
+
+chk:mapField a lr:Operation ; rdfs:label "map a field to a variable" ;
+  lr:where """ ?n py:field ?fld ; py:scope ?task . ?task chk:spec ?spec . ?spec math:uses ?var .
+               ?fld py:name ?nm .
+               { ?var rdfs:label ?nm } UNION { ?var chk:codeName ?nm }
+               FILTER NOT EXISTS { ?fld chk:maps ?any } """ ;
+  lr:insert """ ?fld chk:maps ?var . """ .
+
+chk:mapParam a lr:Operation ; rdfs:label "map a parameter to a variable" ;
+  lr:where """ ?task chk:function ?f ; chk:spec ?spec . ?f py:param ?p . ?p py:name ?nm .
+               ?spec math:uses ?var .
+               { ?var rdfs:label ?nm } UNION { ?var chk:codeName ?nm }
+               FILTER NOT EXISTS { ?p chk:maps ?any } """ ;
+  lr:insert """ ?p chk:maps ?var . """ .
+
+# --- 4. write the expression out, bottom-up -------------------------------------------
+# Mapped leaves are written as the variable's label (the formula's names), unmapped
+# ones as code_<name>, so a difference names them. Only scoped nodes get text.
+
+chk:textConst a lr:Operation ; rdfs:label "write: a number" ;
+  lr:where """ ?n math:const ?v ; py:scope ?task . FILTER NOT EXISTS { ?n math:text ?any }
+               BIND(STR(?v) AS ?t) """ ;
+  lr:insert """ ?n math:text ?t . """ .
+
+# A parameter or a field: its variable's label once mapped; code_<name> when no
+# variable of the definition can match it (so it never runs ahead of the mapping).
+chk:textMapped a lr:Operation ; rdfs:label "write: a mapped variable" ;
+  lr:where """ ?n py:scope ?task . FILTER NOT EXISTS { ?n math:text ?any }
+               { ?n py:ref ?e } UNION { ?n py:field ?e }
+               ?e chk:maps ?var . ?var rdfs:label ?t . """ ;
+  lr:insert """ ?n math:text ?t . """ .
+
+chk:textUnmapped a lr:Operation ; rdfs:label "write: an unmapped variable" ;
+  lr:where """ ?n py:scope ?task . FILTER NOT EXISTS { ?n math:text ?any }
+               { ?n py:ref ?e } UNION { ?n py:field ?e }
+               ?e py:name ?nm .
+               FILTER NOT EXISTS { ?e chk:maps ?var }
+               FILTER NOT EXISTS { ?task chk:spec ?spec . ?spec math:uses ?v2 .
+                                   { ?v2 rdfs:label ?nm } UNION { ?v2 chk:codeName ?nm } }
+               BIND(CONCAT("code_", ?nm) AS ?t) """ ;
+  lr:insert """ ?n math:text ?t . """ .
+
+# An attribute of something other than self (no field): a free symbol.
+chk:textOtherAttribute a lr:Operation ; rdfs:label "write: another object's attribute" ;
+  lr:where """ ?n a py:Attribute ; py:attr ?a ; py:scope ?task .
+               FILTER NOT EXISTS { ?n math:text ?any }
+               FILTER NOT EXISTS { ?n py:field ?fld }
+               BIND(CONCAT("code_", ?a) AS ?t) """ ;
+  lr:insert """ ?n math:text ?t . """ .
+
+chk:textRef a lr:Operation ; rdfs:label "write: a name or call, as its value" ;
+  lr:where """ ?n py:ref ?v ; py:scope ?task . ?v math:text ?t .
+               FILTER NOT EXISTS { ?n math:text ?any } """ ;
+  lr:insert """ ?n math:text ?t . """ .
+
+# A name with nothing to resolve to (a global, say): a free code_ symbol.
+chk:textFree a lr:Operation ; rdfs:label "write: an unresolved name" ;
+  lr:where """ ?n a py:Name ; py:id ?x ; py:stmt ?s ; py:scope ?task .
+               FILTER NOT EXISTS { ?n math:text ?any }
+               FILTER NOT EXISTS { ?n py:ref ?any2 }
+               ?b py:statement ?s ; py:function ?f . ?s py:index ?i .
+               FILTER NOT EXISTS { ?b py:statement ?a . ?a a py:Assign ; py:target ?x ; py:index ?j .
+                                   FILTER(?j < ?i) }
+               FILTER NOT EXISTS { ?f py:param ?p . ?p py:name ?x }
+               BIND(CONCAT("code_", ?x) AS ?t) """ ;
+  lr:insert """ ?n math:text ?t . """ .
+
+chk:textBinary a lr:Operation ; rdfs:label "write: an operation" ;
+  lr:where """ ?n math:op ?op ; math:left ?l ; math:right ?r ; py:scope ?task .
+               FILTER NOT EXISTS { ?n math:text ?any }
+               ?l math:text ?lt . ?r math:text ?rt .
+               VALUES (?op ?sym) { (math:add " + ") (math:sub " - ") (math:mul " * ") (math:div " / ") (math:pow " ** ") }
+               BIND(CONCAT("(", ?lt, ?sym, ?rt, ")") AS ?t) """ ;
+  lr:insert """ ?n math:text ?t . """ .
+
+chk:textNeg a lr:Operation ; rdfs:label "write: a negation" ;
+  lr:where """ ?n math:op math:neg ; math:arg ?a ; py:scope ?task . ?a math:text ?at .
+               FILTER NOT EXISTS { ?n math:text ?any }
+               BIND(CONCAT("(-", ?at, ")") AS ?t) """ ;
+  lr:insert """ ?n math:text ?t . """ .
+
+# --- 5. compare -------------------------------------------------------------------------
+
+chk:compare a lr:Operation ; rdfs:label "compare with the definition" ;
+  lr:where """ ?task chk:function ?f ; chk:spec ?spec . ?spec math:formula ?formula .
+               ?b py:function ?f ; py:scope ?task ; py:statement ?r .
+               FILTER NOT EXISTS { ?b py:site ?any }
+               ?r a py:Return ; py:value ?v . ?v math:text ?code .
+               FILTER NOT EXISTS { ?u a py:Unsupported ; py:scope ?task }
+               FILTER NOT EXISTS { ?x chk:compareFor ?task }
+               BIND(CONCAT("python -m loopingrules.tools.sympy_eq '", STR(?task), "' '", ?formula, "' '", ?code, "'") AS ?cmd) """ ;
+  lr:insert """ ?task chk:codeFormula ?code .
+                [] a lr:ShellCall ; lr:command ?cmd ; lr:status lr:Pending ; lr:stdoutFormat lr:Turtle ;
+                   chk:compareFor ?task . """ .
+
+# --- 6. report --------------------------------------------------------------------------
+
+chk:reportConforms a lr:Operation ; rdfs:label "report: conforms" ;
+  lr:where """ ?task math:equivalent true ; chk:qualname ?q ; chk:spec ?spec . ?spec rdfs:label ?sl .
+               FILTER NOT EXISTS { ?task chk:result ?any }
+               BIND(CONCAT(?q, " computes ", ?sl, ".") AS ?text) """ ;
+  lr:insert """ ?task chk:result chk:Conforms .
+                [] lr:channel lr:out ; a lr:Say ; lr:text ?text ; chk:about ?task . """ .
+
+chk:reportDiffers a lr:Operation ; rdfs:label "report: differs" ;
+  lr:where """ ?task math:equivalent false ; math:difference ?d ; chk:qualname ?q ; chk:codeFormula ?code ;
+                     chk:spec ?spec . ?spec rdfs:label ?sl ; math:formula ?formula .
+               FILTER NOT EXISTS { ?task chk:result ?any }
+               OPTIONAL { ?task math:ratio ?ratio }
+               BIND(CONCAT(?q, " does not compute ", ?sl, ": it computes ", ?code, ", the definition is ",
+                           ?formula, IF(BOUND(?ratio), CONCAT(" (the code gives ", ?ratio, " of it)"),
+                                        CONCAT(" (the definition minus the code is ", ?d, ")"))) AS ?text) """ ;
+  lr:insert """ ?task chk:result chk:Differs .
+                [] lr:channel lr:out ; a lr:Finding ; lr:text ?text ; chk:about ?task . """ .
+
+chk:reportUnsupported a lr:Operation ; rdfs:label "report: can't check yet" ;
+  lr:where """ ?task chk:qualname ?q . ?u a py:Unsupported ; py:scope ?task ; py:kind ?k ; py:line ?l .
+               FILTER NOT EXISTS { ?task chk:result ?any }
+               BIND(CONCAT(?q, " can't be checked yet: line ", STR(?l), " has a ", ?k,
+                           ", which the check doesn't handle.") AS ?text) """ ;
+  lr:params "task" ;
+  lr:insert """ ?task chk:result chk:Unchecked .
+                [] lr:channel lr:out ; a lr:Say ; lr:text ?text ; chk:about ?task . """ .
+
+# A call to something outside the module (math.sqrt, a method of another object).
+chk:reportUnresolvedCall a lr:Operation ; rdfs:label "report: a call the check can't follow" ;
+  lr:where """ ?task chk:qualname ?q . ?c a py:Call ; py:scope ?task ; py:func ?fn ; py:line ?l .
+               FILTER NOT EXISTS { ?c py:calls ?h }
+               FILTER NOT EXISTS { ?task chk:result ?any }
+               BIND(CONCAT(?q, " can't be checked yet: line ", STR(?l), " calls ", ?fn,
+                           ", which the check can't follow.") AS ?text) """ ;
+  lr:params "task" ;
+  lr:insert """ ?task chk:result chk:Unchecked .
+                [] lr:channel lr:out ; a lr:Say ; lr:text ?text ; chk:about ?task . """ .
+
+# A tool that failed (a function that isn't there, a formula sympy_eq refuses).
+chk:reportToolFailure a lr:Operation ; rdfs:label "report: a tool failed" ;
+  lr:where """ { ?call chk:loadFor ?task } UNION { ?call chk:compareFor ?task }
+               ?task chk:qualname ?q .
+               { ?call lr:status lr:Failed } UNION { ?call lr:exitCode ?code . FILTER(?code != 0) }
+               OPTIONAL { ?call lr:stderrLine ?line . ?line lr:index 0 ; lr:text ?err }
+               FILTER NOT EXISTS { ?task chk:result ?any }
+               BIND(CONCAT(?q, " couldn't be checked: ", COALESCE(?err, "a tool failed")) AS ?text) """ ;
+  lr:params "task" ;
+  lr:insert """ ?task chk:result chk:Error .
+                [] lr:channel lr:out ; a lr:Finding ; lr:text ?text ; chk:about ?task . """ .
+
+# --- 7. clean up: the task has its result, its AST goes ---------------------------------
+
+chk:cleanUp a lr:Operation ; rdfs:label "clean up the task's AST" ;
+  lr:where """ ?task chk:result ?r . ?n py:scope ?task ; ?p ?o . """ ;
+  lr:params "task" ;
+  lr:delete """ ?n ?p ?o . """ .

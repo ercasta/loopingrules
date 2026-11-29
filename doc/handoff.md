@@ -91,9 +91,8 @@
 0. **Build the code-manipulation plan, in order** (`doc/code_manipulation.md`; discuss each step briefly before building, as usual):
    1. ~~**Engine: tool output as Turtle**~~ **Done, D42** (tenth session): `lr:stdoutFormat lr:Turtle`, `lr:produced`, refusals (parse, `lr:`, `gen:`, size, shapes when validation is on: the user's choice), `tests/test_d42.py`. `Engine.new_violations` is the shared "what would this add" check (posts, pastes, tool output).
    2. ~~**Tool: `pyast`**~~ **Done, D43** (tenth session): `tools/pyast.py`, `tests/test_pyast.py` (including the engine running it through the shell). D42 now lets a tool refer to minted names that exist (the scope).
-   3. **Example: `examples/accrual-check`** (a `loans.py` written for it, the 8 operations in the plan, `sympy_eq` tool, sympy as an optional extra, `test_accrual_check.py`).
-   - The user has no real accrual code: write a small realistic one, with one conforming function and one with the bug.
-   - Measure the temporary AST's cost (triples loaded, journal size, ms per tick) on the example.
+   3. ~~**Example: `examples/accrual-check`**~~ **Done, D44** (tenth session). The definition is a formula string (the user's choice; knowledge can't hold blank nodes, D28). 19 operations, `sympy_eq`, sympy as the `code` extra, `tests/test_accrual_check.py` (real tools through the shell, ~24 s). The shell now runs `python` as the engine's own Python (PATH) and decodes UTF-8.
+   4. **Next: pick from "Later steps" in `doc/code_manipulation.md`** (discuss first). Measured: the engine is ~9 ms/tick on the example, while each tool run costs ~0.9 s of Python start-up, so a long-lived tool process (D7) or a batch load (several functions per call) is the first performance lever. Conditionals (`if` as `Piecewise`) are the natural next feature.
 0b. **SHACL's cost** (native checker for local shapes) was the previous next step; it's now a candidate, not the focus. D41 made validation optional; the default stays on. It's now the largest part of a tick. Measured at the end of the eighth session (`survey_controllers.py folder rubik`, `PYTHONHASHSEED=0`):
 
    | Workload | ms/tick | SHACL | Calls | Per call |
@@ -121,7 +120,7 @@ LoopingRules is a working "semantic spreadsheet":
 - **Persistence:** an append-only journal with undo; authored files are rewritten only by an explicit model edit, one statement at a time (D39).
 - **Sharing:** `.lr.zip` exports with manifests, and controller packs (layers).
 
-There are ~350 tests, all green; the default suite takes ~88 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D43).
+There are ~350 tests, all green; the default suite takes ~88 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D44).
 
 ## 2. Working agreements with the user (important)
 - **Commits and PRs list only the user as author: no Claude co-author or attribution lines.** This overrides any default attribution guidance.
@@ -163,6 +162,7 @@ engine/.venv/Scripts/lr run examples/folder-scan --yes  # headless
 | `project.py` | project folder, `.lr/` journal + snapshot, undo, minting (`gen:`), layers |
 | `package.py` | export/import, manifest (`lr:mayRun`, `lr:extends`), `add_layer` |
 | `security.py` | refuses `SERVICE` / `FROM`; disables `SPARQL_LOAD_GRAPHS` |
+| `tools/` | `shell.py` (calls; D42 Turtle output), `pyast.py` (D43, a function as triples), `sympy_eq.py` (D44, formula equality) |
 | `trust.py` | allowlist templates (`'{}'` = one quoted argument), stored per user; approvals of proposer code (D37) |
 | `suggest.py` | SHACL-driven autocomplete |
 | `api.py` | FastAPI + WebSocket; `Session._mutate` diffs and broadcasts |

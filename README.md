@@ -324,6 +324,23 @@ repos:
 
 `--json` gives machine-readable output. See design D29.
 
+### Checking code against business definitions
+
+[`accrual-check`](examples/accrual-check) checks that Python functions compute what the business defines: accrued interest is `principal * rate * days / 360`. Types and linters can't check that.
+- **Tools do the parsing and the algebra.** `pyast` prints a function as triples, its body scoped to the task. `sympy_eq` compares two formulas.
+- **Operations do the structure.** They resolve names through assignments, inline helpers, map parameters and fields to the definition's variables, write the expression out, then report and delete the temporary AST.
+
+```bash
+$ lr check examples/accrual-check --trust-declared
+lr check examples/accrual-check: ✗ failed (42 ticks)
+  finding Loan.accrued_interest does not compute accrued interest (ACT/360): it computes
+          ((principal * (rate / 365)) * days), the definition is principal * rate * days / 360
+          (the code gives 72/73 of it)
+  note accrual_360 computes accrued interest (ACT/360).
+```
+
+It needs sympy (`pip install -e "engine[code]"`). See D42–D44 and [`doc/code_manipulation.md`](doc/code_manipulation.md).
+
 ## See it as a graph
 
 The **◈ Graph** tab shows the same triples as a graph, live, built with [Cytoscape.js](https://js.cytoscape.org/).
@@ -552,6 +569,8 @@ my-project/
 - [x] Derivations: derived triples (aggregates included) kept up to date by the engine (D38)
 - [x] Live authoring: the model edited in the sheet, written back to its files, with a live preview (D39)
 - [x] A SPARQL query box and Turtle paste; the `lr:` vocabulary in the model view (D40)
+- [x] Code checked against business definitions: tool output as Turtle, `pyast`, `accrual-check` (D42–D44)
+- [ ] Code manipulation, next: conditionals, call-level architecture checks, concept tracing, change requests (`doc/code_manipulation.md`)
 
 The design notes are in [`doc/design.md`](doc/design.md), the original vision in [`doc/info.md`](doc/info.md), and the current plan in [`doc/plan-v0.md`](doc/plan-v0.md).
 

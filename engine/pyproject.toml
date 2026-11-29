@@ -10,6 +10,8 @@ server = ["fastapi>=0.115", "uvicorn[standard]>=0.30"]
 # fast: match operation patterns natively (D30). 0.5.0 loads under Windows Smart App Control;
 # some later builds are blocked there, and the engine then falls back to rdflib.
 fast = ["pyoxigraph>=0.5.0"]
+# code: the code-manipulation tools that need algebra (sympy_eq, examples/accrual-check)
+code = ["sympy>=1.12"]
 dev = ["pytest>=8", "httpx>=0.27", "loopingrules[server]"]
 
 [project.scripts]

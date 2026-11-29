@@ -1,0 +1,17 @@
+@prefix acc:  <https://loopingrules.org/examples/accrual#> .
+@prefix chk:  <https://loopingrules.org/chk#> .
+@prefix math: <https://loopingrules.org/math#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The business definition, as knowledge (D28): read-only, owned by the business.
+# A formula names its variables by their rdfs:label; math:uses lists them.
+
+acc:accrual a math:Definition ;
+  rdfs:label "accrued interest (ACT/360)" ;
+  math:formula "principal * rate * days / 360" ;
+  math:uses acc:principal , acc:rate , acc:days .
+
+acc:principal rdfs:label "principal" .
+acc:rate      rdfs:label "rate" ;
+              chk:codeName "annual_rate" .   # what the code calls it, when the name differs
+acc:days      rdfs:label "days" .

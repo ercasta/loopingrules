@@ -1331,6 +1331,40 @@ The call, its status and the added triples are one journaled `tool` transaction,
 
 **D42 adjusted:** a tool may refer to a minted (`gen:`) name that is already in the sheet, because a task's IRI, used as the scope, is usually minted. It still may not make up minted names.
 
+### D44. accrual-check: code checked against a business definition
+
+*Status: built (2026-11-29).* Step 3 of `doc/code_manipulation.md`: `examples/accrual-check`, `tests/test_accrual_check.py`.
+
+**Definitions are formulas, not trees (the user's choice).** Knowledge may not contain blank nodes (D28), so the plan's `[ math:op … ]` tree in `knowledge.ttl` wouldn't load. Instead:
+
+```turtle
+acc:accrual a math:Definition ; math:formula "principal * rate * days / 360" ;
+  math:uses acc:principal , acc:rate , acc:days .
+acc:rate rdfs:label "rate" ; chk:codeName "annual_rate" .
+```
+
+Variables are named in the formula by their `rdfs:label`. Business people can read and write this. The code side is still a `math:` tree: operations write it out as text, with mapped leaves named after the variables, and `sympy_eq` compares the two. When a node-by-node diff is wanted, a tool can load the formula as a scoped tree, as `pyast` does for code.
+
+**`sympy_eq`** (`python -m loopingrules.tools.sympy_eq <subject> <spec> <code>`) prints `<subject> math:equivalent true`, or `false` with `math:difference` (spec − code, simplified) and, when code ÷ spec is a constant, `math:ratio`. Formulas are parsed with `ast` and built into sympy here, with only `+ - * / **`, unary minus, numbers and names; they're never `eval`ed (sympy's own parser would). sympy is the `code` extra.
+
+**pyast, amended (D43)**, so operations can do their part without property paths:
+- every node inside a statement has `py:stmt` (its statement);
+- `py:calls <helper>` on a call that resolves within the module (`self.m()` in a method, or a module function `f()`), and on the function entity;
+- `py:field <urn:py:m.C.x>` on `self.x`: a `py:Field` entity (`py:name`, `py:inClass`), so a mapping survives the cleanup;
+- `--site <call node>`: a helper loaded for one call site, so its parameters bind to that call's arguments (a method's `self` excepted).
+
+**The operations** (19 of them; see the example's README): load, resolve names (an earlier assignment, a parameter, or a call's argument), inline calls, map by label or `chk:codeName` (an authored `chk:maps` wins), write out bottom-up, compare, report, clean up. Points worth keeping:
+- **A leaf waits for the mapping:** it's written as `code_<name>` only when no variable of the definition can match it, so the order of operations doesn't change the answer.
+- **Nothing is guessed:** `py:Unsupported` nodes, and calls that don't resolve in the module, make the result `chk:Unchecked` with a note naming the line. A tool that fails makes it `chk:Error`, with a finding.
+- **Results:** `chk:result` (`Conforms`, `Differs`, `Unchecked`, `Error`), the comparison, `chk:codeFormula`, the mappings, the code entities and the messages stay. Every `py:scope` triple goes.
+- No controllers: the tasks are independent, and every operation is guarded on its own state.
+
+**The shell runs `python` as the engine's Python:** `subprocess_executor` puts `sys.executable`'s folder first on `PATH`, so `python -m loopingrules.tools…` works without activating a venv. It also decodes output as UTF-8 (with replacement); it used to use the locale's encoding.
+
+**Measured:** 42 ticks; the sheet goes from 11 triples to a peak of 291 and ends at 125; the journal has 47 transactions and ~500 triple changes; the engine takes ~9 ms per tick. The five tool runs take ~4.6 s of 5.0, about 0.9 s each, which is mostly Python starting. Temporary ASTs are cheap at this size; process start-up is the cost to attack first, for example with a long-lived tool process (D7).
+
+**Known limits:** recursion between helpers isn't detected (the tick limit stops it); a run that stops with nothing applicable and no result (a construct none of the operations handles and `pyast` doesn't mark) ends silently. The tests cover the cases known so far.
+
 ## Open questions
 
 - **Q3. Ties and no-ops.** Partly settled by D21: empty deltas are excluded except for no-op operations, and a tie between a no-op and an application with effects goes to continuing. Other ties: the first application, in a fixed order (operation IRI, then parameter values: D30).

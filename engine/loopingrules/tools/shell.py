@@ -21,6 +21,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -56,7 +57,12 @@ def subprocess_executor(shell: str | None = None, timeout: float = 60) -> Execut
     sh = shell or find_shell()
 
     def run(command: str) -> tuple[int, str, str]:
-        p = subprocess.run([sh, "-c", command], capture_output=True, text=True, timeout=timeout)
+        # `python` in a command is the engine's own Python, so the bundled tools
+        # (python -m loopingrules.tools...) are found without activating anything.
+        env = dict(os.environ, PATH=os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""),
+                   PYTHONIOENCODING="utf-8")
+        p = subprocess.run([sh, "-c", command], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=timeout, env=env)
         return p.returncode, p.stdout, p.stderr
 
     return run

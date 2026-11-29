@@ -1,0 +1,13 @@
+@prefix acc: <https://loopingrules.org/examples/accrual#> .
+@prefix chk: <https://loopingrules.org/chk#> .
+@prefix py:  <https://loopingrules.org/py#> .
+
+# The code, relative to where lr check runs (the repository root).
+<urn:py:loans> a py:Module ; py:name "loans" ; py:file "examples/accrual-check/code/loans.py" .
+
+# What to check: does each function compute the definition?
+chk:loanAccrual a chk:Conformance ;
+  chk:spec acc:accrual ; chk:module <urn:py:loans> ; chk:qualname "Loan.accrued_interest" .
+
+chk:plainAccrual a chk:Conformance ;
+  chk:spec acc:accrual ; chk:module <urn:py:loans> ; chk:qualname "accrual_360" .

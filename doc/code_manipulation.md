@@ -79,6 +79,8 @@ A sibling, `pyfacts <file>`, prints declaration-level facts for a whole module (
 
 ## Step 3 (example): `examples/accrual-check`
 
+*Built: D44 (2026-11-29). **Changed from the plan:** the definition is a formula string (`math:formula`, variables by `rdfs:label`), because knowledge may not contain blank nodes (D28). pyast got `py:stmt`, `py:calls`, `py:field` and `--site`. Results: `chk:result` Conforms/Differs/Unchecked/Error. Measured: ~9 ms per tick for the engine, ~0.9 s per tool run (Python start-up).*
+
 **The code under check** (written for the example, since the user has no real one): `code/loans.py`, a small realistic module:
 - `class Loan` with `principal`, `annual_rate` and a `day_count` attribute;
 - `accrued_interest(self, days)` calling a helper `_daily_rate(self)`;

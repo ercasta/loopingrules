@@ -204,3 +204,40 @@ def test_the_engine_loads_a_function_through_the_shell(loans, tmp_path):
     code = [t for t in eng.sheet if t[0] in scoped or str(t[0]).startswith("urn:py:")]
     assert int(eng.sheet.value(call, LR.produced)) == len(code)  # everything the tool said
     assert {eng.sheet.value(n, RDF.type) for n in scoped} >= {PY.Body, PY.Return, PY.Attribute, PY.Name}
+
+
+def test_expressions_point_at_their_statement(loans):
+    g = load(loans, "Loan.accrued_interest")
+    _, (s0, s1, s2) = body(g)
+    names = {str(g.value(n, PY.id)): g.value(n, PY.stmt) for n in g.subjects(RDF.type, PY.Name)}
+    assert names["days"] == s1 and names["interest"] == s2
+    assert g.value(s1, PY.stmt) is None  # statements don't point at themselves
+
+
+def test_calls_and_fields_resolve_within_the_module(loans):
+    g = load(loans, "Loan.accrued_interest")
+    fn = URIRef("urn:py:loans.Loan.accrued_interest")
+    helper = URIRef("urn:py:loans.Loan._daily_rate")
+    [call] = list(g.subjects(RDF.type, PY.Call))
+    assert g.value(call, PY.calls) == helper
+    assert (fn, PY.calls, helper) in g and g.value(fn, PY.scope) is None
+    field = URIRef("urn:py:loans.Loan.principal")
+    [attr] = list(g.subjects(PY.attr, Literal("principal")))
+    assert g.value(attr, PY.field) == field
+    assert (field, RDF.type, PY.Field) in g and g.value(field, PY.inClass) == URIRef("urn:py:loans.Loan")
+    assert g.value(field, PY.scope) is None
+
+
+def test_unresolved_calls_and_module_functions(tmp_path):
+    f = tmp_path / "m.py"
+    f.write_text("def helper(x):\n    return x\n\ndef main(y):\n    return helper(y) + math.sqrt(y)\n")
+    g = Graph().parse(data=pyast.run(str(f), "main", str(TASK)), format="turtle")
+    calls = {str(g.value(c, PY.func)): g.value(c, PY.calls) for c in g.subjects(RDF.type, PY.Call)}
+    assert calls == {"helper": URIRef("urn:py:m.helper"), "math.sqrt": None}
+
+
+def test_a_helper_loaded_for_a_call_site(loans):
+    site = "urn:lr:gen:call1"
+    g = Graph().parse(data=pyast.run(str(loans), "Loan._daily_rate", str(TASK), site=site), format="turtle")
+    b, _ = body(g)
+    assert g.value(b, PY.site) == URIRef(site)
