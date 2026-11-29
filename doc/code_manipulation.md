@@ -22,6 +22,33 @@ My idea is to have:
 - **Tools do what operations are bad at** (parsing Python, algebra); **operations do the structure** (what to load, linking, rewriting graphs, deciding what's next). Controllers and goals (D16) drive.
 - **First tasks are ones ordinary tools don't do:** checking code against a business definition, not types or style.
 
+## The guiding shape: an hourglass per goal
+
+*Agreed 2026-11-29 (tenth session), after D44. This guides every later step.*
+
+**The shape.** Seen along the flow of a computation, it's a horizontal hourglass. On the left, the inputs come in many minor variations (code written in different ways, a formula written in different ways). A funnel brings them to a *working format*, the waist, and on the right, actions and inferences run on the waist only. Variation is absorbed once, by the funnel, so the inferences stay simple, and the whole computation is less brittle. The funnel doesn't remove brittleness; it moves it to one explicit, testable place.
+
+**There is no single hourglass.** Each goal needs its own, because a funnel loses information, and which information may be lost depends on the question:
+- *Does this function compute the accrual definition?* Math and code meet on common ground: a `math:` expression whose leaves are business variables. Float rounding may be lost (`/` becomes exact `math:div`).
+- *Does rounding happen once, at the end?* The same code needs a waist that keeps exactly what the first one dropped.
+- *Does the domain layer reach persistence only through the repository?* Modules and "depends on" edges: imports, calls and dynamic loads all become one kind of edge, and arithmetic doesn't matter.
+
+Different waists can share elements (the `py:` declarations, `math:` expressions), and the hourglass recurs: the waist of one level is an input of the next (code → expressions → "this function computes accrual" → concept tracing, impact).
+
+**Proposers and controllers drive each goal to its waist** (the user's point). Choosing a waist is a control decision, not something wired into operations:
+- **Funnel stages are generic operations,** reusable by any goal that needs them: load (`pyast`, `pyfacts`), resolve names, inline helpers, map to a vocabulary, write out, normalize. They shouldn't be guarded on one task type.
+- **The goal selects and orders the stages:** controllers, operation controllers and proposers (D34–D37) read the goal and prefer the stages that lead to its waist, and leave aside the ones it doesn't need (no `math:` write-out for an architecture goal). A proposer can also propose the uncertain steps, such as a mapping from code names to business terms.
+- **Goal-specific knowledge stays in the goal's pack:** the definition, its variables, `chk:codeName`, the report.
+
+**Consequences for the design:**
+- **Project, don't convert.** The source stays; each goal builds its waist next to it as a view scoped to the task (`py:scope`) and deletes it afterwards. Waist nodes keep a link to the source they came from (provenance), so a consumer can act, for example name the line of the `365`, and later change it.
+- **A shared waist element means the same thing in every goal that uses it.** `math:div` is exact division everywhere; a goal that cares about float or `Decimal` behaviour uses another element (`py:floatDiv`, say), not a reinterpretation.
+- **A funnel may say "doesn't fit".** A waist is normal enough for its questions, never complete. Forcing input through gives confident wrong answers; `chk:Unchecked` is the honest answer.
+- **Brittleness concentrates at the mapping step,** where code names meet business terms. That's where authored knowledge, and later learned or LLM proposals (proposers), belong.
+- **Waists are found, not designed up front:** a second goal over the same code shows which stages are really shared. If it reuses them unchanged, the decomposition is right; if it has to fork them, we learn where the boundaries are.
+
+**accrual-check today** is one hourglass, but its steering is wired into its operations: every stage is guarded on `chk:Conformance` and runs in whatever order applies. Making the stages generic and the steering goal-driven is the next refactoring, and the second goal is its test.
+
 ## Conventions
 
 ### Temporary ASTs: the scope
@@ -105,15 +132,17 @@ A sibling, `pyfacts <file>`, prints declaration-level facts for a whole module (
 
 **Dependencies:** sympy, as an optional extra (`pip install loopingrules[code]`); tests skip without it.
 
-## Later steps (candidates, in a likely order)
+## Later steps (candidates, in a likely order; reordered after the hourglass discussion)
 
-1. **Conditionals:** `if`/`else` as piecewise expressions (`sympy.Piecewise`), since day-count conventions are usually branches. Then simple loops (sums over periods).
-2. **Architecture conformance at call level:** `pyfacts` for every module, then operations over calls instead of imports: "the domain layer reaches persistence only through the repository module". arch-check (imports, grep) is the starting point.
-3. **Concept tracing and impact:** which functions take part in computing `acc:accruedInterest` (the mappings of step 4, followed through calls); what a change to the day-count rule touches.
-4. **Units and dimensions:** unit types on spec variables (rate per year, days), checked through the same expression trees.
-5. **Domain rules over data flow:** "money is `Decimal`, never `float`", "rounding happens once, at the end": the same temporary-AST mechanics.
-6. **Changes:** change requests as triples (`py:Rename`, `py:ReplaceConstant`), applied by libcst/rope behind approval, then the touched code extracted again. A fix for the 365 bug is a natural first one.
-7. **A language server**, when a task needs cross-file references a one-shot tool can't give. It's a long-lived process, so a new kind of tool (D7's asynchronous tools).
+1. **A second goal over the same code: architecture at call level.** `pyfacts` for every module, then operations over calls instead of imports: "the domain layer reaches persistence only through the repository module". arch-check (imports, grep) is the starting point. It has its own waist (modules, depends-on edges), and tests which funnel stages are shared with accrual-check.
+2. **Goal-driven steering:** accrual-check's stages made generic (packs: load, values, math), with controllers/proposers that take each goal to its waist. Done together with step 1, or right after it.
+3. **Provenance through the funnel:** waist nodes linked to their source, so a finding names the line (the `365`), the first thing a consumer needs to act.
+4. **Conditionals:** `if`/`else` as piecewise expressions (`sympy.Piecewise`), since day-count conventions are usually branches: a funnel extension, not a redesign. Then simple loops (sums over periods).
+5. **Concept tracing and impact:** which functions take part in computing `acc:accruedInterest` (the mappings, followed through calls); what a change to the day-count rule touches. The hourglass's next level.
+6. **Units and dimensions:** unit types on spec variables (rate per year, days), checked through the same expression trees.
+7. **Domain rules over data flow:** "money is `Decimal`, never `float`", "rounding happens once, at the end": goals that need a different waist from accrual-check's over the same code.
+8. **Changes:** change requests as triples (`py:Rename`, `py:ReplaceConstant`), applied by libcst/rope behind approval, then the touched code extracted again. A fix for the 365 bug is a natural first one (it needs provenance).
+9. **A language server**, when a task needs cross-file references a one-shot tool can't give. It's a long-lived process, so a new kind of tool (D7's asynchronous tools). A long-lived process also removes the ~0.9 s start-up per tool run.
 
 ## Open questions
 
