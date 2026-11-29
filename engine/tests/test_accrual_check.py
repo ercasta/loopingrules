@@ -1,6 +1,7 @@
 """examples/accrual-check (code manipulation, step 3): code checked against a business definition.
 
-Runs the real tools (pyast, sympy_eq) through the shell, so it needs sympy.
+Runs the real tools (pyast, sympy_eq) through the shell, so it needs sympy, and is slow
+(pytest --slow).
 """
 
 import shutil
@@ -14,6 +15,7 @@ from loopingrules.engine import Engine
 from loopingrules.project import Project
 
 pytest.importorskip("sympy")
+pytestmark = pytest.mark.slow  # ~24 s: every tool run starts a Python process; run with --slow
 
 REPO = Path(__file__).resolve().parents[2]
 EXAMPLE = REPO / "examples" / "accrual-check"
