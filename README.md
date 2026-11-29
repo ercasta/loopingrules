@@ -11,7 +11,7 @@ Then you either drive the computation one step at a time, or put it on **autopil
 
 ![LoopingRules web UI: the sheet, scored applications with delta previews, controllers and activity](doc/ui.png)
 
-*Above: the `folder-scan` example in mid-run. On the left is the **sheet**, where the triples the last tick changed glow green. In the middle are the **applications** that could fire next: each one shows its delta and how every controller scores the state it would produce, and the autopilot's pick is outlined. On the right are the **controllers** you can switch on and off, and the **activity** log.*
+*Above: the `folder-scan` example in mid-run, the sheet filtered to the folder. On the left is the **sheet**: the triples the last tick changed glow green, and the folder's totals (`ƒ`) are **derived**, kept up to date by the engine. In the middle are the **applications** that could fire next: each one shows its delta and its scores, and the autopilot's pick is outlined. On the right are the **controllers** you can switch on and off, the trusted commands, and the **activity** log.*
 
 The example lists the files in a folder with `ls`, registers and classifies each one, and counts the lines of the `.txt` files with `wc`. There is no workflow script: it's 5 operations, a few SHACL shapes and 2 scoring queries.
 
@@ -34,7 +34,8 @@ LoopingRules turns this around. The state is a knowledge graph with explicit sem
 | **Operation** | A precondition plus a delta, i.e. which triples it deletes and which it inserts. | SPARQL `WHERE` / `DELETE` / `INSERT` |
 | **Application** | One concrete match of an operation against the sheet. | — |
 | **Controller** | A query that **scores** an operation or an application, from the current state. | SPARQL `SELECT ?score` |
-| **Proposer** | Something that **proposes** applications: the engine's own matching, a query, or code such as a solver. The engine checks every proposal. | SPARQL `CONSTRUCT`, or registered code |
+| **Proposer** | Something that **proposes** applications: the engine's own matching, a query, or code such as a solver. The engine checks every proposal. | SPARQL `CONSTRUCT`, or approved code |
+| **Derivation** | Triples **computed from the state** (counts, sums, anything SPARQL can say) and kept up to date by the engine, like a spreadsheet's formulas. | SPARQL `CONSTRUCT` |
 | **Tool** | A way to act on the outside world: the sheet requests a call, the engine runs it, the result becomes triples. | RDF |
 
 **Who decides what.** Operations say what *can* happen. Proposers say what *should* happen next: each proposes applications (an operation and its bindings), never effects. The engine is the only one that writes: it checks a proposal against the shapes, computes its effects and applies them. Controllers are preferences: they score operations and candidates.
@@ -144,6 +145,24 @@ rs:solver a lr:Proposer ; rdfs:label "solver" ;
 
 *The Rubik cube with the solver pack, mid-solve. The **Proposers** panel shows the solver's code, approved for this project, and the last tick: who was consulted, and each proposal that reached the selection with its probability and fate.*
 
+### Derivations: values that follow the state
+
+Operations change the world; a **derivation** says what follows from it. It's a SPARQL `CONSTRUCT`, aggregates included, and the engine keeps its triples up to date as the sheet changes:
+
+```turtle
+ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
+  lr:query """CONSTRUCT { ?folder ex:txtFiles ?n }
+              WHERE { SELECT ?folder (COUNT(?f) AS ?n)
+                      WHERE { ?f ex:inFolder ?folder ; ex:extension "txt" } GROUP BY ?folder }""" .
+```
+
+- **Derived triples are part of what everything reads:** operations, controllers, proposers and shapes see them like any triple. They're never saved: they're recomputed from the state, only when what they read changes.
+- **They follow the state, nothing else.** A derivation may read another's triples (they run in order), but not its own, even through others.
+- **A derived triple that breaks a shape simply disappears,** with the reason shown, and comes back when it's valid again. It never blocks an operation.
+- **No ownership:** an operation may state a triple a derivation also makes. Deleting it removes the stated copy; the derived one stays while the derivation makes it.
+
+`examples/folder-scan` derives the number of `.txt` files and the total lines per folder.
+
 ### Calling the shell, from the data itself
 
 ```turtle
@@ -223,7 +242,7 @@ A **pack** declares what it extends, and can carry anything except state: new op
 ```
 
 ```bash
-lr import exports/folder-scan-0.4.0.lr.zip my-scan
+lr import exports/folder-scan-0.5.0.lr.zip my-scan
 lr add-layer exports/big-folders-0.2.0.lr.zip my-scan    # → my-scan/layers/big-folders/
 ```
 
@@ -442,7 +461,7 @@ engine/.venv/Scripts/lr run examples/folder-scan
 ```bash
 engine/.venv/Scripts/lr export examples/folder-scan            # → folder-scan-0.1.0.lr.zip
 engine/.venv/Scripts/lr export examples/folder-scan --sheet none
-engine/.venv/Scripts/lr import exports/folder-scan-0.4.0.lr.zip my-copy [--trust-declared]
+engine/.venv/Scripts/lr import exports/folder-scan-0.5.0.lr.zip my-copy [--trust-declared]
 engine/.venv/Scripts/lr add-layer exports/big-folders-0.2.0.lr.zip my-copy
 ```
 
@@ -509,6 +528,8 @@ my-project/
 - [x] Proposers: solvers, queries and gates that propose what to do, in a net; the engine checks every proposal (D35, D36)
 - [x] Proposer code declared by the project, given only what it reads, approved per project; proposals in the UI (D37)
 - [ ] A WASM tier for proposer code that runs without approval
+- [x] Derivations: derived triples (aggregates included) kept up to date by the engine (D38)
+- [ ] Live authoring of operations in the UI; a SPARQL query box and Turtle paste
 
 The design notes are in [`doc/design.md`](doc/design.md), the original vision in [`doc/info.md`](doc/info.md), and the current plan in [`doc/plan-v0.md`](doc/plan-v0.md).
 

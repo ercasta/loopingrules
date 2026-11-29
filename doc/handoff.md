@@ -73,7 +73,11 @@
 - ***D37 is built:** a code proposer declares `lr:implementation "file.py#Name"` (next to its `.ttl`) and `lr:reads` patterns; the engine gives the code only the matching triples (`read_graph`), never the store, so a WASM sandbox can come later without changing proposers. Code runs only once the user approves it: per project, in the trust file, pinned to the file's SHA-256 (`TrustStore.trust_code`/`code_trusted`; `proposer_code.py` loads it). `lr run` asks at start (y/a/n), `lr serve` has an *Allow* button (Proposers panel, with the last tick's proposals), `lr check` is incomplete with unapproved code (`--trust-code` runs it). The user agreed: sandboxing (WASM) is a later tier, not now.*
 - *`mix` no longer counts a part that proposed nothing (the solver's move showed 50% because the idle built-in diluted it); rankings are unchanged.*
 
+- ***D38 is built: derivations.** `lr:Derivation` = a CONSTRUCT (aggregates allowed) whose triples the engine keeps in their own graph, part of the view, recomputed when their read set changes (`Engine._derive`, `refresh`). The user's semantics: **no ownership** (operations may write/delete derived predicates; deleting removes only the stated copy) and **an invalid derived triple disappears, never blocks** (dropped with the reason; comes back when valid). No recursion; template predicates constant; no blank nodes. folder-scan 0.5.0 derives per-folder totals. General SHACL fix: `sh:class` back-links only when a type changed. `doc/ui.png` retaken.*
+- *The user's agreed order after D38: **live authoring of operations in the UI**, then **a SPARQL query box and Turtle paste**. The mindset is SPO, never tables (the user rejected a table view).*
+
 **Next session: start here:**
+0. **Next in the agreed order:** live authoring (edit operations/controllers/derivations in the UI, reload, see matches as you type), then the query box and Turtle paste.
 1. **The rest of D37 / proposer UX:** the UI shows the selection, not the net's inner outputs (what a gate held back); proposals aren't journaled. A WASM tier when a pack's code should run without approval.
 2. **A solver tick is now the engine's own work:** the SHACL guard ~6.5 ms, the move's lookup and effects ~5.5 ms (of ~17). Compiling the local SHACL subset to queries on the mirror (§5) is still the SHACL option.
 3. **Open in D36:** the temperature of the operation preferences at the selection (T → 0 keeps D34; a finite T lets a strong proposer outvote a weak preference).
@@ -89,7 +93,7 @@ LoopingRules is a working "semantic spreadsheet":
 - **Persistence:** an append-only journal with undo; authored files are never rewritten.
 - **Sharing:** `.lr.zip` exports with manifests, and controller packs (layers).
 
-There are ~290 tests, all green; the default suite takes ~71 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D37).
+There are ~290 tests, all green; the default suite takes ~71 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D38).
 
 ## 2. Working agreements with the user (important)
 - **Commits and PRs list only the user as author: no Claude co-author or attribution lines.** This overrides any default attribution guidance.
@@ -120,6 +124,7 @@ engine/.venv/Scripts/lr run examples/folder-scan --yes  # headless
 | `engine/loopingrules/engine.py` | tick: `pick` (D34: rank operations, match lazily, score, build and check in order) or `decide` (D35/D36: the net of proposers, the selection, the check); tool phase; journaling (`_journaled`, `edit`, `undo`) |
 | `operations.py` | parse operations; `match` (bindings) and `build` (guards + effects, D36); `application_for` (a proposal); templates filled in Python; fresh nodes minted |
 | `proposers.py` | D35/D36: `lr:Proposer` loading, triggers (`Dispatch`), the net (`Net`), softmax and mixing, proposals as data (`GRAPH lr:proposals`); D37: `lr:reads`, `read_graph` |
+| `derivations.py` | D38: `lr:Derivation` loading, order (no recursion), `faults` (which derived triples a violation is due to); `Engine._derive`/`refresh` keep them |
 | `proposer_code.py` | D37: `CodeRef` (file, name, SHA-256) and `load` for a proposer's declared `lr:implementation` |
 | `controllers.py` | SPARQL scoring; `lr:OperationController` (ranks operations) and `lr:Controller` (ranks within one), D34; layers (`layer=` field) |
 | `readsets.py` | read sets (D33); controller gates and levels (D34); `controller_problems` (D36: controllers read only the current state) |
@@ -289,3 +294,7 @@ Growth exponent = log-log slope of ms per tick against size (1 = linear):
 - **Packs from `.lr.zip` never carry `.py`.** To use `rubik-solver` from the CLI, copy the folder into `layers/`; its `proposer.py` finds `simulate.py` in the project folder (or `examples/rubik`).
 - **Loaded proposer modules stay in the process** (`proposer_code._loaded`, keyed by file + hash); revoking an approval stops calling the code but doesn't unload it.
 - **Demo:** `LR_TRUST=<scratch>/trust.ttl lr serve <copy of rubik with layers/rubik-solver>`; the screenshot is `doc/ui-proposers.png`.
+
+- **Derived triples are refreshed after each applied tick and by the API's sheet view** (`Engine.refresh`). It drains the store's change record and carries it to the next `_begin`, so staleness, triggers and the mirror still see it. Anything that reads `eng.view` right after an `edit()` outside those paths should call `eng.refresh()` (tests call `_begin()`).
+- **Derivations query the mirror** when it's synced (`Mirror.construct`); `refresh` syncs it first. Their triples are in the mirror (`sync_derived`), and a sheet removal keeps a triple that's still derived.
+- **Violations carry `terms` only when asked** (`validate(..., terms=True)`); `Engine.blocking` drops the derived-caused ones and strips `terms` before they reach JSON.

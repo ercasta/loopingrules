@@ -14,6 +14,8 @@ export type Triple = {
   changed: boolean;
   /** read-only knowledge (D28): "knowledge" for the project's own, otherwise the pack's title */
   source?: string;
+  /** kept by a derivation (D38): its name. Read-only: it follows the state. */
+  derived?: string;
 };
 
 export type Violation = {
@@ -31,6 +33,8 @@ export type Sheet = {
   triples: Triple[];
   removed: Triple[];
   violations: Violation[];
+  /** derived triples dropped because they'd break a shape (D38) */
+  dropped: { triple: Triple; derivation: string; message: string }[];
 };
 
 export type Application = {

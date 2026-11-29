@@ -10,10 +10,11 @@ from rdflib import RDF, RDFS, BNode, Graph, Literal, Namespace, URIRef
 SH = Namespace("http://www.w3.org/ns/shacl#")
 
 
-def validate(data: Graph, shapes: Graph, focus: list | None = None) -> list[dict]:
+def validate(data: Graph, shapes: Graph, focus: list | None = None, terms: bool = False) -> list[dict]:
     """Return the list of violations (empty if the graph conforms).
 
     With `focus`, only those nodes are validated, against the shapes that target them.
+    With `terms`, each violation also has "terms": (focus, path, value) as nodes (D38).
     """
     if focus is not None and not focus:
         return []  # pySHACL reads an empty list as "every node"
@@ -25,7 +26,9 @@ def validate(data: Graph, shapes: Graph, focus: list | None = None) -> list[dict
         def v(p):
             x = results.value(r, p)
             return x.n3(data.namespace_manager) if x is not None else None
+        extra = {"terms": tuple(results.value(r, p) for p in (SH.focusNode, SH.resultPath, SH.value))}             if terms else {}
         out.append({
+            **extra,
             "focus": v(SH.focusNode),
             "path": v(SH.resultPath),
             "value": v(SH.value),
@@ -45,8 +48,8 @@ def violation_key(v: dict) -> tuple:
 # whose paths are a predicate or its inverse, and whose constraints look only at the
 # focus node's own values, those are:
 #   - the subjects and objects of the changed triples (targets, values, inverse values);
-#   - for sh:class, the nodes whose value is a changed node (its rdf:type may have
-#     changed): one step back along a path that has a class constraint.
+#   - for sh:class, the nodes whose value is a node whose rdf:type changed: one step
+#     back along a path that has a class constraint.
 # Every other shape (complex paths, sh:node, logical or SPARQL constraints, rules) is
 # validated in full, on its own.
 
@@ -124,15 +127,17 @@ def affected_nodes(state: Graph, changed: set, split: ShapeSplit) -> list | None
         if p == RDFS.subClassOf:
             return None  # class targets and sh:class follow subclasses in the data
         nodes.add(s)
-        subjects.add(s)
+        if p == RDF.type:  # only a node whose type changed can change a referrer's sh:class
+            subjects.add(s)
         if not isinstance(o, Literal):
             nodes.add(o)
     if split.class_paths or split.class_inverse:
         # Links to a changed node: in the base (indexed lookups), and among the added
         # triples (one scan). Asking an Overlay for (?, p, n) scans its added triples on
         # every call. Removed links need nothing: their subjects are changed nodes already.
-        base = getattr(state, "base", state)
-        added = getattr(state, "added", ())
+        from .store import Overlay
+        base = state.base if isinstance(state, Overlay) else state  # (rdflib's Graph has a `base` too)
+        added = state.added if isinstance(state, Overlay) else ()
         for n in subjects:
             for p in split.class_paths:
                 nodes.update(base.subjects(p, n))
@@ -148,15 +153,16 @@ def affected_nodes(state: Graph, changed: set, split: ShapeSplit) -> list | None
     return sorted(nodes)
 
 
-def validate_change(state: Graph, changed: set, shapes: Graph, split: ShapeSplit) -> list[dict]:
+def validate_change(state: Graph, changed: set, shapes: Graph, split: ShapeSplit,
+                    terms: bool = False) -> list[dict]:
     """The violations of `state` that a change (`changed`: its deleted and inserted triples)
     could have caused: the local shapes at the affected nodes, the others in full. Every
     violation the change adds is among them; violations elsewhere were there before."""
     nodes = affected_nodes(state, changed, split)
     if nodes is None:
-        return validate(state, shapes)
-    found = validate(state, split.local, focus=nodes) if len(split.local) else []
+        return validate(state, shapes, terms=terms)
+    found = validate(state, split.local, focus=nodes, terms=terms) if len(split.local) else []
     if len(split.other):
-        found += validate(state, split.other)
+        found += validate(state, split.other, terms=terms)
     unique = {violation_key(v): v for v in found}  # a shape both groups reach reports twice
     return list(unique.values())

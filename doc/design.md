@@ -1182,6 +1182,40 @@ rs:solver a lr:Proposer ;
 
 **Later: a WASM tier.** A pack's code compiled to WASM (C, Rust) could run without approval: no file, network or clock access unless granted, and fuel (counted instructions) gives deadlines that fail at the same point on every machine. With declared reads, the interface is already the one a module needs. Python compiled to WASM (Pyodide) is possible but slow to start.
 
+### D38. Derivations: derived triples, kept up to date by the engine
+
+*Status: built (2026-11-29).* The spreadsheet's other half. Operations change the world one tick at a time; nothing kept a value computed *from* the world up to date. Operation patterns can't aggregate (D23), and nothing retracted a derived value when what it was computed from changed. So "this folder has 12 `.txt` files" couldn't be said, or went stale.
+
+```turtle
+ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
+  lr:query """CONSTRUCT { ?folder ex:txtFiles ?n }
+              WHERE { SELECT ?folder (COUNT(?f) AS ?n)
+                      WHERE { ?f ex:inFolder ?folder ; ex:extension "txt" } GROUP BY ?folder }""" .
+```
+
+**What a derivation is.** A SPARQL `CONSTRUCT` over the current state (sheet, knowledge, and other derivations' triples), with full SPARQL: aggregates, subqueries, `MINUS`, paths. Its result is the **derived** triples. Operations stay what they are, changes to the world; derivations are views on it (the spreadsheet's value/formula split, in SPO).
+
+**How the engine keeps them.**
+- Derived triples live in their own graph, part of the view (`sheet + knowledge + derived`). They're never journaled or saved: they're computed on load, and after any change (`Engine.refresh`, called after each applied tick and by the API before it shows the sheet; the next tick still sees the change as its own, for D33's staleness, the triggers and the mirror).
+- A derivation runs again only if the change touched its read set (D33's `reads`) or its predicates. The difference in derived triples joins the tick's change, so operations, controllers and proposer triggers see a derived value change like any other change.
+- **Order:** a derivation that reads another's predicates runs after it. **No recursion:** a cycle, or a derivation reading its own predicates, is refused at load (stratified, so no fixpoint; transitive closure can still be written with a property path).
+- Template predicates must be constants (that's how the order is known), and templates make no blank nodes (derived nodes must stay the same nodes when recomputed).
+
+**What may touch them (the user: no restrictions beyond that).**
+- Operations and edits may write any predicate, derived or not: a triple can be both stated and derived, and the view shows it once. Deleting it removes only the sheet's copy, so deleting a triple that is *only* derived isn't an effect (an operation whose only effect it is changes nothing).
+- The UI marks derived triples (`ƒ` and the derivation's name) and offers no delete button for them.
+
+**An invalid derived triple disappears; it never blocks.** After a recomputation, the derived triples a shape violation is due to are dropped, with the reason (`Engine.dropped_derivations()`, the sheet's "ƒ n dropped" badge). A violation is due to a derived triple when its focus, path and value are that triple, or (no value, e.g. `sh:maxCount`) when the triple is a derived value at that focus and path; a triple also stated in the sheet or the knowledge is never the one dropped. When the state changes so that a dropped triple is valid again, it comes back. Since derived triples yield, checking a candidate ignores the violations they cause, and needs no recomputation (one SHACL call per tick for all derivations, before; none per candidate).
+
+**As built:**
+- `derivations.py`: loading, order, `faults` (which derived triples a violation is due to). `Engine._derive` runs the touched derivations in order, then validates their changes once; drops; reruns those that read a dropped triple (rare).
+- A derivation's triples are validated only if a shape can see them: its predicates appear in the shapes, it makes types, or some shape isn't local (validated in full anyway).
+- Derivations run on the pyoxigraph mirror when it's in sync (aggregates are much faster there), else on rdflib. The mirror holds the derived triples too (`Mirror.sync_derived`).
+- **Found on the way, a general fix:** incremental SHACL re-validated every node pointing to a changed node along an `sh:class` path, whatever the change. Only a change of that node's `rdf:type` can change a referrer's `sh:class` result, so the back-links are now followed only then. (A derived total on a folder had triggered validating all its 100 files.)
+- `examples/folder-scan` (0.5.0) has `derivations.ttl`: `.txt` files and lines per folder, with a shape. Its choices are unchanged, tick by tick (tested).
+
+**Measured** (`survey_controllers.py folder`, 100 files): 7.6 ms/tick without derivations; with the two: 19.3 ms at first, then 10.6 ms (one validation for all; validate only what a shape can see; the `sh:class` fix; queries on the mirror). The remaining cost is the two aggregates over all files on each tick that changes a file, and validating the folder's totals. Per-group incremental maintenance is a later step if a workload needs it.
+
 ## Open questions
 
 - **Q3. Ties and no-ops.** Partly settled by D21: empty deltas are excluded except for no-op operations, and a tie between a no-op and an application with effects goes to continuing. Other ties: the first application, in a fixed order (operation IRI, then parameter values: D30).

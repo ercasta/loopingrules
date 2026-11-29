@@ -62,7 +62,7 @@ class RdflibMatcher:
 
 
 class Mirror:
-    """A pyoxigraph store kept equal to sheet + knowledge."""
+    """A pyoxigraph store kept equal to sheet + knowledge + derived triples (D38)."""
 
     def __init__(self, knowledge: Graph):
         self.store = ox.Store()
@@ -76,6 +76,7 @@ class Mirror:
         self.unsupported: set[str] = set()  # queries oxigraph can't parse: they run on rdflib
         self.scope: dict[str, set[str]] = {}  # pattern -> its in-scope variables
         self._fallback: RdflibMatcher | None = None
+        self.derived: set = set()  # the derived triples it holds (D38)
 
     # --- terms ---------------------------------------------------------------
     def _to(self, t: Node):
@@ -135,11 +136,29 @@ class Mirror:
         for t in added:
             self.store.add(ox.Quad(*map(self._to, t)))
         for t in removed:
-            if t not in self.knowledge:
+            if t not in self.knowledge and t not in self.derived:
                 self.store.remove(ox.Quad(*map(self._to, t)))
         self.synced = True
         self._fallback = RdflibMatcher(view)
         return self
+
+    def sync_derived(self, added: set, removed: set) -> None:
+        """Derived triples that appeared or disappeared (D38). One also in the sheet or the
+        knowledge stays."""
+        for t in added:
+            self.derived.add(t)
+            self.store.add(ox.Quad(*map(self._to, t)))
+        for t in removed:
+            self.derived.discard(t)
+            if t not in self.knowledge and t not in self.snapshot:
+                self.store.remove(ox.Quad(*map(self._to, t)))
+
+    def construct(self, text: str) -> set | None:
+        """A CONSTRUCT's triples, as rdflib terms; None if oxigraph can't run it."""
+        result = self._query(text)
+        if result is None:
+            return None
+        return {(self._from(t.subject), self._from(t.predicate), self._from(t.object)) for t in result}
 
     # --- queries -------------------------------------------------------------
     def _query(self, text: str, **kw):

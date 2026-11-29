@@ -7,11 +7,12 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
 from typing import Callable, Literal as Lit
 
-from rdflib import Graph, URIRef
+from rdflib import RDF, Graph, URIRef
 
 from .channels import Message, PostError, messages, mint_post, parse_post
 from .controllers import APPLICATION, OPERATION, Controller, load_controllers, operation_view, scoring_view
 from .definitions import Source, conflicts, source
+from .derivations import Derivation, Derived, Dropped, faults, is_derived_fault, load_derivations, order
 from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
                          load_operations, match)
 from .proposer_code import CodeRef, code_ref, load
@@ -59,6 +60,11 @@ def choose(apps: list[Application]) -> Application | None:
     return max((a for a in valid if a.operation.iri == lead.operation.iri), key=lambda a: a.total)
 
 
+def _compose(a: tuple[set, set], b: tuple[set, set]) -> tuple[set, set]:
+    """Two (added, removed) changes, one after the other, as one."""
+    return (a[0] - b[1]) | b[0], (a[1] - b[0]) | b[1]
+
+
 class _Tick:
     """What validating and scoring share within one tick.
 
@@ -89,7 +95,7 @@ class _Tick:
         if app.noop:  # its state is the sheet: it cannot add violations
             app.valid, app.violations = True, []
             return True
-        found = self.engine.validate_change(state, app.deletes | app.inserts)
+        found = self.engine.blocking(self.engine.validate_change(state, app.deletes | app.inserts, terms=True))
         new = [v for v in found if violation_key(v) not in self.baseline()] if found else []
         app.valid, app.violations = not new, new
         return app.valid
@@ -157,6 +163,7 @@ class Engine:
         self.operations: list[Operation] = []
         self.controllers: list[Controller] = []
         self.proposers: list[Proposer] = []
+        derivations: list[Derivation] = []
         folders = {None: self.project.path, **{layer.name: layer.path for layer in self.project.layers}}
         for src in self.sources:
             for prefix, ns in list(src.definitions.namespaces()) + list(src.knowledge.namespaces()):
@@ -165,10 +172,14 @@ class Engine:
             self.operations += load_operations(src.definitions, layer=src.layer)
             self.controllers += load_controllers(src.definitions, layer=src.layer)
             self.proposers += load_proposers(src.definitions, layer=src.layer, folder=folders.get(src.layer))
+            derivations += load_derivations(src.definitions, layer=src.layer)
             for t in src.knowledge:
                 self.knowledge.add(t)
                 self.knowledge_source.setdefault(t, "knowledge" if src.layer is None else src.name)
         self.operations.sort(key=lambda o: str(o.iri))
+        self.derivations = order(derivations)  # D38: each after those it reads
+        self.derived = Derived()
+        self._carry = ((set(), set()), (set(), set()))  # (sheet, derived) changes refresh() took early
         # D35: proposers, and the operations only they propose
         by_iri = {op.iri: op for op in self.operations}
         for pr in self.proposers:
@@ -209,6 +220,13 @@ class Engine:
         self._op_scores: dict = {}       # (operation IRI, operation controller IRI) -> weighted score
         self._matcher = None             # this tick's matcher (the synced mirror), set by _begin
         self.mirror = make_mirror(self.knowledge)  # None: patterns are matched by rdflib
+        # D38: a derivation's triples are checked against the shapes only if a shape could
+        # see them: its predicates appear in the shapes, it makes types, or some shape is
+        # validated in full anyway (not a local one).
+        named = set(self.shapes.objects()) | set(self.shapes.predicates())
+        self._derive_checked = {d.iri for d in self.derivations
+                                if d.predicates & named or RDF.type in d.predicates or len(self.shape_split.other)}
+        self._derive(None)  # D38: every derivation, from the state as it is
         self.lint = lint(self)  # warnings about how the model is written (lint.py)
 
     @property
@@ -224,8 +242,17 @@ class Engine:
         what it invalidates (D33). Operations are matched later, when they're needed
         (`_candidates`): one the change touched stays stale until it's matched again."""
         store = self.sheet.store
-        change = store.drain() if isinstance(store, RecordingStore) else None
+        if isinstance(store, RecordingStore):
+            self.refresh()  # D38: derived triples first; the change is carried
+            (change, derived), self._carry = self._carry, ((set(), set()), (set(), set()))
+        else:
+            change = None
+            if self.derivations and self.mirror:  # derivations query the mirror: sync it first
+                self.mirror.sync(self.sheet, self.view, None)
+            derived = self._derive(None) if self.derivations else (set(), set())
         self._matcher = self.mirror.sync(self.sheet, self.view, change) if self.mirror else None
+        if change is not None and (derived[0] or derived[1]):  # a derived value changing is a change too
+            change = (change[0] | derived[0], change[1] | derived[1])
         self._change = change[0] | change[1] if change is not None and self._kept is not None else None
         keys = touched(change[0] | change[1]) if change is not None else None
         if not self.reuse or self._kept is None or keys is None:
@@ -277,11 +304,140 @@ class Engine:
 
     @property
     def view(self) -> Graph:
-        """What everything reads: the sheet plus the knowledge (D28). Write to `sheet`."""
+        """What everything reads: the sheet, the knowledge (D28) and the derived triples
+        (D38). Write to `sheet`."""
+        fixed = self.knowledge
+        if len(self.derived.graph):
+            fixed = Union(self.knowledge, self.derived.graph) if len(self.knowledge) else self.derived.graph
+        return Union(self.sheet, fixed) if len(fixed) else self.sheet
+
+    @property
+    def asserted(self) -> Graph:
+        """The sheet and the knowledge: what isn't derived."""
         return Union(self.sheet, self.knowledge) if len(self.knowledge) else self.sheet
 
+    # --- derivations (D38) -------------------------------------------------
+    def _derive(self, changed: set | None) -> tuple[set, set]:
+        """Recompute the derivations a change touches (all of them when `changed` is None),
+        in order, dropping derived triples that break a shape. Returns the derived graph's
+        (added, removed)."""
+        if not self.derivations:
+            return set(), set()
+        D, g = self.derived, self.derived.graph
+        added, removed = set(), set()
+        keys = None if changed is None else touched(changed)
+
+        def owned_elsewhere(t, iri):
+            return any(t in out for k, out in D.outputs.items() if k != iri)
+
+        mirror = self.mirror
+
+        def put(t):
+            if t not in g:
+                g.add(t)
+                if mirror:
+                    mirror.sync_derived({t}, set())
+                if t in removed:
+                    removed.discard(t)
+                else:
+                    added.add(t)
+
+        def take(t, iri):
+            if t in g and not owned_elsewhere(t, iri):
+                g.remove(t)
+                if mirror:
+                    mirror.sync_derived(set(), {t})
+                if t in added:
+                    added.discard(t)
+                else:
+                    removed.add(t)
+
+        asserted = self.asserted
+        prefixes = prologue(self.model, self.sheet)
+        forced: set = set()  # derivations to run again: they read a triple that was dropped
+        for _round in range(4):
+            # 1. run, in order, those the change touches: what they read, or their
+            #    predicates (a stated value may now clash with a derived one)
+            ran, check = [], set()
+            for d in self.derivations:
+                if keys is not None and d.iri not in forced:
+                    k = keys | touched(added | removed)
+                    if not (affected(d.reads, k) or affected(d.writes, k)):
+                        continue
+                old = D.outputs.get(d.iri, set())
+                new = self._construct(prefixes + d.query)
+                D.outputs[d.iri] = new
+                for t in old - new:
+                    take(t, d.iri)
+                for t in new:
+                    put(t)
+                ran.append(d)
+                if d.iri in self._derive_checked:
+                    # what may now break a shape: its triples that changed or were dropped,
+                    # and stated triples with its predicates that changed
+                    check |= (old ^ new) | {x.triple for x in D.dropped.get(d.iri, [])}
+                    check |= {t for t in (changed or ()) if t[1] in d.predicates}
+                D.dropped[d.iri] = []
+            # 2. one validation for all of them; drop the derived triples a violation is due to
+            mine = {t: d for d in ran if d.iri in self._derive_checked for t in D.outputs[d.iri]}
+            dropped_preds: set = set()
+            for _ in range(3):  # dropping can uncover more
+                if not check:
+                    break
+                found = self.validate_change(self.view, check, terms=True)
+                bad = {x: v for x, v in faults(found, set(mine), asserted)}
+                if not bad:
+                    break
+                for x, v in bad.items():
+                    d = mine.pop(x)
+                    D.outputs[d.iri].discard(x)
+                    take(x, d.iri)
+                    D.dropped[d.iri].append(Dropped(x, d.name, v.get("message") or str(v.get("component"))))
+                    dropped_preds |= touched({x})
+                check = set(bad)
+            # 3. those that read what was dropped run again (rare)
+            forced = {d.iri for d in self.derivations if dropped_preds and affected(d.reads, dropped_preds)}
+            if not forced:
+                break
+            keys = set()  # in the next round, only the forced ones run
+        D.source = {t: d.name for d in reversed(self.derivations) for t in D.outputs.get(d.iri, ())}
+        return added, removed
+
+    def _construct(self, text: str) -> set:
+        """A derivation's CONSTRUCT on the view: on the mirror when it's in sync (fast
+        aggregates), else on rdflib."""
+        if self.mirror and self.mirror.synced:
+            out = self.mirror.construct(text)
+            if out is not None:
+                return out
+        return set(self.view.query(prepared(text)).graph)
+
+    def refresh(self) -> None:
+        """Bring the derived triples up to date with the sheet now (D38), e.g. after an
+        edit, so the view is current between ticks. What it takes from the store's change
+        record is carried to the next tick (_begin), which still sees it as that tick's change."""
+        store = self.sheet.store
+        if not isinstance(store, RecordingStore):
+            return
+        ch = store.drain()
+        d = (set(), set())
+        if self.derivations and (ch[0] or ch[1]):
+            if self.mirror:  # derivations query the mirror: bring it up to the sheet first
+                self.mirror.sync(self.sheet, self.view, ch)
+            d = self._derive(ch[0] | ch[1])
+        (cs, cd) = self._carry
+        self._carry = (_compose(cs, ch), _compose(cd, d))
+
+    def dropped_derivations(self) -> list[Dropped]:
+        return [x for d in self.derivations for x in self.derived.dropped.get(d.iri, [])]
+
     def _protect_knowledge(self, apps: list[Application]) -> list[Application]:
-        """An application that would delete knowledge is invalid (D28)."""
+        """An application that would delete knowledge is invalid (D28). Deleting a triple
+        that is only derived does nothing, so it isn't part of the effects (D38)."""
+        if len(self.derived.graph):
+            for app in apps:
+                if app.deletes and any(t in self.derived.graph and t not in self.sheet for t in app.deletes):
+                    app.deletes = {t for t in app.deletes if t in self.sheet or t not in self.derived.graph}
         if len(self.knowledge):
             for app in apps:
                 hit = next((t for t in app.deletes if t in self.knowledge and t not in self.sheet), None)
@@ -296,12 +452,22 @@ class Engine:
     # off to compare with validating everything.
     incremental_shacl = True
 
-    def validate_change(self, state: Graph, changed: set) -> list[dict]:
+    def validate_change(self, state: Graph, changed: set, terms: bool = False) -> list[dict]:
         """The violations of `state` (the view after `changed`) that the change could have
         caused. Compared with the sheet's own violations, they give the new ones."""
         if self.incremental_shacl:
-            return validate_change(state, changed, self.shapes, self.shape_split)
-        return validate(state, self.shapes)
+            return validate_change(state, changed, self.shapes, self.shape_split, terms=terms)
+        return validate(state, self.shapes, terms=terms)
+
+    def blocking(self, found: list[dict]) -> list[dict]:
+        """Violations without those a derived triple causes (D38: an invalid derived triple
+        is dropped, it never blocks). `found` must have been validated with terms."""
+        if self.derivations and len(self.derived.graph):
+            asserted = self.asserted
+            found = [v for v in found if not is_derived_fault(v, self.derived.graph, asserted)]
+        for v in found:
+            v.pop("terms", None)
+        return found
 
     def sheet_violations(self) -> list[dict]:
         return validate(self.view, self.shapes)
@@ -617,7 +783,7 @@ class Engine:
         triples, root = parse_post(text, self.model, self.sheet)
         added, iri = mint_post(triples, root)
         state = Overlay(self.view, (), added)
-        found = self.validate_change(state, set(added))
+        found = self.blocking(self.validate_change(state, set(added), terms=True))
         if found:
             baseline = {violation_key(v) for v in self.sheet_violations()}
             new = [v for v in found if violation_key(v) not in baseline]
@@ -685,6 +851,8 @@ class Engine:
         if best.noop:
             return StepResult("stopped", best, report)
         self.apply(best, run_tools=False)
+        if self.derivations:
+            self.refresh()  # so the view shows this tick's derived values (D38)
         return StepResult("applied", best, report)
 
     def run(self, max_ticks: int | None = None, on_step: Callable[[StepResult], None] | None = None) -> StepResult:

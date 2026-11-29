@@ -110,6 +110,19 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
         <div className="stats">
           <span className="stat">{sheet?.triples.length ?? 0} triples</span>
           {changedCount > 0 && <span className="stat good">+{changedCount} last tick</span>}
+          {sheet && sheet.dropped.length > 0 && (
+            <span
+              className="stat warn"
+              title={[
+                "Derived triples left out because they'd break a shape (D38):",
+                ...sheet.dropped.map(
+                  (d) => `${d.triple.s.short} ${d.triple.p.short} ${d.triple.o.short}: ${d.message} (${d.derivation})`,
+                ),
+              ].join(String.fromCharCode(10))}
+            >
+              ƒ {sheet.dropped.length} dropped
+            </span>
+          )}
           {sheet && sheet.violations.length > 0 ? (
             <span className="stat bad">⚠ {sheet.violations.length} violations</span>
           ) : (
@@ -162,6 +175,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                     t.changed ? "changed" : "",
                     problems ? "invalid" : "",
                     t.source ? "knowledge" : "",
+                    t.derived ? "derived" : "",
                   ].join(" ")}
                 >
                   <td className="rownum">{i + 1}</td>
@@ -179,6 +193,11 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                   <td>
                     <TermView term={t.o} />
                     {t.changed && <span className="new-tag">new</span>}
+                    {t.derived && (
+                      <span className="derived-tag" title={`derived by ${t.derived}: it follows the state (D38)`}>
+                        ƒ {t.derived}
+                      </span>
+                    )}
                     {t.source && (
                       <span className="known-tag" title="read-only knowledge: edit its file, or the pack, to change it">
                         ⧉ {t.source}
@@ -186,7 +205,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                     )}
                   </td>
                   <td className="act">
-                    {!locked && !t.source && (
+                    {!locked && !t.source && !t.derived && (
                       <button className="icon" title="Delete triple" onClick={() => api.deleteTriple(t, appMode).catch(onError)}>
                         ×
                       </button>

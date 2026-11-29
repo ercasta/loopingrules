@@ -30,7 +30,7 @@ def proj(tmp_path):
 def test_round_trip(proj, tmp_path):
     out = export_project(proj, tmp_path / "x.lr.zip")
     names = set(zipfile.ZipFile(out).namelist())
-    assert names == {"package.ttl", "model.ttl", "controllers.ttl", "sheet.ttl", "README.md"}
+    assert names == {"package.ttl", "model.ttl", "controllers.ttl", "derivations.ttl", "sheet.ttl", "README.md"}
     manifest = import_export(out.read_bytes(), tmp_path / "imported")
     assert manifest.title == "folder-scan"
     assert {"ls -1p '{}'", "wc -l < '{}'"} <= set(manifest.may_run)
@@ -42,7 +42,7 @@ def test_export_never_contains_runtime_state(proj, tmp_path):
     (proj / ".lr").mkdir()
     (proj / ".lr" / "history.rdfp").write_text("TX .\nTC .\n")
     out = export_project(proj, tmp_path / "x.lr.zip", sheet="none")
-    assert set(zipfile.ZipFile(out).namelist()) == {"package.ttl", "model.ttl", "controllers.ttl", "README.md"}
+    assert set(zipfile.ZipFile(out).namelist()) == {"package.ttl", "model.ttl", "controllers.ttl", "derivations.ttl", "README.md"}
 
 
 @pytest.mark.parametrize("files,why", [
