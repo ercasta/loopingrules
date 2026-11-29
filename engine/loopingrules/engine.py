@@ -14,15 +14,17 @@ from .controllers import APPLICATION, OPERATION, Controller, load_controllers, o
 from .definitions import Source, conflicts, source
 from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
                          load_operations, match)
-from .proposers import BUILTIN, Dispatch, Proposal, Proposer, Record, TickReport, load_proposers, softmax
+from .proposers import (BUILTIN, Dispatch, Net, Proposal, Proposer, Record, TickReport, load_proposers, mix,
+                        normalize, proposals_graph, read_proposals)
 from .lint import lint
 from .mirror import RdflibMatcher, make_mirror
 from .project import GEN, Project
 from .readsets import affected, pattern_reads, reads, touched
-from .store import Overlay, RecordingStore, Union, apply_delta, prologue, recording_copy
+from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, apply_delta, prepared, prologue,
+                    recording_copy)
 from .tools.shell import PendingCall, ShellTool
 from .validation import split_shapes, validate, validate_change, violation_key
-from .vocab import BUILTIN_SHAPES
+from .vocab import BUILTIN_SHAPES, LR
 
 GEN_PREFIX = str(GEN)  # minted names (D8)
 
@@ -169,6 +171,7 @@ class Engine:
         external = {o for pr in self.proposers for o in pr.proposes}
         self.builtin_operations = [op for op in self.operations if op.iri not in external]
         self._dispatch = Dispatch(self.proposers)
+        self._net = Net(self.proposers)  # D36: who reads whose proposals
         self._change: set | None = None  # this tick's change, for the triggers (set by _begin)
         # so the sheet shows and parses the packs' names too (never rebinding what it has)
         have = {p for p, _ in self.sheet.namespaces()} | {str(ns) for _, ns in self.sheet.namespaces()}
@@ -348,126 +351,179 @@ class Engine:
                     return app
         return None
 
-    # --- proposers (D35) ---------------------------------------------------
+    # --- proposers (D35, D36) -----------------------------------------------
     # Deterministic mode (None): wait for every consulted proposer, one after the other.
-    # Live mode (seconds): run them in threads; one that misses the deadline is an error,
-    # and its proposals are dropped for the tick.
+    # Live mode (seconds): run each level's code proposers in threads; one that misses the
+    # deadline is an error, and its output is empty for the tick.
     deadline: float | None = None
     sampling = False  # draw from the mix (seeded) instead of taking its best
     builtin_weight = 1.0
     _pool: ThreadPoolExecutor | None = None
 
     def decide(self) -> tuple[Application | None, TickReport]:
-        """One tick's choice with proposers (D35): consult the proposers whose trigger
-        fired and the built-in one (D34, temperature 0), mix their distributions by
-        weight, and validate in order of probability (or by drawing); the first valid wins."""
+        """One tick's choice with proposers (D35, D36).
+
+        1. The built-in proposer (D34) proposes: its winner with probability 1, or, when
+           some proposer reads its output, every candidate in D34's order.
+        2. The other proposers run level by level (the net): those without inputs when
+           their trigger fires; those with inputs when it fires (or always, without a
+           trigger), else they pass their inputs through.
+        3. The selection mixes the outputs nobody reads (the sinks) by weight, and ranks
+           them: the operation preferences (D34's operation controllers) first, a no-op
+           after an operation with effects (D21), then probability, proposer IRI, rank.
+        4. Each in that order (or by drawing, when sampling) is checked like any
+           application; the first valid one wins.
+        """
         self._begin()
         report = TickReport()
-        fired = self._dispatch.fired(self._change, self.view)
-        consulted = [pr for pr in self.proposers if pr.active and pr.impl and pr.iri in fired]
-        report.consulted = ["built-in"] + [pr.name for pr in consulted]
+        net, view = self._net, self.view
+        fired = self._dispatch.fired(self._change, view)
+        tick = _Tick(self)
         outputs: dict = {}
-        if self.deadline is None:
-            builtin = self._pick()
-            for pr in consulted:
-                outputs[pr.iri] = self._consult(pr, report)
+        self._tick_candidates: dict = {}  # proposal key -> the built-in's matched candidate
+        self._prechecked = None
+        report.consulted.append("built-in")
+        if net.builtin_consumed:
+            outputs[BUILTIN] = self._builtin_all(tick)
         else:
-            if self._pool is None:
-                self._pool = ThreadPoolExecutor(max(4, len(self.proposers)))
-            futures = {pr.iri: self._pool.submit(pr.impl, self.view) for pr in consulted}
-            builtin = self._pick()  # meanwhile, in this thread
-            done, _ = wait(futures.values(), timeout=self.deadline)
-            for pr in consulted:
-                f = futures[pr.iri]
-                if f not in done:
-                    report.errors.append(f"proposer {pr.name} missed the deadline ({self.deadline:g} s)")
+            win = self._pick()
+            outputs[BUILTIN] = [] if win is None else [Proposal(win.operation.iri, win.bindings, win.total,
+                                                                 1.0, BUILTIN)]
+            if win is not None:
+                self._tick_candidates[outputs[BUILTIN][0].key()] = self._prechecked = win
+        weights = {BUILTIN: self.builtin_weight, **{pr.iri: pr.weight for pr in self.proposers}}
+
+        for level in net.levels:
+            calls = {}
+            for pr in level:
+                inputs = mix([(outputs.get(i, []), weights[i]) for i in pr.inputs if i in weights]) \
+                    if pr.inputs else None
+                if not (pr.active and pr.runnable) or not (pr.iri in fired or (pr.inputs and not pr.triggers)):
+                    outputs[pr.iri] = inputs or []  # not consulted: passes its inputs through
                     continue
-                outputs[pr.iri] = self._consult(pr, report, lambda f=f: f.result())
+                report.consulted.append(pr.name)
+                calls[pr.iri] = (pr, inputs)
+            threaded = {k: v for k, v in calls.items() if self.deadline is not None and v[0].query is None}
+            if threaded:
+                if self._pool is None:
+                    self._pool = ThreadPoolExecutor(max(4, len(self.proposers)))
+                futures = {k: self._pool.submit(*self._call(pr, inputs)) for k, (pr, inputs) in threaded.items()}
+                done, _ = wait(futures.values(), timeout=self.deadline)
+            for k, (pr, inputs) in calls.items():
+                if k in threaded:
+                    f = futures[k]
+                    if f not in done:
+                        report.errors.append(f"proposer {pr.name} missed the deadline ({self.deadline:g} s)")
+                        outputs[k] = []
+                        continue
+                    outputs[k] = self._consult(pr, report, f.result)
+                else:
+                    fn, *args = self._call(pr, inputs)
+                    outputs[k] = self._consult(pr, report, lambda fn=fn, args=args: fn(*args))
 
-        # the mix: P(a) = sum_p w_p * softmax_p(a) / sum_p w_p
-        entries: dict = {}  # key -> [probability, first proposer IRI, Proposal or Application, records]
-        total_w = self.builtin_weight + sum(pr.weight for pr in consulted)
-
-        def add(proposer: Proposer | None, item, p: float, score: float):
-            key = item.key() if isinstance(item, Proposal) else Proposal(item.operation.iri, item.bindings).key()
-            name = proposer.name if proposer else "built-in"
-            rec = Record(name, key[0], dict(item.bindings), score, p)
+        entries = mix([(outputs.get(x, []), weights[x]) for x in net.sinks])
+        names = {BUILTIN: "built-in", **{pr.iri: pr.name for pr in self.proposers}}
+        ranked = []
+        for p in entries:
+            op = self._ops_by_iri.get(p.operation)
+            pref = sum(tick.op_scores(op).values()) if op is not None else 0.0
+            rec = Record(names.get(p.by, str(p.by)), str(p.operation), dict(p.bindings), p.score, p.probability)
             report.records.append(rec)
-            e = entries.setdefault(key, [0.0, str(proposer.iri if proposer else BUILTIN), item, []])
-            e[0] += p
-            e[3].append(rec)
-            if isinstance(item, Application):  # the built-in proposal is already built and validated
-                e[2] = item
-        if builtin is not None and self.builtin_weight > 0:
-            add(None, builtin, self.builtin_weight / total_w, builtin.total)
-        for pr in consulted:
-            out = outputs.get(pr.iri)
-            if not out:
-                continue
-            props, pass_score = out
-            probs = softmax([p.score for p in props] + ([pass_score] if pass_score is not None else []),
-                            pr.temperature)
-            for prop, p in zip(props, probs):
-                add(pr, prop, pr.weight * p / total_w, prop.score)
-        for e in entries.values():
-            for r in e[3]:
-                r.probability = e[0]
-
-        order = sorted(entries.values(), key=lambda e: (-e[0], e[1], e[2].key() if isinstance(e[2], Proposal)
-                                                         else Proposal(e[2].operation.iri, e[2].bindings).key()))
-        order = [e for e in order if e[0] > 0]
-        tick = None
-        while order:
-            if self.sampling:
-                r, i = self.rng.random() * sum(e[0] for e in order), 0
-                while i < len(order) - 1 and r >= order[i][0]:
-                    r -= order[i][0]
+            ranked.append(((-pref, bool(op and op.noop), -p.probability, str(p.by), p.rank, p.key()), p, rec))
+        ranked.sort(key=lambda x: x[0])
+        while ranked:
+            if self.sampling:  # among the best operation preference, draw by probability
+                tier = [x for x in ranked if x[0][:2] == ranked[0][0][:2]]
+                r, i = self.rng.random() * sum(x[1].probability for x in tier), 0
+                while i < len(tier) - 1 and r >= tier[i][1].probability:
+                    r -= tier[i][1].probability
                     i += 1
-                e = order.pop(i)
+                item = tier[i]
+                ranked.remove(item)
             else:
-                e = order.pop(0)
-            item = e[2]
-            if isinstance(item, Application):
-                app, why = item, None
-            else:
-                tick = tick or _Tick(self)
-                app, why = self._check_proposal(item, tick)
-            for r in e[3]:
-                r.status = "invalid: " + why if why else "chosen"
+                item = ranked.pop(0)
+            _, prop, rec = item
+            app, why = self._check_proposal(prop, tick)
+            rec.status = "invalid: " + why if why else "chosen"
             if why is None:
-                for rest in order:
-                    for r in rest[3]:
-                        r.status = "not checked"
                 return app, report
         return None, report
 
-    def _consult(self, pr: Proposer, report: TickReport, call=None):
-        """(proposals, pass score or None), or None after logging an error."""
+    def _builtin_all(self, tick: "_Tick") -> list[Proposal]:
+        """Every candidate of the built-in operations, not built, in D34's order (operation
+        preference, effects before a no-op, operation IRI, then the controllers' score
+        within), with equal probabilities: the order is carried as the rank."""
+        ranked = sorted(self.builtin_operations, key=lambda op: (-sum(tick.op_scores(op).values()), op.noop))
+        out = []
+        for op in ranked:
+            apps = [a for a in self._candidates(op) if a.valid]
+            for app in apps:
+                tick.score(app)
+            for app in sorted(apps, key=lambda a: -a.total):
+                p = Proposal(op.iri, app.bindings, app.total, None, BUILTIN, len(out))
+                self._tick_candidates[p.key()] = app
+                out.append(p)
+        return [replace(p, probability=1.0 / len(out)) for p in out]
+
+    def _call(self, pr: Proposer, inputs):
+        """(function, *arguments) that run one proposer."""
+        if pr.query is not None:
+            return (self._run_query, pr, inputs or [])
+        return (pr.impl, self.view) if not pr.inputs else (pr.impl, self.view, inputs or [])
+
+    def _run_query(self, pr: Proposer, inputs: list[Proposal]) -> list[Proposal]:
+        """A query proposer (D36): its CONSTRUCT on the current state, with the input
+        proposals as GRAPH lr:proposals; the lr:Proposals it builds are its output."""
+        from rdflib.plugins.sparql.evaluate import evalPart
+        from rdflib.plugins.sparql.sparql import QueryContext
+        view = self.view
+        q = prepared(prologue(self.model, self.sheet) + pr.query)
+        named = NamedGraphs({LR.before: lambda: NamedView(view, LR.before),
+                             LR.proposals: lambda: proposals_graph(inputs)})
+        ctx = QueryContext(named, initBindings={})
+        ctx.graph = view
+        ctx.prologue = q.prologue
+        result = evalPart(ctx, q.algebra)
+        return read_proposals(result["graph"])
+
+    def _consult(self, pr: Proposer, report: TickReport, call) -> list[Proposal]:
+        """A proposer's output as a distribution, or [] after logging an error."""
         try:
-            out = call() if call else pr.impl(self.view)
+            out = call()
         except Exception as e:  # a proposer's failure is an error of the tick, not of the engine
             report.errors.append(f"proposer {pr.name} failed: {e!r}")
-            return None
+            return []
         props, pass_score = out if isinstance(out, tuple) else (out, None)
         bad = [p for p in props if p.operation not in self._ops_by_iri]
         if bad:
             report.errors.append(f"proposer {pr.name} proposed unknown operations: "
                                  + ", ".join(sorted({str(p.operation) for p in bad})))
             props = [p for p in props if p not in bad]
-        return list(props), pass_score
+        return normalize(pr, list(props), pass_score)
 
     def _check_proposal(self, prop: Proposal, tick: _Tick) -> tuple[Application | None, str | None]:
-        """Validate a proposal against the current sheet, as any application: lr:where with
-        the bindings, the guards, the effects, the knowledge, then lr:ensures and SHACL."""
-        op = self._ops_by_iri.get(prop.operation)
-        if op is None:
-            return None, "unknown operation"
-        app = application_for(self.view, op, dict(prop.bindings), self.model, self._matcher)
-        if isinstance(app, str):
-            return None, app
-        self._protect_knowledge([app])
-        if not app.valid:
-            return None, app.violations[0]["message"]
+        """Check a proposal against the current sheet, as any application: lr:where with the
+        bindings, the guards, the effects, the knowledge (D28), then lr:ensures and SHACL.
+        One the built-in proposer matched this tick is built from its match."""
+        cand = self._tick_candidates.get(prop.key())
+        if cand is not None:
+            app = self._build(cand)
+            if not app.valid:
+                return None, "; ".join(v["message"] for v in app.violations)
+            if empty(app):
+                return None, "it changes nothing"
+            if cand is self._prechecked:  # the built-in's winner: already checked by _pick
+                return app, None
+        else:
+            op = self._ops_by_iri.get(prop.operation)
+            if op is None:
+                return None, "unknown operation"
+            app = application_for(self.view, op, dict(prop.bindings), self.model, self._matcher)
+            if isinstance(app, str):
+                return None, app
+            self._protect_knowledge([app])
+            if not app.valid:
+                return None, app.violations[0]["message"]
         if not tick.check(app, self.sheet if app.noop else self.resulting_state(app)):
             return None, "; ".join(v.get("message") or str(v.get("component")) for v in app.violations[:3])
         return app, None
@@ -581,7 +637,7 @@ class Engine:
         if self.pending_calls():
             return StepResult("awaiting-approval")
         report = None
-        if any(pr.active and pr.impl for pr in self.proposers):
+        if any(pr.active and pr.runnable for pr in self.proposers):
             best, report = self.decide()
         else:
             best = self.pick()
