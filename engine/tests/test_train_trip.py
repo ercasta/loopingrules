@@ -54,6 +54,24 @@ def test_plan_a_trip(tmp_path):
     first = subjects(T.Train)
     assert len(first) == 3 and not questions() and (trip, RDF.type, T.SearchWanted) not in eng.sheet
 
+    # looking is yours to ask for: a line per train, or one train in full
+    def said():
+        out = eng.messages("out")
+        eng.ack([m.iri for m in out])
+        return [m.text for m in out]
+
+    said()
+    [listing] = offered("list trains")
+    eng.apply(listing)
+    settle()
+    lines = said()
+    assert len(lines) == 3 and all("2026-12-20" in line and "→" in line for line in lines), lines
+    assert len(offered("show train")) == 3
+    eng.apply(offered("show train")[0])
+    settle()
+    [card] = said()
+    assert len(card.splitlines()) == 4 and "Milano Centrale" in card and "Roma Termini" in card, card
+
     [one, *_] = offered("choose this train")
     eng.apply(one)
     settle()

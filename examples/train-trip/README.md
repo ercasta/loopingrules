@@ -11,6 +11,8 @@ lr serve examples/train-trip     # starts with autopilot listening
 3. The search asks for approval the first time (or trust the command), and trains appear.
 4. Select a train, press `/`, apply **choose this train**.
 
+**list trains** (on the trip) and **show train** (on a selected train) answer in the Messages tab.
+
 After changing the trip nothing is searched again: select the trip and add `a train:SearchWanted`.
 Outdated trains stay until you apply **discard outdated trains**, or switch on the
 "tidy up automatically" controller. A chosen train can be discarded only after you

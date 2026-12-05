@@ -95,5 +95,25 @@ train:discard a lr:Operation ; rdfs:label "discard outdated trains" ;
                                    ?result train:from ?from ; train:to ?to ; train:date ?date }""" ;
   lr:steps  ( [ lr:where "?result ?p ?o ." ; lr:delete "?result ?p ?o ." ] ) .
 
+# ---------------------------------------------------------------- looking
+# Yours to apply: they only say things. One message per train, since an operation
+# can't aggregate (D23).
+
+train:list a lr:Operation ; rdfs:label "list trains" ;
+  lr:params "trip" ;
+  lr:where  """?train a train:Train ; train:forTrip ?trip ; rdfs:label ?name ; train:departs ?departs ;
+                      train:arrives ?arrives ; train:price ?price ; train:date ?date .
+               BIND(CONCAT(?departs, " → ", ?arrives, " · ", ?name, " · ", STR(?price), " € · ", ?date) AS ?text)""" ;
+  lr:insert "[] lr:channel lr:out ; a lr:Say ; lr:text ?text ." .
+
+train:show a lr:Operation ; rdfs:label "show train" ;
+  lr:params "train" ;
+  lr:where  """?train a train:Train ; rdfs:label ?name ; train:departs ?departs ; train:arrives ?arrives ;
+                      train:price ?price ; train:date ?date ; train:from ?from ; train:to ?to .
+               ?from rdfs:label ?origin . ?to rdfs:label ?destination .
+               BIND(CONCAT(?name, " on ", ?date, "\\n", ?departs, "  ", ?origin, "\\n", ?arrives, "  ", ?destination,
+                           "\\n", STR(?price), " €") AS ?text)""" ;
+  lr:insert "[] lr:channel lr:out ; a lr:Say ; lr:text ?text ." .
+
 # ---------------------------------------------------------------- rest
 train:wait a lr:Operation ; rdfs:label "wait for you" ; lr:where "" .

@@ -132,3 +132,21 @@ def test_tutorial(tmp_path):
     run(eng, limit=30)
     eng.post("[] a tut:Next .")
     assert run(eng, limit=30) > 0
+
+
+def test_applying_again_makes_new_nodes(tmp_path):
+    """The candidate is kept across ticks (D33), but not the names it minted."""
+    ex = "@prefix ex: <https://example.org/> . @prefix lr: <https://loopingrules.org/ns#> . "
+    (tmp_path / "model.ttl").write_text(ex + 'ex:note a lr:Operation ; lr:params "x" ; lr:where "?x a ex:T ." ;'
+                                        ' lr:insert "[] ex:about ?x ." .', encoding="utf-8")
+    (tmp_path / "sheet.ttl").write_text(ex + "ex:a a ex:T .", encoding="utf-8")
+    eng = Engine(Project.load(tmp_path))
+    about = lambda: len(list(eng.sheet.triples((None, URIRef("https://example.org/about"), None))))  # noqa: E731
+    for n in (1, 2, 3):  # listed as the UI does
+        [app] = eng.applications()
+        eng.apply(app)
+        assert about() == n
+    for n in (4, 5):  # and as autopilot does
+        eng.step()
+        assert about() == n
+

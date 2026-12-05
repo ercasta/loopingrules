@@ -777,6 +777,11 @@ class Engine:
         if app.noop:  # choosing to stop changes nothing, so there's nothing to journal
             return
         apply_delta(self.sheet, app.deletes, app.inserts)
+        # Effects are computed once and kept while nothing they read changes, new names
+        # included: once applied, compute them again, or the next time makes nothing new.
+        for kept in (self._kept or {}).get(app.operation.iri, ()):
+            if kept.id == app.id:
+                kept.built, kept.deletes, kept.inserts = False, set(), set()
         nm = self.sheet.namespace_manager
         unchecked = {} if self.validation else {"validated": "false"}  # D41: the guard was off
         self.project.record(app.inserts, app.deletes, kind=kind, label=app.operation.name,
