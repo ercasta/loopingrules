@@ -247,7 +247,7 @@ export const api = {
   query: (query: string) => call<QueryResult>("POST", "/query", { query }),
   paste: (turtle: string, model: boolean, dry_run: boolean, force = false) =>
     call<PasteResult>("POST", "/paste", { turtle, model, dry_run, force }),
-  addTriple: (s: string, p: string, o: string, force = false) => call("POST", "/sheet/triples", { s, p, o, force }),
+  addTriple: (s: string, p: string, o: string, force = false) => call<{ subject: string }>("POST", "/sheet/triples", { s, p, o, force }),
   deleteTriple: (t: Triple, force = false) =>
     call("POST", "/sheet/delete", { s: t.s.n3, p: t.p.n3, o: t.o.n3, force }),
   /** change one triple in place; a term left out is kept */

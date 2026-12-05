@@ -186,3 +186,25 @@ def test_change_a_triple_in_place(client):
     assert row("ex:b")["o"]["datatype"] == "xsd:integer"
     client.post("/api/undo")
     assert row("ex:b")["o"]["value"] == text  # one edit, one undo
+
+
+def test_new_thing_and_class_descriptions(tmp_path):
+    (tmp_path / "model.ttl").write_text("""@prefix ex: <https://example.org/> . @prefix sh: <http://www.w3.org/ns/shacl#> .
+        @prefix lr: <https://loopingrules.org/ns#> . @prefix dcterms: <http://purl.org/dc/terms/> .
+        <urn:lr:package> a lr:Package ; dcterms:title "trips" ; lr:listen true .
+        ex:WantedShape a sh:NodeShape ; sh:targetClass ex:TripWanted ; sh:description "plan a trip" .
+        ex:plan a lr:Operation ; lr:where "?o a ex:TripWanted ." ; lr:delete "?o a ex:TripWanted ." ;
+          lr:insert "[] a ex:Trip ." .""", encoding="utf-8")
+    with TestClient(create_app(tmp_path, trust_path=tmp_path / "trust")) as c:
+        found = c.get("/api/suggest", params={"field": "o", "s": "[]", "p": "a", "q": "plan"}).json()["items"]
+        assert found == [{"value": "ex:TripWanted", "hint": "plan a trip"}]
+        added = c.post("/api/sheet/triples", json={"s": "", "p": "a", "o": "ex:TripWanted"})
+        assert added.status_code == 200 and added.json()["subject"].startswith("gen:")
+        for _ in range(100):  # lr:listen: autopilot is already on, and takes the occasion
+            types = {t["o"]["short"] for t in c.get("/api/sheet").json()["triples"] if t["p"]["short"] == "a"}
+            listening = c.get("/api/state").json()["autopilot"] == "listening"
+            if "ex:Trip" in types and listening:
+                break
+            time.sleep(0.05)
+        assert "ex:Trip" in types and "ex:TripWanted" not in types
+        assert listening

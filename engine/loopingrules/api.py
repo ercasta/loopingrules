@@ -26,7 +26,7 @@ from .authoring import ModelEditor, ModelError, preview, root_of
 from .channels import PostError
 from .engine import Engine
 from .operations import Application
-from .project import GEN, Project, skolemize
+from .project import GEN, Project, mint, skolemize
 from .store import prepared, prologue
 from .vocab import LR_VOCAB_SHAPES
 from .package import PackageError, declared, export_bytes, manifests, read_manifest
@@ -404,7 +404,11 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
     @contextlib.asynccontextmanager
     async def lifespan(_app):
         task = asyncio.create_task(session.watch_model_files(watch_files)) if watch_files else None
+        if manifest is not None and manifest.listen:  # D45: the application starts by itself
+            session.listen = True
+            session.start()
         yield
+        await session.stop()
         if task:
             task.cancel()
 
@@ -571,17 +575,21 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             raise HTTPException(400, "field must be s, p or o (o needs p)")
         if q.strip():
             ql = q.strip().lower()
-            items = [i for i in items if ql in i["value"].lower()]
+            # a class is also found by what its shape says it is
+            by_hint = field == "o" and predicate == RDF.type
+            items = [i for i in items if ql in i["value"].lower() or (by_hint and ql in i["hint"].lower())]
         return {"items": items[:60], "constraint": constraint, "missing": missing, "hint": hint}
 
     @app.post("/api/sheet/triples")
     async def add_triple(body: TripleIn):
         editable(body)
+        if body.s.strip() in ("", "[]"):  # no subject: a new thing, which gets a name
+            body = body.model_copy(update={"s": mint().n3()})
         t = to_triple(body)
         entry = session._log("edit", f"+ {' '.join(session.terms.short(x) for x in t)}")
         await session._mutate(lambda: engine.edit(add=[t]), log=entry)
         session.input_event.set()
-        return {"version": session.version}
+        return {"version": session.version, "subject": session.terms.short(t[0])}
 
     @app.post("/api/sheet/delete")
     async def delete_triple(body: TripleIn):

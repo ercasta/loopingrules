@@ -1379,3 +1379,9 @@ Variables are named in the formula by their `rdfs:label`. Business people can re
   - Update (D30): rdflib stays the store; operation patterns match on an optional pyoxigraph mirror.
 - **Q8. UI stack.** Default: React + Vite + a grid component (TanStack Table).
 - **Q9. Persistence.** Default: save the sheet, model and controllers as Turtle files in a project folder.
+
+## D45. A package may start listening (2026-12-05)
+
+`lr:listen true` on the package: `lr serve` starts autopilot with *listen* on, so an application reacts to the user's edits without being told to. Stop still stops it. Tool calls need the same approval or trusted template as ever, but a command that matches a trusted template now runs on opening, with no click. `lr run` is unaffected (it has `--listen`).
+
+With it, a convention for applications: **occasions**. Something happens because there is an occasion for it, and happening uses it up, so no operation is without a prerequisite (an always-applicable one is a candidate every controller must account for). The user creates an occasion by adding a triple: an empty subject in the add row is a new thing, and class suggestions show the shape's `sh:description`. See `doc/train_planner.md`.

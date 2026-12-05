@@ -4,7 +4,7 @@ An export is a flat zip:
 
     package.ttl       manifest: title, version, description, creator, license,
                       lr:mayRun (the command templates it may ask to run), lr:extends,
-                      lr:library
+                      lr:library, lr:listen
     *.ttl             definitions and knowledge, sorted by type (design D28):
                       usually model.ttl, controllers.ttl, knowledge.ttl
     sheet.ttl         optional: a seed sheet (never in a pack)
@@ -66,6 +66,7 @@ class Manifest:
     library: bool = False  # lr:library true: a pack for any project (D31)
     direct_edits: bool = True  # lr:directEdits false = app mode (D25)
     validate: bool = True  # lr:validate false = the shapes don't guard (D41)
+    listen: bool = False  # lr:listen true = served with autopilot on, listening (D45)
 
     @property
     def is_pack(self) -> bool:
@@ -84,7 +85,8 @@ class Manifest:
                    extends=str(g.value(pkg, LR.extends)) if g.value(pkg, LR.extends) is not None else None,
                    library=str(g.value(pkg, LR.library, default="false")).lower() == "true",
                    direct_edits=str(g.value(pkg, LR.directEdits, default="true")).lower() != "false",
-                   validate=str(g.value(pkg, LR.validate, default="true")).lower() != "false")
+                   validate=str(g.value(pkg, LR.validate, default="true")).lower() != "false",
+                   listen=str(g.value(pkg, LR.listen, default="false")).lower() == "true")
 
     def to_graph(self) -> Graph:
         g = Graph()
@@ -107,6 +109,8 @@ class Manifest:
             g.add((pkg, LR.directEdits, Literal(False)))
         if not self.validate:
             g.add((pkg, LR.validate, Literal(False)))
+        if self.listen:
+            g.add((pkg, LR.listen, Literal(True)))
         return g
 
 

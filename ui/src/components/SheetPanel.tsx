@@ -131,9 +131,11 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
       }
     }
     try {
+      let subject = draft.s;
       if (modelMode) await api.modelEdit([draft], [], appMode);
-      else await api.addTriple(draft.s, draft.p, draft.o, appMode);
-      setDraft({ s: draft.s, p: "", o: "" });
+      // "[]" gets a name: keep it in the row, so more properties go to the same thing
+      else subject = (await api.addTriple(draft.s, draft.p, draft.o, appMode)).subject;
+      setDraft({ s: subject, p: "", o: "" });
       pRef.current?.focus();
     } catch (e) {
       onError(e);
@@ -453,9 +455,10 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
           <Combobox
             value={draft.s}
             onChange={(v) => setDraft((d) => ({ ...d, s: v }))}
+            optional={!modelMode}
             load={(q) => api.suggest("s", "", "", q, modelMode).then((r) => r.items)}
             contextKey=""
-            placeholder="subject  ex:thing"
+            placeholder={modelMode ? "subject  ex:thing" : "subject  (empty: a new thing)"}
             onPicked={() => pRef.current?.focus()}
           />
           <Combobox
@@ -478,7 +481,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
             placeholder={'object  "text" · 42 · ex:Class'}
             invalid={objectProblem}
           />
-          <button className="btn primary" disabled={!draft.s || !draft.p || !draft.o}>
+          <button className="btn primary" disabled={(modelMode && !draft.s) || !draft.p || !draft.o}>
             + Add
           </button>
           <button

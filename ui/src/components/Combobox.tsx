@@ -11,6 +11,8 @@ type Props = {
   placeholder: string;
   invalid?: string | null;
   onPicked?: () => void;
+  /** may be left empty: then nothing is picked unless the user chooses it */
+  optional?: boolean;
 };
 
 /** A text input with a dropdown of typed suggestions; opens upwards. */
@@ -28,7 +30,7 @@ export const Combobox = forwardRef<HTMLInputElement, Props>(function Combobox(p,
       p.load(p.value)
         .then((xs) => {
           setItems(xs);
-          setActive(0);
+          setActive(p.optional && !p.value ? -1 : 0);
         })
         .catch(() => setItems([]));
     }, 100);

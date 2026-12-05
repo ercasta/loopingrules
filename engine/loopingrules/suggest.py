@@ -78,6 +78,12 @@ class Suggester:
     def target_classes(self) -> list[URIRef]:
         return sorted({c for c in self.shapes.objects(None, SH.targetClass) if isinstance(c, URIRef)})
 
+    def class_hint(self, cls) -> str:
+        """What a class is, as its shape says (sh:description)."""
+        said = sorted(str(d) for ns in self.shapes.subjects(SH.targetClass, cls)
+                      for d in self.shapes.objects(ns, SH.description))
+        return "; ".join(said) or "shape target"
+
     def rules_for(self, subject) -> dict[URIRef, PropertyRule]:
         types = set(self.sheet.objects(subject, RDF.type))
         node_shapes = {ns for ns, c in self.shapes.subject_objects(SH.targetClass) if c in types}
@@ -119,7 +125,7 @@ class Suggester:
     def objects(self, subject, predicate) -> dict:
         """Object suggestions for (subject, predicate), plus constraints for the input."""
         if predicate == RDF.type:
-            return {"values": [{"term": c, "hint": "shape target"} for c in self.target_classes()],
+            return {"values": [{"term": c, "hint": self.class_hint(c)} for c in self.target_classes()],
                     "constraint": {"kind": "iri"}}
         rule = self.rules_for(subject).get(predicate) if subject is not None else None
         if rule is None:
