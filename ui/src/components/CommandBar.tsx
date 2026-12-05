@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { api, type Application } from "../api";
+import { api, type Application, type Term } from "../api";
 import { autopilotPick, HIDDEN_BINDINGS, ranked } from "../ranking";
 import { TermView, TripleLine } from "./TermView";
 
 type Props = {
   apps: Application[];
   loading: boolean;
+  /** only the applications that bind this thing */
+  target: Term | null;
+  setTarget: (t: Term | null) => void;
   onError: (e: unknown) => void;
 };
 
@@ -33,7 +36,7 @@ function Call({ a }: { a: Application }) {
 /** The operations as one row: type to filter the applications (the matches of the
  * operations, not calls with free arguments), see what the highlighted one would change,
  * and press Enter to apply it. */
-export function CommandBar({ apps, loading, onError }: Props) {
+export function CommandBar({ apps, loading, target, setTarget, onError }: Props) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
@@ -44,11 +47,13 @@ export function CommandBar({ apps, loading, onError }: Props) {
   const pick = useMemo(() => autopilotPick(apps), [apps]);
   const found = useMemo(() => {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-    return ranked(apps).filter((a) => words.every((w) => haystack(a).includes(w)));
-  }, [apps, text]);
+    return ranked(apps)
+      .filter((a) => !target || Object.values(a.bindings).some((b) => b.n3 === target.n3))
+      .filter((a) => words.every((w) => haystack(a).includes(w)));
+  }, [apps, text, target]);
   const current: Application | undefined = found[Math.min(index, found.length - 1)];
 
-  useEffect(() => setIndex(0), [text, apps]);
+  useEffect(() => setIndex(0), [text, apps, target]);
   useEffect(() => {
     list.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" });
   }, [index, open]);
@@ -67,7 +72,20 @@ export function CommandBar({ apps, loading, onError }: Props) {
     }
   };
 
+  // opened from a selected cell, closing gives the keyboard back to the sheet
+  const close = () => {
+    setOpen(false);
+    if (target) {
+      setTarget(null);
+      window.setTimeout(() => document.querySelector<HTMLElement>(".grid-wrap")?.focus({ preventScroll: true }));
+    }
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Backspace" && !text && target) {
+      setTarget(null);
+      return;
+    }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const step = e.key === "ArrowDown" ? 1 : -1;
@@ -86,6 +104,16 @@ export function CommandBar({ apps, loading, onError }: Props) {
     <div className="command-bar">
       <div className="command-row">
         <span className="glyph">⚡</span>
+        {target && (
+          <button
+            className="command-target"
+            title="Only operations on this; click (or Backspace) to see all"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setTarget(null)}
+          >
+            <TermView term={target} /> ×
+          </button>
+        )}
         <input
           ref={input}
           value={text}
@@ -98,7 +126,7 @@ export function CommandBar({ apps, loading, onError }: Props) {
           }}
           onFocus={() => setOpen(true)}
           onClick={() => setOpen(true)}
-          onBlur={() => setOpen(false)}
+          onBlur={close}
           onKeyDown={onKeyDown}
         />
         {loading && <span className="spinner" />}

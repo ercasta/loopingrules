@@ -6,8 +6,10 @@ import {
   type ObjectConstraint,
   type Sheet,
   type Suggestion,
+  type Term,
   type Violation,
 } from "../api";
+import { thingAt, useSelection, type Col } from "../selection";
 import { Combobox } from "./Combobox";
 import { LiteralEditor } from "./LiteralEditor";
 import { PasteDialog } from "./PasteDialog";
@@ -26,9 +28,14 @@ type Props = {
   onUnlock?: (unlocked: boolean) => void;
   /** a filter requested from elsewhere ("show in sheet" in the graph); n changes on each request */
   filter?: { text: string; n: number };
+  /** the thing selected in the sheet (not in the model view) */
+  onSelect?: (thing: Term | null) => void;
+  /** a request for a new triple; handled once, then onAddHandled */
+  addRequest?: boolean;
+  onAddHandled?: () => void;
 };
 
-export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, onUnlock, filter }: Props) {
+export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, onUnlock, filter, onSelect, addRequest = false, onAddHandled }: Props) {
   const locked = appMode && !unlocked;
   const [query, setQuery] = useState(filter?.text ?? "");
   useEffect(() => {
@@ -38,7 +45,6 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
   const [showMessages, setShowMessages] = useState(false);
   const [showKnowledge, setShowKnowledge] = useState(true);
   const [draft, setDraft] = useState({ s: "", p: "", o: "" });
-  const wrapRef = useRef<HTMLDivElement>(null);
   // D39: the model's own triples, edited where the data is
   const [modelMode, setModelMode] = useState(false);
   const [model, setModel] = useState<ModelView | null>(null);
@@ -53,7 +59,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
 
   // Bring the rows changed by the last tick into view.
   useEffect(() => {
-    wrapRef.current?.querySelector("tr.changed")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    document.querySelector(".grid-wrap tr.changed")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [sheet?.version]);
 
   // D41: with validation off, violations are known only after "check now" (for that version)
@@ -134,10 +140,38 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
     }
   };
 
-  const editSubject = (s: string) => {
-    setDraft({ s, p: "", o: "" });
-    pRef.current?.focus();
+  const canEdit = (t: ModelTriple) => !modelMode && !locked && !t.source && !t.derived;
+  const canDelete = (t: ModelTriple) => !locked && !t.source && !t.derived && !t.pack;
+  const edit = (t: ModelTriple, focus: Col) => {
+    if (modelMode) {
+      if (!t.pack && !locked && t.o.kind === "literal") setEditing(t);
+    } else if (canEdit(t)) {
+      setRow({ key: t.key, focus });
+    }
   };
+  const remove = (t: ModelTriple) => {
+    if (!canDelete(t)) return;
+    (modelMode ? api.modelEdit([], [{ s: t.s.n3, p: t.p.n3, o: t.o.n3 }], appMode) : api.deleteTriple(t, appMode)).catch(onError);
+  };
+  const selection = useSelection({ rows, onEdit: edit, onDelete: remove });
+
+  const selected = !modelMode && selection.row ? thingAt(selection.row, selection.col) : null;
+  useEffect(() => {
+    onSelect?.(selected);
+  }, [selected?.n3, modelMode]);
+  useEffect(() => () => onSelect?.(null), []);
+
+  // "n": a new triple, about the selected row's subject if there is one
+  useEffect(() => {
+    if (!addRequest) return;
+    if (selection.row) {
+      setDraft({ s: selection.row.s.short, p: "", o: "" });
+      pRef.current?.focus();
+    } else {
+      document.querySelector<HTMLInputElement>(".add-row input")?.focus();
+    }
+    onAddHandled?.();
+  }, [addRequest]);
 
   let group = 0;
   let prevSubject = "";
@@ -239,7 +273,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
         />
       </header>
 
-      <div className="grid-wrap" ref={wrapRef}>
+      <div className="grid-wrap" ref={selection.wrap} tabIndex={0} onKeyDown={selection.onKeyDown}>
         <table className="grid">
           <thead>
             <tr>
@@ -256,12 +290,18 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
               if (first) group++;
               prevSubject = t.s.short;
               const problems = violationsBySubject.get(t.s.short);
-              const canEdit = !modelMode && !locked && !t.source && !t.derived;
-              const edit = (focus: "s" | "p" | "o") => () => canEdit && setRow({ key: t.key, focus });
-              if (canEdit && row?.key === t.key) {
-                return (
-                  <RowEditor key={t.key} triple={t} rownum={i + 1} force={appMode} focus={row.focus} onClose={() => setRow(null)} onError={onError} />
-                );
+              const here = selection.row?.key === t.key;
+              const cell = (c: Col) => ({
+                onClick: () => selection.click(i, c),
+                onDoubleClick: () => edit(t, c),
+              });
+              const mark = (c: Col) => (here && selection.col === c ? "sel" : "");
+              if (canEdit(t) && row?.key === t.key) {
+                const close = () => {
+                  setRow(null);
+                  selection.focus();
+                };
+                return <RowEditor key={t.key} triple={t} rownum={i + 1} force={appMode} focus={row.focus} onClose={close} onError={onError} />;
               }
               return (
                 <tr
@@ -273,10 +313,11 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                     problems ? "invalid" : "",
                     t.source ? "knowledge" : "",
                     t.derived ? "derived" : "",
+                    here ? "selected" : "",
                   ].join(" ")}
                 >
                   <td className="rownum">{i + 1}</td>
-                  <td className="subj" title={problems?.join("\n") ?? "click to add a property"} onClick={() => !locked && editSubject(t.s.short === "a" ? "" : t.s.short)} onDoubleClick={edit("s")}>
+                  <td className={`subj ${mark("s")}`} title={problems?.join("\n")} {...cell("s")}>
                     {first && (
                       <>
                         <TermView term={t.s} />
@@ -284,14 +325,13 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                       </>
                     )}
                   </td>
-                  <td onDoubleClick={edit("p")}>
+                  <td className={mark("p")} {...cell("p")}>
                     <TermView term={t.p} />
                   </td>
                   <td
-                    className={modelMode && !t.pack && !locked && t.o.kind === "literal" ? "editable" : ""}
-                    title={modelMode && !t.pack && t.o.kind === "literal" ? "click to edit, with a live preview" : undefined}
-                    onClick={() => modelMode && !t.pack && !locked && t.o.kind === "literal" && setEditing(t)}
-                    onDoubleClick={edit("o")}
+                    className={`${modelMode && !t.pack && !locked && t.o.kind === "literal" ? "editable" : ""} ${mark("o")}`}
+                    title={modelMode && !t.pack && t.o.kind === "literal" ? "double-click to edit, with a live preview" : undefined}
+                    {...cell("o")}
                   >
                     {modelMode && t.o.kind === "literal" && (t.o.value ?? "").includes(String.fromCharCode(10)) ? (
                       <code className="sparql">{t.o.value}</code>
@@ -317,22 +357,13 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                     )}
                   </td>
                   <td className="act">
-                    {canEdit && (
-                      <button className="icon" title="Edit triple (or double-click a cell)" onClick={edit("o")}>
+                    {canEdit(t) && (
+                      <button className="icon" title="Edit triple (or double-click a cell)" onClick={() => edit(t, "o")}>
                         ✎
                       </button>
                     )}
-                    {!locked && !t.source && !t.derived && !t.pack && (
-                      <button
-                        className="icon"
-                        title="Delete triple"
-                        onClick={() =>
-                          (modelMode
-                            ? api.modelEdit([], [{ s: t.s.n3, p: t.p.n3, o: t.o.n3 }], appMode)
-                            : api.deleteTriple(t, appMode)
-                          ).catch(onError)
-                        }
-                      >
+                    {canDelete(t) && (
+                      <button className="icon" title="Delete triple" onClick={() => remove(t)}>
                         ×
                       </button>
                     )}

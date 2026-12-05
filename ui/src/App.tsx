@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { api, connectEvents, type Application, type Message, type Sheet, type State } from "./api";
+import { api, connectEvents, type Application, type Message, type Sheet, type State, type Term } from "./api";
 import { ApplicationsPanel } from "./components/ApplicationsPanel";
 import { ApprovalBanner } from "./components/ApprovalBanner";
 import { CommandBar } from "./components/CommandBar";
@@ -47,27 +47,27 @@ export function App() {
   useEffect(() => localStorage.setItem("lr-send-messages", String(sendMessages)), [sendMessages]);
 
   // "/" goes to the operation row, "n" to the new-triple row (opening the sheet if needed).
-  const [wantsAdd, setWantsAdd] = useState(0);
+  const [wantsAdd, setWantsAdd] = useState(false);
+  // the thing selected in the sheet, and the one the operation row is narrowed to
+  const selected = useRef<Term | null>(null);
+  const [target, setTarget] = useState<Term | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".modal-backdrop")) return;
       if ((e.target as HTMLElement).closest("input:not([type=checkbox]):not([type=range]), textarea, select")) return;
       if (e.key === "/") {
         e.preventDefault();
+        setTarget(selected.current);
         document.querySelector<HTMLInputElement>(".command-row input")?.focus();
       } else if (e.key === "n") {
         e.preventDefault();
         setView("sheet");
-        setWantsAdd((n) => n + 1);
+        setWantsAdd(true);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  useEffect(() => {
-    if (wantsAdd) document.querySelector<HTMLInputElement>(".add-row input")?.focus();
-  }, [wantsAdd]);
-
   const flash = useCallback((msg: string) => {
     setToast(msg);
     window.setTimeout(() => setToast(null), 4000);
@@ -250,7 +250,7 @@ export function App() {
         </div>
       )}
 
-      <CommandBar apps={apps} loading={appsLoading} onError={onError} />
+      <CommandBar apps={apps} loading={appsLoading} target={target} setTarget={setTarget} onError={onError} />
 
       <main className="layout">
         {view === "graph" ? (
@@ -280,6 +280,9 @@ export function App() {
             unlocked={unlocked}
             onUnlock={setUnlocked}
             filter={sheetFilter}
+            onSelect={(thing) => (selected.current = thing)}
+            addRequest={wantsAdd}
+            onAddHandled={() => setWantsAdd(false)}
           />
         )}
         <Drawer

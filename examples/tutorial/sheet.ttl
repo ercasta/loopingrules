@@ -45,7 +45,7 @@ An object can be a plain value: a literal. Give the person a name:
 
     ex:me  ex:name  "Ada"
 
-The quotes make it a string; 42 would be a number, and true a boolean. Tip: click a subject in the sheet to add more properties to it.""" ;
+The quotes make it a string; 42 would be a number, and true a boolean. Tip: click one of its rows and press n to add another property to the same subject.""" ;
   tut:hint """Subject ex:me, predicate ex:name, object "Ada", with the quotes.""" ;
   tut:praise """A literal is a value, not a thing, so it can't have properties of its own. Notice that the ⚠ on ex:me is gone, too.""" .
 
