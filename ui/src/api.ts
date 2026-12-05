@@ -100,7 +100,7 @@ export type TrustRule = { id: string; template: string };
 
 export type LogEntry = {
   n: number;
-  kind: "tick" | "tool" | "edit" | "info" | "undo" | "input";
+  kind: "tick" | "tool" | "edit" | "info" | "undo" | "input" | "error";
   text: string;
   tick: number;
   /** the operation's score (D34) */
@@ -155,7 +155,7 @@ export type TickReport = {
   }[];
 };
 
-export type AutopilotStatus = "idle" | "running" | "awaiting-approval" | "listening" | "done";
+export type AutopilotStatus = "idle" | "running" | "awaiting-approval" | "listening" | "done" | "failed";
 
 /** A message on lr:in or lr:out (design D25). */
 export type Message = {
@@ -173,6 +173,8 @@ export type State = {
   version: number;
   tick: number;
   autopilot: AutopilotStatus;
+  /** what made the last step fail */
+  error: string | null;
   delay_ms: number;
   pending: PendingCall[];
   operations: string[];

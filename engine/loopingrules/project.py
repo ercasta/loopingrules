@@ -19,12 +19,14 @@ Loading = snapshot (or seed) + replay of the journal transactions after it.
 
 from __future__ import annotations
 
+import re
 import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from rdflib import BNode, Graph, Namespace
+from rdflib import BNode, Graph, Literal, Namespace
+from rdflib.plugins.serializers.nt import _quoteLiteral
 
 from .vocab import LR
 
@@ -70,10 +72,15 @@ def _write_tx(f, tx: Transaction) -> None:
     for k, v in tx.headers.items():
         f.write(f'H {k} "{_esc(v)}" .\n')
     for t in tx.deleted:
-        f.write("D " + " ".join(x.n3() for x in t) + " .\n")
+        f.write("D " + " ".join(map(_term, t)) + " .\n")
     for t in tx.added:
-        f.write("A " + " ".join(x.n3() for x in t) + " .\n")
+        f.write("A " + " ".join(map(_term, t)) + " .\n")
     f.write("TC .\n")
+
+
+def _term(x) -> str:
+    """A term on one line: n3() writes multi-line text as a multi-line Turtle string."""
+    return _quoteLiteral(x) if isinstance(x, Literal) else x.n3()
 
 
 def _esc(s: str) -> str:
@@ -85,9 +92,10 @@ def _unesc(s: str) -> str:
 
 
 def _parse_triple(rest: str):
-    # rest is "<s> <p> <o> ." written by _write_tx; parse it as one N-Triples line
+    # rest is "<s> <p> <o> ." written by _write_tx; parse it as one N-Triples line.
+    # Older journals spread multi-line text over several lines, as Turtle.
     g = Graph()
-    g.parse(data=rest, format="nt")
+    g.parse(data=rest, format="turtle" if '"""' in rest else "nt")
     return next(iter(g))
 
 
@@ -96,7 +104,8 @@ def read_journal(path: Path) -> list[Transaction]:
     if not path.exists():
         return txs
     cur: Transaction | None = None
-    for line in path.read_text(encoding="utf-8").splitlines():
+    lines = iter(path.read_text(encoding="utf-8").split("\n"))
+    for line in lines:
         if line.startswith("TX"):
             cur = Transaction(len(txs))
         elif line.startswith("TC") and cur is not None:
@@ -108,7 +117,16 @@ def read_journal(path: Path) -> list[Transaction]:
             key, _, val = line[2:].partition(" ")
             cur.headers[key] = _unesc(val.rstrip(" .").strip('"'))
         elif line.startswith(("A ", "D ")):
-            t = _parse_triple(line[2:])
+            rest = line[2:]
+            if rest.startswith('"'):
+                continue  # a string as subject, which older versions let the sheet's add row write
+            if ' """' in rest:  # an older multi-line string: read on to where it closes
+                while not re.search(r'"""(@[A-Za-z0-9-]+|\^\^\S+)? [.]$', rest):
+                    more = next(lines, None)
+                    if more is None:
+                        return txs  # cut off mid-write
+                    rest += "\n" + more
+            t = _parse_triple(rest)
             (cur.added if line[0] == "A" else cur.deleted).append(t)
     return txs
 

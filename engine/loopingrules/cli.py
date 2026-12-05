@@ -423,6 +423,7 @@ def main(argv: list[str] | None = None) -> int:
     p_tut.add_argument("dir", nargs="?", default="lr-tutorial", help="where to put it (default: ./lr-tutorial)")
     p_tut.add_argument("--host", default="127.0.0.1")
     p_tut.add_argument("--port", type=int, default=8765)
+    p_tut.set_defaults(validate=None)  # as the model says, like serve without a flag
     p_exp = sub.add_parser("export", help="write a shareable .lr.zip of a project's model and controllers")
     p_exp.add_argument("project")
     p_exp.add_argument("-o", "--out", help="output file (default: <title>-<version>.lr.zip next to the project)")

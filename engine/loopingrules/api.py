@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import json
 import re
+import traceback
 from pathlib import Path
 from typing import Callable
 
@@ -130,7 +131,8 @@ class Session:
         self.lock = asyncio.Lock()
         self.sockets: set[WebSocket] = set()
         self.autopilot_task: asyncio.Task | None = None
-        self.autopilot_status = "idle"  # idle | running | awaiting-approval | listening | done
+        self.autopilot_status = "idle"  # idle | running | awaiting-approval | listening | done | failed
+        self.error: str | None = None  # what made the last step fail
         self.listen = False  # D25: when at rest, wait for input instead of stopping
         self.input_event = asyncio.Event()
         self.delay = 0.4
@@ -245,6 +247,17 @@ class Session:
             self.report = self.report_json(result.report)
         return result.status
 
+    async def fail(self, e: Exception) -> None:
+        """A step raised: say so in the terminal and the UI, instead of looking busy."""
+        traceback.print_exception(e)
+        self.error = f"{type(e).__name__}: {e}"[:2000]
+        entry = self._log("error", f"step failed: {self.error}")
+        # the step may have changed the sheet before raising
+        self._apps = None
+        self.version += 1
+        await self._set_status("failed")
+        await self.broadcast({"type": "sheet-changed", "version": self.version, "log": entry})
+
     async def _autopilot(self) -> None:
         try:
             await self._set_status("running")
@@ -271,9 +284,12 @@ class Session:
         except asyncio.CancelledError:
             await self._set_status("idle")
             raise
+        except Exception as e:
+            await self.fail(e)
 
     def start(self) -> None:
         if not (self.autopilot_task and not self.autopilot_task.done()):
+            self.error = None
             self.autopilot_task = asyncio.create_task(self._autopilot())
 
     async def stop(self) -> None:
@@ -400,9 +416,15 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
 
     def to_triple(body: TripleIn):
         try:
-            return tuple(session.terms.parse(x) for x in (body.s, body.p, body.o))
+            s, p, o = (session.terms.parse(x) for x in (body.s, body.p, body.o))
         except Exception as e:
             raise HTTPException(400, str(e))
+        # a bare word parses as a string, which only an object can be
+        if not isinstance(s, (URIRef, BNode)):
+            raise HTTPException(400, f"{body.s!r} can't be a subject: use a name like ex:thing, or _:x for a new node")
+        if not isinstance(p, URIRef):
+            raise HTTPException(400, f"{body.p!r} can't be a predicate: use a name like ex:name, or a")
+        return s, p, o
 
     direct_edits = manifest.direct_edits if manifest is not None else True
 
@@ -423,7 +445,7 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             "project": str(Path(project_path).name),
             "package": None if manifest is None else {"title": manifest.title, "version": manifest.version},
             "version": session.version, "tick": session.tick,
-            "autopilot": session.autopilot_status, "delay_ms": int(session.delay * 1000),
+            "autopilot": session.autopilot_status, "error": session.error, "delay_ms": int(session.delay * 1000),
             "pending": [{"id": session.terms.short(c.iri), "tool": "shell", "command": c.command,
                          "suggested": generalize(c.command),
                          "declared": declared(manifests(project_path), c.command)}
@@ -655,7 +677,14 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
 
     @app.post("/api/autopilot/step")
     async def autopilot_step():
-        return {"status": await session.step()}
+        if session.autopilot_status == "failed":
+            session.error = None
+            await session._set_status("idle")
+        try:
+            return {"status": await session.step()}
+        except Exception as e:
+            await session.fail(e)
+            return {"status": "failed"}
 
     @app.post("/api/approvals")
     async def decide(body: Decision):

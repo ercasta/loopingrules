@@ -6,6 +6,7 @@ import { IOPanel } from "./components/IOPanel";
 import { QueryPanel } from "./components/QueryPanel";
 import { SheetPanel } from "./components/SheetPanel";
 import { Sidebar } from "./components/Sidebar";
+import { Splitter, useColumns } from "./components/Splitter";
 
 // Cytoscape is loaded only when the Graph tab is opened (D27).
 const GraphPanel = lazy(() => import("./components/GraphPanel"));
@@ -16,6 +17,7 @@ const STATUS_LABEL = {
   "awaiting-approval": "awaiting approval",
   listening: "listening",
   done: "at rest",
+  failed: "failed",
 } as const;
 
 export function App() {
@@ -32,6 +34,7 @@ export function App() {
   const [view, setView] = useState<"sheet" | "graph" | "query">("sheet");
   const [sheetFilter, setSheetFilter] = useState<{ text: string; n: number }>({ text: "", n: 0 });
   const refreshTimer = useRef<number | undefined>(undefined);
+  const columns = useColumns();
   const [theme, setTheme] = useState<"light" | "dark">(
     () => (localStorage.getItem("lr-theme") as "light" | "dark" | null) ?? "light",
   );
@@ -175,6 +178,16 @@ export function App() {
         </div>
       </header>
 
+      {state?.error && (
+        <div className="approvals">
+          <div className="failure" role="alert">
+            <b>⚠ The last step failed, so nothing is running.</b>
+            <code>{state.error}</code>
+            <span>The full traceback is in the terminal running lr.</span>
+          </div>
+        </div>
+      )}
+
       {pending.length > 0 && (
         <div className="approvals">
           {pending.map((c) => (
@@ -183,7 +196,7 @@ export function App() {
         </div>
       )}
 
-      <main className={`layout view-${view === "query" ? "sheet" : view}`}>
+      <main className={`layout view-${view === "query" ? "sheet" : view}`} style={columns.style}>
         {view === "graph" ? (
           <Suspense fallback={<section className="panel graph">Loading the graph…</section>}>
             <GraphPanel
@@ -213,6 +226,7 @@ export function App() {
             filter={sheetFilter}
           />
         )}
+        {view !== "graph" && <Splitter title="Drag to resize; double-click to reset" onDrag={columns.dragSplit} onReset={columns.reset} />}
         {view !== "graph" && (
           <ApplicationsPanel
             apps={apps}
@@ -225,6 +239,7 @@ export function App() {
             hasProposers={(state?.proposers.length ?? 0) > 0}
           />
         )}
+        <Splitter title="Drag to resize; double-click to reset" onDrag={columns.dragSide} onReset={columns.reset} />
         <Sidebar
           controllers={state?.controllers ?? []}
           proposers={state?.proposers ?? []}

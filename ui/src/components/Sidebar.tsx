@@ -96,7 +96,7 @@ export function Sidebar({ controllers, proposers, report, trust, log, onError, i
           <li key={e.n} className={`log-${e.kind} ${e.approved === false ? "rejected" : ""}`}>
             <span className="tick">{e.kind === "tick" ? `#${e.tick}` : ""}</span>
             <span className="icon">
-              {e.kind === "tick" ? (e.manual ? "✋" : "⟳") : e.kind === "tool" ? (e.approved ? "⚙" : "⊘") : e.kind === "edit" ? "✎" : e.kind === "undo" ? "↶" : e.kind === "input" ? "⇥" : "■"}
+              {e.kind === "tick" ? (e.manual ? "✋" : "⟳") : e.kind === "tool" ? (e.approved ? "⚙" : "⊘") : e.kind === "edit" ? "✎" : e.kind === "undo" ? "↶" : e.kind === "input" ? "⇥" : e.kind === "error" ? "⚠" : "■"}
             </span>
             <span className="text">
               {e.kind === "tool" ? <code>{e.text}</code> : e.text}

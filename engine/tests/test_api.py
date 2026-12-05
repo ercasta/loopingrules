@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from loopingrules.api import create_app
+from loopingrules.engine import Engine
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "folder-scan"
 
@@ -145,3 +146,22 @@ def test_undo_and_export_over_http(client):
     client.post("/api/autopilot/step")
     [call] = client.get("/api/state").json()["pending"]
     assert call["declared"] is True
+
+
+@pytest.mark.parametrize("action", ["start", "step"])
+def test_a_failing_step_is_reported(client, monkeypatch, action):
+    def boom(self):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(Engine, "step", boom)
+    client.post(f"/api/autopilot/{action}")
+    for _ in range(100):
+        state = client.get("/api/state").json()
+        if state["autopilot"] == "failed":
+            break
+        time.sleep(0.05)
+    assert state["autopilot"] == "failed" and state["error"] == "RuntimeError: boom"
+    assert state["log"][-1]["kind"] == "error"
+    monkeypatch.undo()
+    client.post("/api/autopilot/step")
+    assert client.get("/api/state").json()["error"] is None

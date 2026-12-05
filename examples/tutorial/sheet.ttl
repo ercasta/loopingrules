@@ -18,7 +18,7 @@ This tutorial runs itself, as operations. To start it, tick "listen" in the top 
 tut:L0 a tut:Lesson, tut:Reading ; tut:order 0 ; tut:next tut:L1 ;
   tut:intro """Lesson 0 · Messages
 
-Everything in LoopingRules is a list of statements. Each has a subject, a predicate and an object: an SPO, or triple. Even this message is: look in the sheet for a subject with lr:channel lr:out. That's how the tutorial talks to you.
+Everything in LoopingRules is a list of statements. Each has a subject, a predicate and an object: an SPO, or triple. Even this message is: tick "messages" in the sheet's header (the sheet hides messages until you do) and look for a subject with lr:channel lr:out. That's how the tutorial talks to you.
 
 You talk back the same way, by posting a message to lr:in. Type this in the box below, and press Send:
 
