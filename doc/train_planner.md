@@ -95,13 +95,32 @@ A condition ("return date, only for round trips") is written by the author as th
 
 **Consequence:** questions appear only when operations run, so the application needs autopilot on and listening. A user shouldn't have to know that: probably the package should be able to ask for it. This needs a decision.
 
-**Not checked yet:**
+**Second experiment (same day): the packs as plain generic operations, with a fake tool.**
 
-- Closing and asking again.
-- Declarations are knowledge, which may not use blank nodes (D28): `look:needs` can't be an RDF list. Likely `look:needs train:from, train:to, train:date`, with the command naming each.
-- Building a command generically from a template, inside SPARQL.
-- Whether `rdfs:label` of a station can be used in suggestions and shown in cells.
-- The cost of variable-predicate operations, which are matched on every tick.
+| Step | Result |
+|---|---|
+| new trip | three questions open |
+| fill from and to | those close; the date stays |
+| fill the date | the search runs once; trains appear |
+| change the date | new search; outdated trains are removed |
+| change it back | new search again |
+| delete `from` | the question reopens; **the old trains stay** (to decide) |
+| restore the same `from` | no new search (the results still stand) |
+
+What it took:
+
+- `ask` and `close`: two operations, with variable predicates.
+- Lookup: one operation that builds the command and records it (`look:searched`); the command is the signature of what was searched. A step removes the previous record, so `?cmd` must be in `lr:params` or the step doesn't see it.
+- Dropping outdated results: one operation, comparing each result with its thing on the `look:needs` properties.
+
+**Limits found:**
+
+- **A generic operation can't take any number of arguments:** aggregates and subqueries are not allowed in operation patterns (D23). The experiment used `look:arg1`..`look:arg3`. A pack would have one operation per number of arguments.
+- **Commands run in the folder the server was started from,** not the project's, so `python trains.py` is not found reliably. Needs a decision: for example an `LR_PROJECT` variable set for every command.
+- A shared application's tool can't travel in a `.lr.zip` (only `.ttl` and README do).
+- Suggestions for a station show "instance of", not its `rdfs:label` (from reading `suggest.py`).
+
+**Still not checked:** validation of the packs' declarations, and the cost of variable-predicate operations with many trips.
 
 ## 5. Risks to design for
 
@@ -122,7 +141,7 @@ A condition ("return date, only for round trips") is written by the author as th
 
 ## 7. Suggested order
 
-1. Experiment with the unchecked points of section 4.
+1. ~~Experiment with the unchecked points of section 4.~~ Done, see there.
 2. Build the app **with plain operations**, no packs, and the fake timetable.
 3. Add the blank cells.
 4. Extract the `ask`, `lookup` and `choice` packs from what was written, and compare.

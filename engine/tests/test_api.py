@@ -208,3 +208,31 @@ def test_new_thing_and_class_descriptions(tmp_path):
             time.sleep(0.05)
         assert "ex:Trip" in types and "ex:TripWanted" not in types
         assert listening
+
+
+def test_rename_everywhere(tmp_path):
+    ex = "@prefix ex: <https://example.org/> . @prefix lr: <https://loopingrules.org/ns#> .\n"
+    (tmp_path / "model.ttl").write_text(ex + 'ex:o a lr:Operation ; lr:where "ex:paul ex:knows ?x" ; lr:insert "?x ex:seen true ." .\n'
+                                        "ex:paul ex:born 1990 .\n", encoding="utf-8")
+    (tmp_path / "sheet.ttl").write_text(ex + "ex:paul a ex:Person ; ex:knows ex:paul, ex:ann .\n"
+                                        "ex:ann ex:knows ex:paul . ex:paula ex:knows ex:ann .\n", encoding="utf-8")
+    with TestClient(create_app(tmp_path, trust_path=tmp_path / "trust")) as c:
+        def rows():
+            return {" ".join(t[k]["short"] for k in "spo") for t in c.get("/api/sheet").json()["triples"] if not t.get("source")}
+
+        def change(subject, **new):
+            row = next(t for t in c.get("/api/sheet").json()["triples"] if t["s"]["short"] == subject and t["p"]["short"] == "a")
+            return c.post("/api/sheet/change", json={"old": {k: row[k]["n3"] for k in "spo"}, **new})
+
+        before = rows()
+        uses = c.get("/api/sheet/uses", params={"term": "<https://example.org/paul>"}).json()
+        assert (uses["properties"], uses["references"]) == (3, 2)
+        assert uses["elsewhere"] == ["ex:o", "ex:paul"]  # the operation's query, and the knowledge
+        assert change("ex:paul", s="ex:ann", rename=["s"]).status_code == 409 and rows() == before
+        assert change("ex:paul", s="ex:pablo", rename=["s"]).status_code == 200
+        assert rows() == {"ex:pablo a ex:Person", "ex:pablo ex:knows ex:pablo", "ex:pablo ex:knows ex:ann",
+                          "ex:ann ex:knows ex:pablo", "ex:paula ex:knows ex:ann"}
+        c.post("/api/undo")
+        assert rows() == before  # one change, one undo
+        assert change("ex:paul", s="ex:ann", rename=["s"], merge=True).status_code == 200
+        assert "ex:ann ex:knows ex:ann" in rows() and not any(r.startswith("ex:paul ") for r in rows())

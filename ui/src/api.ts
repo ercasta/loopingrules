@@ -251,8 +251,15 @@ export const api = {
   deleteTriple: (t: Triple, force = false) =>
     call("POST", "/sheet/delete", { s: t.s.n3, p: t.p.n3, o: t.o.n3, force }),
   /** change one triple in place; a term left out is kept */
-  changeTriple: (t: Triple, change: { s?: string; p?: string; o?: string; text?: string }, force = false) =>
+  changeTriple: (
+    t: Triple,
+    change: { s?: string; p?: string; o?: string; text?: string; rename?: ("s" | "o")[]; merge?: boolean },
+    force = false,
+  ) =>
     call("POST", "/sheet/change", { old: { s: t.s.n3, p: t.p.n3, o: t.o.n3 }, ...change, force }),
+  /** where a name is used (what renaming it changes, and what it can't) */
+  uses: (term: string) =>
+    call<{ properties: number; references: number; elsewhere: string[] }>("GET", `/sheet/uses?term=${encodeURIComponent(term)}`),
   post: (turtle: string) => call<{ id: string; short: string }>("POST", "/in", { turtle }),
   messages: (channel: "in" | "out") => call<{ messages: Message[] }>("GET", `/messages?channel=${channel}`),
   ack: (ids?: string[]) => call<{ acked: number }>("POST", "/out/ack", ids ? { ids } : {}),

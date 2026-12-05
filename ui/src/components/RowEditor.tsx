@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { api, type Term, type Triple } from "../api";
 
 type Props = {
@@ -22,6 +22,21 @@ export function RowEditor({ triple, rownum, force, focus, onClose, onError }: Pr
   const [draft, setDraft] = useState(before);
   const [busy, setBusy] = useState(false);
 
+  // A changed name can be changed everywhere it's used. By default for the subject; not
+  // for the object, where a new value usually means pointing at something else.
+  const [rename, setRename] = useState({ s: true, o: false });
+  const [uses, setUses] = useState<Partial<Record<"s" | "o", Awaited<ReturnType<typeof api.uses>>>>>({});
+  useEffect(() => {
+    for (const k of ["s", "o"] as const) {
+      if (triple[k].kind !== "literal") api.uses(triple[k].n3).then((u) => setUses((all) => ({ ...all, [k]: u })), onError);
+    }
+  }, []);
+  /** the renames on offer: a changed name that is used by more than this triple */
+  const offered = (["s", "o"] as const).filter((k) => {
+    const u = uses[k];
+    return u && draft[k] !== before[k] && u.properties + u.references + u.elsewhere.length > 1;
+  });
+
   const save = async () => {
     const change: { s?: string; p?: string; o?: string; text?: string } = {};
     if (draft.s !== before.s) change.s = draft.s;
@@ -29,8 +44,16 @@ export function RowEditor({ triple, rownum, force, focus, onClose, onError }: Pr
     if (draft.o !== before.o) change[text ? "text" : "o"] = draft.o;
     if (Object.keys(change).length === 0) return onClose();
     setBusy(true);
+    const asked = { ...change, rename: offered.filter((k) => rename[k]) };
     try {
-      await api.changeTriple(triple, change, force);
+      try {
+        await api.changeTriple(triple, asked, force);
+      } catch (e) {
+        const taken = e instanceof Error && e.message.startsWith("already in use");
+        if (!taken) throw e;
+        if (!window.confirm(`${(e as Error).message}. Merge the two into one thing?`)) return setBusy(false);
+        await api.changeTriple(triple, { ...asked, merge: true }, force);
+      }
       onClose();
     } catch (e) {
       onError(e);
@@ -61,6 +84,7 @@ export function RowEditor({ triple, rownum, force, focus, onClose, onError }: Pr
   };
 
   return (
+    <>
     <tr className="editing">
       <td className="rownum">{rownum}</td>
       <td>{field("s", "subject")}</td>
@@ -75,5 +99,25 @@ export function RowEditor({ triple, rownum, force, focus, onClose, onError }: Pr
         </button>
       </td>
     </tr>
+    {offered.map((k) => (
+      <tr key={k} className="editing rename">
+        <td />
+        <td colSpan={4}>
+          <label>
+            <input
+              type="checkbox"
+              checked={rename[k]}
+              onChange={(e) => setRename((r) => ({ ...r, [k]: e.target.checked }))}
+              onKeyDown={onKeyDown}
+            />
+            Rename <b>{before[k]}</b> everywhere ({uses[k]!.properties} properties, {uses[k]!.references} references)
+          </label>
+          {rename[k] && uses[k]!.elsewhere.length > 0 && (
+            <span className="warn-text">⚠ also mentioned, and not changed, in: {uses[k]!.elsewhere.join(", ")}</span>
+          )}
+        </td>
+      </tr>
+    ))}
+    </>
   );
 }

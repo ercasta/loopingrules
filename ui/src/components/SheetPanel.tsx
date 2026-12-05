@@ -163,6 +163,16 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
   }, [selected?.n3, modelMode]);
   useEffect(() => () => onSelect?.(null), []);
 
+  // The add row follows the selection: its subject is the selected row's, unless a triple
+  // is half typed there. Clearing the selection takes back what was filled in.
+  const filled = useRef("");
+  const about = selection.row?.s.short ?? "";
+  useEffect(() => {
+    const was = filled.current;
+    filled.current = about;
+    setDraft((d) => (d.p || d.o || (!about && d.s !== was) ? d : { ...d, s: about }));
+  }, [about]);
+
   // "n": a new triple, about the selected row's subject if there is one
   useEffect(() => {
     if (!addRequest) return;

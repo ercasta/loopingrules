@@ -14,10 +14,10 @@ Then you either drive the computation one step at a time, or put it on **autopil
 *Above: the `folder-scan` example in mid-run, the sheet filtered to the folder. The **sheet** has the screen; the folder's totals (`ƒ`) are **derived**, kept up to date by the engine. Under the top bar, one row finds and applies **operations**, and shows what autopilot would do next. The drawer on the right is open on **Operations**: each application with its delta and its scores, autopilot's pick outlined.*
 
 **Working with the sheet:**
-- **Edit it directly.** Add triples in the row at the bottom, or paste Turtle. Double-click a cell (or press **✎**) to change a triple in place; **×** deletes it. Every edit can be undone.
+- **Edit it directly.** Add triples in the row at the bottom, or paste Turtle. Double-click a cell (or press **✎**) to change a triple in place; **×** deletes it. Changing a name offers to rename that thing everywhere in the sheet. Every edit can be undone.
 - **Apply operations** from the row under the top bar: type part of an operation's name or of a value, see what it would change, press Enter. You choose among the ways each operation matches the sheet; you don't type its arguments.
 - **Open the drawer** from the tabs on the right: Messages, Operations, Controllers (and proposers), Activity, Trusted commands. It's resizable, and closed it leaves the sheet the full width.
-- **Keys:** click a cell to select it, then **↑ ↓ ← →** move, **Enter** edits, **Delete** removes the triple, **Esc** clears. **/** goes to the operation row, narrowed to the operations on the selected thing; **n** starts a new triple about the selected subject.
+- **Keys:** click a cell to select it, then **↑ ↓ ← →** and **Page Up / Down** move, **Enter** edits, **Delete** removes the triple, **Esc** clears. **/** goes to the operation row, narrowed to the operations on the selected thing; the row at the bottom takes the selected row's subject, so adding a property only needs its predicate and value (**n** jumps there).
 - **Sending messages** to a model is an advanced feature, off until you turn it on in the **⚙** menu (models in app mode have it on). What a model says shows either way.
 
 The example lists the files in a folder with `ls`, registers and classifies each one, and counts the lines of the `.txt` files with `wc`. There is no workflow script: it's 5 operations, a few SHACL shapes and 2 scoring queries.

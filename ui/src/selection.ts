@@ -39,11 +39,21 @@ export function useSelection<T extends Triple>({ rows, onEdit, onDelete }: Optio
     wrap.current?.querySelector("td.sel")?.scrollIntoView({ block: "nearest" });
   }, [sel?.key, sel?.col]);
 
+  /** how many rows a screenful holds, under the sticky header and keeping one in common */
+  const page = () => {
+    const el = wrap.current;
+    const height = el?.querySelector("tbody tr")?.getBoundingClientRect().height;
+    return el && height ? Math.max(1, Math.floor(el.clientHeight / height) - 2) : 10;
+  };
+  const move = (by: number) => select(row ? Math.max(0, Math.min(rows.length - 1, index + by)) : 0, col);
+
   const onKeyDown = (e: KeyboardEvent) => {
     // keys typed in the row being edited are its own
     if (e.target !== wrap.current || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      select(row ? Math.max(0, Math.min(rows.length - 1, index + (e.key === "ArrowDown" ? 1 : -1))) : 0, col);
+      move(e.key === "ArrowDown" ? 1 : -1);
+    } else if (e.key === "PageDown" || e.key === "PageUp") {
+      move(e.key === "PageDown" ? page() : -page());
     } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
       select(row ? index : 0, COLS[Math.max(0, Math.min(2, COLS.indexOf(col) + (e.key === "ArrowRight" ? 1 : -1)))]);
     } else if (e.key === "Escape") {

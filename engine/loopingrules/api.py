@@ -335,6 +335,9 @@ class ChangeIn(BaseModel):
     o: str | None = None  # a term, as typed in the add row
     text: str | None = None  # or a new value for a string object, keeping its language
     force: bool = False
+    # "s", "o": the changed term is a new name for the thing, used wherever the old one is
+    rename: list[str] = []
+    merge: bool = False  # the new name may belong to something else already
 
 
 class PostIn(BaseModel):
@@ -627,11 +630,48 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             if not isinstance(o, Literal):
                 raise HTTPException(400, "only a literal has a text to change")
             o = Literal(body.text, lang=o.language, datatype=o.datatype)
-        if (s, p, o) != old:
-            entry = session._log("edit", f"✎ {' '.join(session.terms.short(x) for x in (s, p, o))}")
-            await session._mutate(lambda: engine.edit(add=[(s, p, o)], remove=[old]), log=entry)
+        new = (s, p, o)
+        names = {}  # old name -> new name
+        for position, i in (("s", 0), ("o", 2)):
+            if position in body.rename and new[i] != old[i]:
+                if not all(isinstance(x, (URIRef, BNode)) for x in (old[i], new[i])):
+                    raise HTTPException(400, "only the name of a thing can be changed everywhere")
+                names[old[i]] = new[i]
+        taken = [y for y in names.values() if any(
+            t != old and y in (t[0], t[2]) for g in (engine.sheet, engine.knowledge) for t in g)]
+        if taken and not body.merge:
+            raise HTTPException(409, f"already in use: {session.terms.short(taken[0])}")
+        renamed = lambda t: (names.get(t[0], t[0]), t[1], names.get(t[2], t[2]))  # noqa: E731
+        remove = {old} | {t for x in names for pattern in ((x, None, None), (None, None, x))
+                          for t in engine.sheet.triples(pattern)}
+        add = {renamed(new if t == old else t) for t in remove}
+        if add != remove:
+            label = ", ".join(f"{session.terms.short(a)} → {session.terms.short(b)}" for a, b in names.items())
+            label = label or " ".join(session.terms.short(x) for x in new)
+            entry = session._log("edit", f"✎ {label}")
+            await session._mutate(lambda: engine.edit(add=list(add), remove=list(remove)), log=entry)
             session.input_event.set()
         return {"version": session.version}
+
+    @app.get("/api/sheet/uses")
+    async def uses(term: str):
+        """Where a name is used: what renaming it in the sheet changes, and what it can't."""
+        try:
+            x = from_n3(term)
+        except Exception as e:
+            raise HTTPException(400, str(e))
+        short = session.terms.short(x)
+        # as written in a query: <iri> or prefix:name, not a part of a longer name
+        written = re.compile(f"(?<![A-Za-z0-9_:-])({re.escape(short)}|{re.escape(x.n3())})(?![A-Za-z0-9_-])")
+        elsewhere = set()
+        for g in (engine.project.model, *(layer.graph for layer in engine.project.layers)):
+            for s, p, o in g:
+                if x in (s, p, o) or (isinstance(o, Literal) and written.search(str(o))):
+                    root = root_of(g, s)
+                    elsewhere.add(session.terms.short(root if root is not None else s))
+        return {"properties": len(list(engine.sheet.triples((x, None, None)))),
+                "references": len(list(engine.sheet.triples((None, None, x)))),
+                "elsewhere": sorted(elsewhere)}
 
     @app.post("/api/in")
     async def post_in(body: PostIn):
