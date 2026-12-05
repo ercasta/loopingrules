@@ -1,0 +1,20 @@
+@prefix lr:    <https://loopingrules.org/ns#> .
+@prefix train: <https://example.org/train#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+
+# Autopilot runs the automatic steps and otherwise waits. What isn't listed (choosing,
+# and tidying up) scores 0, below waiting: it is yours to apply.
+
+train:automatic a lr:OperationController ; rdfs:label "automatic steps" ;
+  lr:query """SELECT (2 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                VALUES ?op { train:plan train:askFrom train:askTo train:askDate train:answered train:search } }""" .
+
+train:rest a lr:OperationController ; rdfs:label "rest" ;
+  lr:query """SELECT (0.5 AS ?score) WHERE { GRAPH lr:action { lr:this lr:operation train:wait } }""" .
+
+# Switch this on to have outdated results and choices removed by autopilot.
+train:tidy a lr:OperationController ; rdfs:label "tidy up automatically" ; lr:active false ;
+  lr:query """SELECT (1 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                VALUES ?op { train:discard train:withdraw } }""" .

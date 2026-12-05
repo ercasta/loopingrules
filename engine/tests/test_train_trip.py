@@ -1,0 +1,86 @@
+"""The train trip planner (doc/train_planner.md), played through with its real tool."""
+
+import shutil
+from pathlib import Path
+
+from rdflib import RDF, Literal, Namespace, URIRef
+
+from loopingrules.engine import Engine
+from loopingrules.project import Project, mint
+
+EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "train-trip"
+T = Namespace("https://example.org/train#")
+ST = Namespace("https://example.org/station#")
+
+
+def test_plan_a_trip(tmp_path):
+    proj = tmp_path / "train trip"  # a space, which the command must survive
+    shutil.copytree(EXAMPLE, proj, ignore=shutil.ignore_patterns(".lr"))
+    eng = Engine(Project.load(proj), approver=lambda call: True)
+
+    def settle():
+        result = eng.run(max_ticks=40)
+        assert result.status == "stopped" and result.application.operation.name == "wait for you", result
+        eng.refresh()
+
+    def subjects(cls):
+        return set(eng.sheet.subjects(RDF.type, cls))
+
+    def questions():
+        return sorted(str(q) for q in eng.sheet.objects(None, T.question))
+
+    def offered(name):
+        return [a for a in eng.applications() if a.operation.name == name and a.valid]
+
+    eng.edit(add=[(mint(), RDF.type, T.TripWanted)])
+    settle()
+    [trip] = subjects(T.Trip)
+    assert not subjects(T.TripWanted) and len(questions()) == 3
+
+    eng.edit(add=[(trip, T["from"], ST.Milano), (trip, T.to, ST.Roma)])
+    settle()
+    assert questions() == ["Which day? (like 2026-12-20)"] and not subjects(T.Train)
+
+    # typed text must not reach the command: no search until the values are right
+    for bad in ((trip, T.date, Literal("'; echo oops; '")), (trip, T.date, Literal("tomorrow"))):
+        eng.edit(add=[bad])
+        settle()
+        assert not set(eng.sheet.subjects(RDF.type, URIRef("https://loopingrules.org/ns#ShellCall")))
+        eng.edit(remove=[bad])
+        settle()
+
+    eng.edit(add=[(trip, T.date, Literal("2026-12-20"))])
+    settle()
+    first = subjects(T.Train)
+    assert len(first) == 3 and not questions() and (trip, RDF.type, T.SearchWanted) not in eng.sheet
+
+    [one, *_] = offered("choose this train")
+    eng.apply(one)
+    settle()
+    chosen = eng.sheet.value(trip, T.chosen)
+    assert chosen in first and not offered("choose this train")
+
+    # a change searches nothing, removes nothing: it only offers to
+    eng.edit(add=[(trip, T.date, Literal("2026-12-21"))], remove=[(trip, T.date, Literal("2026-12-20"))])
+    settle()
+    assert subjects(T.Train) == first and eng.sheet.value(trip, T.chosen) == chosen
+    # the chosen train can't go while it is chosen: the shapes block that one
+    assert len(offered("discard outdated trains")) == 2 and offered("withdraw an outdated choice")
+
+    eng.edit(add=[(trip, RDF.type, T.SearchWanted)])
+    settle()
+    assert len(subjects(T.Train)) == 6
+    assert not offered("choose this train")  # the outdated choice is still there
+
+    for c in eng.controllers:
+        if c.name == "tidy up automatically":
+            c.active = True
+    eng.edit(add=[(trip, URIRef("urn:test:poke"), Literal(1))])
+    settle()
+    assert len(subjects(T.Train)) == 3 and not subjects(T.Train) & first
+    assert eng.sheet.value(trip, T.chosen) is None and len(offered("choose this train")) == 3
+
+    # a pair with no direct train says so
+    eng.edit(add=[(trip, T.to, ST.Milano), (trip, RDF.type, T.SearchWanted)], remove=[(trip, T.to, ST.Roma)])
+    settle()
+    assert len(subjects(T.NoTrains)) == 1 and not subjects(T.Train)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import random
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Callable, Literal as Lit
 
 from rdflib import RDF, Graph, URIRef
@@ -24,7 +25,7 @@ from .project import GEN, Project
 from .readsets import affected, controller_shape, pattern_reads, reads, touched
 from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, apply_delta, prepared, prologue,
                     recording_copy)
-from .tools.shell import PendingCall, ShellTool
+from .tools.shell import PendingCall, ShellTool, subprocess_executor
 from .validation import split_shapes, validate, validate_change, violation_key
 from .vocab import BUILTIN_SHAPES, LR
 
@@ -145,7 +146,9 @@ class Engine:
         self.rng = random.Random(0)  # for sampling (D35); reseed for another run
         if not isinstance(project.sheet.store, RecordingStore):  # see every change (D33)
             project.sheet = recording_copy(project.sheet)
-        self.shell = shell or ShellTool()
+        # D46: commands find the project's own tools through $LR_PROJECT
+        self.shell = shell or ShellTool(subprocess_executor(
+            variables={"LR_PROJECT": Path(project.path).resolve().as_posix()}))
         self.approver = approver
         self.reload_model()
 

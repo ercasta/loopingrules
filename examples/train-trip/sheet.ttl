@@ -1,0 +1,7 @@
+@prefix lr:    <https://loopingrules.org/ns#> .
+@prefix train: <https://example.org/train#> .
+@prefix st:    <https://example.org/station#> .
+
+train:welcome lr:channel lr:out ; a lr:Say ; lr:text """Plan a train trip.
+
+To start, add a triple in the row at the bottom: leave the subject empty, then  a  train:TripWanted.""" .

@@ -53,14 +53,16 @@ def find_shell() -> str:
     return shutil.which("bash") or shutil.which("sh") or "sh"
 
 
-def subprocess_executor(shell: str | None = None, timeout: float = 60) -> Executor:
+def subprocess_executor(shell: str | None = None, timeout: float = 60,
+                        variables: dict[str, str] | None = None) -> Executor:
+    """`variables`: set in every command's environment."""
     sh = shell or find_shell()
 
     def run(command: str) -> tuple[int, str, str]:
         # `python` in a command is the engine's own Python, so the bundled tools
         # (python -m loopingrules.tools...) are found without activating anything.
         env = dict(os.environ, PATH=os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""),
-                   PYTHONIOENCODING="utf-8")
+                   PYTHONIOENCODING="utf-8", **(variables or {}))
         p = subprocess.run([sh, "-c", command], capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=timeout, env=env)
         return p.returncode, p.stdout, p.stderr

@@ -1,0 +1,99 @@
+@prefix lr:    <https://loopingrules.org/ns#> .
+@prefix train: <https://example.org/train#> .
+@prefix sh:    <http://www.w3.org/ns/shacl#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+
+# A trip planner driven through the sheet (doc/train_planner.md). Plain operations,
+# written for trips: no packs yet.
+#
+# Occasions: something happens because there is an occasion for it, and uses it up.
+#   [] a train:TripWanted      plan a trip (you add it, with a blank subject)
+#   ?trip a train:SearchWanted search for trains (the first comes with the trip)
+
+# ---------------------------------------------------------------- shapes
+# Values only: no sh:minCount, since presence is what the questions are for.
+
+train:TripWantedShape a sh:NodeShape ; sh:targetClass train:TripWanted ;
+  sh:description "plan a trip" .
+
+train:SearchWantedShape a sh:NodeShape ; sh:targetClass train:SearchWanted ;
+  sh:description "search trains for this trip" .
+
+train:TripShape a sh:NodeShape ; sh:targetClass train:Trip ;
+  sh:property [ sh:path train:from ; sh:maxCount 1 ; sh:class train:Station ;
+                sh:description "departure station" ] ;
+  sh:property [ sh:path train:to ; sh:maxCount 1 ; sh:class train:Station ;
+                sh:description "arrival station" ] ;
+  # a string, so that it is typed without quotes; the pattern keeps the command safe
+  sh:property [ sh:path train:date ; sh:maxCount 1 ; sh:pattern "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" ;
+                sh:description "day of travel, like 2026-12-20" ] ;
+  sh:property [ sh:path train:chosen ; sh:maxCount 1 ; sh:class train:Train ;
+                sh:description "the train you chose" ] .
+
+# ---------------------------------------------------------------- planning
+
+train:plan a lr:Operation ; rdfs:label "plan a trip" ;
+  lr:where  "?wish a train:TripWanted ." ;
+  lr:delete "?wish a train:TripWanted ." ;
+  lr:insert "[] a train:Trip, train:SearchWanted ." .
+
+train:askFrom a lr:Operation ; rdfs:label "ask: from" ;
+  lr:where  """?trip a train:Trip . FILTER NOT EXISTS { ?trip train:from ?v }
+               FILTER NOT EXISTS { ?q train:asksAbout ?trip ; train:asks train:from }""" ;
+  lr:insert """[] train:asksAbout ?trip ; train:asks train:from ; train:question "Where are you leaving from?" .""" .
+
+train:askTo a lr:Operation ; rdfs:label "ask: to" ;
+  lr:where  """?trip a train:Trip . FILTER NOT EXISTS { ?trip train:to ?v }
+               FILTER NOT EXISTS { ?q train:asksAbout ?trip ; train:asks train:to }""" ;
+  lr:insert """[] train:asksAbout ?trip ; train:asks train:to ; train:question "Where are you going?" .""" .
+
+train:askDate a lr:Operation ; rdfs:label "ask: date" ;
+  lr:where  """?trip a train:Trip . FILTER NOT EXISTS { ?trip train:date ?v }
+               FILTER NOT EXISTS { ?q train:asksAbout ?trip ; train:asks train:date }""" ;
+  lr:insert """[] train:asksAbout ?trip ; train:asks train:date ; train:question "Which day? (like 2026-12-20)" .""" .
+
+train:answered a lr:Operation ; rdfs:label "close an answered question" ;
+  lr:params "q" ;
+  lr:where  "?q train:asksAbout ?trip ; train:asks ?p ; train:question ?text . ?trip ?p ?v ." ;
+  lr:delete "?q train:asksAbout ?trip ; train:asks ?p ; train:question ?text ." .
+
+# ---------------------------------------------------------------- searching
+
+train:search a lr:Operation ; rdfs:label "search trains" ;
+  lr:params "trip" ;
+  lr:where  """?trip a train:Trip, train:SearchWanted ;
+                     train:from ?from ; train:to ?to ; train:date ?date .
+               # your edits may break a shape, so check here what goes into the command
+               ?from a train:Station . ?to a train:Station .
+               FILTER(REGEX(STR(?date), "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+               BIND(CONCAT('python "$LR_PROJECT/trains.py" ', "'", STR(?trip), "' '", STR(?from), "' '",
+                           STR(?to), "' '", STR(?date), "'") AS ?cmd)""" ;
+  lr:delete "?trip a train:SearchWanted ." ;
+  lr:insert "[] a lr:ShellCall ; lr:command ?cmd ; lr:status lr:Pending ; lr:stdoutFormat lr:Turtle ." .
+
+# ---------------------------------------------------------------- choosing
+# A train is current while it matches the trip as it is now. Outdated trains stay until
+# someone discards them: nothing is retracted by itself.
+
+train:choose a lr:Operation ; rdfs:label "choose this train" ;
+  lr:params "train" ;
+  lr:where  """?train a train:Train ; train:forTrip ?trip ; train:from ?from ; train:to ?to ; train:date ?date .
+               ?trip train:from ?from ; train:to ?to ; train:date ?date .
+               FILTER NOT EXISTS { ?trip train:chosen ?any }""" ;
+  lr:insert "?trip train:chosen ?train ." .
+
+train:withdraw a lr:Operation ; rdfs:label "withdraw an outdated choice" ;
+  lr:where  """?trip train:chosen ?train .
+               FILTER NOT EXISTS { ?trip train:from ?from ; train:to ?to ; train:date ?date .
+                                   ?train train:from ?from ; train:to ?to ; train:date ?date }""" ;
+  lr:delete "?trip train:chosen ?train ." .
+
+train:discard a lr:Operation ; rdfs:label "discard outdated trains" ;
+  lr:params "result" ;
+  lr:where  """?result train:forTrip ?trip .
+               FILTER NOT EXISTS { ?trip train:from ?from ; train:to ?to ; train:date ?date .
+                                   ?result train:from ?from ; train:to ?to ; train:date ?date }""" ;
+  lr:steps  ( [ lr:where "?result ?p ?o ." ; lr:delete "?result ?p ?o ." ] ) .
+
+# ---------------------------------------------------------------- rest
+train:wait a lr:Operation ; rdfs:label "wait for you" ; lr:where "" .

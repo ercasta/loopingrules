@@ -145,3 +145,13 @@ What it took:
 2. Build the app **with plain operations**, no packs, and the fake timetable.
 3. Add the blank cells.
 4. Extract the `ask`, `lookup` and `choice` packs from what was written, and compare.
+
+## 8. Built: `examples/train-trip` (2026-12-05)
+
+Plain operations written for trips, no packs. Decisions: no automatic retraction (outdated results are removed by operations that autopilot doesn't pick unless the "tidy up" controller is on); a new search needs a new occasion (`train:SearchWanted`); `LR_PROJECT` (D46).
+
+Learned:
+- **An operation that builds a command must check the values itself.** Shapes only flag a user's own edits, so an invalid value reached the command. A lookup pack has to do this.
+- The shapes block discarding the chosen train until the choice is withdrawn, with no extra work.
+- Questions show as extra rows until the blank cells are built.
+

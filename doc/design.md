@@ -1385,3 +1385,7 @@ Variables are named in the formula by their `rdfs:label`. Business people can re
 `lr:listen true` on the package: `lr serve` starts autopilot with *listen* on, so an application reacts to the user's edits without being told to. Stop still stops it. Tool calls need the same approval or trusted template as ever, but a command that matches a trusted template now runs on opening, with no click. `lr run` is unaffected (it has `--listen`).
 
 With it, a convention for applications: **occasions**. Something happens because there is an occasion for it, and happening uses it up, so no operation is without a prerequisite (an always-applicable one is a candidate every controller must account for). The user creates an occasion by adding a triple: an empty subject in the add row is a new thing, and class suggestions show the shape's `sh:description`. See `doc/train_planner.md`.
+
+## D46. Commands know their project: `LR_PROJECT` (2026-12-05)
+
+Every shell command has `LR_PROJECT` set to the project's folder, so a project can ship a tool and call it as `python "$LR_PROJECT/trains.py"`. The folder commands run in is unchanged (where the engine was started), since `folder-scan` lists it. Exports still carry only `.ttl` files and the README, so such a tool doesn't travel yet.
