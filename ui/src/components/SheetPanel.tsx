@@ -11,6 +11,7 @@ import {
 import { Combobox } from "./Combobox";
 import { LiteralEditor } from "./LiteralEditor";
 import { PasteDialog } from "./PasteDialog";
+import { RowEditor } from "./RowEditor";
 import { TermView } from "./TermView";
 
 const LR_CHANNEL = "<https://loopingrules.org/ns#channel>";
@@ -43,6 +44,8 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
   const [model, setModel] = useState<ModelView | null>(null);
   const [editing, setEditing] = useState<ModelTriple | null>(null);
   const [pasting, setPasting] = useState(false);
+  // the sheet row being edited in place, and the column it was opened from
+  const [row, setRow] = useState<{ key: string; focus: "s" | "p" | "o" } | null>(null);
   const [pasteInitial, setPasteInitial] = useState<string | undefined>(undefined);
   useEffect(() => {
     if (modelMode) api.model().then(setModel, onError);
@@ -253,6 +256,13 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
               if (first) group++;
               prevSubject = t.s.short;
               const problems = violationsBySubject.get(t.s.short);
+              const canEdit = !modelMode && !locked && !t.source && !t.derived;
+              const edit = (focus: "s" | "p" | "o") => () => canEdit && setRow({ key: t.key, focus });
+              if (canEdit && row?.key === t.key) {
+                return (
+                  <RowEditor key={t.key} triple={t} rownum={i + 1} force={appMode} focus={row.focus} onClose={() => setRow(null)} onError={onError} />
+                );
+              }
               return (
                 <tr
                   key={t.key}
@@ -266,7 +276,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                   ].join(" ")}
                 >
                   <td className="rownum">{i + 1}</td>
-                  <td className="subj" title={problems?.join("\n") ?? "click to add a property"} onClick={() => !locked && editSubject(t.s.short === "a" ? "" : t.s.short)}>
+                  <td className="subj" title={problems?.join("\n") ?? "click to add a property"} onClick={() => !locked && editSubject(t.s.short === "a" ? "" : t.s.short)} onDoubleClick={edit("s")}>
                     {first && (
                       <>
                         <TermView term={t.s} />
@@ -274,13 +284,14 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                       </>
                     )}
                   </td>
-                  <td>
+                  <td onDoubleClick={edit("p")}>
                     <TermView term={t.p} />
                   </td>
                   <td
                     className={modelMode && !t.pack && !locked && t.o.kind === "literal" ? "editable" : ""}
                     title={modelMode && !t.pack && t.o.kind === "literal" ? "click to edit, with a live preview" : undefined}
                     onClick={() => modelMode && !t.pack && !locked && t.o.kind === "literal" && setEditing(t)}
+                    onDoubleClick={edit("o")}
                   >
                     {modelMode && t.o.kind === "literal" && (t.o.value ?? "").includes(String.fromCharCode(10)) ? (
                       <code className="sparql">{t.o.value}</code>
@@ -306,6 +317,11 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                     )}
                   </td>
                   <td className="act">
+                    {canEdit && (
+                      <button className="icon" title="Edit triple (or double-click a cell)" onClick={edit("o")}>
+                        ✎
+                      </button>
+                    )}
                     {!locked && !t.source && !t.derived && !t.pack && (
                       <button
                         className="icon"
@@ -393,6 +409,11 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
         )}
         <form
           className="add-row"
+          title="Press n to start a new triple; Esc leaves the row"
+          onKeyDown={(e) => {
+            // the first Esc closes a list of suggestions, the next leaves the row
+            if (e.key === "Escape" && !e.currentTarget.querySelector(".combo-list")) (e.target as HTMLElement).blur();
+          }}
           onSubmit={(e) => {
             e.preventDefault();
             add();

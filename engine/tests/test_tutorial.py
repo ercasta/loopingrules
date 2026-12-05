@@ -27,6 +27,12 @@ def said(eng) -> list[str]:
     return [m.text for m in out]
 
 
+def do(eng, operation: str) -> None:
+    """Apply one of the operations the learner applies from the UI."""
+    [a] = [a for a in eng.applications() if a.operation.name == operation and a.valid]
+    eng.apply(a)
+
+
 def settle(eng) -> str:
     result = eng.run(max_ticks=50)
     assert result.status == "stopped" and result.application.operation.name == "wait for you", result
@@ -49,16 +55,15 @@ def test_play_through(tmp_path):
     assert "I can't do anything with that" in said(eng)[0]
     assert eng.messages("in") == []
 
-    eng.post("[] a tut:Next .")
+    do(eng, "next lesson")
     assert settle(eng) == "L1"
     assert said(eng)[0].startswith("Lesson 1")
 
     # Next only works on reading lessons; a hint always works.
-    eng.post("[] a tut:Next .")
-    eng.post("[] a tut:Hint .")
+    assert "next lesson" not in [a.operation.name for a in eng.applications()]
+    do(eng, "hint")
     settle(eng)
-    answers = said(eng)
-    assert any("I can't do anything" in a for a in answers) and any("Click the subject field" in a for a in answers)
+    assert "Click the subject field" in said(eng)[0]
     assert lesson(eng) == "L1"
 
     eng.edit(add=[(EX.me, RDF.type, EX.Person)])
@@ -111,9 +116,8 @@ def test_play_through(tmp_path):
     assert eng.messages("in") == []
     assert eng.sheet_violations() == []
 
-    # The end: there's no next lesson.
-    eng.post("[] a tut:Next .")
-    assert settle(eng) == "L8"
+    # The end: there's nowhere to go.
+    assert not {"next lesson", "skip the lesson"} & {a.operation.name for a in eng.applications()}
 
 
 def test_skip_everything(tmp_path):
@@ -122,7 +126,7 @@ def test_skip_everything(tmp_path):
     eng = Engine(Project.load(proj))
     settle(eng)
     for _ in range(8):
-        eng.post("[] a tut:Skip .")
+        do(eng, "skip the lesson")
         settle(eng)
     assert lesson(eng) == "L8"
 

@@ -327,6 +327,16 @@ class TripleIn(BaseModel):
     force: bool = False  # edit even in app mode (the UI's "unlock editing", D25)
 
 
+class ChangeIn(BaseModel):
+    """One sheet triple changed in place. `old` is in n3; a new term left out is kept."""
+    old: TripleIn
+    s: str | None = None
+    p: str | None = None
+    o: str | None = None  # a term, as typed in the add row
+    text: str | None = None  # or a new value for a string object, keeping its language
+    force: bool = False
+
+
 class PostIn(BaseModel):
     turtle: str
 
@@ -587,6 +597,32 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
         entry = session._log("edit", f"− {' '.join(session.terms.short(x) for x in t)}")
         await session._mutate(lambda: engine.edit(remove=[t]), log=entry)
         session.input_event.set()
+        return {"version": session.version}
+
+    @app.post("/api/sheet/change")
+    async def change_triple(body: ChangeIn):
+        """Replace one triple, as a single journaled (and undoable) edit."""
+        editable(body)
+        try:
+            old = tuple(from_n3(x) for x in (body.old.s, body.old.p, body.old.o))
+        except Exception as e:
+            raise HTTPException(400, str(e))
+        if old not in engine.sheet:
+            raise HTTPException(404, "no such triple (read-only knowledge can't be edited)")
+        s, p, o = old
+        typed = to_triple(TripleIn(s=body.s or body.old.s, p=body.p or body.old.p, o=body.o or body.old.o))
+        s = typed[0] if body.s is not None else s
+        p = typed[1] if body.p is not None else p
+        if body.o is not None:
+            o = typed[2]
+        elif body.text is not None:
+            if not isinstance(o, Literal):
+                raise HTTPException(400, "only a literal has a text to change")
+            o = Literal(body.text, lang=o.language, datatype=o.datatype)
+        if (s, p, o) != old:
+            entry = session._log("edit", f"✎ {' '.join(session.terms.short(x) for x in (s, p, o))}")
+            await session._mutate(lambda: engine.edit(add=[(s, p, o)], remove=[old]), log=entry)
+            session.input_event.set()
         return {"version": session.version}
 
     @app.post("/api/in")

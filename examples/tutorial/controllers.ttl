@@ -10,7 +10,7 @@ tut:tutorialFirst a lr:OperationController ; rdfs:label "tutorial first" ;
   lr:query """
     SELECT (2 AS ?score) WHERE {
       GRAPH lr:action { lr:this lr:operation ?op }
-      VALUES ?op { tut:present tut:hint tut:next tut:skip tut:fulfilIntroduce
+      VALUES ?op { tut:present tut:fulfilIntroduce
                    tut:checkL1 tut:checkL2 tut:checkL3 tut:checkL4 tut:checkL5 tut:checkL6 tut:checkL7 }
     }""" .
 

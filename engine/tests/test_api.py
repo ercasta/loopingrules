@@ -165,3 +165,24 @@ def test_a_failing_step_is_reported(client, monkeypatch, action):
     monkeypatch.undo()
     client.post("/api/autopilot/step")
     assert client.get("/api/state").json()["error"] is None
+
+
+def test_change_a_triple_in_place(client):
+    def row(s):
+        return next(t for t in client.get("/api/sheet").json()["triples"] if t["s"]["short"] == s and t["p"]["short"] == "ex:note")
+
+    def change(subject, **new):
+        old = {k: row(subject)[k]["n3"] for k in "spo"}
+        return client.post("/api/sheet/change", json={"old": old, **new})
+
+    client.post("/api/sheet/triples", json={"s": "ex:a", "p": "ex:note", "o": "first"})
+    text = 'due righe:\n"perch\u00e9" \\ no'
+    assert change("ex:a", text=text).status_code == 200
+    assert row("ex:a")["o"]["value"] == text
+    assert change("ex:a", s="ex:b").status_code == 200  # only the subject: the text is kept
+    assert row("ex:b")["o"]["value"] == text
+    assert change("ex:b", s="[]").status_code == 400
+    assert change("ex:b", o="42").status_code == 200
+    assert row("ex:b")["o"]["datatype"] == "xsd:integer"
+    client.post("/api/undo")
+    assert row("ex:b")["o"]["value"] == text  # one edit, one undo

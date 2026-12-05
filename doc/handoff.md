@@ -89,7 +89,14 @@
 
 - ***Then the user changed direction: code manipulation.** The plan is in `doc/code_manipulation.md`. Agreed principles: facts materialized by operations on demand (**not derivations**, too heavy); declarations by default, **ASTs loaded temporarily** (scoped to a task, deleted once the result is kept); tools for parsing and algebra, operations for structure; source never edited by operations. First task: **check that a Python function computes a business definition** written as `math:` expression triples (the accrual example, with a deliberate 365 vs 360 bug).*
 
-**Next session: start here:**
+*Updated 2026-12-05, eleventh session (using the tutorial; the UI reworked):*
+- *Fixed: `lr tutorial` crashed; the journal couldn't be reloaded with multi-line text; the add row accepted a string as subject; autopilot failures were silent (now a "failed" status and banner).*
+- *The UI, as the user wants it: **the sheet first**. One operation row (`CommandBar.tsx`), a tabbed drawer on the right (`Drawer.tsx`), in-place triple editing (`RowEditor.tsx`, `/api/sheet/change`), keys `/` and `n`. **Sending messages is advanced**, off by default (⚙ menu); outputs always show. The tutorial (0.3.0) uses operations for next/hint/skip.*
+- ***Agreed next:** authoring checks. (1) refuse unknown `lr:`/`sh:` terms (suggest the right one) and malformed shapes; (2) warn about insert/delete variables nothing binds. Today `lr:Operaton`, `sh:minCont`, a shape without `sh:path` and unbound variables are accepted silently; syntax error positions don't match the author's text. Run the checks over all examples first.*
+- *Then: tutorial lessons that write a model (operation, controller, shape, derivation). Also noted: export chosen definitions as a pack; no "new project" command (an empty folder needs a `model.ttl` with prefixes).*
+- *Other README screenshots still show the old layout; only `ui.png` and `ui-tutorial.png` were retaken. Code manipulation (below) is paused, not dropped.*
+
+**Next session: start here** (after the items just above):
 0. **Build the code-manipulation plan, in order** (`doc/code_manipulation.md`; discuss each step briefly before building, as usual):
    1. ~~**Engine: tool output as Turtle**~~ **Done, D42** (tenth session): `lr:stdoutFormat lr:Turtle`, `lr:produced`, refusals (parse, `lr:`, `gen:`, size, shapes when validation is on: the user's choice), `tests/test_d42.py`. `Engine.new_violations` is the shared "what would this add" check (posts, pastes, tool output).
    2. ~~**Tool: `pyast`**~~ **Done, D43** (tenth session): `tools/pyast.py`, `tests/test_pyast.py` (including the engine running it through the shell). D42 now lets a tool refer to minted names that exist (the scope).

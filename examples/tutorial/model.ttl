@@ -7,7 +7,8 @@
 
 # The tutorial (design D26) is an ordinary model:
 #   - shapes: what a valid world is for the learner, and of the commands it accepts;
-#   - tutorial operations: present a lesson, answer messages, check exercises;
+#   - tutorial operations: present a lesson, check exercises, and the ones you apply
+#     yourself (next, hint, skip);
 #   - world operations: what the learner's world can do, unlocked lesson by lesson;
 #   - a no-op "wait", so autopilot can rest until the learner does something.
 # Which operation runs is decided by controllers.ttl.
@@ -34,40 +35,32 @@ tut:present a lr:Operation ; rdfs:label "present the lesson" ;
   lr:insert """ ?lesson tut:presented true .
                 [] lr:channel lr:out ; a lr:Say ; lr:text ?text . """ .
 
-# Each message is consumed by the operation that answers it: the answer is in the
-# operation's own insert, and a step deletes the message (see design D25).
+# next, hint and skip are for you to apply: no controller scores them, so autopilot
+# rests (0.5) rather than choosing them.
 
-tut:hint a lr:Operation ; rdfs:label "give a hint" ;
-  lr:params "m" ;
-  lr:where  """ ?m lr:channel lr:in ; a tut:Hint .
-                tut:progress tut:current ?lesson . ?lesson tut:hint ?text . """ ;
-  lr:insert """ [] lr:channel lr:out ; a lr:Say ; lr:text ?text ; lr:replyTo ?m . """ ;
-  lr:steps ( [ lr:where """ ?m ?p ?o . """ ; lr:delete """ ?m ?p ?o . """ ] ) .
+tut:hint a lr:Operation ; rdfs:label "hint" ;
+  lr:where  """ tut:progress tut:current ?lesson . ?lesson tut:presented true ; tut:hint ?text . """ ;
+  lr:insert """ [] lr:channel lr:out ; a lr:Say ; lr:text ?text . """ .
 
 tut:next a lr:Operation ; rdfs:label "next lesson" ;
-  lr:params "m" ;
-  lr:where  """ ?m lr:channel lr:in ; a tut:Next .
-                tut:progress tut:current ?lesson . ?lesson a tut:Reading ; tut:next ?following . """ ;
+  lr:where  """ tut:progress tut:current ?lesson .
+                ?lesson a tut:Reading ; tut:presented true ; tut:next ?following . """ ;
   lr:delete """ tut:progress tut:current ?lesson . """ ;
-  lr:insert """ tut:progress tut:current ?following . """ ;
-  lr:steps ( [ lr:where """ ?m ?p ?o . """ ; lr:delete """ ?m ?p ?o . """ ] ) .
+  lr:insert """ tut:progress tut:current ?following . """ .
 
 tut:skip a lr:Operation ; rdfs:label "skip the lesson" ;
-  lr:params "m" ;
-  lr:where  """ ?m lr:channel lr:in ; a tut:Skip .
-                tut:progress tut:current ?lesson . ?lesson tut:next ?following . """ ;
+  lr:where  """ tut:progress tut:current ?lesson . ?lesson tut:presented true ; tut:next ?following . """ ;
   lr:delete """ tut:progress tut:current ?lesson . """ ;
   lr:insert """ tut:progress tut:current ?following .
-                [] lr:channel lr:out ; a lr:Say ; lr:text "Skipped." ; lr:replyTo ?m . """ ;
-  lr:steps ( [ lr:where """ ?m ?p ?o . """ ; lr:delete """ ?m ?p ?o . """ ] ) .
+                [] lr:channel lr:out ; a lr:Say ; lr:text "Skipped." . """ .
 
-# Matches every message. The "fallback" controller scores it below any specific
-# answer, so it only runs when nothing else can handle the message.
+# Matches every message (lesson 7 sends them). The "fallback" controller scores it
+# below any specific answer, so it only runs when nothing else can handle the message.
 tut:notUnderstood a lr:Operation ; rdfs:label "answer: not understood" ;
   lr:params "m" ;
   lr:where  """ ?m lr:channel lr:in . """ ;
   lr:insert """ [] lr:channel lr:out ; a lr:Say ; lr:replyTo ?m ;
-                   lr:text "I can't do anything with that right now. I understand  [] a tut:Hint .  for help,  [] a tut:Skip .  to skip a lesson, and  [] a tut:Next .  on lessons without an exercise." . """ ;
+                   lr:text "I can't do anything with that right now. For help or to move on, use the row under the top bar: hint, next, skip." . """ ;
   lr:steps ( [ lr:where """ ?m ?p ?o . """ ; lr:delete """ ?m ?p ?o . """ ] ) .
 
 # --- one check per lesson: its WHERE is the exercise ------------------------------
@@ -163,5 +156,5 @@ tut:fulfilIntroduce a lr:Operation ; rdfs:label "fulfil: introduce" ;
 
 # ==================================================================== rest
 # Always available, changes nothing (design D21). When it wins, autopilot rests;
-# with "listen" on, it waits for the next edit or message.
+# with "listen" on, it waits for the next edit, operation or message.
 tut:wait a lr:Operation ; rdfs:label "wait for you" ; lr:where "" .

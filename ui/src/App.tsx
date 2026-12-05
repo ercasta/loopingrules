@@ -2,11 +2,11 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { api, connectEvents, type Application, type Message, type Sheet, type State } from "./api";
 import { ApplicationsPanel } from "./components/ApplicationsPanel";
 import { ApprovalBanner } from "./components/ApprovalBanner";
+import { CommandBar } from "./components/CommandBar";
+import { Drawer, useTab } from "./components/Drawer";
 import { IOPanel } from "./components/IOPanel";
 import { QueryPanel } from "./components/QueryPanel";
 import { SheetPanel } from "./components/SheetPanel";
-import { Sidebar } from "./components/Sidebar";
-import { Splitter, useColumns } from "./components/Splitter";
 
 // Cytoscape is loaded only when the Graph tab is opened (D27).
 const GraphPanel = lazy(() => import("./components/GraphPanel"));
@@ -31,10 +31,10 @@ export function App() {
   const [speed, setSpeed] = useState(400);
   const [out, setOut] = useState<Message[]>([]);
   const [unlocked, setUnlocked] = useState(false); // app mode only; resets on reload (D25)
+  const [sendMessages, setSendMessages] = useState(() => localStorage.getItem("lr-send-messages") === "true");
   const [view, setView] = useState<"sheet" | "graph" | "query">("sheet");
   const [sheetFilter, setSheetFilter] = useState<{ text: string; n: number }>({ text: "", n: 0 });
   const refreshTimer = useRef<number | undefined>(undefined);
-  const columns = useColumns();
   const [theme, setTheme] = useState<"light" | "dark">(
     () => (localStorage.getItem("lr-theme") as "light" | "dark" | null) ?? "light",
   );
@@ -43,6 +43,30 @@ export function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("lr-theme", theme);
   }, [theme]);
+
+  useEffect(() => localStorage.setItem("lr-send-messages", String(sendMessages)), [sendMessages]);
+
+  // "/" goes to the operation row, "n" to the new-triple row (opening the sheet if needed).
+  const [wantsAdd, setWantsAdd] = useState(0);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector(".modal-backdrop")) return;
+      if ((e.target as HTMLElement).closest("input:not([type=checkbox]):not([type=range]), textarea, select")) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        document.querySelector<HTMLInputElement>(".command-row input")?.focus();
+      } else if (e.key === "n") {
+        e.preventDefault();
+        setView("sheet");
+        setWantsAdd((n) => n + 1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    if (wantsAdd) document.querySelector<HTMLInputElement>(".add-row input")?.focus();
+  }, [wantsAdd]);
 
   const flash = useCallback((msg: string) => {
     setToast(msg);
@@ -79,6 +103,15 @@ export function App() {
     });
   }, [refresh]);
 
+  const [tab, setTab] = useTab(state?.project, out.length > 0);
+  // Messages seen while their tab was open; the others are counted on the tab.
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (tab === "messages") setSeen(new Set(out.map((m) => m.id)));
+  }, [tab, out]);
+  const unread = tab === "messages" ? 0 : out.filter((m) => !seen.has(m.id)).length;
+
+  const appMode = state ? !state.directEdits : false;
   const status = state?.autopilot ?? "idle";
   const running = status === "running" || status === "awaiting-approval" || status === "listening";
   const listen = state?.listen ?? false;
@@ -168,6 +201,27 @@ export function App() {
               </a>
             </div>
           </details>
+          <details className="menu">
+            <summary className="btn ghost" title="Settings" aria-label="Settings">
+              ⚙
+            </summary>
+            <div className="menu-list">
+              <label className="setting">
+                <input
+                  type="checkbox"
+                  checked={sendMessages || appMode}
+                  disabled={appMode}
+                  onChange={(e) => setSendMessages(e.target.checked)}
+                />
+                Send messages
+                <span>
+                  {appMode
+                    ? "always on: this model takes its input as messages"
+                    : "advanced: post requests to the model (lr:in). Its replies show either way."}
+                </span>
+              </label>
+            </div>
+          </details>
           <button
             className="btn ghost theme"
             onClick={() => setTheme(theme === "light" ? "dark" : "light")}
@@ -196,7 +250,9 @@ export function App() {
         </div>
       )}
 
-      <main className={`layout view-${view === "query" ? "sheet" : view}`} style={columns.style}>
+      <CommandBar apps={apps} loading={appsLoading} onError={onError} />
+
+      <main className="layout">
         {view === "graph" ? (
           <Suspense fallback={<section className="panel graph">Loading the graph…</section>}>
             <GraphPanel
@@ -220,34 +276,35 @@ export function App() {
           <SheetPanel
             sheet={sheet}
             onError={onError}
-            appMode={state ? !state.directEdits : false}
+            appMode={appMode}
             unlocked={unlocked}
             onUnlock={setUnlocked}
             filter={sheetFilter}
           />
         )}
-        {view !== "graph" && <Splitter title="Drag to resize; double-click to reset" onDrag={columns.dragSplit} onReset={columns.reset} />}
-        {view !== "graph" && (
-          <ApplicationsPanel
-            apps={apps}
-            loading={appsLoading}
-            operations={state?.operations ?? []}
-            contains={contains}
-            setContains={setContains}
-            containsError={containsError}
-            onError={onError}
-            hasProposers={(state?.proposers.length ?? 0) > 0}
-          />
-        )}
-        <Splitter title="Drag to resize; double-click to reset" onDrag={columns.dragSide} onReset={columns.reset} />
-        <Sidebar
+        <Drawer
+          tab={tab}
+          setTab={setTab}
+          unread={unread}
+          messages={<IOPanel out={out} visible={tab === "messages"} canSend={sendMessages || appMode} waiting={state?.messages.in ?? 0} onError={onError} />}
+          operations={
+            <ApplicationsPanel
+              apps={apps}
+              loading={appsLoading}
+              operations={state?.operations ?? []}
+              contains={contains}
+              setContains={setContains}
+              containsError={containsError}
+              onError={onError}
+              hasProposers={(state?.proposers.length ?? 0) > 0}
+            />
+          }
           controllers={state?.controllers ?? []}
           proposers={state?.proposers ?? []}
           report={state?.report ?? null}
           trust={state?.trust ?? []}
           log={state?.log ?? []}
           onError={onError}
-          io={<IOPanel out={out} waiting={state?.messages.in ?? 0} onError={onError} />}
         />
       </main>
 

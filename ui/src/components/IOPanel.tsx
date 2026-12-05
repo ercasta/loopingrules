@@ -5,13 +5,17 @@ import { TermView } from "./TermView";
 type Props = {
   out: Message[];
   waiting: number;
+  /** whether the panel is on screen (it can't scroll while hidden) */
+  visible: boolean;
+  /** sending is an advanced feature, turned on in the settings */
+  canSend: boolean;
   onError: (e: unknown) => void;
 };
 
 const EXAMPLE = "[] a ex:Request ;\n   ex:about ex:thing .";
 
 /** The lr:in / lr:out channels (design D25): send messages to the model, read its answers. */
-export function IOPanel({ out, waiting, onError }: Props) {
+export function IOPanel({ out, waiting, visible, canSend, onError }: Props) {
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -22,7 +26,7 @@ export function IOPanel({ out, waiting, onError }: Props) {
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [newest]);
+  }, [newest, visible]);
 
   const send = async () => {
     if (!draft.trim()) return;
@@ -69,31 +73,33 @@ export function IOPanel({ out, waiting, onError }: Props) {
           </button>
         )}
       </div>
-      <form
-        className="io-in"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
-      >
-        <textarea
-          value={draft}
-          placeholder={EXAMPLE}
-          rows={3}
-          spellCheck={false}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault();
-              send();
-            }
+      {canSend && (
+        <form
+          className="io-in"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
           }}
-        />
-        <button className="btn primary" disabled={!draft.trim() || sending} title="Post to lr:in (Ctrl+Enter)">
-          Send
-        </button>
-      </form>
-      {problem && <div className="assist problem io-problem">⚠ {problem}</div>}
+        >
+          <textarea
+            value={draft}
+            placeholder={EXAMPLE}
+            rows={3}
+            spellCheck={false}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          <button className="btn primary" disabled={!draft.trim() || sending} title="Post to lr:in (Ctrl+Enter)">
+            Send
+          </button>
+        </form>
+      )}
+      {canSend && problem && <div className="assist problem io-problem">⚠ {problem}</div>}
     </div>
   );
 }

@@ -9,9 +9,16 @@ LoopingRules replaces rows and columns with **RDF triples** and replaces hand-wr
 
 Then you either drive the computation one step at a time, or put it on **autopilot** and watch it loop until there's nothing left to do.
 
-![LoopingRules web UI: the sheet, scored applications with delta previews, controllers and activity](doc/ui.png)
+![LoopingRules web UI: the row of operations, the sheet, and the drawer open on the applications with their delta previews and scores](doc/ui.png)
 
-*Above: the `folder-scan` example in mid-run, the sheet filtered to the folder. On the left is the **sheet**: the triples the last tick changed glow green, and the folder's totals (`ƒ`) are **derived**, kept up to date by the engine. In the middle are the **applications** that could fire next: each one shows its delta and its scores, and the autopilot's pick is outlined. On the right are the **controllers** you can switch on and off, the trusted commands, and the **activity** log.*
+*Above: the `folder-scan` example in mid-run, the sheet filtered to the folder. The **sheet** has the screen; the folder's totals (`ƒ`) are **derived**, kept up to date by the engine. Under the top bar, one row finds and applies **operations**, and shows what autopilot would do next. The drawer on the right is open on **Operations**: each application with its delta and its scores, autopilot's pick outlined.*
+
+**Working with the sheet:**
+- **Edit it directly.** Add triples in the row at the bottom, or paste Turtle. Double-click a cell (or press **✎**) to change a triple in place; **×** deletes it. Every edit can be undone.
+- **Apply operations** from the row under the top bar: type part of an operation's name or of a value, see what it would change, press Enter. You choose among the ways each operation matches the sheet; you don't type its arguments.
+- **Open the drawer** from the tabs on the right: Messages, Operations, Controllers (and proposers), Activity, Trusted commands. It's resizable, and closed it leaves the sheet the full width.
+- **Keys:** **/** goes to the operation row, **n** to a new triple, **Esc** leaves either.
+- **Sending messages** to a model is an advanced feature, off until you turn it on in the **⚙** menu (models in app mode have it on). What a model says shows either way.
 
 The example lists the files in a folder with `ls`, registers and classifies each one, and counts the lines of the `.txt` files with `wc`. There is no workflow script: it's 5 operations, a few SHACL shapes and 2 scoring queries.
 
@@ -375,10 +382,10 @@ gen:7b7e31e6 lr:channel lr:out ; a lr:Say ;
 - **A message asks; it doesn't edit.** A post may only describe its own new nodes, so it can't change the state directly. The model's operations decide what happens.
 - **Commands are checked by your shapes.** A post that breaks them is refused, with the violations.
 - **Listening.** With *listen* on, autopilot doesn't stop when nothing is left to do: it waits for the next message.
-- **App mode.** A package can declare `lr:directEdits false`. The sheet becomes read-only, and input goes through the Messages panel. You can still unlock editing for a session.
+- **App mode.** A package can declare `lr:directEdits false`. The sheet becomes read-only, and input goes through the Messages tab. You can still unlock editing for a session.
 - **Validation off.** A package can declare `lr:validate false`, or you can pass `--no-validate` (or untick *validate* in the sheet's header). The shapes then stop guarding each step: operations may break them, and violations are found only when you ask (*check now*, or at the end of `lr run` and `lr check`). Turning it back on is safe: existing violations don't block, only new ones do.
 
-![A model in app mode, listening: answers in the Messages panel, and a malformed command refused by its shape](doc/ui-channels.png)
+![A model in app mode, listening: answers in the Messages tab, and a malformed command refused by its shape](doc/ui-channels.png)
 
 The same works headless, as a pipe: messages in on stdin, answers out on stdout, all as Turtle.
 
@@ -386,7 +393,7 @@ The same works headless, as a pipe: messages in on stdin, answers out on stdout,
 printf '[] a cmd:Hello ; cmd:name "Ada" .\n' | lr run examples/hello-channels --listen
 ```
 
-See [`hello-channels`](examples/hello-channels) and design D25. The sheet hides message triples by default, since they appear in the Messages panel; a checkbox in the sheet header shows them.
+See [`hello-channels`](examples/hello-channels) and design D25. The sheet hides message triples by default, since they appear in the Messages tab; a checkbox in the sheet header shows them.
 
 ## Learn by doing: the tutorial
 
@@ -395,17 +402,17 @@ lr tutorial            # copies it to ./lr-tutorial and serves it on http://127.
 ```
 
 Tick **listen**, press **▶ Autopilot**, and follow the messages. Nine short lessons teach you to *think in SPOs*:
-1. messages;
-2. a triple;
+1. triples and messages;
+2. adding a triple;
 3. properties and literals;
 4. links;
 5. shapes;
 6. operations (you apply one by hand);
 7. controllers (you switch them and watch autopilot change course);
-8. commands;
+8. commands, by message (advanced, optional);
 9. a wrap-up.
 
-You do the exercises in the sheet, and talk to the tutorial in the Messages panel: `[] a tut:Hint .`, `[] a tut:Skip .`, `[] a tut:Next .`.
+You do the exercises in the sheet, read the tutorial in the Messages tab, and apply **next lesson**, **hint** or **skip the lesson** from the row under the top bar.
 
 ![The tutorial at lesson 4: the shape flags ex:grace, who has no name yet, and the tutorial explains why](doc/ui-tutorial.png)
 

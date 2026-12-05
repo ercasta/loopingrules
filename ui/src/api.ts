@@ -250,6 +250,9 @@ export const api = {
   addTriple: (s: string, p: string, o: string, force = false) => call("POST", "/sheet/triples", { s, p, o, force }),
   deleteTriple: (t: Triple, force = false) =>
     call("POST", "/sheet/delete", { s: t.s.n3, p: t.p.n3, o: t.o.n3, force }),
+  /** change one triple in place; a term left out is kept */
+  changeTriple: (t: Triple, change: { s?: string; p?: string; o?: string; text?: string }, force = false) =>
+    call("POST", "/sheet/change", { old: { s: t.s.n3, p: t.p.n3, o: t.o.n3 }, ...change, force }),
   post: (turtle: string) => call<{ id: string; short: string }>("POST", "/in", { turtle }),
   messages: (channel: "in" | "out") => call<{ messages: Message[] }>("GET", `/messages?channel=${channel}`),
   ack: (ids?: string[]) => call<{ acked: number }>("POST", "/out/ack", ids ? { ids } : {}),

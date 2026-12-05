@@ -6,15 +6,15 @@ Learn LoopingRules by doing. The tutorial is itself a LoopingRules model (design
 lr tutorial            # copies it to ./lr-tutorial and opens it on http://127.0.0.1:8765
 ```
 
-Then tick **listen** and press **▶ Autopilot**. Talk to the tutorial in the Messages panel:
+Then tick **listen** and press **▶ Autopilot**. The tutorial talks to you in the Messages tab; you answer by editing the sheet and by applying operations from the row under the top bar:
 
-| Message | Effect |
+| Operation | Effect |
 |---|---|
-| `[] a tut:Next .` | next lesson (on lessons without an exercise) |
-| `[] a tut:Hint .` | a hint for the current lesson |
-| `[] a tut:Skip .` | skip the current lesson |
+| next lesson | moves on (on lessons without an exercise) |
+| hint | a hint for the current lesson |
+| skip the lesson | passes over the current lesson |
 
-Lessons: messages, a triple, properties and literals, links, shapes, operations, controllers, commands.
+Lessons: triples and messages, adding a triple, properties and literals, links, shapes, operations, controllers, and (optionally) commands.
 
 Files:
 - `sheet.ttl`: the lessons and your progress (`tut:progress tut:current …`), as data;

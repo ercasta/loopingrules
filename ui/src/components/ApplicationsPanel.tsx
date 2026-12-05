@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { api, type Application } from "../api";
+import { autopilotPick, HIDDEN_BINDINGS, ranked } from "../ranking";
 import { TermView, TripleLine } from "./TermView";
 
 type Props = {
@@ -14,24 +15,15 @@ type Props = {
   hasProposers?: boolean;
 };
 
-const HIDDEN_BINDINGS = new Set(["cmd", "line", "text", "path"]);
-
 export function ApplicationsPanel(p: Props) {
   const [text, setText] = useState("");
   const [op, setOp] = useState("");
   const [containsDraft, setContainsDraft] = useState(p.contains);
   const [showInvalid, setShowInvalid] = useState(true);
 
-  // the engine's enumeration order (operation IRI), for ties between operations
-  const order = useMemo(() => {
-    const m = new Map<string, number>();
-    p.apps.forEach((a) => m.has(a.operation) || m.set(a.operation, m.size));
-    return m;
-  }, [p.apps]);
-
   const sorted = useMemo(() => {
     const q = text.trim().toLowerCase();
-    return [...p.apps]
+    return ranked(p.apps)
       .filter((a) => !op || a.operation === op)
       .filter((a) => showInvalid || a.valid)
       .filter(
@@ -39,29 +31,10 @@ export function ApplicationsPanel(p: Props) {
           !q ||
           a.operation.toLowerCase().includes(q) ||
           Object.values(a.bindings).some((b) => b.short.toLowerCase().includes(q)),
-      )
-      .sort(
-        (a, b) =>
-          Number(b.valid) - Number(a.valid) ||
-          b.opTotal - a.opTotal ||
-          Number(a.noop) - Number(b.noop) ||
-          (order.get(a.operation) ?? 0) - (order.get(b.operation) ?? 0) ||
-          b.total - a.total,
       );
-  }, [p.apps, text, op, showInvalid, order]);
+  }, [p.apps, text, op, showInvalid]);
 
-  // Same rule as the engine (engine.choose, D34): the best operation first (ties go to
-  // effects over stopping, then to the first enumerated), then its best application.
-  const best = useMemo(() => {
-    const valid = p.apps.filter((a) => a.valid);
-    const lead = valid.reduce<Application | null>(
-      (m, a) => (!m || a.opTotal > m.opTotal || (a.opTotal === m.opTotal && m.noop && !a.noop) ? a : m),
-      null,
-    );
-    return valid
-      .filter((a) => a.operation === lead?.operation)
-      .reduce<Application | null>((m, a) => (!m || a.total > m.total ? a : m), null);
-  }, [p.apps]);
+  const best = useMemo(() => autopilotPick(p.apps), [p.apps]);
   const maxAbs = Math.max(
     1,
     ...p.apps.flatMap((a) => [...Object.values(a.scores), ...Object.values(a.opScores)].map(Math.abs)),
@@ -71,7 +44,7 @@ export function ApplicationsPanel(p: Props) {
     <section className="panel apps">
       <header className="panel-head">
         <h2>
-          <span className="glyph">⚡</span> Applications
+          <span className="glyph">⚡</span> Operations
         </h2>
         <div className="stats">
           <span className="stat">{p.apps.filter((a) => a.valid).length} valid</span>
