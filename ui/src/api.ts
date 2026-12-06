@@ -85,6 +85,8 @@ export type Application = {
   noop: boolean;
   /** the pack the operation comes from (D28) */
   layer: string | null;
+  /** never a candidate for an agent; still offered in the UI (design D49) */
+  manualOnly: boolean;
 };
 
 export type PendingCall = {

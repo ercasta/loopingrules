@@ -57,6 +57,7 @@ class Operation:
     ensures: tuple[Condition, ...] = ()
     steps: tuple[Step, ...] = ()
     layer: str | None = None  # the pack it comes from (D28), None for the project's own
+    manual_only: bool = False  # never a candidate for an agent (D49); still offered in the UI
 
     @property
     def noop(self) -> bool:
@@ -108,6 +109,10 @@ def load_operations(model: Graph, layer: str | None = None) -> list[Operation]:
         label = model.value(iri, RDFS.label)
         name = str(label) if label else model.namespace_manager.normalizeUri(iri)
         what = f"operation {name}"
+        manual_only = model.value(iri, LR.manualOnly)
+        if manual_only is not None and (not isinstance(manual_only, Literal)
+                                        or not isinstance(manual_only.toPython(), bool)):
+            raise ValueError(f"{what}: lr:manualOnly must be true or false")
         op = Operation(
             iri=iri,
             name=name,
@@ -119,6 +124,7 @@ def load_operations(model: Graph, layer: str | None = None) -> list[Operation]:
             ensures=_conditions(model, iri, LR.ensures),
             steps=_steps(model, iri, what),
             layer=layer,
+            manual_only=bool(manual_only.toPython()) if manual_only is not None else False,
         )
         _check_pattern(op.where, prefixes, what)
         if op.params is not None:

@@ -191,6 +191,7 @@ class Session:
             "inserts": [t.triple(x) for x in sorted(a.inserts, key=key)],
             "valid": a.valid, "violations": a.violations,
             "scores": a.scores, "total": a.total, "noop": a.noop, "layer": a.operation.layer,
+            "manualOnly": a.operation.manual_only,
             # D34: the operation's score ranks operations; `total` ranks within one
             "opScores": a.op_scores, "opTotal": a.op_total,
         }

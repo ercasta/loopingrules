@@ -22,7 +22,8 @@ export function ranked(apps: Application[]): Application[] {
  * first (ties go to effects over stopping, then to the first enumerated), then its best
  * application. */
 export function autopilotPick(apps: Application[]): Application | null {
-  const valid = apps.filter((a) => a.valid);
+  // D49: a manual-only operation is never the autopilot's pick
+  const valid = apps.filter((a) => a.valid && !a.manualOnly);
   const lead = valid.reduce<Application | null>(
     (m, a) => (!m || a.opTotal > m.opTotal || (a.opTotal === m.opTotal && m.noop && !a.noop) ? a : m),
     null,

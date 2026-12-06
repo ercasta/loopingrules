@@ -57,9 +57,9 @@ The built-in proposer (D36, option A) enumerates **every candidate of every oper
 for the operations it is meant to propose. Two declarations carve out exceptions:
 
 - `lr:proposes` (D35): an operation that **only** a given proposer proposes; the built-in skips it.
-- **manual-only** (new; name open): an operation that is **never a candidate for an agent** —
-  a human affordance like `help` (D48), `list`, `show` in `train-trip`. It is still offered in the
-  UI; it is never proposed to autopilot or to a proposer.
+- **manual-only** (`lr:manualOnly true`, built): an operation that is **never a candidate for an
+  agent** — a human affordance like `help` (D48), `list`, `show` in `train-trip`. It is still
+  offered in the UI; it is never proposed to autopilot or to a proposer.
 
 > **Coverage invariant.** Let *agent-eligible* operations be all operations except the manual-only
 > ones. The support of a tick is complete iff every agent-eligible operation is proposed by the

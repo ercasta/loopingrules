@@ -7,6 +7,7 @@ LR = Namespace("https://loopingrules.org/ns#")
 # Operation:   lr:where / lr:delete / lr:insert  (SPARQL fragments as strings),
 #              lr:params, lr:requires / lr:ensures ([ rdfs:label ; lr:ask ] or a string),
 #              lr:steps ( [ lr:where ; lr:delete ; lr:insert ] ... )  -- see operations.py, D22
+#              lr:manualOnly true = never a candidate for an agent; the UI still offers it (D49)
 # Controllers (D34): lr:OperationController ranks operations (reads the current state
 #              and lr:action's lr:operation); lr:Controller ranks the applications of the
 #              winning operation (the current state, and GRAPH lr:action for the
@@ -75,7 +76,9 @@ lr:OperationVocab a sh:NodeShape ; sh:targetClass lr:Operation ;
                 sh:description "the variables that identify an application, space separated" ] ;
   sh:property [ sh:path lr:requires ; sh:description "a guard: [ rdfs:label ; lr:ask ]" ] ;
   sh:property [ sh:path lr:ensures ; sh:description "a postcondition: [ rdfs:label ; lr:ask ]" ] ;
-  sh:property [ sh:path lr:steps ; sh:maxCount 1 ; sh:description "ordered steps: ( [ lr:where ; lr:delete ; lr:insert ] ... )" ] .
+  sh:property [ sh:path lr:steps ; sh:maxCount 1 ; sh:description "ordered steps: ( [ lr:where ; lr:delete ; lr:insert ] ... )" ] ;
+  sh:property [ sh:path lr:manualOnly ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+                sh:description "never a candidate for an agent; the UI still offers it (D49)" ] .
 
 lr:ControllerVocab a sh:NodeShape ; sh:targetClass lr:Controller , lr:OperationController ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;

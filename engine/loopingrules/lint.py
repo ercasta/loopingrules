@@ -49,6 +49,15 @@ def lint_proposers(proposers, net) -> list[str]:
     return out
 
 
+def lint_operations(operations, proposers) -> list[str]:
+    """D49: a manual-only operation is never a candidate for an agent, so a proposer that
+    lists it in lr:proposes contradicts the declaration."""
+    manual = {op.iri: op for op in operations if op.manual_only}
+    return [f"operation {manual[o].name!r} is manual-only (D49), so {pr.name!r} can't propose it"
+            for pr in proposers for o in pr.proposes if o in manual]
+
+
 def lint(engine) -> list[str]:
     return (lint_controllers(engine.controllers, engine.operations, prologue(engine.model, engine.sheet))
-            + lint_proposers(engine.proposers, engine._net))
+            + lint_proposers(engine.proposers, engine._net)
+            + lint_operations(engine.operations, engine.proposers))

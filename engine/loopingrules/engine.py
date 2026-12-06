@@ -193,7 +193,12 @@ class Engine:
         self.proposers.sort(key=lambda pr: str(pr.iri))
         self._ops_by_iri = by_iri
         external = {o for pr in self.proposers for o in pr.proposes}
-        self.builtin_operations = [op for op in self.operations if op.iri not in external]
+        # D49: a manual-only operation is never a candidate for an agent; the UI still offers it
+        self.manual_operations = [op for op in self.operations if op.manual_only]
+        self.builtin_operations = [op for op in self.operations
+                                   if op.iri not in external and not op.manual_only]
+        self.display_operations = sorted(self.builtin_operations + self.manual_operations,
+                                         key=lambda op: str(op.iri))
         self._dispatch = Dispatch(self.proposers)
         self._net = Net(self.proposers)  # D36: who reads whose proposals
         self._change: set | None = None  # this tick's change, for the triggers (set by _begin)
@@ -324,10 +329,13 @@ class Engine:
         self._protect_knowledge([app])
         return app
 
-    def _enumerate(self) -> list[Application]:
-        """Every operation's applications, built, without those that change nothing."""
+    def _enumerate(self, operations=None) -> list[Application]:
+        """Every operation's applications, built, without those that change nothing.
+        Defaults to the built-in (agent-eligible) operations; `applications()` also shows
+        the manual-only ones, which only the human applies (D49)."""
         self._begin()
-        apps = [self._build(a) for op in self.builtin_operations for a in self._candidates(op)]
+        ops = self.builtin_operations if operations is None else operations
+        apps = [self._build(a) for op in ops for a in self._candidates(op)]
         return [a for a in apps if not empty(a)]
 
     @property
@@ -516,9 +524,10 @@ class Engine:
 
         This matches every operation and validates every application. Autopilot uses
         `pick`, which matches and validates only as much as it needs. Operations only
-        proposers propose (D35) aren't matched.
+        proposers propose (D35) aren't matched, and a manual-only operation (D49) is
+        shown to the human but never proposed to an agent.
         """
-        apps = self._enumerate()
+        apps = self._enumerate(self.display_operations)
         tick = _Tick(self)
         for app in apps:
             app.op_scores = tick.op_scores(app.operation)
@@ -530,7 +539,8 @@ class Engine:
         return apps
 
     def pick(self) -> Application | None:
-        """The application autopilot would choose: the same as `choose(self.applications())`.
+        """The application autopilot would choose: `choose` over the agent-eligible
+        applications (D34; a manual-only operation, D49, is never proposed to an agent).
 
         Two steps (D34): rank the operations by their operation controllers, then go
         down the ranking. Each operation is matched only when its turn comes; its
@@ -754,6 +764,8 @@ class Engine:
             op = self._ops_by_iri.get(prop.operation)
             if op is None:
                 return None, "unknown operation"
+            if op.manual_only:
+                return None, "a manual-only operation is never proposed to an agent (D49)"
             app = application_for(self.view, op, dict(prop.bindings), self.model, self._matcher)
             if isinstance(app, str):
                 return None, app

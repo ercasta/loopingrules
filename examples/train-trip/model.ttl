@@ -99,14 +99,14 @@ train:discard a lr:Operation ; rdfs:label "discard outdated trains" ;
 # Yours to apply: they only say things. One message per train, since an operation
 # can't aggregate (D23).
 
-train:list a lr:Operation ; rdfs:label "list trains" ;
+train:list a lr:Operation ; rdfs:label "list trains" ; lr:manualOnly true ;
   lr:params "trip" ;
   lr:where  """?train a train:Train ; train:forTrip ?trip ; rdfs:label ?name ; train:departs ?departs ;
                       train:arrives ?arrives ; train:price ?price ; train:date ?date .
                BIND(CONCAT(?departs, " → ", ?arrives, " · ", ?name, " · ", STR(?price), " € · ", ?date) AS ?text)""" ;
   lr:insert "[] lr:channel lr:out ; a lr:Say ; lr:text ?text ." .
 
-train:show a lr:Operation ; rdfs:label "show train" ;
+train:show a lr:Operation ; rdfs:label "show train" ; lr:manualOnly true ;
   lr:params "train" ;
   lr:where  """?train a train:Train ; rdfs:label ?name ; train:departs ?departs ; train:arrives ?arrives ;
                       train:price ?price ; train:date ?date ; train:from ?from ; train:to ?to .
@@ -119,7 +119,7 @@ train:show a lr:Operation ; rdfs:label "show train" ;
 # Each type says what it is: an operation named "help" that keys on the type. Select a
 # thing, press /, and only the help of its type is offered. Yours to apply, like looking.
 
-train:helpTrip a lr:Operation ; rdfs:label "help" ;
+train:helpTrip a lr:Operation ; rdfs:label "help" ; lr:manualOnly true ;
   lr:params "trip" ;
   lr:where  "?trip a train:Trip ." ;
   lr:insert '''[] lr:channel lr:out ; a lr:Say ;
@@ -132,7 +132,7 @@ train:helpTrip a lr:Operation ; rdfs:label "help" ;
     [ lr:where  '''?trip a train:Trip . FILTER NOT EXISTS { ?trip train:date ?v }''' ;
       lr:insert '''[] lr:channel lr:out ; a lr:Say ; lr:text "  open: date (like 2026-12-20)" .''' ] ) .
 
-train:helpStation a lr:Operation ; rdfs:label "help" ;
+train:helpStation a lr:Operation ; rdfs:label "help" ; lr:manualOnly true ;
   lr:params "station" ;
   lr:where  "?station a train:Station ; rdfs:label ?name ." ;
   lr:insert '''[] lr:channel lr:out ; a lr:Say ;
