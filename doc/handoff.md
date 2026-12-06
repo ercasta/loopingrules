@@ -89,14 +89,37 @@
 
 - ***Then the user changed direction: code manipulation.** The plan is in `doc/code_manipulation.md`. Agreed principles: facts materialized by operations on demand (**not derivations**, too heavy); declarations by default, **ASTs loaded temporarily** (scoped to a task, deleted once the result is kept); tools for parsing and algebra, operations for structure; source never edited by operations. First task: **check that a Python function computes a business definition** written as `math:` expression triples (the accrual example, with a deliberate 365 vs 360 bug).*
 
-*Updated 2026-12-05, eleventh session (using the tutorial; the UI reworked):*
-- *Fixed: `lr tutorial` crashed; the journal couldn't be reloaded with multi-line text; the add row accepted a string as subject; autopilot failures were silent (now a "failed" status and banner).*
-- *The UI, as the user wants it: **the sheet first**. One operation row (`CommandBar.tsx`), a tabbed drawer on the right (`Drawer.tsx`), in-place triple editing (`RowEditor.tsx`, `/api/sheet/change`), keys `/` and `n`. **Sending messages is advanced**, off by default (⚙ menu); outputs always show. The tutorial (0.3.0) uses operations for next/hint/skip.*
-- ***Agreed next:** authoring checks. (1) refuse unknown `lr:`/`sh:` terms (suggest the right one) and malformed shapes; (2) warn about insert/delete variables nothing binds. Today `lr:Operaton`, `sh:minCont`, a shape without `sh:path` and unbound variables are accepted silently; syntax error positions don't match the author's text. Run the checks over all examples first.*
-- *Then: tutorial lessons that write a model (operation, controller, shape, derivation). Also noted: export chosen definitions as a pack; no "new project" command (an empty folder needs a `model.ttl` with prefixes).*
-- *Other README screenshots still show the old layout; only `ui.png` and `ui-tutorial.png` were retaken. Code manipulation (below) is paused, not dropped.*
+*Updated 2026-12-05, eleventh session (using the tutorial, the UI reworked, then a first real application). Last commit a420aec.*
 
-**Next session: start here** (after the items just above):
+*Fixed:*
+- *`lr tutorial` crashed; the journal couldn't be reloaded with multi-line text; the add row accepted a string as subject; autopilot failures were silent (now a "failed" status and banner).*
+- ***Engine bug:** applying an operation again created nothing new (kept effects carried the same minted names).*
+
+*The UI, as the user wants it, **the sheet first**:*
+- *one operation row (`CommandBar.tsx`) and a tabbed drawer on the right (`Drawer.tsx`);*
+- *cells selected by click or keyboard (`selection.ts`): arrows, Page Up/Down, Enter or double-click edits, Delete without confirmation, `/` narrows operations to the selected thing, `n` and a selection fill the add row;*
+- *in-place editing (`RowEditor.tsx`) with rename-everywhere (ticked for subjects, not objects);*
+- *an empty subject is a new thing; class suggestions show `sh:description`;*
+- *sending messages is advanced, off by default (⚙ menu); outputs always show; no font ligatures.*
+
+*D45: `lr:listen true`. D46: `LR_PROJECT` for commands.*
+
+*`examples/train-trip` (read `doc/train_planner.md`), plain operations, no packs. The user's stances, important:*
+- ***occasions**: something happens because there is an occasion for it, and uses it up; no operation without a prerequisite; a new search needs a new occasion;*
+- ***no automatic truth maintenance**: outdated facts are removed only by operations, proposed and controlled like any other;*
+- *the user creates occasions by adding triples (autocomplete), not through dedicated UI operations, for now;*
+- *packs should spare authors SPARQL/SHACL; extract them from the app, don't invent them first.*
+
+**Next session: start here**
+1. *The train app, as the user plays with it: **blank cells with grey hints** for open questions, together with **readable names** (the trip is a `gen:` name lost among the questions); own things listed first.*
+2. *Then extract the `ask`, `lookup`, `choice` packs. A lookup must check the values it puts in a command (shapes only flag the user's edits), and can't take any number of arguments (no aggregates in operations, D23).*
+3. *Agreed earlier, postponed: **authoring checks** (refuse unknown `lr:`/`sh:` terms and malformed shapes; warn about unbound variables); `lr:Operaton`, `sh:minCont` and a shape without `sh:path` are accepted silently.*
+4. *Also open: filtering applications in the backend (measured ~1.8 ms per application, 1 s at 600); a "start empty" page to create/open projects within a workspace folder; tutorial lessons that write a model; export chosen definitions as a pack; scripts don't travel in `.lr.zip`, and trust in a project tool should be pinned to its hash before they do; `lr serve .` shows a blank project name; the other README screenshots show the old layout.*
+
+*The code manipulation plan below is paused, not dropped.*
+
+**Older: where the tenth session pointed** (code manipulation):
+
 0. **Build the code-manipulation plan, in order** (`doc/code_manipulation.md`; discuss each step briefly before building, as usual):
    1. ~~**Engine: tool output as Turtle**~~ **Done, D42** (tenth session): `lr:stdoutFormat lr:Turtle`, `lr:produced`, refusals (parse, `lr:`, `gen:`, size, shapes when validation is on: the user's choice), `tests/test_d42.py`. `Engine.new_violations` is the shared "what would this add" check (posts, pastes, tool output).
    2. ~~**Tool: `pyast`**~~ **Done, D43** (tenth session): `tools/pyast.py`, `tests/test_pyast.py` (including the engine running it through the shell). D42 now lets a tool refer to minted names that exist (the scope).
