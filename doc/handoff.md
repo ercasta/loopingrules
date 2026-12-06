@@ -110,7 +110,27 @@
 - *the user creates occasions by adding triples (autocomplete), not through dedicated UI operations, for now;*
 - *packs should spare authors SPARQL/SHACL; extract them from the app, don't invent them first.*
 
+*Updated 2026-12-06, twelfth session (agents: proposers as rescorers, a learned assembly, and a choicier trip planner). Last commit b9db7a7.*
+
+*Design — a new note, `doc/agent_net.md`, plus `design.md` D49/D50:*
+- ***D49 — agents: proposers generate, a net of rescorers chooses.** Proposers are the roots (the built-in matcher is one) and never transform each other's proposals; everything downstream is a **rescorer** — it reweights/gates/sums scores, never adds or amends a candidate. One choke point: the engine's selection. **Arbitration completeness:** given a complete support, rescorers can rank any candidate first. The support is over **agent-eligible** operations — `lr:manualOnly true` marks the human affordances (`help`, `list`, `show`), never proposed to an agent; a load-time lint flags the `manual-only + lr:proposes` contradiction. The net **prunes by ordering, not truncation** (a cheap order the engine walks lazily, generalizing D34); only **hard filters** drop. Agents run in the engine, behind a runtime-agnostic contract.*
+- ***D50 — stepping mode** (design, not built): the net proposes, the human approves or discards; on discard the user acts, the net resumes. The **wake** data-collection mechanism — net-driven states, human labels.*
+- ***Learning from traces** (§7–§8): frozen agents, a learned **rescorer** (v1 operation-level; the artifact a SPARQL score function, no vectors); train on the **full applicable set**, from user-driven states; a durable activity log; wake–sleep–dream supplies the missing goals.*
+- ***Eliciting the why** (§6): a preference must be a triple. Prefer an **ask** (a subgoal the net proposes, answered and recorded) to a derivation — the inference stays a decision, and becomes learned data. The reason is a resource from another domain; the **answerer** is the bridge (M+N).*
+
+*Built:*
+- *`lr:manualOnly` + its coverage lint (D49).*
+- *The **activity log**: one record per manual apply, holding the **full support**, the model version and the journal position, in `~/.loopingrules/activity.jsonl` (per user, beside trust); `GET /api/activity`; nothing written when the project isn't persistent.*
+- *A **choicier `train-trip`**: trains carry `onTime`/`changes`; several trade off; `train:budget`/`train:arriveBy`; competing **also allow a change** (re-search) and **raise the budget by 20**; a **reason** elicits a preference.*
+- *The **`travel-reasons` library pack**: plain reason **categories** (`pur:Appointment`/`Holiday`/`Commute`) as knowledge, plus `pur:ReasonShape` so the UI offers `pur:Reason`; the trip's **answerer** is the only bridge.*
+- *A **Clear state** button (⚙ menu), confirmed: `POST /api/reset` deletes `.lr/`, reloads the seed (D17), keeps the model files and the activity log.*
+
 **Next session: start here**
+1. ***Before the human falsification: a synthetic recovery test*** *(`doc/agent_net.md` §13). Choose a policy with a known answer, drive the engine headless with it, fit a first learner, and check it is recovered — while a **random** and a **hidden-context** policy are not. It needs the first learner: **named SPARQL features + a linear score**, emitted as an `lr:Controller` (data). Ship as `benchmarks/learn_recovery.py`.*
+2. *Then the human falsification: the user drives a few manual sessions on `train-trip` (varying `budget`/`arriveBy`/the reason; sometimes `allow a change`/`raise the budget`), and the analysis reconstructs each decision's context from the journal (`journal_tx` + the `state` hash) and looks for a context-keyed signal.*
+3. *Still open from before: blank cells with grey hints; readable names (the trip is a `gen:` name); extract the `ask`/`lookup`/`choice` packs; authoring checks.*
+
+**Older: where the eleventh session pointed**
 1. *The train app, as the user plays with it: **blank cells with grey hints** for open questions, together with **readable names** (the trip is a `gen:` name lost among the questions); own things listed first.*
 2. *Then extract the `ask`, `lookup`, `choice` packs. A lookup must check the values it puts in a command (shapes only flag the user's edits), and can't take any number of arguments (no aggregates in operations, D23).*
 3. *Agreed earlier, postponed: **authoring checks** (refuse unknown `lr:`/`sh:` terms and malformed shapes; warn about unbound variables); `lr:Operaton`, `sh:minCont` and a shape without `sh:path` are accepted silently.*

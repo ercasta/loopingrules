@@ -418,3 +418,29 @@ real and frequent:
 If (4) reproduces the user's choices above the authored baseline, the spine holds and §7 can grow.
 If it does not, the failure is informative: either the hypothesis class is too weak (§11.2) or the
 context is missing a triple (§6) — both of which the experiment is designed to expose.
+
+---
+
+## 13. A synthetic recovery test (before the human sessions)
+
+The human falsification (§12) needs sessions the user drives. Before that, test the **pipeline** with a
+policy whose answer is already known — and keep it honest with **negative controls**: a policy the
+learner *must not* recover is what makes "recovered" evidence rather than a tautology.
+
+- **Features** — named, computed by SPARQL over the candidate and the context: `price`, `changes`,
+  `minutesLate` (vs `arriveBy`), `onTime`, `inBudget`.
+- **A linear score**, so the learned artifact is a SPARQL `lr:Controller` — `score = Σ wᵢ·featureᵢ`
+  (data, no vector); fitting `w` is a small convex problem.
+- **Policies** (a stand-in for a user):
+  - `P_real`: among the `choose this train` candidates that satisfy `budget`/`arriveBy`, the best by
+    `price + k·lateness + m·changes`; if none fits, `also allow a change` (re-search), else
+    `raise the budget`. Operation- and candidate-level, context-dependent.
+  - `P_random`: pick uniformly — a **control** (must not be recovered).
+  - `P_hidden`: pick by a fact never written to the sheet — a **control** (the hidden-state failure).
+- **Drive** the engine headless with each policy; decisions go through the same `record_decision`.
+- **Fit** the weights per policy; **check**: `P_real` is recovered (weights ≈ the known ones; its choices
+  reproduced on held-out decisions), the controls are not.
+
+Ships as `benchmarks/learn_recovery.py` — synthetic, deterministic, a regression target. Passing proves
+capture + reconstruction + a first learner; failing is diagnostic: features too weak (§11.2) or the
+context missing a triple (§6).
