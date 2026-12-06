@@ -125,8 +125,15 @@
 - *The **`travel-reasons` library pack**: plain reason **categories** (`pur:Appointment`/`Holiday`/`Commute`) as knowledge, plus `pur:ReasonShape` so the UI offers `pur:Reason`; the trip's **answerer** is the only bridge.*
 - *A **Clear state** button (⚙ menu), confirmed: `POST /api/reset` deletes `.lr/`, reloads the seed (D17), keeps the model files and the activity log.*
 
+*Updated 2026-12-06, thirteenth session (the synthetic recovery test, `doc/agent_net.md` §13). Last commit: the one adding this note.*
+
+- ***Built: `engine/benchmarks/learn_recovery.py`*** *(D51) — the pipeline of D49/D50 tested before the human sessions. A stand-in user (`P_real`: the in-budget train minimising `price + 40·lateness + 25·changes`, else `allow a change`, else `raise the budget`) is driven headless over `train-trip` check contexts; each decision goes through `record_decision`. Named SPARQL features (5 candidate + a systematic operation-basis) are fit by a **pure-Python conditional logit**, and the artifact is emitted as **two controllers** (`lr:OperationController` + `lr:Controller`) and loaded back — the check is the engine's own `pick()`.*
+- ***The negative controls hold:*** *`P_random` and `P_hidden` (a pick keyed on a fact never written to the sheet) sit at chance; `P_real`'s held-out choices are reproduced (agreement and replay ≥ 0.9) and the learned preference direction matches the known weights (cosine > 0.9).*
+- ***Three decisions the test settled*** *(D51): the budget is an **authored hard filter**, not fit (filters vs scores, §5); `P_real` is a **softmax sample**, not an argmin (a deterministic policy leaves the weights unidentifiable); the fit is the **two levels the engine composes**, so each is identifiable on its own.*
+- ***Still open:*** *reconstruction from the log alone (replay the journal to `journal_tx`); the human falsification (item 2 below).*
+
 **Next session: start here**
-1. ***Before the human falsification: a synthetic recovery test*** *(`doc/agent_net.md` §13). Choose a policy with a known answer, drive the engine headless with it, fit a first learner, and check it is recovered — while a **random** and a **hidden-context** policy are not. It needs the first learner: **named SPARQL features + a linear score**, emitted as an `lr:Controller` (data). Ship as `benchmarks/learn_recovery.py`.*
+1. ***Before the human falsification: a synthetic recovery test*** *(done, D51)* *(`doc/agent_net.md` §13). Choose a policy with a known answer, drive the engine headless with it, fit a first learner, and check it is recovered — while a **random** and a **hidden-context** policy are not. It needs the first learner: **named SPARQL features + a linear score**, emitted as an `lr:Controller` (data). Ship as `benchmarks/learn_recovery.py`.*
 2. *Then the human falsification: the user drives a few manual sessions on `train-trip` (varying `budget`/`arriveBy`/the reason; sometimes `allow a change`/`raise the budget`), and the analysis reconstructs each decision's context from the journal (`journal_tx` + the `state` hash) and looks for a context-keyed signal.*
 3. *Still open from before: blank cells with grey hints; readable names (the trip is a `gen:` name); extract the `ask`/`lookup`/`choice` packs; authoring checks.*
 

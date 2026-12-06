@@ -441,6 +441,6 @@ learner *must not* recover is what makes "recovered" evidence rather than a taut
 - **Fit** the weights per policy; **check**: `P_real` is recovered (weights ≈ the known ones; its choices
   reproduced on held-out decisions), the controls are not.
 
-Ships as `benchmarks/learn_recovery.py` — synthetic, deterministic, a regression target. Passing proves
+Ships as `benchmarks/learn_recovery.py` (built 2026-12-06, `engine/benchmarks/learn_recovery.py`; the decisions it settled are D51: a pure-Python conditional logit, the budget as an authored hard filter, `P_real` as a softmax sample, two-level controllers) — synthetic, deterministic, a regression target. Passing proves
 capture + reconstruction + a first learner; failing is diagnostic: features too weak (§11.2) or the
 context missing a triple (§6).

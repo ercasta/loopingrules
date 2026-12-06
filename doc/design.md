@@ -1435,3 +1435,15 @@ Autopilot gets a third run mode: the engine computes the step the net proposes (
 - **Toggles:** *next-best* (re-propose down the ranking) and *uncertainty-only* (step only when the net is unsure; paired with a random floor, since that biases the data toward hard states). The mode and the uncertainty are recorded per step.
 - **Cheap:** choosing and applying are already separate, so it is "autopilot with a confirmation gate" — the same shape as D10's tool approval. Headless as `lr:Approve`/`lr:Discard` on `lr:in`.
 - **The record** goes to the durable activity log (`agent_net.md` §7), model-version pinned: the context, the full support, the net's report, the decision, the mode, the uncertainty.
+
+## D51. The first learner: a synthetic recovery test (2026-12-06)
+
+*Status: built (the mechanism only; nothing shipped in the engine). Code: `engine/benchmarks/learn_recovery.py`. Design: [`doc/agent_net.md`](agent_net.md) 13.*
+
+The learning story of D49/D50 - capture, a first learner, a falsification - is tested before the human sessions, on a policy whose answer is known. `benchmarks/learn_recovery.py`:
+
+- **A stand-in user** over `examples/train-trip`'s agent-eligible operations. `P_real`: among the `train:choose` candidates inside the trip's `budget`, the least `price + k*lateness + m*changes` (k=40, m=25); when none is in budget, `also allow a change` if changes are not allowed yet, else `raise the budget`. Two negative controls: `P_random` (uniform) and `P_hidden` (a deterministic pick keyed on a fact never written to the sheet).
+- **Fitted as data.** Named SPARQL features - candidate level (`price`, `changes`, `late` vs `arriveBy`, `onTime` reliability, `inBudget`) and operation level (a systematic operation-indicator x state-condition expansion, so `P_real`'s branch is expressible without re-encoding it). The learner is a **conditional logit** (the engine's own softmax) fit in pure Python; the artifact is emitted as an `lr:OperationController` and an `lr:Controller` (D34's two levels) and loaded back, so the check is the engine's own `pick()`.
+- **Decisions made on the way.** (1) The budget is a **hard filter**, authored as a large constant and not fit, so the candidate weights are fit among the in-budget trains alone and don't confound with `price` (the filters-vs-scores split of D49). (2) `P_real` is a **softmax sample**, not an exact argmin: a deterministic policy leaves the weights unidentifiable (every separating direction fits equally), and the noise is what makes "weights matching the known ones" a checkable statement. (3) The fit is the two levels the engine composes, so the op weights and the candidate weights are each identifiable on their own.
+- **The check.** The controls sit at chance (about 1/|support|); `P_real`'s held-out choices are reproduced (agreement and engine replay at least 0.9) and the learned preference *direction* matches the known weights (cosine above 0.9, scale-free as softmax requires).
+- **Still open** (unchanged): reconstruction from the log alone (replaying the journal to `journal_tx`), and the human falsification.
