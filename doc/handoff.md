@@ -125,7 +125,7 @@
 - *The **`travel-reasons` library pack**: plain reason **categories** (`pur:Appointment`/`Holiday`/`Commute`) as knowledge, plus `pur:ReasonShape` so the UI offers `pur:Reason`; the trip's **answerer** is the only bridge.*
 - *A **Clear state** button (⚙ menu), confirmed: `POST /api/reset` deletes `.lr/`, reloads the seed (D17), keeps the model files and the activity log.*
 
-*Updated 2026-12-06, thirteenth session (the synthetic recovery test, `doc/agent_net.md` §13). Last commit: the one adding this note.*
+*Updated 2026-12-06, thirteenth session: the synthetic recovery test (D51), reconstruction from the log (D52), and a design note on grounding. Last commit `110f3c3`.*
 
 - ***Built: `engine/benchmarks/learn_recovery.py`*** *(D51) — the pipeline of D49/D50 tested before the human sessions. A stand-in user (`P_real`: the in-budget train minimising `price + 40·lateness + 25·changes`, else `allow a change`, else `raise the budget`) is driven headless over `train-trip` check contexts; each decision goes through `record_decision`. Named SPARQL features (5 candidate + a systematic operation-basis) are fit by a **pure-Python conditional logit**, and the artifact is emitted as **two controllers** (`lr:OperationController` + `lr:Controller`) and loaded back — the check is the engine's own `pick()`.*
 - ***The negative controls hold:*** *`P_random` and `P_hidden` (a pick keyed on a fact never written to the sheet) sit at chance; `P_real`'s held-out choices are reproduced (agreement and replay ≥ 0.9) and the learned preference direction matches the known weights (cosine > 0.9).*
@@ -136,8 +136,8 @@
 - ***A design note, `doc/grounding.md`:*** *where reasoning bottoms out — human "skips" (compressed choice vs hidden state vs missing structure), the reason → preference → choice chain and the M+N split, Feynman read as a rule about premises, Fodor's over-lowering, and foundational packs that share the language but not the values. It frames the human session: run it natural, instrument the skip classes, and record the ask/answer as well as the choice.*
 
 **Next session: start here**
-1. ***Before the human falsification: a synthetic recovery test*** *(done, D51)* *(`doc/agent_net.md` §13). Choose a policy with a known answer, drive the engine headless with it, fit a first learner, and check it is recovered — while a **random** and a **hidden-context** policy are not. It needs the first learner: **named SPARQL features + a linear score**, emitted as an `lr:Controller` (data). Ship as `benchmarks/learn_recovery.py`.*
-2. *Then the human falsification: the user drives a few manual sessions on `train-trip` (varying `budget`/`arriveBy`/the reason; sometimes `allow a change`/`raise the budget`), and the analysis reconstructs each decision's context from the journal (`journal_tx` + the `state` hash) and looks for a context-keyed signal.*
+1. ***Before the human falsification: a synthetic recovery test*** *(done, D51; reconstruction and the `--replay` dry run done too, D52)* *(`doc/agent_net.md` §13). Choose a policy with a known answer, drive the engine headless with it, fit a first learner, and check it is recovered — while a **random** and a **hidden-context** policy are not. It needs the first learner: **named SPARQL features + a linear score**, emitted as an `lr:Controller` (data). Ship as `benchmarks/learn_recovery.py`.*
+2. *Then the human falsification: the user drives a few manual sessions on `train-trip` (varying `budget`/`arriveBy`/the reason; sometimes `allow a change`/`raise the budget`), and the analysis reconstructs each decision's context from the journal (`journal_tx` + the `state` hash) and looks for a context-keyed signal. Per `doc/grounding.md`: run it **natural** (no forced decomposition), **record the ask/answer** as well as the choice, and **classify each skip** — a ranking label (in the support, below #1) / a coverage gap (not in the support) / a direct edit.*
 3. *Still open from before: blank cells with grey hints; readable names (the trip is a `gen:` name); extract the `ask`/`lookup`/`choice` packs; authoring checks.*
 
 **Older: where the eleventh session pointed**
@@ -192,7 +192,7 @@ LoopingRules is a working "semantic spreadsheet":
 - **Persistence:** an append-only journal with undo; authored files are rewritten only by an explicit model edit, one statement at a time (D39).
 - **Sharing:** `.lr.zip` exports with manifests, and controller packs (layers).
 
-There are ~350 tests, all green; the default suite takes ~88 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1–D44).
+There are ~395 tests, all green; the default suite takes ~110 s, and `pytest --slow` adds the full Rubik solves (~22 s). Every decision is recorded in `doc/design.md` (D1-D52).
 
 ## 2. Working agreements with the user (important)
 - **Commits and PRs list only the user as author: no Claude co-author or attribution lines.** This overrides any default attribution guidance.
@@ -231,7 +231,8 @@ engine/.venv/Scripts/lr run examples/folder-scan --yes  # headless
 | `lint.py` | warnings about how a model is written (D34–D36); `Engine.lint` |
 | `validation.py` | pySHACL wrapper; violations compared against the current state (an application is invalid only if it *adds* violations) |
 | `store.py` | `copy_graph`, `apply_delta`, `prologue`, **`prepared()` query cache** |
-| `project.py` | project folder, `.lr/` journal + snapshot, undo, minting (`gen:`), layers |
+| `project.py` | project folder, `.lr/` journal + snapshot, undo, minting (`gen:`), layers; `sheet_at` rebuilds a past state (D52) |
+| `activity.py` | D49/D52: the durable decision log (`~/.loopingrules/activity.jsonl`, beside trust); `record`/`read`, `reconstruct` (journal replay, hash-verified) |
 | `package.py` | export/import, manifest (`lr:mayRun`, `lr:extends`), `add_layer` |
 | `security.py` | refuses `SERVICE` / `FROM`; disables `SPARQL_LOAD_GRAPHS` |
 | `tools/` | `shell.py` (calls; D42 Turtle output), `pyast.py` (D43, a function as triples), `sympy_eq.py` (D44, formula equality) |
@@ -241,7 +242,7 @@ engine/.venv/Scripts/lr run examples/folder-scan --yes  # headless
 | `cli.py` | `apps`, `run`, `serve`, `export`, `import`, `add-layer` |
 | `ui/src/` | `App.tsx`, `components/` (Sheet, Applications, Sidebar, ProposersPanel, ApprovalBanner, Combobox, TermView) |
 | `examples/` | `folder-scan` (0.3.0), `folder-scan-goal`, `big-folders` (controller pack), `hello-channels`, `tutorial`, `arch-check`, `rubik` + `rubik-viewer` (pack + Three.js `app/`) + `rubik-show` (policy pack, `show:pace`) + `rubik-solver` (the solver proposer, D35), `planning` (D31, no example since D36) |
-| `engine/benchmarks/` | `bench_folder_scan.py` (growing sheet), `bench_scaling.py`, `bench_rubik_solve.py` (the solver proposer), `survey_controllers.py`, `bench_gil.py` |
+| `engine/benchmarks/` | `bench_folder_scan.py` (growing sheet), `bench_scaling.py`, `bench_rubik_solve.py` (the solver proposer), `survey_controllers.py`, `bench_gil.py`, `learn_recovery.py` (D51/D52: the synthetic recovery test and the `--replay` dry run) |
 | `exports/` | downloadable `.lr.zip` examples, generated with `lr export` |
 | `scripts/dev/` | `drive.py` (drives a running server via the API), `shot.py` (headless Edge over CDP → PNG) |
 
