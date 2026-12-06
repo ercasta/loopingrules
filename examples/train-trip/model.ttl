@@ -109,8 +109,7 @@ train:stretchBudget a lr:Operation ; rdfs:label "raise the budget by 20" ;
 # inference is a decision and the ask/answer is the record (doc/agent_net.md, "Eliciting the why").
 
 train:askRisk a lr:Operation ; rdfs:label "ask: does a delay matter?" ;
-  lr:where  """?trip a train:Trip ; train:reason ?why .
-               ?why pur:timeSensitive true .
+  lr:where  """?trip a train:Trip ; train:reason pur:Appointment .
                FILTER NOT EXISTS { ?trip train:riskAversion ?x }
                FILTER NOT EXISTS { ?q train:asksAbout ?trip ; train:asks train:riskAversion }""" ;
   lr:insert "[] train:asksAbout ?trip ; train:asks train:riskAversion ." .
@@ -118,13 +117,12 @@ train:askRisk a lr:Operation ; rdfs:label "ask: does a delay matter?" ;
 train:answerRisk a lr:Operation ; rdfs:label "reply: a delay matters" ;
   lr:params "q" ;
   lr:where  """?q train:asksAbout ?trip ; train:asks train:riskAversion .
-               ?trip train:reason ?why . ?why pur:timeSensitive true .""" ;
+               ?trip train:reason pur:Appointment .""" ;
   lr:delete "?q train:asksAbout ?trip ; train:asks train:riskAversion ." ;
   lr:insert '?trip train:riskAversion "high" .' .
 
 train:askLuggage a lr:Operation ; rdfs:label "ask: is a change a nuisance?" ;
-  lr:where  """?trip a train:Trip ; train:reason ?why .
-               ?why pur:bulky true .
+  lr:where  """?trip a train:Trip ; train:reason pur:Holiday .
                FILTER NOT EXISTS { ?trip train:preferFewChanges ?x }
                FILTER NOT EXISTS { ?q train:asksAbout ?trip ; train:asks train:preferFewChanges }""" ;
   lr:insert "[] train:asksAbout ?trip ; train:asks train:preferFewChanges ." .
@@ -132,7 +130,7 @@ train:askLuggage a lr:Operation ; rdfs:label "ask: is a change a nuisance?" ;
 train:answerLuggage a lr:Operation ; rdfs:label "reply: a change is a nuisance" ;
   lr:params "q" ;
   lr:where  """?q train:asksAbout ?trip ; train:asks train:preferFewChanges .
-               ?trip train:reason ?why . ?why pur:bulky true .""" ;
+               ?trip train:reason pur:Holiday .""" ;
   lr:delete "?q train:asksAbout ?trip ; train:asks train:preferFewChanges ." ;
   lr:insert "?trip train:preferFewChanges true ." .
 

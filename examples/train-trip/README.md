@@ -26,12 +26,12 @@ again on other terms**:
 ## Why the trip is taken
 
 Point the trip at a **reason** from another domain — `train:reason pur:Appointment` (something to
-be on time for), `pur:Holiday` (a holiday with luggage), `pur:Commute` — and the net **asks** for
-the preference the reason implies, and an answerer replies, writing `train:riskAversion` or
-`train:preferFewChanges`. The train model never says what a reason is: it reads the reason's own
-attributes (`pur:timeSensitive`, `pur:bulky`). It is an ask/answer between operations, not a
-derivation: see "Eliciting the why" in `doc/agent_net.md`. The reasons come from the
-`travel-reasons` pack (installed in `layers/`); add one there to extend the taxonomy.
+be on time for), `pur:Holiday`, `pur:Commute` — and the net **asks** for the preference the reason
+implies, and an answerer replies, writing `train:riskAversion` or `train:preferFewChanges`. A
+reason is a plain **category**; the model never says what it means — the answerer is the bridge. It
+is an ask/answer between operations, not a derivation: see "Eliciting the why" in
+`doc/agent_net.md`. The reasons come from the `travel-reasons` pack (installed in `layers/`); add
+one there to extend the taxonomy.
 
 After changing the trip nothing is searched again: select the trip and add `a train:SearchWanted`
 (or use **also allow a change**). Outdated trains stay until you apply **discard outdated trains**,

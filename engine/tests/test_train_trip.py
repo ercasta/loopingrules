@@ -205,4 +205,4 @@ def test_pur_reason_is_offered_when_creating_a_thing(tmp_path):
     reason = mint()
     eng.edit(add=[(reason, RDF.type, PUR.Reason)])
     preds = {r["term"] for r in sug.predicates(reason)}
-    assert {RDFS.label, PUR.timeSensitive, PUR.bulky} <= preds  # its properties come up too
+    assert RDFS.label in preds  # and its label is suggested

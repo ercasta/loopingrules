@@ -215,8 +215,8 @@ ideally domains) and **elicited as data**; a private, one-off intermediate gives
 **The reason is a resource from another domain.** A trip links to one (`train:reason pur:Appointment`;
 in the example the `travel-reasons` pack carries the taxonomy), and the train model never says what
 a reason is. The **answerer** is the bridge: it reads the
-reason's own attributes (`pur:timeSensitive`, `pur:bulky`) and writes the *train* preference. So the
-reason is reusable across domains, and *that bridge* is the thing worth learning later.
+reason (a plain category) and writes the *train* preference. So the reason is reusable across
+domains, and *that bridge* is the thing worth learning later.
 
 **The cost, kept honest.** An ask costs a tick and can go unanswered, so *when to ask* is itself a
 decision — active feature acquisition. A derivation is free and always consistent. Hence the rule:
@@ -400,8 +400,8 @@ real and frequent:
   (D34's two levels);
 - a preference is **elicited, not derived**: the trip points at a **reason from another domain**
   (`train:reason pur:Appointment`, from the `travel-reasons` pack), which spawns a subgoal, an
-  authored **answerer** reads the reason's attributes and writes it (`riskAversion`,
-  `preferFewChanges`), and the chooser keys on it (see *Eliciting the why*, §6).
+  authored **answerer** reads the reason and writes it (`riskAversion`, `preferFewChanges`), and
+  the chooser keys on it (see *Eliciting the why*, §6).
 
 **First experiment** (falsifiable, small):
 

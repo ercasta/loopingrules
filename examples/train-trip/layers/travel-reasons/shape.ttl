@@ -3,15 +3,11 @@
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-# What a reason is. This shape is what the UI reads to offer pur:Reason when you start a
-# new thing, and its properties when you edit one (design D15). Values only: maxCount, no
-# minCount, so a reason may say only its label.
+# What a reason is: a named category of why. The UI reads this to offer pur:Reason when you
+# start a new thing, and rdfs:label when you edit one (design D15). A reason carries no
+# preferences of its own — a model that cares reads it and decides (the answerer is the bridge).
 
 pur:ReasonShape a sh:NodeShape ; sh:targetClass pur:Reason ;
   sh:description "why a trip is taken" ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ;
-                sh:description "what it is" ] ;
-  sh:property [ sh:path pur:timeSensitive ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
-                sh:description "a delay matters" ] ;
-  sh:property [ sh:path pur:bulky ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
-                sh:description "a change is a nuisance" ] .
+                sh:description "what it is" ] .

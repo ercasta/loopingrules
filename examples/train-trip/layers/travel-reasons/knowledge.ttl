@@ -2,9 +2,9 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 # Why a trip is taken, as knowledge. A model that cares points at one
-# (train:reason pur:Appointment) and reads its attributes; this pack never says
-# what a reason means for a given model, it only describes the reason.
+# (train:reason pur:Appointment) and reads it; this pack never says what a reason means
+# for a given model, it only names the reason.
 
-pur:Appointment a pur:Reason ; rdfs:label "an important appointment" ; pur:timeSensitive true .
-pur:Holiday     a pur:Reason ; rdfs:label "a holiday with luggage"   ; pur:bulky true .
+pur:Appointment a pur:Reason ; rdfs:label "an important appointment" .
+pur:Holiday     a pur:Reason ; rdfs:label "a holiday" .
 pur:Commute     a pur:Reason ; rdfs:label "a routine trip" .
