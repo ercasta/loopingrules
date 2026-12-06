@@ -7,9 +7,11 @@ import pytest
 from rdflib import RDF, Literal, Namespace, URIRef
 
 from loopingrules.engine import Engine
+from loopingrules.package import PackageError, add_layer, export_project, import_export
 from loopingrules.project import Project, mint
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "train-trip"
+REASONS = Path(__file__).resolve().parents[2] / "examples" / "travel-reasons"
 T = Namespace("https://example.org/train#")
 ST = Namespace("https://example.org/station#")
 PUR = Namespace("https://example.org/purpose#")
@@ -180,3 +182,15 @@ def test_a_reason_elicits_a_preference(tmp_path, reason, prop, value):
     settle()  # the net asks, the answerer replies (both automatic)
     assert eng.sheet.value(trip, prop) == value
     assert not [x for x in eng.applications() if x.operation.name.startswith("ask:") and x.valid]
+
+
+def test_the_travel_reasons_pack_is_a_library_any_project_can_install(tmp_path):
+    (tmp_path / "sheet.ttl").write_text("@prefix ex: <https://example.org/> .\n")
+    pack = tmp_path / "travel-reasons.lr.zip"
+    export_project(REASONS, pack)
+    add_layer(pack.read_bytes(), tmp_path)  # a library: no lr:extends, installs anywhere
+    assert (tmp_path / "layers" / "travel-reasons" / "knowledge.ttl").exists()
+    eng = Engine(Project.load(tmp_path, persist=False))
+    assert (PUR.Appointment, RDF.type, PUR.Reason) in eng.knowledge
+    with pytest.raises(PackageError, match="library"):  # a pack, not a project to import
+        import_export(pack.read_bytes(), tmp_path / "elsewhere")
