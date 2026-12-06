@@ -3,6 +3,7 @@
 import shutil
 from pathlib import Path
 
+import pytest
 from rdflib import RDF, Literal, Namespace, URIRef
 
 from loopingrules.engine import Engine
@@ -11,6 +12,7 @@ from loopingrules.project import Project, mint
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "train-trip"
 T = Namespace("https://example.org/train#")
 ST = Namespace("https://example.org/station#")
+PUR = Namespace("https://example.org/purpose#")
 
 
 def test_plan_a_trip(tmp_path):
@@ -167,11 +169,14 @@ def test_the_budget_can_be_raised(tmp_path):
     assert eng.sheet.value(trip, T.budget) == Literal(70)
 
 
-def test_a_reason_elicits_a_preference(tmp_path):
+@pytest.mark.parametrize("reason, prop, value", [
+    (PUR.Appointment, T.riskAversion, Literal("high")),
+    (PUR.Holiday, T.preferFewChanges, Literal(True)),
+])
+def test_a_reason_elicits_a_preference(tmp_path, reason, prop, value):
     eng, trip, settle = _trip(tmp_path)
     settle()
-    eng.edit(add=[(trip, T.appointment, Literal(True))])
-    settle()  # askRisk -> answerRisk, both automatic
-    assert eng.sheet.value(trip, T.riskAversion) == Literal("high")
-    assert not [x for x in eng.applications()  # the ask is consumed, not repeated
-                if x.operation.name == "ask: does a delay matter?" and x.valid]
+    eng.edit(add=[(trip, T.reason, reason)])
+    settle()  # the net asks, the answerer replies (both automatic)
+    assert eng.sheet.value(trip, prop) == value
+    assert not [x for x in eng.applications() if x.operation.name.startswith("ask:") and x.valid]

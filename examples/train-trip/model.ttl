@@ -1,5 +1,6 @@
 @prefix lr:    <https://loopingrules.org/ns#> .
 @prefix train: <https://example.org/train#> .
+@prefix pur:   <https://example.org/purpose#> .
 @prefix sh:    <http://www.w3.org/ns/shacl#> .
 @prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
@@ -36,10 +37,8 @@ train:TripShape a sh:NodeShape ; sh:targetClass train:Trip ;
                 sh:description "you must arrive by then, like 11:00" ] ;
   sh:property [ sh:path train:maxChanges ; sh:maxCount 1 ; sh:datatype xsd:integer ;
                 sh:description "changes you will accept" ] ;
-  sh:property [ sh:path train:appointment ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
-                sh:description "there is something to be on time for" ] ;
-  sh:property [ sh:path train:luggage ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
-                sh:description "you are carrying a lot" ] ;
+  sh:property [ sh:path train:reason ; sh:maxCount 1 ; sh:class pur:Reason ;
+                sh:description "why you are travelling (a pur:Reason)" ] ;
   sh:property [ sh:path train:riskAversion ; sh:maxCount 1 ; sh:datatype xsd:string ;
                 sh:description "inferred: how much a delay matters" ] ;
   sh:property [ sh:path train:preferFewChanges ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
@@ -110,26 +109,30 @@ train:stretchBudget a lr:Operation ; rdfs:label "raise the budget by 20" ;
 # inference is a decision and the ask/answer is the record (doc/agent_net.md, "Eliciting the why").
 
 train:askRisk a lr:Operation ; rdfs:label "ask: does a delay matter?" ;
-  lr:where  """?trip a train:Trip ; train:appointment true .
+  lr:where  """?trip a train:Trip ; train:reason ?why .
+               ?why pur:timeSensitive true .
                FILTER NOT EXISTS { ?trip train:riskAversion ?x }
                FILTER NOT EXISTS { ?q train:asksAbout ?trip ; train:asks train:riskAversion }""" ;
   lr:insert "[] train:asksAbout ?trip ; train:asks train:riskAversion ." .
 
 train:answerRisk a lr:Operation ; rdfs:label "reply: a delay matters" ;
   lr:params "q" ;
-  lr:where  "?q train:asksAbout ?trip ; train:asks train:riskAversion . ?trip train:appointment true ." ;
+  lr:where  """?q train:asksAbout ?trip ; train:asks train:riskAversion .
+               ?trip train:reason ?why . ?why pur:timeSensitive true .""" ;
   lr:delete "?q train:asksAbout ?trip ; train:asks train:riskAversion ." ;
   lr:insert '?trip train:riskAversion "high" .' .
 
 train:askLuggage a lr:Operation ; rdfs:label "ask: is a change a nuisance?" ;
-  lr:where  """?trip a train:Trip ; train:luggage true .
+  lr:where  """?trip a train:Trip ; train:reason ?why .
+               ?why pur:bulky true .
                FILTER NOT EXISTS { ?trip train:preferFewChanges ?x }
                FILTER NOT EXISTS { ?q train:asksAbout ?trip ; train:asks train:preferFewChanges }""" ;
   lr:insert "[] train:asksAbout ?trip ; train:asks train:preferFewChanges ." .
 
 train:answerLuggage a lr:Operation ; rdfs:label "reply: a change is a nuisance" ;
   lr:params "q" ;
-  lr:where  "?q train:asksAbout ?trip ; train:asks train:preferFewChanges . ?trip train:luggage true ." ;
+  lr:where  """?q train:asksAbout ?trip ; train:asks train:preferFewChanges .
+               ?trip train:reason ?why . ?why pur:bulky true .""" ;
   lr:delete "?q train:asksAbout ?trip ; train:asks train:preferFewChanges ." ;
   lr:insert "?trip train:preferFewChanges true ." .
 

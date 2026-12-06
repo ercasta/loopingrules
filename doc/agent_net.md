@@ -212,6 +212,11 @@ into `context → preference` (the **answerer**) and `preference + candidates �
 the choice records). The payoff needs the intermediate to be **shared** across decisions (and
 ideally domains) and **elicited as data**; a private, one-off intermediate gives no factorization.
 
+**The reason is a resource from another domain.** A trip links to one (`train:reason pur:Appointment`),
+and the train model never says what a reason is. The **answerer** is the bridge: it reads the
+reason's own attributes (`pur:timeSensitive`, `pur:bulky`) and writes the *train* preference. So the
+reason is reusable across domains, and *that bridge* is the thing worth learning later.
+
 **The cost, kept honest.** An ask costs a tick and can go unanswered, so *when to ask* is itself a
 decision — active feature acquisition. A derivation is free and always consistent. Hence the rule:
 **derivations for mechanical computed views; asks for inference and judgement.** In the first
@@ -392,9 +397,10 @@ real and frequent:
 - after a search the operations **compete** — *book* a train, *adjust* a criterion and search
   again, or *wait* — an operation-level choice, with the train or the criterion chosen within it
   (D34's two levels);
-- a preference is **elicited, not derived**: a reason on the trip (`appointment`, `luggage`) spawns
-  a subgoal, an authored **answerer** writes it (`riskAversion`, `preferFewChanges`), and the
-  chooser keys on it (see *Eliciting the why*, §6).
+- a preference is **elicited, not derived**: the trip points at a **reason from another domain**
+  (`train:reason pur:Appointment`), which spawns a subgoal, an authored **answerer** reads the
+  reason's attributes and writes it (`riskAversion`, `preferFewChanges`), and the chooser keys on
+  it (see *Eliciting the why*, §6).
 
 **First experiment** (falsifiable, small):
 

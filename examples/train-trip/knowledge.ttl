@@ -1,5 +1,6 @@
 @prefix train: <https://example.org/train#> .
 @prefix st:    <https://example.org/station#> .
+@prefix pur:   <https://example.org/purpose#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 
 st:Milano  a train:Station ; rdfs:label "Milano Centrale" .
@@ -7,3 +8,11 @@ st:Bologna a train:Station ; rdfs:label "Bologna Centrale" .
 st:Firenze a train:Station ; rdfs:label "Firenze Santa Maria Novella" .
 st:Roma    a train:Station ; rdfs:label "Roma Termini" .
 st:Napoli  a train:Station ; rdfs:label "Napoli Centrale" .
+
+# Why a trip is taken: another domain. A trip points at one (train:reason); the train model
+# reads its attributes, it never says what a reason is. pur:timeSensitive -> care about delays;
+# pur:bulky -> carrying a lot, so changes are a nuisance.
+
+pur:Appointment a pur:Reason ; rdfs:label "an important appointment" ; pur:timeSensitive true .
+pur:Holiday     a pur:Reason ; rdfs:label "a holiday with luggage"   ; pur:bulky true .
+pur:Commute     a pur:Reason ; rdfs:label "a routine trip" .
