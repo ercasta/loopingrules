@@ -102,3 +102,24 @@ def test_plan_a_trip(tmp_path):
     eng.edit(add=[(trip, T.to, ST.Milano), (trip, RDF.type, T.SearchWanted)], remove=[(trip, T.to, ST.Roma)])
     settle()
     assert len(subjects(T.NoTrains)) == 1 and not subjects(T.Train)
+
+
+def test_help_is_offered_for_the_type_selected(tmp_path):
+    proj = tmp_path / "trip"
+    shutil.copytree(EXAMPLE, proj, ignore=shutil.ignore_patterns(".lr"))
+    eng = Engine(Project.load(proj), approver=lambda call: True)
+    trip = mint()
+    eng.edit(add=[(trip, RDF.type, T.Trip), (trip, T["from"], ST.Milano)])
+    eng.refresh()
+
+    def help_for(thing):
+        return [a for a in eng.applications() if a.operation.name == "help" and a.valid and thing in a.bindings.values()]
+
+    [a] = help_for(trip)  # the trip's help, not a station's
+    [b] = help_for(ST.Milano)
+    assert a.operation.iri != b.operation.iri
+    eng.apply(a)
+    said = [m.text for m in eng.messages("out")]
+    assert any(s.startswith("A trip you are planning") for s in said)
+    assert "  open: to (the arrival station)" in said and "  open: date (like 2026-12-20)" in said
+    assert not any("open: from" in s for s in said)  # it has a departure

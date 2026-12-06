@@ -794,3 +794,31 @@ code.sparql {
 .grid tr.rename td { font-size: 12px; overflow: visible; white-space: normal; }
 .grid tr.rename input { width: auto; margin-right: 6px; accent-color: var(--accent); }
 .grid tr.rename .warn-text { display: block; color: var(--bad); font-size: 11px; }
+
+/* ---- filter bar (Ctrl+F) and the link picker ---- */
+.find-toggle.on { color: var(--accent); border-color: var(--accent); }
+.find-bar { display: flex; gap: 6px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.find-bar input {
+  flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid var(--line-2); border-radius: 6px;
+  background: transparent; color: var(--text); font: inherit; outline: none;
+}
+.find-bar input:focus { border-color: var(--accent); }
+.find-bar .dim { color: var(--dim); font-size: 11px; white-space: nowrap; }
+tr.hit td { background: var(--accent-soft); }
+.link-find { flex: none; margin-left: 4px; }
+.link-picker { width: min(560px, 100%); }
+.link-picker header { padding: 12px 14px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; }
+.link-picker header .dim, .link-picker footer .dim { color: var(--dim); font-size: 11px; }
+.link-picker > input {
+  border: none; border-bottom: 1px solid var(--line); padding: 10px 14px; background: transparent;
+  color: var(--text); font: inherit; outline: none;
+}
+.link-picker ul { list-style: none; margin: 0; padding: 0; overflow: auto; max-height: 50vh; }
+.link-picker li { display: flex; gap: 10px; align-items: baseline; padding: 5px 14px; cursor: pointer; }
+.link-picker li.active { background: var(--accent-soft); }
+.link-picker li .v { font-family: var(--mono); font-size: 12px; }
+.link-picker li .label { color: var(--text); }
+.link-picker li .types { margin-left: auto; color: var(--dim); font-size: 11px; }
+.link-picker li.none { color: var(--dim); cursor: default; }
+.link-picker footer { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+.link-picker footer .dim { flex: 1; }

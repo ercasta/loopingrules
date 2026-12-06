@@ -11,6 +11,7 @@ import {
 } from "../api";
 import { thingAt, useSelection, type Col } from "../selection";
 import { Combobox } from "./Combobox";
+import { LinkPicker, thingsIn } from "./LinkPicker";
 import { LiteralEditor } from "./LiteralEditor";
 import { PasteDialog } from "./PasteDialog";
 import { RowEditor } from "./RowEditor";
@@ -37,10 +38,37 @@ type Props = {
 
 export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, onUnlock, filter, onSelect, addRequest = false, onAddHandled }: Props) {
   const locked = appMode && !unlocked;
-  const [query, setQuery] = useState(filter?.text ?? "");
+  // The filter (Ctrl+F): free text, and one box each for subject, predicate and object.
+  const [find, setFind] = useState({ text: filter?.text ?? "", s: "", p: "", o: "" });
+  const [findOpen, setFindOpen] = useState(!!filter?.text);
+  const textRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (filter?.n) setQuery(filter.text);
+    if (filter?.n) {
+      setFind({ text: filter.text, s: "", p: "", o: "" });
+      setFindOpen(true);
+    }
   }, [filter?.n]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "f" || e.shiftKey || e.altKey) return;
+      if ((e.target as HTMLElement | null)?.closest?.(".modal")) return;
+      e.preventDefault();
+      setFindOpen(true);
+      window.setTimeout(() => {
+        textRef.current?.focus();
+        textRef.current?.select();
+      }, 0);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const finding = Object.values(find).some((v) => v.trim());
+  const closeFind = () => {
+    setFind({ text: "", s: "", p: "", o: "" });
+    setFindOpen(false);
+    selection.focus();
+  };
+  const [picking, setPicking] = useState(false);
   // Messages (D25) are shown in the Messages panel, so the sheet hides them unless asked.
   const [showMessages, setShowMessages] = useState(false);
   const [showKnowledge, setShowKnowledge] = useState(true);
@@ -87,14 +115,26 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
 
   const knowledgeCount = useMemo(() => (sheet?.triples ?? []).filter((t) => t.source).length, [sheet]);
 
-  const rows: ModelTriple[] = useMemo(() => {
-    const q = query.trim().toLowerCase();
+  // A triple matches when every filled box matches its part (by readable name or by IRI) and
+  // the free text matches any part. A subject with a matching triple is shown whole: all its
+  // predicates and objects, the matching rows marked.
+  const { rows, hits }: { rows: ModelTriple[]; hits: Set<string> } = useMemo(() => {
     let all: ModelTriple[] = modelMode ? (model?.triples ?? []) : (sheet?.triples ?? []);
     if (!modelMode && !showMessages) all = all.filter((t) => !messageSubjects.has(t.s.n3));
     if (!modelMode && !showKnowledge) all = all.filter((t) => !t.source);
-    return q ? all.filter((t) => `${t.s.short} ${t.p.short} ${t.o.short}`.toLowerCase().includes(q)) : all;
-  }, [sheet, model, modelMode, query, showMessages, showKnowledge, messageSubjects]);
+    const has = (term: Term, q: string) =>
+      !q || `${term.short} ${term.value ?? ""} ${term.n3}`.toLowerCase().includes(q);
+    const q = { text: find.text.trim().toLowerCase(), s: find.s.trim().toLowerCase(), p: find.p.trim().toLowerCase(), o: find.o.trim().toLowerCase() };
+    if (!q.text && !q.s && !q.p && !q.o) return { rows: all, hits: new Set<string>() };
+    const hit = (t: ModelTriple) =>
+      has(t.s, q.s) && has(t.p, q.p) && has(t.o, q.o) && (!q.text || has(t.s, q.text) || has(t.p, q.text) || has(t.o, q.text));
+    const hits = new Set(all.filter(hit).map((t) => t.key));
+    const subjects = new Set(all.filter((t) => hits.has(t.key)).map((t) => t.s.n3));
+    return { rows: all.filter((t) => subjects.has(t.s.n3)), hits };
+  }, [sheet, model, modelMode, find, showMessages, showKnowledge, messageSubjects]);
+  const subjectsShown = useMemo(() => new Set(rows.map((t) => t.s.n3)).size, [rows]);
 
+  const things = useMemo(() => thingsIn(sheet?.triples ?? []), [sheet]);
   // --- SHACL-driven editing (D15) -------------------------------------
   const pRef = useRef<HTMLInputElement>(null);
   const oRef = useRef<HTMLInputElement>(null);
@@ -117,6 +157,9 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
     return () => window.clearTimeout(t);
   }, [draft.s, draft.p, sheet?.version, modelMode]);
 
+  /** the object column takes a resource, as far as the shape tells (a literal's datatype, or an enum, rules it out) */
+  const linkish =
+    !modelMode && objInfoKind(objInfo?.constraint) && !/^["+\-\d]/.test(draft.o.trim()) && !["true", "false"].includes(draft.o.trim());
   const objectProblem = checkObject(draft.o, objInfo?.constraint);
 
   const add = async () => {
@@ -277,13 +320,31 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
             {messageSubjects.size} messages
           </label>
         )}
-        <input
-          className="search"
-          placeholder="Filter triples…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <button
+          className={`btn ghost small find-toggle ${finding ? "on" : ""}`}
+          title="Filter by text, subject, predicate or object (Ctrl+F)"
+          onClick={() => (findOpen && !finding ? setFindOpen(false) : (setFindOpen(true), window.setTimeout(() => textRef.current?.focus(), 0)))}
+        >
+          🔍 Filter{finding ? ` · ${subjectsShown} things` : ""}
+        </button>
       </header>
+      {findOpen && (
+        <div
+          className="find-bar"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") closeFind();
+          }}
+        >
+          <input ref={textRef} placeholder="any text…" value={find.text} onChange={(e) => setFind((f) => ({ ...f, text: e.target.value }))} />
+          <input placeholder="subject" value={find.s} onChange={(e) => setFind((f) => ({ ...f, s: e.target.value }))} />
+          <input placeholder="predicate" value={find.p} onChange={(e) => setFind((f) => ({ ...f, p: e.target.value }))} />
+          <input placeholder="object" value={find.o} onChange={(e) => setFind((f) => ({ ...f, o: e.target.value }))} />
+          <span className="dim">{finding ? `${hits.size} matching triples in ${subjectsShown} things` : "name or IRI · Esc closes"}</span>
+          <button className="icon" title="Clear and close (Esc)" onClick={closeFind}>
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="grid-wrap" ref={selection.wrap} tabIndex={0} onKeyDown={selection.onKeyDown}>
         <table className="grid">
@@ -313,7 +374,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                   setRow(null);
                   selection.focus();
                 };
-                return <RowEditor key={t.key} triple={t} rownum={i + 1} force={appMode} focus={row.focus} onClose={close} onError={onError} />;
+                return <RowEditor key={t.key} triple={t} rownum={i + 1} force={appMode} things={things} focus={row.focus} onClose={close} onError={onError} />;
               }
               return (
                 <tr
@@ -326,6 +387,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                     t.source ? "knowledge" : "",
                     t.derived ? "derived" : "",
                     here ? "selected" : "",
+                    finding && hits.has(t.key) ? "hit" : "",
                   ].join(" ")}
                 >
                   <td className="rownum">{i + 1}</td>
@@ -397,6 +459,21 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
             setPasteInitial(undefined);
           }}
           onError={onError}
+        />
+      )}
+      {picking && (
+        <LinkPicker
+          things={things}
+          cls={objInfo?.constraint.class}
+          onPick={(t) => {
+            setDraft((d) => ({ ...d, o: t.short }));
+            setPicking(false);
+            window.setTimeout(() => oRef.current?.focus(), 0);
+          }}
+          onClose={() => {
+            setPicking(false);
+            oRef.current?.focus();
+          }}
         />
       )}
       {editing && <LiteralEditor triple={editing} force={appMode} onClose={() => setEditing(null)} onError={onError} />}
@@ -491,6 +568,11 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
             placeholder={'object  "text" · 42 · ex:Class'}
             invalid={objectProblem}
           />
+          {linkish && (
+            <button type="button" className="btn ghost link-find" title="Find the thing to point to" onClick={() => setPicking(true)}>
+              🔎
+            </button>
+          )}
           <button className="btn primary" disabled={(modelMode && !draft.s) || !draft.p || !draft.o}>
             + Add
           </button>
@@ -507,6 +589,11 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
       </div>
     </section>
   );
+}
+
+/** Whether the shape allows the object to be a resource (not a literal of some datatype, nor an enum). */
+function objInfoKind(c?: ObjectConstraint): boolean {
+  return !c || (c.kind !== "literal" && c.kind !== "enum" && !c.datatype);
 }
 
 /** The smallest definition of a type that loads, to start a new one from (D40). */

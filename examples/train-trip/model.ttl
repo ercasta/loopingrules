@@ -115,5 +115,28 @@ train:show a lr:Operation ; rdfs:label "show train" ;
                            "\\n", STR(?price), " €") AS ?text)""" ;
   lr:insert "[] lr:channel lr:out ; a lr:Say ; lr:text ?text ." .
 
+# ---------------------------------------------------------------- help
+# Each type says what it is: an operation named "help" that keys on the type. Select a
+# thing, press /, and only the help of its type is offered. Yours to apply, like looking.
+
+train:helpTrip a lr:Operation ; rdfs:label "help" ;
+  lr:params "trip" ;
+  lr:where  "?trip a train:Trip ." ;
+  lr:insert '''[] lr:channel lr:out ; a lr:Say ;
+                 lr:text "A trip you are planning. It needs where from, where to and a day; then the trains are searched, and you choose one." .''' ;
+  lr:steps  (
+    [ lr:where  '''?trip a train:Trip . FILTER NOT EXISTS { ?trip train:from ?v }''' ;
+      lr:insert '''[] lr:channel lr:out ; a lr:Say ; lr:text "  open: from (the departure station)" .''' ]
+    [ lr:where  '''?trip a train:Trip . FILTER NOT EXISTS { ?trip train:to ?v }''' ;
+      lr:insert '''[] lr:channel lr:out ; a lr:Say ; lr:text "  open: to (the arrival station)" .''' ]
+    [ lr:where  '''?trip a train:Trip . FILTER NOT EXISTS { ?trip train:date ?v }''' ;
+      lr:insert '''[] lr:channel lr:out ; a lr:Say ; lr:text "  open: date (like 2026-12-20)" .''' ] ) .
+
+train:helpStation a lr:Operation ; rdfs:label "help" ;
+  lr:params "station" ;
+  lr:where  "?station a train:Station ; rdfs:label ?name ." ;
+  lr:insert '''[] lr:channel lr:out ; a lr:Say ;
+                 lr:text "A station: a trip's from and to point at one. Known and read-only." .''' .
+
 # ---------------------------------------------------------------- rest
 train:wait a lr:Operation ; rdfs:label "wait for you" ; lr:where "" .

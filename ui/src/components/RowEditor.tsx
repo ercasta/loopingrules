@@ -1,10 +1,13 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { api, type Term, type Triple } from "../api";
+import { LinkPicker, type Thing } from "./LinkPicker";
 
 type Props = {
   triple: Triple;
   rownum: number;
   force: boolean;
+  /** the things the sheet knows, for finding what an object points to */
+  things: Thing[];
   /** the column to put the cursor in */
   focus: "s" | "p" | "o";
   onClose: () => void;
@@ -16,11 +19,18 @@ const isText = (t: Term) => t.kind === "literal" && (!t.datatype || t.datatype =
 const written = (t: Term) => (t.kind === "literal" ? (t.datatype === "xsd:integer" || t.datatype === "xsd:boolean" ? (t.value ?? "") : t.n3) : t.short);
 
 /** A sheet row being edited: Enter saves (one undoable edit), Esc cancels. */
-export function RowEditor({ triple, rownum, force, focus, onClose, onError }: Props) {
+export function RowEditor({ triple, rownum, force, things, focus, onClose, onError }: Props) {
   const text = isText(triple.o);
   const before = { s: written(triple.s), p: written(triple.p), o: text ? (triple.o.value ?? "") : written(triple.o) };
   const [draft, setDraft] = useState(before);
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+  // the class the shape expects for this predicate, to put its things first in the picker
+  const [cls, setCls] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    api.suggest("o", triple.s.short, triple.p.short, "").then((r) => setCls(r.constraint.class), () => {});
+  }, []);
+  const link = !text && !/^["+\-\d]/.test(draft.o.trim()) && triple.o.kind !== "literal";
 
   // A changed name can be changed everywhere it's used. By default for the subject; not
   // for the object, where a new value usually means pointing at something else.
@@ -89,7 +99,25 @@ export function RowEditor({ triple, rownum, force, focus, onClose, onError }: Pr
       <td className="rownum">{rownum}</td>
       <td>{field("s", "subject")}</td>
       <td>{field("p", "predicate")}</td>
-      <td>{field("o", "object")}</td>
+      <td>
+        {field("o", "object")}
+        {link && (
+          <button type="button" className="icon link-find" title="Find the thing to point to" onClick={() => setPicking(true)}>
+            🔎
+          </button>
+        )}
+        {picking && (
+          <LinkPicker
+            things={things}
+            cls={cls}
+            onPick={(t) => {
+              setDraft((d) => ({ ...d, o: t.short }));
+              setPicking(false);
+            }}
+            onClose={() => setPicking(false)}
+          />
+        )}
+      </td>
       <td className="act">
         <button className="icon" title="Save (Enter)" disabled={busy} onClick={save}>
           ✓
