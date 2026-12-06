@@ -159,8 +159,9 @@ be Markov only when something they condition on is **hidden state** — the goal
 phase, a progress fact. The tools to surface it already exist:
 
 - **the goal is in the context** (below);
-- **derivations (D38)** compute and keep up to date exactly the facts a policy wants to key on
-  ("this folder has 12 `.txt` files", "phase = Look");
+- **derivations (D38)** compute mechanical facts a policy keys on ("this folder has 12 `.txt`
+  files", "phase = Look");
+- **asks** elicit a preference the context only implies — a judgement, not a computation (below);
 - **goals (D16)** and **occasions (D45)** surface intent.
 
 What this buys, and what it does not:
@@ -183,6 +184,39 @@ are noise. So: **the goal must be a triple**, and the user is expected to keep i
   it can be **search/planning over operations**, not a learner. The learned imitation policy is the
   **heuristic** (the design's own picture: greedy best-first search, controllers as the heuristic).
   This is D31's territory; the dream phase (§8) supplies `goal reached` labels with no user.
+
+### Eliciting the why: asks, not derivations
+
+A preference often comes with a **reason**: an important appointment implies little tolerance for
+being late; a holiday with luggage implies a dislike of changes. If the reason lives only in the
+user's head, the preference is hidden state (above), and the same sheet maps to different choices.
+So the reason — or the preference it implies — has to become a triple, and there are two ways, not
+equivalent:
+
+- **Derive it** (a D38 derivation): authored, always on, a view. It bakes the mapping in and hands
+  the policy a pre-computed fact, which *hides* the very inference we may want to learn — and
+  dictates the rule.
+- **Elicit it** (an **ask**): the net proposes an operation that creates a **subgoal** ("what is the
+  risk aversion for this trip?"), and something answers it — a rule, an agent, the user, a tool —
+  writing the attribute as a triple. The inference becomes a *decision* (proposed, scored, gated),
+  and the ask/answer is *recorded*, so `reason → preference` becomes supervised data. This is D31's
+  request/answer, D45's occasions, and "pull, then push", in one shape.
+
+We prefer the ask for anything whose mapping is a **judgement** rather than a computation.
+Derivations keep their place for mechanical views ("this folder has 12 `.txt` files").
+
+**Why it factors the learning (M×N → M+N).** Learning `context → choice` end to end is M×N: every
+(context feature, choice feature) pair must be seen. Introducing a **shared** intermediate splits it
+into `context → preference` (the **answerer**) and `preference + candidates → choice` (the
+**chooser**) — M+N — with two independent learners, each with its own data (the ask/answer records;
+the choice records). The payoff needs the intermediate to be **shared** across decisions (and
+ideally domains) and **elicited as data**; a private, one-off intermediate gives no factorization.
+
+**The cost, kept honest.** An ask costs a tick and can go unanswered, so *when to ask* is itself a
+decision — active feature acquisition. A derivation is free and always consistent. Hence the rule:
+**derivations for mechanical computed views; asks for inference and judgement.** In the first
+scenario the answerer is **authored** (and the user can answer too); learning the answerer is the
+later step this section exists to frame.
 
 ---
 
@@ -347,19 +381,31 @@ Built so far: §2's manual-only declaration and its lint, and §7's activity log
 
 ## 12. Driving example and first experiment
 
-**Example:** `examples/train-trip` (`doc/train_planner.md`). It already has the ingredients: a goal
-(a `Trip`), human-only operations (`help`, `list`, `show`), a rest (`wait`), authored controllers
-(`automatic`, `rest`, `tidy`), and a genuinely ambiguous choice (*choose this train*).
+**Example:** `examples/train-trip` (`doc/train_planner.md`), made **choicier** so the decisions are
+real and frequent:
+
+- a search returns several trains that trade off (`price`, `departs`/`arrives`, `changes`, a
+  reliability signal), and it **saturates** — searching again only sometimes improves things, so
+  *book* versus *search more* is a genuine call;
+- the trip carries the constraints it is planned under (`budget`, `arriveBy`), so the same trains
+  resolve differently as the constraints change (the goal is in the context, §6);
+- after a search the operations **compete** — *book* a train, *adjust* a criterion and search
+  again, or *wait* — an operation-level choice, with the train or the criterion chosen within it
+  (D34's two levels);
+- a preference is **elicited, not derived**: a reason on the trip (`appointment`, `luggage`) spawns
+  a subgoal, an authored **answerer** writes it (`riskAversion`, `preferFewChanges`), and the
+  chooser keys on it (see *Eliciting the why*, §6).
 
 **First experiment** (falsifiable, small):
 
-1. Declare the human-only operations **manual-only** and add the coverage lint (§2).
+1. Declare the human-only operations **manual-only** and add the coverage lint (§2). *(Done.)*
 2. Record decision records (§7) for a handful of manual sessions: context, full applicable set,
-   choice, attention — with the model version.
-3. Learn an **operation-level** rescorer (weights + a few context rules) by §8's sleep.
-4. **Evaluate by replay:** on held-out ticks, does the learned rescorer rank the user's choice
-   first? Does it match or beat the authored controllers on the same traces?
-5. Dream a few tasks (a trip that needs a search, a search that returns options) and check the
+   choice, model version. *(Done — `~/.loopingrules/activity.jsonl`.)*
+3. Fit a rescorer from the records — operation-level (book vs adjust) and within an operation
+   (which train, which criterion) — and, from the asks, the answerer's `reason → preference`.
+4. **Evaluate by replay:** on held-out ticks, does the rescorer rank the user's choice first, and
+   does the answerer match the user's preference? Compare with the authored controllers.
+5. Dream a few tasks (a trip that needs a search; a search that returns options) and check the
    learned rescorer reaches `chosen` where the authored one does.
 
 If (4) reproduces the user's choices above the authored baseline, the spine holds and §7 can grow.
