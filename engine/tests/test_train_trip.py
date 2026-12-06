@@ -4,11 +4,12 @@ import shutil
 from pathlib import Path
 
 import pytest
-from rdflib import RDF, Literal, Namespace, URIRef
+from rdflib import RDF, RDFS, Literal, Namespace, URIRef
 
 from loopingrules.engine import Engine
 from loopingrules.package import PackageError, add_layer, export_project, import_export
 from loopingrules.project import Project, mint
+from loopingrules.suggest import Suggester
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "train-trip"
 REASONS = Path(__file__).resolve().parents[2] / "examples" / "travel-reasons"
@@ -194,3 +195,14 @@ def test_the_travel_reasons_pack_is_a_library_any_project_can_install(tmp_path):
     assert (PUR.Appointment, RDF.type, PUR.Reason) in eng.knowledge
     with pytest.raises(PackageError, match="library"):  # a pack, not a project to import
         import_export(pack.read_bytes(), tmp_path / "elsewhere")
+
+
+def test_pur_reason_is_offered_when_creating_a_thing(tmp_path):
+    eng, trip, settle = _trip(tmp_path)
+    settle()
+    sug = Suggester(eng.shapes, eng.sheet)
+    assert PUR.Reason in sug.target_classes()  # offered as a type for a new thing (D15)
+    reason = mint()
+    eng.edit(add=[(reason, RDF.type, PUR.Reason)])
+    preds = {r["term"] for r in sug.predicates(reason)}
+    assert {RDFS.label, PUR.timeSensitive, PUR.bulky} <= preds  # its properties come up too
