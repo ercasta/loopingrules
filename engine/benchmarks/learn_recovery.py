@@ -56,6 +56,7 @@ from pathlib import Path
 
 from rdflib import RDF, RDFS, Graph, Literal, Namespace, URIRef, Variable
 
+from loopingrules import activity
 from loopingrules.controllers import load_controllers, operation_view
 from loopingrules.engine import Engine
 from loopingrules.project import Project
@@ -320,23 +321,35 @@ def _vector(row, features) -> list[float]:
     return out
 
 
-def features_of(eng: Engine, prefixes: str, apps) -> dict:
-    """{application id: op features ++ candidate features}, computed by SPARQL. The
-    candidate features come in one query for every train of the context's trip (features are
-    expressions over the candidate; each `train:choose` application is one of those trains)."""
+def features_of_support(eng: Engine, prefixes: str, support) -> list[list[float]]:
+    """The feature vector of each candidate, from its recorded shape -- `{"operation": IRI,
+    "bindings": {var: n3}}` -- so the same code serves a live `Application` and an activity
+    record. The candidate features come in one query for every train of the context's trip."""
     ops = {}
-    for app in apps:
-        if app.operation.iri not in ops:
-            ops[app.operation.iri] = _vector(_row(eng, OP_QUERY, prefixes, app.operation.iri), OP_FEATURES)
     cand = {}
     for row in select(prepared(prefixes + CAND_ALL_QUERY), eng.view, NamedGraphs({})):
         cand[str(row[Variable("train")])] = _vector(row, CAND_FEATURES)
     zero = [0.0] * len(CAND_FEATURES)
-    out = {}
-    for a in apps:
-        train = a.bindings.get("train")
-        out[a.id] = ops[a.operation.iri] + (cand.get(str(train), zero) if train is not None else zero)
+    out = []
+    for c in support:
+        op = URIRef(c["operation"])
+        if op not in ops:
+            ops[op] = _vector(_row(eng, OP_QUERY, prefixes, op), OP_FEATURES)
+        train = (c.get("bindings") or {}).get("train")
+        tv = URIRef(train[1:-1]) if train and train.startswith("<") else None
+        out.append(ops[op] + (cand.get(str(tv), zero) if tv is not None else zero))
     return out
+
+
+def support_of(apps) -> list[dict]:
+    """The recorded shape of a live application list."""
+    return [{"operation": str(a.operation.iri),
+             "bindings": {k: v.n3() for k, v in a.bindings.items()}} for a in apps]
+
+
+def features_of(eng: Engine, prefixes: str, apps) -> dict:
+    """{application id: op features ++ candidate features}, computed by SPARQL."""
+    return {a.id: v for a, v in zip(apps, features_of_support(eng, prefixes, support_of(apps)))}
 
 
 # --- the learner: conditional logit (softmax), pure Python -------------------
@@ -497,23 +510,24 @@ def gather(eng: Engine, ctxs, seed: int) -> list[Played]:
     return out
 
 
-def learn(played: list[Played], name: str) -> list[float]:
+def learn_rows(rows) -> list[float]:
     """Fit the two levels the way the engine composes them (D34): an operation controller
-    over the applicable operations, and a candidate controller over the in-budget trains of
-    the chosen `train:choose`. Returns the weights in `ALL_FEATURES` order."""
+    over the operations present in each decision, and a candidate controller over the
+    in-budget trains of the chosen `train:choose`. `rows` is `[(operations, features, chosen
+    index)]`; returns the weights in `ALL_FEATURES` order. The same fit serves a live run and
+    a reconstructed activity log."""
     op_data, cand_data = [], []
     nop, nfit = len(OP_FEATURES), len(FIT_CAND)
     inbudget = len(OP_FEATURES) + CAND_FEATURES.index(next(f for f in CAND_FEATURES if f.name == "inbudget"))
-    for p in played:
-        chosen = next(a for a in p.apps if a.id == p.choices[name])
-        ops = sorted({a.operation.iri for a in p.apps}, key=str)
-        rep = {a.operation.iri: a for a in p.apps}
-        op_data.append(([p.feats[rep[o].id][:nop] for o in ops], ops.index(chosen.operation.iri)))
-        if chosen.operation.iri == CHOOSE:
-            fit = [a for a in p.apps if a.operation.iri == CHOOSE and p.feats[a.id][inbudget] > 0.5]
-            if any(a.id == chosen.id for a in fit):  # a control may pick outside the budget filter
-                cand_data.append(([p.feats[a.id][nop:nop + nfit] for a in fit],
-                                  next(i for i, a in enumerate(fit) if a.id == chosen.id)))
+    for ops, X, y in rows:
+        order = sorted(set(ops), key=str)
+        rep = {}
+        for o, x in zip(ops, X):
+            rep.setdefault(o, x)
+        op_data.append(([rep[o][:nop] for o in order], order.index(ops[y])))
+        idx = [i for i, o in enumerate(ops) if o == CHOOSE and X[i][inbudget] > 0.5]
+        if y in idx:  # a control may pick outside the budget filter
+            cand_data.append(([X[i][nop:nop + nfit] for i in idx], idx.index(y)))
     op_w = Learner(len(OP_FEATURES), iters=700).fit(op_data)
     cand_w = Learner(nfit, iters=4000).fit(cand_data)
     full = list(op_w)
@@ -522,16 +536,28 @@ def learn(played: list[Played], name: str) -> list[float]:
     return full
 
 
-def argmax(apps, feats, weights):
-    return max(range(len(apps)), key=lambda i: (sum(w * x for w, x in zip(weights, feats[apps[i].id])), -i))
+def learn(played: list[Played], name: str) -> list[float]:
+    """Fit from in-memory decisions (the synthetic test)."""
+    rows = []
+    for p in played:
+        chosen = next(a for a in p.apps if a.id == p.choices[name])
+        rows.append(([a.operation.iri for a in p.apps], [p.feats[a.id] for a in p.apps],
+                     p.apps.index(chosen)))
+    return learn_rows(rows)
+
+
+def argmax(vectors, weights) -> int:
+    return max(range(len(vectors)), key=lambda i: (sum(w * x for w, x in zip(weights, vectors[i])), -i))
 
 
 def evaluate(played: list[Played], name: str, weights) -> tuple[float, float]:
     """Held-out agreement: does the learned #1 equal the target? Plus the chance rate (a
     uniform pick over the same support) for reference."""
-    hits = sum(1 for p in played if p.apps[argmax(p.apps, p.feats, weights)].id == p.targets[name])
-    chance = sum(1.0 / len(p.apps) for p in played)
-    return hits / len(played), chance / len(played)
+    def right(p):
+        vectors = [p.feats[a.id] for a in p.apps]
+        return p.apps[argmax(vectors, weights)].id == p.targets[name]
+    return sum(1 for p in played if right(p)) / len(played), \
+        sum(1.0 / len(p.apps) for p in played) / len(played)
 
 
 def replay(eng: Engine, played: list[Played], name: str, limit: int | None = None) -> float:
@@ -547,6 +573,106 @@ def replay(eng: Engine, played: list[Played], name: str, limit: int | None = Non
             eng.undo()
         hits += picked is not None and picked.id == p.targets[name]
     return hits / len(sample)
+
+
+# --- the dry run: learn from the log alone -----------------------------------
+# The synthetic test held its contexts in memory; the human session will not -- it leaves only
+# the activity log. This mode proves the chain with no human: drive the engine and write real
+# records, then rebuild every context from the journal and fit from that alone.
+
+DRY_POLICIES = {"P_real": lambda ctx, apps, rng: real_argmin(ctx, apps),  # deterministic
+                "P_random": policy_random, "P_hidden": policy_hidden}
+
+
+def eligible_support(eng: Engine, support) -> list[dict]:
+    """A recorded support's agent-eligible candidates: a manual-only operation is the
+    human's (§2), so an agent is never trained to propose one."""
+    builtin = {str(op.iri) for op in eng.builtin_operations}
+    return [c for c in support if c["operation"] in builtin]
+
+
+def dry_run(seed: int, n: int) -> int:
+    work = Path(tempfile.mkdtemp())
+    try:
+        eng = load_engine(work)
+        rng = {name: random.Random(seed + 17 * i) for i, name in enumerate(DRY_POLICIES)}
+        for ctx in generate(seed, n):
+            seed_context(eng, ctx)
+            try:
+                full = eng.applications()
+                apps = eligible(eng, full)
+                for name in DRY_POLICIES:
+                    eng.record_decision(DRY_POLICIES[name](ctx, apps, rng[name]), full, source=name)
+            finally:
+                eng.undo()
+
+        # from here on: only the log, the journal and the model
+        records = activity.read(eng.activity_path, project=eng.project)
+        groups: dict = {}
+        for rec in records:
+            groups.setdefault((rec["journal_tx"], rec["state"]), []).append(rec)
+        rows = {name: [] for name in DRY_POLICIES}
+        for recs in groups.values():
+            sheet = activity.reconstruct(eng.project, recs[0])  # rebuilds and verifies the hash
+            eng.project.sheet = sheet                           # the feature queries read it
+            prefixes = prologue(eng.model, eng.sheet)
+            support = eligible_support(eng, recs[0]["support"])
+            X = features_of_support(eng, prefixes, support)
+            ops = [URIRef(c["operation"]) for c in support]
+            for rec in recs:
+                if rec["source"] not in rows:
+                    continue
+                y = next(i for i, c in enumerate(support)
+                         if c["operation"] == rec["choice"]["operation"]
+                         and c["bindings"] == rec["choice"]["bindings"])
+                rows[rec["source"]].append((ops, X, y))
+
+        print(f"{len(records)} records over {len(groups)} contexts: all rebuilt from the "
+              f"journal and hash-verified; features recomputed from the log")
+        recovered = {}
+        for name in DRY_POLICIES:
+            data, split = rows[name], int(len(rows[name]) * 0.7)
+            weights = learn_rows(data[:split])
+            held = data[split:]
+            agreement = sum(1 for _, X, y in held if argmax(X, weights) == y) / len(held)
+            chance = sum(1.0 / len(X) for _, X, _ in held) / len(held)
+            print(f"  {name:9} held-out agreement: {agreement:5.2f}  (chance {chance:4.2f})")
+            recovered[name] = agreement
+        for name in ("P_random", "P_hidden"):
+            assert recovered[name] <= 0.45, \
+                f"{name} was recovered ({recovered[name]:.2f}) -- not a control"
+        assert recovered["P_real"] >= 0.9, f"P_real was not recovered: {recovered['P_real']:.2f}"
+        live_check()
+        print("PASS: learned from the log alone; P_real recovered, the controls were not.")
+        return 0
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def live_check() -> None:
+    """A real trip through the shell tool and then a choice, reconstructed from the journal --
+    this exercises tool-output journaling, which the seeded contexts don't."""
+    work = Path(tempfile.mkdtemp())
+    try:
+        proj = work / "train-trip"
+        shutil.copytree(EXAMPLE, proj, ignore=shutil.ignore_patterns(".lr", "__pycache__"))
+        eng = Engine(Project.load(proj), approver=lambda call: True,
+                     activity_path=work / "activity.jsonl")
+        trip = URIRef(T + "live_trip")
+        eng.edit(add=[(trip, RDF.type, T.Trip), (trip, RDF.type, T.SearchWanted),
+                      (trip, T["from"], ST.Milano), (trip, T.to, ST.Roma),
+                      (trip, T.date, Literal("2026-12-20")), (trip, T.budget, Literal(60))])
+        eng.run(max_ticks=40)  # the search runs the tool; the trains appear
+        apps = eng.applications()
+        trains = [a for a in eligible(eng, apps) if a.operation.iri == CHOOSE and a.valid]
+        assert trains, "the search produced no train to choose"
+        rec = eng.record_decision(trains[0], apps, source="manual")
+        sheet = activity.reconstruct(eng.project, rec)
+        assert len(list(sheet.subjects(RDF.type, T.Train))) == len(trains)
+        print(f"  live:   a real tool search ({len(trains)} trains) then a choice -- rebuilt "
+              f"from the journal and hash-verified")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def experiment(seed: int, n: int) -> int:
@@ -592,9 +718,11 @@ def experiment(seed: int, n: int) -> int:
 
 
 def main() -> None:
-    seed = int(sys.argv[1]) if len(sys.argv) > 1 else 7
-    n = int(sys.argv[2]) if len(sys.argv) > 2 else 200
-    sys.exit(experiment(seed, n))
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    replay = "--replay" in sys.argv
+    seed = int(args[0]) if args else 7
+    n = int(args[1]) if len(args) > 1 else (60 if replay else 200)
+    sys.exit(dry_run(seed, n) if replay else experiment(seed, n))
 
 
 if __name__ == "__main__":

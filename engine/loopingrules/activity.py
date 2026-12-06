@@ -29,6 +29,8 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+from rdflib import Graph
+
 FILE = "activity.jsonl"
 
 
@@ -117,3 +119,29 @@ def read(path, project=None, limit: int | None = None) -> list[dict]:
         if key is None or rec.get("project") == key:
             out.append(rec)
     return out[-limit:] if limit else out
+
+
+def reconstruct(project, record: dict, check_model: bool = True) -> Graph:
+    """Rebuild the sheet graph at a decision's journal position and verify it against the
+    record's `state` fingerprint -- so a durable record is enough to recreate the context the
+    learner needs (`doc/agent_net.md` §7). Rebuilds from the seed/snapshot + journal, never
+    the live sheet, so it works for any past decision.
+
+    `check_model` also requires the model version to match, since features are computed
+    against the model. Raises ValueError when the context cannot be rebuilt -- a reset journal
+    (D17) or an edited model is the usual cause; the caller decides what to do."""
+    if not project.persist:
+        raise ValueError("the project is not persistent, so there is no journal to replay")
+    if check_model and model_version(project) != record.get("model"):
+        raise ValueError("the model changed since this decision; the record's features no longer apply")
+    tx = record.get("journal_tx")
+    if tx is None:
+        raise ValueError("the record has no journal_tx")
+    if not 0 <= tx <= len(project.journal):
+        raise ValueError(f"journal_tx {tx} is outside the journal (0..{len(project.journal)})")
+    sheet = project.sheet_at(tx)
+    got, want = state_fingerprint(sheet), str(record.get("state"))
+    if got != want:
+        raise ValueError(f"reconstructed state {got[:12]}... != recorded {want[:12]}... "
+                         "(the journal was reset or the names are not stable)")
+    return sheet

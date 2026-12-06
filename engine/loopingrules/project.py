@@ -205,6 +205,33 @@ class Project:
     def state_dir(self) -> Path:
         return self.path / STATE_DIR
 
+    def sheet_at(self, tx: int) -> Graph:
+        """A read-only rebuild of the sheet as it was after the first `tx` transactions
+        (snapshot + journal replay, never the live sheet), for reconstructing a past decision
+        (`activity.reconstruct`). Assumes the journal names are stable -- true when the seed
+        has no blank nodes, since the engine skolemises once and journals the minted names."""
+        g = _load(self.path / "sheet.ttl")
+        g.bind("gen", GEN)
+        start = 0
+        snap = self.state_dir / "snapshot.ttl"
+        if self.persist and snap.exists():
+            first = snap.read_text(encoding="utf-8").split("\n", 1)[0]
+            if first.startswith("# lr:snapshot-tx "):
+                at = int(first.split()[-1])
+                if at <= tx:  # a snapshot newer than tx can't help: replay from the seed
+                    snap_g = _load(snap)
+                    for prefix, ns in g.namespaces():
+                        snap_g.bind(prefix, ns, override=False)
+                    g = snap_g
+                    start = at
+        skolemize(g)
+        for t in self.journal[start:tx]:
+            for deleted in t.deleted:
+                g.remove(deleted)
+            for added in t.added:
+                g.add(added)
+        return g
+
     def _restore(self) -> None:
         self.sheet.bind("gen", GEN)
         snap = self.state_dir / "snapshot.ttl"
@@ -251,7 +278,9 @@ class Project:
         body = self.sheet.serialize(format="turtle")
         target = self.state_dir / "snapshot.ttl"
         tmp = target.with_suffix(".tmp")
-        tmp.write_text(f"# lr:snapshot-tx {len(self.journal)}\n{body}", encoding="utf-8")
+        # bytes, LF only: text mode on Windows turns a newline inside a multi-line literal
+        # into CRLF, which corrupts it on the next load (see the handoff's Windows gotchas)
+        tmp.write_bytes(f"# lr:snapshot-tx {len(self.journal)}\n{body}".encode("utf-8"))
         tmp.replace(target)
         self.snapshot_tx = len(self.journal)
         return target

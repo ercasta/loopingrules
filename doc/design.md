@@ -1446,4 +1446,17 @@ The learning story of D49/D50 - capture, a first learner, a falsification - is t
 - **Fitted as data.** Named SPARQL features - candidate level (`price`, `changes`, `late` vs `arriveBy`, `onTime` reliability, `inBudget`) and operation level (a systematic operation-indicator x state-condition expansion, so `P_real`'s branch is expressible without re-encoding it). The learner is a **conditional logit** (the engine's own softmax) fit in pure Python; the artifact is emitted as an `lr:OperationController` and an `lr:Controller` (D34's two levels) and loaded back, so the check is the engine's own `pick()`.
 - **Decisions made on the way.** (1) The budget is a **hard filter**, authored as a large constant and not fit, so the candidate weights are fit among the in-budget trains alone and don't confound with `price` (the filters-vs-scores split of D49). (2) `P_real` is a **softmax sample**, not an exact argmin: a deterministic policy leaves the weights unidentifiable (every separating direction fits equally), and the noise is what makes "weights matching the known ones" a checkable statement. (3) The fit is the two levels the engine composes, so the op weights and the candidate weights are each identifiable on their own.
 - **The check.** The controls sit at chance (about 1/|support|); `P_real`'s held-out choices are reproduced (agreement and engine replay at least 0.9) and the learned preference *direction* matches the known weights (cosine above 0.9, scale-free as softmax requires).
-- **Still open** (unchanged): reconstruction from the log alone (replaying the journal to `journal_tx`), and the human falsification.
+- **Still open** (unchanged): reconstruction from the log alone (D52, now built) and the human falsification.
+
+## D52. The context is rebuildable from the log (2026-12-06)
+
+*Status: built. Code: `Project.sheet_at`, `activity.reconstruct`; tests: `test_activity.py`, `test_journal.py`; the dry run is `benchmarks/learn_recovery.py --replay`.*
+
+The learning story (D49/D51) claims the context is reconstructable from `(seed + journal + recorded tool results + model version)` because the engine is a deterministic replay. This makes it real:
+
+- **`Project.sheet_at(tx)`** rebuilds the sheet from the seed or a snapshot plus the journal up to `tx`, never the live sheet. A snapshot newer than `tx` is ignored (replay from the seed).
+- **`activity.reconstruct(project, record)`** returns that graph and **verifies it against the record's `state` fingerprint**, refusing a reset journal (D17) or an edited model (the record's features no longer apply). So one durable record is enough to recreate the context the learner needs.
+- **The dry run** (`benchmarks/learn_recovery.py --replay`) is the no-human rehearsal: it drives the engine and writes real records, then rebuilds every context from the journal, recomputes the features from the log, and fits -- the same recovery as the in-memory synthetic test, plus a real tool search.
+- **A bug found on the way:** `snapshot()` wrote Turtle through text mode, so on Windows a newline inside a multi-line literal became CRLF and the literal was corrupted on the next load. Fixed to write bytes with LF (the same Windows gotcha the handoff already lists).
+
+The remaining gap before the human sessions is small: the dry run uses scripted stand-ins; nothing here has met a real person.

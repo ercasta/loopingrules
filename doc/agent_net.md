@@ -263,7 +263,7 @@ retraining must be reproducible. Full graphs need not be stored: the engine is a
 replay, so context is reconstructable from (seed + journal + recorded tool results + model version),
 provided the tool side is in **deterministic mode** (D35) while recording. *(Built: `~/.loopingrules/activity.jsonl`,
 beside trust; one JSON record per manual decision, tagged with its project — the choice, the full
-support, the model version and the journal position; read back with `GET /api/activity`. Autopilot
+support, the model version and the journal position; read back with `GET /api/activity` (its context rebuilt from the journal and hash-verified by `activity.reconstruct`, D52). Autopilot
 records, attention and outcome come later.)*
 
 **Personal, not shareable.** A learned rescorer imitates *one* user's choices. Unlike agents, it is
