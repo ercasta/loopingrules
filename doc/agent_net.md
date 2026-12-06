@@ -254,7 +254,56 @@ happens, happens in the dream.
 
 ---
 
-## 9. What this changes in the current design
+## 9. Stepping mode: the human gate that labels the wake phase
+
+Stepping mode is how §7 gets its data. It is §8's **wake**, run interactively, with the **net
+driving**: the engine computes the step the net proposes (`pick`/`decide`) and **does not apply
+it**; the user **approves** (the engine applies the net's pick — a positive label) or **discards**.
+
+**On discard, the user performs the operation themselves** — the UX they already have (`/`, the
+operation row). It is more practical than picking from a ranked list, and it yields the *true*
+action; the list is only an aid (a toggle, below). After the user acts, the **net resumes** at the
+new state, so a run interleaves "net proposes → approve → the engine applies" and "net proposes →
+discard → the user applies". That is the DAgger shape: net-driven states, human labels — better
+than watching a human drive, which only visits the human's states.
+
+**A discard is classified, not compared.** When the user acts after a discard, their first action
+is checked against the recorded support:
+
+| The user's action | Signal |
+|---|---|
+| in the support, ranked below #1 | a **ranking error**: the pair `net's #1 < user's action` |
+| not in the support | a **manual-only** operation or a **coverage gap** — *not* a ranking label ("outside the agent's action space") |
+| several operations, or a direct edit | the *first* action is the label; the edit is a modelling signal (a gap) |
+
+Without that classification, a discard would teach the net to propose the manual-only operations
+of §2.
+
+**It is cheap, and it is the same shape as the tool gate.** Choosing and applying are already
+separate (`pick`/`decide` vs `apply`), so stepping is "autopilot with a confirmation gate" — the
+shape of D10's tool approval and `lr run`'s "ask before every command". It composes with D10 (a
+shell call inside an approved step may still need approval), D21 (approving a no-op is a stop), D25
+(listening waits anyway) and app mode. Headless, the gate is `lr:Approve`/`lr:Discard` on `lr:in`,
+so `lr run --step` works over a pipe. The engine stays the only writer: the human gates, the net
+pilots.
+
+**Toggles** (each a preference, not a rule):
+
+- **next-best** (off by default): the net dims its #1 and re-proposes, so a run of discards is a
+  *ranking* over its list.
+- **uncertainty-only** (off by default): step only when the net is unsure — top-1 vs top-2 margin,
+  or the mix entropy — with a rate cap. **Caveat:** that biases the dataset toward hard states; pair
+  it with a small **random floor** (log confident steps at random too, or weight) and record the
+  mode and the uncertainty per step, so the bias is visible to the fit.
+
+**Every step is one record** (§7's durable log, model-version pinned): the context, the **full
+support**, the net's proposals (the D37 report), the decision, the mode and the uncertainty. The
+journal stays the runtime. Watch the **discard rate**: it is the share of the trajectory that is
+human-driven (off-policy) rather than net-driven.
+
+---
+
+## 10. What this changes in the current design
 
 - **D36**: combiners are **rescorers**, not proposers-with-inputs. `show:pace` becomes a rescorer
   (§3). The net is a DAG of score functions; the only proposals are the roots'.
@@ -264,15 +313,17 @@ happens, happens in the dream.
   **manual-only**. This is what makes "support completeness" true while some operations are, by
   design, never for agents. (D48's "models proposing their own rest" gets a home here: the rest is
   a *wait* operation, agent-eligible, that the net can downvote against.)
+- **D10/D25**: stepping (§9) is a second gate beside tool approval — the same "autopilot asks
+  before acting" shape.
 - **Filters**: D4's SHACL guard is the validity filter; policy vetoes join it as authored hard
   filters (§5).
 
-Not built: nothing in §7–§8. §2's manual-only declaration and its lint, and §3's rescore-only net,
-are the first engine-sized pieces.
+Not built: nothing in §7–§9. §2's manual-only declaration and its lint, §3's rescore-only net, and
+§9's stepping gate are the first engine-sized pieces.
 
 ---
 
-## 10. Open questions
+## 11. Open questions
 
 1. **The induction algorithm.** The hypothesis *form* is fixed (SPARQL score functions, operation-level
    for v1); the *search* (anti-unification vs compression vs rule learning) is open. It blocks §8.
@@ -291,7 +342,7 @@ are the first engine-sized pieces.
 
 ---
 
-## 11. Driving example and first experiment
+## 12. Driving example and first experiment
 
 **Example:** `examples/train-trip` (`doc/train_planner.md`). It already has the ingredients: a goal
 (a `Trip`), human-only operations (`help`, `list`, `show`), a rest (`wait`), authored controllers
@@ -309,5 +360,5 @@ are the first engine-sized pieces.
    learned rescorer reaches `chosen` where the authored one does.
 
 If (4) reproduces the user's choices above the authored baseline, the spine holds and §7 can grow.
-If it does not, the failure is informative: either the hypothesis class is too weak (§10.2) or the
+If it does not, the failure is informative: either the hypothesis class is too weak (§11.2) or the
 context is missing a triple (§6) — both of which the experiment is designed to expose.

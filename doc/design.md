@@ -1421,4 +1421,17 @@ The proposer/controller model (D34–D37) is fixed into one shape:
 - **The net prunes by ordering, not truncation.** A soft layer may not drop candidates, since the winner could be below the cut; a cheap layer produces a global order the engine walks lazily (generalizing D34). Only **hard filters** drop: D4's SHACL guard is the validity filter, and policy **vetoes** join it as authored hard filters, parallel to the soft scores.
 - **Agents run in the engine**, behind a runtime-agnostic contract (a read-only subgraph and proposals, as triples); WASM or ONNX are adapters, not the core.
 
-Learning the rescorers from user activity traces — **frozen agents, a learned wrapper** — is a separate design in [`doc/agent_net.md`](agent_net.md) §7–§8. Nothing but the shape is built.
+Learning the rescorers from user activity traces — **frozen agents, a learned wrapper** — is a separate design in [`doc/agent_net.md`](agent_net.md) §7–§9. Nothing but the shape is built.
+
+## D50. Stepping mode: the net proposes, the human gates (2026-12-06)
+
+*Status: design, not built (the UI has a step button, but not the gate or the log). Related to D10 and D25 — another gate beside tool approval; the mechanism is in [`doc/agent_net.md`](agent_net.md) §9.*
+
+Autopilot gets a third run mode: the engine computes the step the net proposes (`pick`/`decide`) and **does not apply it**; the user **approves** (the engine applies the net's pick) or **discards**.
+
+- **It is the data-collection mechanism** for the learned rescorer (D49, [`doc/agent_net.md`](agent_net.md) §7): the net drives, so the states are the policy's; the human labels them — the DAgger shape, and better than watching a human drive, which only visits the human's states.
+- **On discard, the user just performs the operation** (the existing UX), and the net resumes at the new state. More practical than picking from a list; the true action is the label.
+- **The discard is classified** against the recorded support: in the support but ranked below #1 → a ranking label; not in the support → a manual-only operation or a coverage gap, *not* a ranking label; several actions or an edit → the first is the label, the edit is a modelling signal. Without this, a discard would train the net on the manual-only operations.
+- **Toggles:** *next-best* (re-propose down the ranking) and *uncertainty-only* (step only when the net is unsure; paired with a random floor, since that biases the data toward hard states). The mode and the uncertainty are recorded per step.
+- **Cheap:** choosing and applying are already separate, so it is "autopilot with a confirmation gate" — the same shape as D10's tool approval. Headless as `lr:Approve`/`lr:Discard` on `lr:in`.
+- **The record** goes to the durable activity log (`agent_net.md` §7), model-version pinned: the context, the full support, the net's report, the decision, the mode, the uncertainty.
