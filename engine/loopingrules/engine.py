@@ -27,7 +27,7 @@ from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, appl
                     recording_copy)
 from .tools.shell import PendingCall, ShellTool, subprocess_executor
 from .validation import split_shapes, validate, validate_change, violation_key
-from .vocab import BUILTIN_SHAPES, LR
+from .vocab import BUILTIN_SHAPES, DONE, LR, PENDING
 
 GEN_PREFIX = str(GEN)  # minted names (D8)
 
@@ -876,6 +876,13 @@ class Engine:
                 self._journaled(lambda: self._run_call(call), kind="tool", label=call.command)
             elif decision is False:
                 self._journaled(lambda: self.shell.reject(self.sheet, call), kind="tool-rejected", label=call.command)
+
+    def focus_done(self, iri: URIRef) -> None:
+        """The UI has moved to what an lr:Focus request asked for: a tool's result, journaled as one."""
+        if (iri, RDF.type, LR.Focus) not in self.sheet or (iri, LR.status, PENDING) not in self.sheet:
+            raise KeyError(f"No pending focus request {iri.n3()}")
+        self._journaled(lambda: self.sheet.set((iri, LR.status, DONE)), kind="tool",
+                        label=f"focus {iri.n3(self.sheet.namespace_manager)}")
 
     def resolve(self, call_id: str, approve: bool) -> None:
         for call in self.pending_calls():

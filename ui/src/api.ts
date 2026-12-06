@@ -261,6 +261,8 @@ export const api = {
   uses: (term: string) =>
     call<{ properties: number; references: number; elsewhere: string[] }>("GET", `/sheet/uses?term=${encodeURIComponent(term)}`),
   post: (turtle: string) => call<{ id: string; short: string }>("POST", "/in", { turtle }),
+  /** the sheet has moved to what an lr:Focus request asked for */
+  focusDone: (id: string) => call("POST", "/focus", { id }),
   messages: (channel: "in" | "out") => call<{ messages: Message[] }>("GET", `/messages?channel=${channel}`),
   ack: (ids?: string[]) => call<{ acked: number }>("POST", "/out/ack", ids ? { ids } : {}),
   setValidation: (on: boolean | null) =>

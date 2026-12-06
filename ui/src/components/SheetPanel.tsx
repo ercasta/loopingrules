@@ -18,6 +18,9 @@ import { RowEditor } from "./RowEditor";
 import { TermView } from "./TermView";
 
 const LR_CHANNEL = "<https://loopingrules.org/ns#channel>";
+const LR_NS = "<https://loopingrules.org/ns#";
+const LR_FOCUS = { type: `${LR_NS}Focus>`, focus: `${LR_NS}focus>`, status: `${LR_NS}status>`, pending: `${LR_NS}Pending>`, text: `${LR_NS}text>` };
+const RDF_TYPE = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>";
 
 type Props = {
   sheet: Sheet | null;
@@ -85,8 +88,12 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
     if (modelMode) api.model().then(setModel, onError);
   }, [modelMode, sheet?.version]);
 
-  // Bring the rows changed by the last tick into view.
+  // Bring the rows changed by the last tick into view (not just after a jump to a subject).
+  const jumpedAt = useRef(0);
   useEffect(() => {
+    if (Date.now() - jumpedAt.current < 2000) return;
+    // a pending focus request is about to move the selection: don't scroll elsewhere first
+    if (sheet?.triples.some((t) => t.p.n3 === LR_FOCUS.status && t.o.n3 === LR_FOCUS.pending)) return;
     document.querySelector(".grid-wrap tr.changed")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [sheet?.version]);
 
@@ -205,6 +212,53 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
     onSelect?.(selected);
   }, [selected?.n3, modelMode]);
   useEffect(() => () => onSelect?.(null), []);
+
+
+  // A request to move to a subject (lr:Focus, like a tool call: lr:status lr:Pending). The sheet
+  // selects the subject as if the user had moved there, reports it to the engine (the UI is a tool for these requests), and shows
+  // the reason. While the user is typing the jump waits for them to finish; with several
+  // requests the last one wins. A filter that hides the subject is cleared.
+  const [reason, setReason] = useState<{ thing: string; text: string } | null>(null);
+  const handled = useRef(new Set<string>());
+  const [idle, setIdle] = useState(0);
+  useEffect(() => {
+    const after = () => window.setTimeout(() => setIdle((n) => n + 1), 0);
+    window.addEventListener("focusout", after);
+    return () => window.removeEventListener("focusout", after);
+  }, []);
+  const typing = () => {
+    const el = document.activeElement as HTMLInputElement | null;
+    const field = !!el && /^(input|textarea|select)$/i.test(el.tagName) && !["checkbox", "range"].includes(el.type);
+    return field || row !== null || pasting || picking || !!editing || !!document.querySelector(".modal-backdrop");
+  };
+  useEffect(() => {
+    if (modelMode || !sheet) return;
+    const asked = sheet.triples.filter((t) => t.p.n3 === LR_FOCUS.status && t.o.n3 === LR_FOCUS.pending && !handled.current.has(t.s.n3) &&
+      sheet.triples.some((u) => u.s.n3 === t.s.n3 && u.p.n3 === RDF_TYPE && u.o.n3 === LR_FOCUS.type));
+    if (asked.length === 0 || typing()) return;
+    const last = asked[asked.length - 1];
+    const where = sheet.triples.find((u) => u.s.n3 === last.s.n3 && u.p.n3 === LR_FOCUS.focus);
+    if (where && finding && !rows.some((t) => t.s.n3 === where.o.n3)) {
+      setFind({ text: "", s: "", p: "", o: "" }); // hidden by the filter: show it, and come back
+      return;
+    }
+    for (const t of asked) {
+      handled.current.add(t.s.n3);
+      api.focusDone(t.s.n3).catch(onError);
+    }
+    const i = where ? rows.findIndex((t) => t.s.n3 === where.o.n3) : -1;
+    if (where && i >= 0) {
+      jumpedAt.current = Date.now();
+      selection.select(i, "s");
+      // centre it once the add row's hints have settled (they shrink the grid a moment later)
+      window.setTimeout(() => selection.wrap.current?.querySelector("td.sel")?.scrollIntoView({ block: "center" }), 350);
+      const text = sheet.triples.find((u) => u.s.n3 === last.s.n3 && u.p.n3 === LR_FOCUS.text)?.o.value;
+      setReason(text ? { thing: where.o.n3, text } : null);
+    }
+  }, [sheet?.version, idle, rows, row, pasting, picking, editing, modelMode, finding]);
+  useEffect(() => {
+    if (reason && selected?.n3 !== reason.thing) setReason(null);
+  }, [selected?.n3]);
 
   // The add row follows the selection: its subject is the selected row's, unless a triple
   // is half typed there. Clearing the selection takes back what was filled in.
@@ -346,6 +400,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
         </div>
       )}
 
+      {reason && <div className="focus-note">↳ {reason.text}</div>}
       <div className="grid-wrap" ref={selection.wrap} tabIndex={0} onKeyDown={selection.onKeyDown}>
         <table className="grid">
           <thead>

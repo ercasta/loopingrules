@@ -348,6 +348,10 @@ class AckIn(BaseModel):
     ids: list[str] | None = None  # n3 of the messages; None = every lr:out message
 
 
+class FocusIn(BaseModel):
+    id: str  # n3 of the lr:Focus request the UI has carried out
+
+
 class Decision(BaseModel):
     id: str
     approve: bool
@@ -684,6 +688,17 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
         await session.broadcast({"type": "log", "entry": entry})
         session.input_event.set()
         return {"id": iri.n3(), "short": session.terms.short(iri), "version": session.version}
+
+    @app.post("/api/focus")
+    async def focus_done(body: FocusIn):
+        """The UI is a tool for lr:Focus requests: it reports having moved to the thing (journaled as a tool result)."""
+        try:
+            iri = from_n3(body.id)
+            entry = session._log("tool", f"focus {session.terms.short(iri)}")
+            await session._mutate(lambda: engine.focus_done(iri), log=entry)
+        except KeyError as e:
+            raise HTTPException(404, str(e))
+        return {"version": session.version}
 
     @app.get("/api/messages")
     async def get_messages(channel: str = "out"):

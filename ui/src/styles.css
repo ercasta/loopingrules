@@ -822,3 +822,4 @@ tr.hit td { background: var(--accent-soft); }
 .link-picker li.none { color: var(--dim); cursor: default; }
 .link-picker footer { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
 .link-picker footer .dim { flex: 1; }
+.focus-note { padding: 6px 12px; font-size: 12px; background: var(--accent-soft); border-bottom: 1px solid var(--line); color: var(--text); }

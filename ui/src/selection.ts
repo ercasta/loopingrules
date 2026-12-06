@@ -73,6 +73,8 @@ export function useSelection<T extends Triple>({ rows, onEdit, onDelete }: Optio
     col,
     wrap,
     onKeyDown,
+    /** select a cell without taking the keyboard */
+    select,
     /** select a clicked cell, and take the keyboard */
     click: (i: number, c: Col) => {
       select(i, c);

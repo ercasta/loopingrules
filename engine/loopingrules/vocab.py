@@ -19,6 +19,9 @@ LR = Namespace("https://loopingrules.org/ns#")
 #              lr:exitCode, lr:stdoutLine / lr:stderrLine -> [ lr:index ; lr:text ];
 #              lr:stdoutFormat lr:Turtle: stdout added as triples, lr:produced n (D42)
 # Statuses:    lr:Pending, lr:Done, lr:Rejected, lr:Failed
+# Focus:       ?f a lr:Focus ; lr:focus ?thing ; lr:status lr:Pending [; lr:text "why"]:
+#              asks the sheet UI to move to ?thing and select it. The UI sets lr:status
+#              lr:Done by an ordinary edit; operations clear the done ones.
 # Channels (D25): a message is ?m lr:channel lr:in / lr:out, with optional
 #              lr:text, lr:replyTo; lr:Say is a plain text message (channels.py)
 # Checks (D29): an lr:out message of type lr:Finding makes `lr check` fail
@@ -46,6 +49,12 @@ lr:ShellCallShape a sh:NodeShape ;
   sh:property [ sh:path lr:exitCode ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
   sh:property [ sh:path lr:stdoutFormat ; sh:maxCount 1 ; sh:in ( lr:Lines lr:Turtle ) ] ;
   sh:property [ sh:path lr:produced ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
+
+lr:FocusShape a sh:NodeShape ;
+  sh:targetClass lr:Focus ;
+  sh:property [ sh:path lr:focus ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+  sh:property [ sh:path lr:status ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( lr:Pending lr:Done ) ] ;
+  sh:property [ sh:path lr:text ; sh:maxCount 1 ; sh:datatype xsd:string ] .
 """
 
 # The lr: vocabulary as shapes: autocomplete for the model view (D40). Never used to

@@ -1389,3 +1389,16 @@ With it, a convention for applications: **occasions**. Something happens because
 ## D46. Commands know their project: `LR_PROJECT` (2026-12-05)
 
 Every shell command has `LR_PROJECT` set to the project's folder, so a project can ship a tool and call it as `python "$LR_PROJECT/trains.py"`. The folder commands run in is unchanged (where the engine was started), since `folder-scan` lists it. Exports still carry only `.ttl` files and the README, so such a tool doesn't travel yet.
+
+## D47. An operation can ask the sheet to move to a thing: `lr:Focus` (2026-12-06)
+
+An operation inserts `?f a lr:Focus ; lr:focus ?thing ; lr:status lr:Pending` (and optionally `lr:text "why"`), for example to lead the user to the thing that needs an answer or more data. It is a convention, like a tool call, and **the UI is a tool for it**: the sheet selects `?thing` as if the user had moved there, scrolls to it, shows the reason, and reports back (`POST /api/focus`). The engine then sets the status to `lr:Done`, journaled as a `tool` entry (`Engine.focus_done`), not as a user edit. There is no acknowledgement step: the request is consumed by being carried out. It stays in the sheet as the record, as a finished tool call does; operations clear the done ones.
+
+- **While the user is typing** (a field focused, a row being edited, a modal open) the jump waits until they stop.
+- **Several pending requests:** the last one wins; all are reported done.
+- **A filter that hides the thing is cleared.**
+- A built-in shape (`lr:FocusShape`) requires one IRI `lr:focus` and a status of `lr:Pending` or `lr:Done`.
+
+## D48. Help is an operation per type (2026-12-06)
+
+There is no generic help feature. A model writes an operation named `help` that keys on one of its types (`?trip a train:Trip`) and says what that type is and what is still open, as `lr:Say` messages. Select a thing, press `/`, and only the `help` of its type is offered. A generic help that reads the shapes was tried and dropped: operations see the sheet and the knowledge, not the definitions (D28), and the model knows its types best. `examples/train-trip` has one for `Trip` and one for `Station`. A `help` has no prerequisite, so it needs the model to rest (a no-op operation, D21) or autopilot would repeat it; models proposing their own rest is still open, with D35/D36.
