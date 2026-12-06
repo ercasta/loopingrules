@@ -940,6 +940,8 @@ Rubik gains through lazy matching alone: its operations rank by IRI, and the one
 ### D35. Proposers: a proposal phase between ticks, triggered by the change
 *Status: built, as an experiment (2026-11-29, seventh session): the engine, not yet the CLI, API or UI. Generalizes D20 and D34; keeps D4, D9, D30 and D33. Code: `proposers.py`, `Engine.decide`, `operations.application_for`, `lint.lint_proposers`; the pack `examples/rubik-solver`; tests: `test_d35.py`. Benchmarks: `bench_gil.py`, `bench_rubik_proposer.py` (since D36, `bench_rubik_solve.py`).*
 
+*Amended by D49: a combiner/router is a **rescorer** — it may reweight or gate, never add or amend a proposal — so the net is a DAG of score functions, and support is over **agent-eligible** operations (some are manual-only). See [`doc/agent_net.md`](agent_net.md).*
+
 **Problem:** controllers score candidates the engine has already found by matching every `lr:where`. Some choices are better made by something that *proposes* directly:
 - a solver that knows the next Rubik move;
 - an LLM reading the sheet;
@@ -1059,6 +1061,8 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 
 ### D36. Choosing reads only the current state; effects only for the winner; a net of proposers
 *Status: built (2026-11-29, seventh session). Amends D20, D31 (its only example is gone), D34 and D35; retires D20's change and result graphs for scoring. Code: `operations.match`/`build`, `Engine._candidates`/`_build`/`decide`/`_builtin_all`/`_run_query`, `proposers.Net`, `readsets.controller_problems`; `examples/rubik-show` (`show:pace`), `examples/rubik-solver`; tests: `test_d36.py`, `test_d20.py` (rewritten). Input: D35's measurements.*
+
+*Amended by D49: the "net" is of **rescorers**, not proposers-with-inputs; `show:pace` becomes a rescorer. See [`doc/agent_net.md`](agent_net.md).*
 
 **Problem:**
 - **Work that isn't needed.** To choose one application, the engine computes the effects of every candidate of the operations it matches, and sometimes a resulting state for each, only for controllers to read them. Folder-scan builds 36 candidates per tick to apply one.
@@ -1402,3 +1406,19 @@ An operation inserts `?f a lr:Focus ; lr:focus ?thing ; lr:status lr:Pending` (a
 ## D48. Help is an operation per type (2026-12-06)
 
 There is no generic help feature. A model writes an operation named `help` that keys on one of its types (`?trip a train:Trip`) and says what that type is and what is still open, as `lr:Say` messages. Select a thing, press `/`, and only the `help` of its type is offered. A generic help that reads the shapes was tried and dropped: operations see the sheet and the knowledge, not the definitions (D28), and the model knows its types best. `examples/train-trip` has one for `Trip` and one for `Station`. A `help` has no prerequisite, so it needs the model to rest (a no-op operation, D21) or autopilot would repeat it; models proposing their own rest is still open, with D35/D36.
+
+*Amended by D49: `help` — like `train-trip`'s `list` and `show` — is **manual-only**: offered to the user, never a candidate for an agent. That is what keeps "support completeness" (D49) true over the agent-eligible operations.*
+
+## D49. Agents: proposers generate, a net of rescorers chooses (2026-12-06)
+
+*Status: design, not built. Amends D35, D36 and D48. The full picture, the learning story and the open questions are in [`doc/agent_net.md`](agent_net.md); the driving example is `examples/train-trip` (`doc/train_planner.md`).*
+
+The proposer/controller model (D34–D37) is fixed into one shape:
+
+- **Proposers generate; rescorers choose.** Proposers are the roots — the built-in proposer (D34/D36) is one — and never transform each other's proposals. Everything downstream is a **rescorer**: it may reweight, gate, sum or mix scores, but **never add, amend or drop a candidate by identity**. So the net is a DAG of score functions, and it stays pure data (D9): a rescorer is an `lr:Controller` at heart. `rubik-show`'s `show:pace` becomes a rescorer — it downvotes the solver's move while a turn is unshown, and the built-in's `show:wait` (D21) wins.
+- **Arbitration completeness.** Given a complete support, rescorers alone are a complete arbitration mechanism: for any candidate in the support there is a scoring that ranks it first. Two preconditions are kept honest: the support is complete, and the scores are **expressible** in the rescorer's hypothesis language (the induction is Open; operation-level for v1).
+- **Support is over agent-eligible operations; some are manual-only.** The built-in proposes every operation except the `lr:proposes`-owned (D35) and the **manual-only** ones — human affordances never offered to an agent: `help`, and `list`/`show` in `train-trip`. "Coverage" — every agent-eligible operation proposed by the built-in or by a registered proposer — is a load-time lint; the manual-only declaration's name is Open.
+- **The net prunes by ordering, not truncation.** A soft layer may not drop candidates, since the winner could be below the cut; a cheap layer produces a global order the engine walks lazily (generalizing D34). Only **hard filters** drop: D4's SHACL guard is the validity filter, and policy **vetoes** join it as authored hard filters, parallel to the soft scores.
+- **Agents run in the engine**, behind a runtime-agnostic contract (a read-only subgraph and proposals, as triples); WASM or ONNX are adapters, not the core.
+
+Learning the rescorers from user activity traces — **frozen agents, a learned wrapper** — is a separate design in [`doc/agent_net.md`](agent_net.md) §7–§8. Nothing but the shape is built.
