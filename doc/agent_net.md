@@ -383,6 +383,9 @@ Built so far: §2's manual-only declaration and its lint, and §7's activity log
 7. **The UI.** Today it shows the selection (D37); the net's inner outputs (what a gate held back)
    are still unseen.
 
+*The decomposition side of questions 1–2 — how far to lower a decision, what is derived vs
+elicited, and what may be shared — is developed in [`grounding.md`](grounding.md).*
+
 ---
 
 ## 12. Driving example and first experiment
