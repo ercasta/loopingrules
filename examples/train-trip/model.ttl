@@ -1,6 +1,7 @@
 @prefix lr:    <https://loopingrules.org/ns#> .
 @prefix train: <https://example.org/train#> .
 @prefix sh:    <http://www.w3.org/ns/shacl#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 
 # A trip planner driven through the sheet (doc/train_planner.md). Plain operations,
@@ -28,7 +29,21 @@ train:TripShape a sh:NodeShape ; sh:targetClass train:Trip ;
   sh:property [ sh:path train:date ; sh:maxCount 1 ; sh:pattern "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" ;
                 sh:description "day of travel, like 2026-12-20" ] ;
   sh:property [ sh:path train:chosen ; sh:maxCount 1 ; sh:class train:Train ;
-                sh:description "the train you chose" ] .
+                sh:description "the train you chose" ] ;
+  sh:property [ sh:path train:budget ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+                sh:description "what you are willing to spend (€)" ] ;
+  sh:property [ sh:path train:arriveBy ; sh:maxCount 1 ; sh:pattern "^[0-9]{2}:[0-9]{2}$" ;
+                sh:description "you must arrive by then, like 11:00" ] ;
+  sh:property [ sh:path train:maxChanges ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+                sh:description "changes you will accept" ] ;
+  sh:property [ sh:path train:appointment ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+                sh:description "there is something to be on time for" ] ;
+  sh:property [ sh:path train:luggage ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+                sh:description "you are carrying a lot" ] ;
+  sh:property [ sh:path train:riskAversion ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "inferred: how much a delay matters" ] ;
+  sh:property [ sh:path train:preferFewChanges ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+                sh:description "inferred: a change is a nuisance" ] .
 
 # ---------------------------------------------------------------- planning
 
@@ -66,10 +81,57 @@ train:search a lr:Operation ; rdfs:label "search trains" ;
                # your edits may break a shape, so check here what goes into the command
                ?from a train:Station . ?to a train:Station .
                FILTER(REGEX(STR(?date), "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+               OPTIONAL { ?trip train:maxChanges ?mc }
+               BIND(COALESCE(?mc, 0) AS ?changes)
                BIND(CONCAT('python "$LR_PROJECT/trains.py" ', "'", STR(?trip), "' '", STR(?from), "' '",
-                           STR(?to), "' '", STR(?date), "'") AS ?cmd)""" ;
+                           STR(?to), "' '", STR(?date), "' '", STR(?changes), "'") AS ?cmd)""" ;
   lr:delete "?trip a train:SearchWanted ." ;
   lr:insert "[] a lr:ShellCall ; lr:command ?cmd ; lr:status lr:Pending ; lr:stdoutFormat lr:Turtle ." .
+
+# ------------------------------------------------- search with other criteria
+# A search is a fact; changing a criterion makes a new occasion, so it searches again.
+# "Book now" vs "search again on other terms" is the operation-level choice (D34's first level).
+
+train:allowChanges a lr:Operation ; rdfs:label "also allow a change" ;
+  lr:params "trip" ;
+  lr:where  """?trip a train:Trip ; train:from ?f ; train:to ?t ; train:date ?d .
+               ?train a train:Train ; train:forTrip ?trip .
+               FILTER NOT EXISTS { ?trip train:maxChanges ?x }""" ;
+  lr:insert "?trip train:maxChanges 1 . ?trip a train:SearchWanted ." .
+
+train:stretchBudget a lr:Operation ; rdfs:label "raise the budget by 20" ;
+  lr:params "trip" ;
+  lr:where  """?trip a train:Trip ; train:budget ?b . BIND(?b + 20 AS ?b2)""" ;
+  lr:delete "?trip train:budget ?b ." ;
+  lr:insert "?trip train:budget ?b2 ." .
+
+# ------------------------------------------------- why the trip is taken (elicit)
+# The reason implies a preference. The net asks (a subgoal), an answerer replies: the
+# inference is a decision and the ask/answer is the record (doc/agent_net.md, "Eliciting the why").
+
+train:askRisk a lr:Operation ; rdfs:label "ask: does a delay matter?" ;
+  lr:where  """?trip a train:Trip ; train:appointment true .
+               FILTER NOT EXISTS { ?trip train:riskAversion ?x }
+               FILTER NOT EXISTS { ?q train:asksAbout ?trip ; train:asks train:riskAversion }""" ;
+  lr:insert "[] train:asksAbout ?trip ; train:asks train:riskAversion ." .
+
+train:answerRisk a lr:Operation ; rdfs:label "reply: a delay matters" ;
+  lr:params "q" ;
+  lr:where  "?q train:asksAbout ?trip ; train:asks train:riskAversion . ?trip train:appointment true ." ;
+  lr:delete "?q train:asksAbout ?trip ; train:asks train:riskAversion ." ;
+  lr:insert '?trip train:riskAversion "high" .' .
+
+train:askLuggage a lr:Operation ; rdfs:label "ask: is a change a nuisance?" ;
+  lr:where  """?trip a train:Trip ; train:luggage true .
+               FILTER NOT EXISTS { ?trip train:preferFewChanges ?x }
+               FILTER NOT EXISTS { ?q train:asksAbout ?trip ; train:asks train:preferFewChanges }""" ;
+  lr:insert "[] train:asksAbout ?trip ; train:asks train:preferFewChanges ." .
+
+train:answerLuggage a lr:Operation ; rdfs:label "reply: a change is a nuisance" ;
+  lr:params "q" ;
+  lr:where  "?q train:asksAbout ?trip ; train:asks train:preferFewChanges . ?trip train:luggage true ." ;
+  lr:delete "?q train:asksAbout ?trip ; train:asks train:preferFewChanges ." ;
+  lr:insert "?trip train:preferFewChanges true ." .
 
 # ---------------------------------------------------------------- choosing
 # A train is current while it matches the trip as it is now. Outdated trains stay until

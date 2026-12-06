@@ -13,7 +13,24 @@ lr serve examples/train-trip     # starts with autopilot listening
 
 **list trains** (on the trip) and **show train** (on a selected train) answer in the Messages tab.
 
-After changing the trip nothing is searched again: select the trip and add `a train:SearchWanted`.
-Outdated trains stay until you apply **discard outdated trains**, or switch on the
-"tidy up automatically" controller. A chosen train can be discarded only after you
-withdraw the choice.
+## Choosing, not just being told
+
+The trip can also carry the terms you are choosing under — `train:budget` and `train:arriveBy`
+(when it must arrive) — and the operations after a search **compete**: *book* a train, or **search
+again on other terms**:
+
+- **also allow a change** (`train:maxChanges 1`) re-searches, adding a cheaper, slower, less
+  reliable one-change alternative for each train;
+- **raise the budget by 20** loosens `train:budget`.
+
+## Why the trip is taken
+
+Add a reason — `train:appointment true` (something to be on time for) or `train:luggage true`
+(carrying a lot) — and the net **asks** for the preference it implies, and an answerer replies,
+writing `train:riskAversion` or `train:preferFewChanges`. The choice then keys on it. It is an
+ask/answer between operations, not a derivation: see "Eliciting the why" in `doc/agent_net.md`.
+
+After changing the trip nothing is searched again: select the trip and add `a train:SearchWanted`
+(or use **also allow a change**). Outdated trains stay until you apply **discard outdated trains**,
+or switch on the "tidy up automatically" controller. A chosen train can be discarded only after
+you withdraw the choice.

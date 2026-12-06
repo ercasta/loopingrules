@@ -8,7 +8,8 @@
 train:automatic a lr:OperationController ; rdfs:label "automatic steps" ;
   lr:query """SELECT (2 AS ?score) WHERE {
                 GRAPH lr:action { lr:this lr:operation ?op }
-                VALUES ?op { train:plan train:askFrom train:askTo train:askDate train:answered train:search } }""" .
+                VALUES ?op { train:plan train:askFrom train:askTo train:askDate train:answered train:search
+                             train:askRisk train:answerRisk train:askLuggage train:answerLuggage } }""" .
 
 train:rest a lr:OperationController ; rdfs:label "rest" ;
   lr:query """SELECT (0.5 AS ?score) WHERE { GRAPH lr:action { lr:this lr:operation train:wait } }""" .

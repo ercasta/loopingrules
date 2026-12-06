@@ -123,3 +123,55 @@ def test_help_is_offered_for_the_type_selected(tmp_path):
     assert any(s.startswith("A trip you are planning") for s in said)
     assert "  open: to (the arrival station)" in said and "  open: date (like 2026-12-20)" in said
     assert not any("open: from" in s for s in said)  # it has a departure
+
+
+# --- the choicier scenario: search again on other terms, or a reason that elicits a preference ---
+
+def _trip(tmp_path, extra=()):
+    proj = tmp_path / "trip"
+    shutil.copytree(EXAMPLE, proj, ignore=shutil.ignore_patterns(".lr"))
+    eng = Engine(Project.load(proj), approver=lambda call: True)
+    trip = mint()
+    eng.edit(add=[(trip, RDF.type, T.Trip), (trip, RDF.type, T.SearchWanted),
+                  (trip, T["from"], ST.Milano), (trip, T.to, ST.Roma), (trip, T.date, Literal("2026-12-20")),
+                  *extra])
+
+    def settle():
+        r = eng.run(max_ticks=40)
+        assert r.status == "stopped", r
+        eng.refresh()
+
+    return eng, trip, settle
+
+
+def test_allow_a_change_widens_the_search(tmp_path):
+    eng, trip, settle = _trip(tmp_path)
+    settle()
+    assert len(set(eng.sheet.subjects(RDF.type, T.Train))) == 3
+    [a] = [x for x in eng.applications() if x.operation.name == "also allow a change" and x.valid]
+    eng.apply(a)
+    settle()
+    trains = set(eng.sheet.subjects(RDF.type, T.Train))
+    assert len(trains) == 6  # the three direct ones, plus a one-change alternative each
+    assert any(eng.sheet.value(t, T.changes) == Literal(1) for t in trains)
+
+
+def test_the_budget_can_be_raised(tmp_path):
+    eng, trip, settle = _trip(tmp_path)
+    settle()
+    eng.edit(add=[(trip, T.budget, Literal(50))])
+    eng.refresh()
+    [a] = [x for x in eng.applications() if x.operation.name == "raise the budget by 20" and x.valid]
+    eng.apply(a)
+    eng.refresh()
+    assert eng.sheet.value(trip, T.budget) == Literal(70)
+
+
+def test_a_reason_elicits_a_preference(tmp_path):
+    eng, trip, settle = _trip(tmp_path)
+    settle()
+    eng.edit(add=[(trip, T.appointment, Literal(True))])
+    settle()  # askRisk -> answerRisk, both automatic
+    assert eng.sheet.value(trip, T.riskAversion) == Literal("high")
+    assert not [x for x in eng.applications()  # the ask is consumed, not repeated
+                if x.operation.name == "ask: does a delay matter?" and x.valid]
