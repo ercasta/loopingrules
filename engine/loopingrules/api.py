@@ -796,6 +796,28 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             await session.fail(e)
             return {"status": "failed"}
 
+    @app.post("/api/reset")
+    async def reset_state():
+        """Clear the runtime state: back to the seed (D17). The model files and the activity
+        log are kept; `.lr/` (the journal and snapshot) goes, so the run starts over."""
+        was_running = bool(session.autopilot_task and not session.autopilot_task.done())
+        await session.stop()
+        async with session.lock:
+            await asyncio.to_thread(engine.reset)
+        session.terms = Terms(engine.sheet)
+        session._apps = None
+        session.checked = None
+        session.report = None
+        session.tick = 0
+        session.changed = set()
+        session.removed = []
+        session.version += 1
+        session._log("info", "state cleared: back to the seed")
+        await session.broadcast({"type": "reset", "version": session.version})
+        if was_running:
+            session.start()
+        return {"version": session.version}
+
     @app.post("/api/approvals")
     async def decide(body: Decision):
         if body.remember:

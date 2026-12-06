@@ -290,6 +290,7 @@ export const api = {
   preview: (s: string, p: string, text: string) => call<Preview>("POST", "/model/preview", { s, p, text }),
   toggleController: (name: string) => call("POST", `/controllers/${encodeURIComponent(name)}/toggle`),
   undo: () => call("POST", "/undo"),
+  reset: () => call<{ version: number }>("POST", "/reset"),
   exportUrl: (sheet: "seed" | "state" | "none") => `/api/export?sheet=${sheet}`,
 };
 

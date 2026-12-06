@@ -765,6 +765,9 @@ code.sparql {
 .menu-list .setting { display: block; padding: 7px 10px; font-weight: 600; font-size: 12px; cursor: pointer; }
 .menu-list .setting input { margin: 0 6px 0 0; accent-color: var(--accent); }
 .menu-list .setting span { display: block; color: var(--dim); font-weight: 400; font-size: 11px; }
+.menu-list button.setting { border: 0; background: transparent; text-align: left; width: 100%; color: var(--text); }
+.menu-list button.setting:hover { background: var(--accent-soft-2); }
+.menu-list button.setting.danger { color: var(--bad); }
 
 .topbar .btn, .topbar .seg button, .topbar .tagline, .topbar .project, .topbar .counters span, .topbar .speed span { white-space: nowrap; }
 @media (max-width: 1700px) { .topbar .tagline { display: none; } }

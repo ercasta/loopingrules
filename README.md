@@ -250,7 +250,7 @@ The SHACL shapes that guard the state also **guide your editing**:
 Every change is **saved automatically** in an append-only journal, `.lr/history.rdfp`: each tick, edit and tool result is one transaction in RDF Patch style (`A`/`D` lines).
 - **Restart** the server and you continue exactly where you were.
 - **↶ Undo** reverts the latest change, also across restarts. It does this by appending the inverse change, so the journal itself is never rewritten.
-- **Your files are rewritten only when you edit the model,** and then only the edited definition's statement. Running never touches them: `sheet.ttl` is just the starting point, and the state lives in `.lr/`. Delete `.lr/` to start over.
+- **Your files are rewritten only when you edit the model,** and then only the edited definition's statement. Running never touches them: `sheet.ttl` is just the starting point, and the state lives in `.lr/`. Delete `.lr/` to start over — or use **Clear state** in the ⚙ menu.
 - **Minted names, not blank nodes.** Things the engine creates get stable names like `gen:3f2a9c1e`, so the journal can always refer to them.
 
 ## Packs: share complete features, as plain triples

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import shutil
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -821,6 +822,14 @@ class Engine:
     def activity_log(self, limit: int | None = None) -> list[dict]:
         """The decisions recorded so far, oldest first (the last `limit` when given)."""
         return activity.read(self.activity_path, project=self.project, limit=limit)
+
+    def reset(self) -> None:
+        """Clear the runtime state: back to the seed (D17). The authored model files are
+        never touched; only `.lr/` (the journal and snapshot) goes, so the run starts over."""
+        shutil.rmtree(self.project.state_dir, ignore_errors=True)
+        self.project = Project.load(self.project.path, persist=self.project.persist)
+        self.project.sheet = recording_copy(self.project.sheet)
+        self.reload_model()
 
     # --- journaled changes outside operations -----------------------------
     def _journaled(self, fn: Callable[[], None], **headers) -> None:

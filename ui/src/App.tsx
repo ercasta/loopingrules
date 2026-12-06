@@ -220,6 +220,22 @@ export function App() {
                     : "advanced: post requests to the model (lr:in). Its replies show either way."}
                 </span>
               </label>
+              <button
+                className="setting danger"
+                title="Delete the run history (.lr/) and go back to the seed"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Clear the state?\n\nThis deletes the run history (.lr/) and starts again from the seed. Your model files and your activity log are kept.",
+                    )
+                  ) {
+                    api.reset().catch(onError);
+                  }
+                }}
+              >
+                ⟲ Clear state
+                <span>delete the run history and go back to the seed</span>
+              </button>
             </div>
           </details>
           <button
