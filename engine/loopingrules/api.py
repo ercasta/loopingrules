@@ -32,6 +32,7 @@ from .vocab import LR_VOCAB_SHAPES
 from .package import PackageError, declared, export_bytes, manifests, read_manifest
 from .security import check_query
 from .suggest import Suggester
+from .activity import default_path as default_activity_path
 from .trust import TemplateError, TrustStore, generalize
 
 UI_DIST = Path(__file__).resolve().parents[2] / "ui" / "dist"
@@ -398,12 +399,14 @@ class AutopilotIn(BaseModel):
 
 
 def create_app(project_path: str | Path, trust_path: str | Path | None = None,
-               watch_files: float | None = 1.0, validate: bool | None = None) -> FastAPI:
+               watch_files: float | None = 1.0, validate: bool | None = None,
+               activity_path: str | Path | None = None) -> FastAPI:
     """`watch_files`: how often (seconds) to check the model files for edits made
     elsewhere (D39); None: never. `validate`: whether the shapes guard each step (D41);
     None: as the model says."""
     trust = TrustStore(project_path, trust_path)
-    engine = Engine(Project.load(project_path), code_trust=trust.code_trusted)  # D37
+    engine = Engine(Project.load(project_path), code_trust=trust.code_trusted,  # D37
+                    activity_path=activity_path or default_activity_path(trust.path))  # D49
     engine.set_validation(validate)
     session = Session(engine)
     editor = ModelEditor(engine)  # D39
@@ -732,13 +735,20 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
                 raise HTTPException(400, f"bad pattern: {e}")
         return {"version": session.version, "applications": [session.app_json(a) for a in apps]}
 
+    @app.get("/api/activity")
+    async def activity_log(limit: int = 50):
+        """The decision records (D49/D50): the training data a learned rescorer is fit from."""
+        return {"records": engine.activity_log(limit=max(1, limit))}
+
     @app.post("/api/apply/{app_id}")
     async def apply(app_id: str):
-        a = next((a for a in await session.applications() if a.id == app_id), None)
+        apps = await session.applications()
+        a = next((a for a in apps if a.id == app_id), None)
         if a is None:
             raise HTTPException(404, "application not found (sheet changed?)")
         if not a.valid:
             raise HTTPException(409, "application is invalid")
+        engine.record_decision(a, apps, source="manual")  # D49/D50: the training record
         if a.noop:  # choosing to stop: nothing changes, but the choice is logged (D21)
             entry = session._log("info", f"stop chosen: {a.operation.name}", score=a.op_total, manual=True,
                                  bindings={k: session.terms.short(v) for k, v in a.bindings.items()})

@@ -10,6 +10,7 @@ from typing import Callable, Literal as Lit
 
 from rdflib import RDF, Graph, URIRef
 
+from . import activity
 from .channels import Message, PostError, messages, mint_post, parse_post
 from .controllers import APPLICATION, OPERATION, Controller, load_controllers, operation_view, scoring_view
 from .definitions import Source, conflicts, source
@@ -134,7 +135,8 @@ class _Tick:
 
 class Engine:
     def __init__(self, project: Project, shell: ShellTool | None = None, approver: Approver | None = None,
-                 proposers: dict | None = None, code_trust: Callable | None = None):
+                 proposers: dict | None = None, code_trust: Callable | None = None,
+                 activity_path: str | Path | None = None):
         """`proposers`: {proposer IRI: implementation} for the lr:Proposers the model
         declares (D35). The code comes from whoever runs the engine, never from the model.
         `code_trust(CodeRef) -> bool`: whether to load a proposer's declared
@@ -142,6 +144,8 @@ class Engine:
         self.project = project
         self._impls = {URIRef(str(k)): v for k, v in (proposers or {}).items()}
         self.code_trust = code_trust
+        # D49/D50: the activity log lives beside trust (per user), not in the project
+        self.activity_path = Path(activity_path) if activity_path else activity.default_path()
         self._code_impls: dict = {}  # (file, sha256, name) -> the loaded implementation
         self.rng = random.Random(0)  # for sampling (D35); reseed for another run
         if not isinstance(project.sheet.store, RecordingStore):  # see every change (D33)
@@ -801,6 +805,22 @@ class Engine:
                             **unchecked)
         if run_tools:
             self.tool_phase()
+
+    # --- the activity log (D49/D50) ---------------------------------------
+    def record_decision(self, app: Application, support: list[Application],
+                        source: str = "manual") -> dict | None:
+        """Append one decision to the durable activity log (`doc/agent_net.md` §7): the
+        choice, the full support, the model version, and the context's reference. Nothing
+        when the project isn't persistent (D29: `lr check` writes nothing)."""
+        if not self.project.persist:
+            return None
+        rec = activity.record(self.project, app, support, source)
+        activity.write(self.activity_path, rec)
+        return rec
+
+    def activity_log(self, limit: int | None = None) -> list[dict]:
+        """The decisions recorded so far, oldest first (the last `limit` when given)."""
+        return activity.read(self.activity_path, project=self.project, limit=limit)
 
     # --- journaled changes outside operations -----------------------------
     def _journaled(self, fn: Callable[[], None], **headers) -> None:

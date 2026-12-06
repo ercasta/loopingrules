@@ -221,7 +221,10 @@ journal (D17: "delete `.lr/` to start over"). Append-only, never reset by gamepl
 pinned to a **model version** — because editing an operation invalidates learned weights, and
 retraining must be reproducible. Full graphs need not be stored: the engine is a deterministic
 replay, so context is reconstructable from (seed + journal + recorded tool results + model version),
-provided the tool side is in **deterministic mode** (D35) while recording.
+provided the tool side is in **deterministic mode** (D35) while recording. *(Built: `~/.loopingrules/activity.jsonl`,
+beside trust; one JSON record per manual decision, tagged with its project — the choice, the full
+support, the model version and the journal position; read back with `GET /api/activity`. Autopilot
+records, attention and outcome come later.)*
 
 **Personal, not shareable.** A learned rescorer imitates *one* user's choices. Unlike agents, it is
 **personal** — keep it local (like trust, D10). Sharing it means sharing a *prior*, not ground truth.
@@ -318,8 +321,8 @@ human-driven (off-policy) rather than net-driven.
 - **Filters**: D4's SHACL guard is the validity filter; policy vetoes join it as authored hard
   filters (§5).
 
-Not built: nothing in §7–§9. §2's manual-only declaration and its lint, §3's rescore-only net, and
-§9's stepping gate are the first engine-sized pieces.
+Built so far: §2's manual-only declaration and its lint, and §7's activity log. Still to build:
+§3's rescore-only net, §7–§8's induction and the dream, and §9's stepping gate.
 
 ---
 
