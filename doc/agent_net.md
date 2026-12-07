@@ -296,6 +296,12 @@ Borrowed as a shape from DreamCoder, not as machinery. Offline and batch, with a
 legal choices a user prefers, and that generalizes from similar contexts. Exploration, where it
 happens, happens in the dream.
 
+**Recipes make the same loop a compilation.** When the decisions come from an explicit procedure — a
+recipe — this loop *compiles* it and keeps it as the teacher, anchor and reference: the beginner
+follows the instructions, the expert no longer needs to. It is [`grounding.md`](grounding.md) §3's
+"a skip is a compiled macro" turned into a loop, with the recipe kept as the definition. See
+[`slm.md`](slm.md) §3.
+
 ---
 
 ## 9. Stepping mode: the human gate that labels the wake phase

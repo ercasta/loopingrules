@@ -153,7 +153,78 @@ unambiguously worth it: the schema is fixed and the labels are free.
 
 ---
 
-## 3. What both share
+## 3. From recipes to learned rules (acquire, then consolidate)
+
+The model jumpstarts the **explicit** form: recipes. What follows is the **learned** form — and the
+two are not rivals but two stages of one loop. *The beginner follows the instructions; the expert no
+longer needs to follow them to know what to do.* The recipe is the instructions, the learned rule is
+the expertise, and the recipe stays on the shelf — as the definition, the fallback and the
+specification — long after it stops being read step by step.
+
+### The recipe is teacher, anchor and reference
+
+Consolidation is **wake–sleep–dream** ([`agent_net.md`](agent_net.md) §8) with the recipe supplying
+the guidance:
+
+- **Teacher (distillation / DAgger).** The recipe is the expert policy; a learned rescorer imitates
+  it, and dream tasks (D49 §8) test whether it generalizes.
+- **Feature scaffold.** The recipe's roles and criteria *name the relevant features*, so the learned
+  weights are over meaningful dimensions — the same trick as D51's named SPARQL features.
+- **Branch points = counterfactuals.** A recipe's conditions are where consolidation learns to
+  *generalize*: a sharp threshold becomes a graded preference ("defaults-as-priors, learn the
+  deviation", [`grounding.md`](grounding.md) §5).
+- **Anchor.** The compiled rule is not an undefined gap, because the recipe is its definition
+  ([`grounding.md`](grounding.md) §3: a skip is fine iff its macro is defined somewhere).
+- **Reference.** The recipe is correct by construction on its own cases — agreement is the
+  evaluation, divergence is a signal.
+
+### What it compresses into
+
+Both are MDL ([`patterns.md`](patterns.md) §6), both the *sleep* phase:
+
+- **Soft:** recipes → **learned rescorers** (weights / small rules over the recipe's features) — the
+  recipe's *choices* become *preferences*.
+- **Structural:** a recipe corpus → **discovered macros / vocabulary terms** (anti-unification,
+  RIPPER — `info.md`), promoted back into recipes and vocabulary ([`grounding.md`](grounding.md) §1).
+  The recipe's *repeated structure* becomes a *new reusable atom*.
+
+### Recipe as guard, learned rule as preference
+
+The recipe is a **hard structural guard**; the learned rule is a **soft preference** — the
+filters-vs-scores split ([`agent_net.md`](agent_net.md) §5) applied to *procedures*. The recipe bounds
+the legal orderings; the learned rule scores the user's preference within them. And **keep the
+recipe**: it is the spec, the fallback and the explanation (*wrap, don't amend*).
+
+### The caveat that matters
+
+A recipe is **deterministic**, so it is a *sharp* teacher — and a sharp teacher leaves the learned
+weights **unidentifiable** (D51's softmax point: every separating direction fits equally). So
+consolidation must learn the **deviation from** the recipe, not the recipe. That needs *variation*:
+several recipes for similar situations, human corrections, and dream tasks. The recipe supplies the
+**skeleton**; the deviations supply the **signal**.
+
+### The loop
+
+```
+English ──SLM──► recipes ──run──► traces (wake)
+                    ▲                  │
+                    │             compress (sleep, MDL / distillation)
+                    │                  ▼
+              new vocabulary ◄── { weights, macros, terms }
+                    ▲
+                    └─ the recipe as teacher + reference ─┘
+```
+
+The explicit and the learned forms **co-evolve**: recipes generate traces; traces compress into
+weights, macros and terms; those become new vocabulary and recipes. It is "extract, don't invent"
+run as a *cycle*, with the recipe always present as the definition and the safety net.
+
+**This resolves "there is not much to learn":** the bulk stays the **explicit recipe**
+(authored/elicited); the learned part is the **thin deviation** plus the **compression**. The SLM and
+the learner are then the two halves of the knowledge-acquisition bottleneck — the SLM attacks
+*authoring cost*, the learner attacks *optimization and maintenance*.
+
+## 4. What both share
 
 - **The schema is the grammar.** Shapes bound the output; constrained decoding makes it well-formed by
   construction. The model never emits free text that becomes data.
@@ -164,7 +235,7 @@ unambiguously worth it: the schema is fixed and the labels are free.
 - **Local.** Business rules and sheets stay on the machine.
 - **Ask, don't guess** and **reuse, don't invent** are the two disciplines in both halves.
 
-## 4. Where it plugs in (existing surfaces)
+## 5. Where it plugs in (existing surfaces)
 
 | Surface | Use |
 |---|---|
@@ -175,11 +246,11 @@ unambiguously worth it: the schema is fixed and the labels are free.
 | `lr check --json` (D29) + the exit-2 hook | the repair signal |
 | the activity log (D49) | the validation corpus and the labels |
 
-## 5. Open questions
+## 6. Open questions
 
-1. **Author operations or recipes?** Should the acquisition model emit concrete operations, or
-   programs in the recipe language ([`patterns.md`](patterns.md) §4)? Recipes are more shareable and
-   portable; operations are simpler to check.
+1. **How far to consolidate, and on what trigger.** Where does a recipe's learned rescorer take over,
+   and how are the two kept in sync when the recipe changes (a new recipe version must invalidate the
+   compiled rule, D49)?
 2. **Validating *meaning*.** What is the minimal corpus that makes "loads and checks" into "means
    what the rules say"? (D44's pattern, generalized.)
 3. **Fine-tune vs prompt.** When does a per-project adapter beat retrieval + few-shot + constrained
