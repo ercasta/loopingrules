@@ -1,0 +1,55 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix cr:   <https://loopingrules.org/core#> .
+
+# The common vocabulary (a domain-free library pack). A project declares data and
+# consumes the results; it never writes an operation for any of this.
+#
+#   # a question to ask about a property of a class
+#   ?class cr:asks ?q . ?q cr:property ?p ; cr:text "…" .
+#   # a recipe: the best option by a declared order
+#   ?sel a cr:Selection ; cr:about ?subjectClass ; cr:option ?optionClass ;
+#        cr:of ?link ; cr:order ?key .
+#
+# The mechanism writes ?subject cr:selected ?option and ?subject cr:resolved ?sel ;
+# the project turns that into whatever "chosen" means to it (see train:adoptSelection).
+
+cr:OpenShape a sh:NodeShape ; sh:targetClass cr:Open ;
+  sh:property [ sh:path cr:about ; sh:maxCount 1 ] ;
+  sh:property [ sh:path cr:property ; sh:maxCount 1 ] ;
+  sh:property [ sh:path cr:text ; sh:maxCount 1 ; sh:datatype xsd:string ] .
+
+# --------------------------------------------------------------- ask
+
+# Open a question for every property a class asks about and the thing still lacks.
+cr:ask a lr:Operation ; rdfs:label "ask" ;
+  lr:where  """ ?thing a ?class .
+                 ?class cr:asks ?q . ?q cr:property ?p ; cr:text ?text .
+                 FILTER NOT EXISTS { ?thing ?p ?v }
+                 FILTER NOT EXISTS { ?open a cr:Open ; cr:about ?thing ; cr:property ?p } """ ;
+  lr:insert """ [] a cr:Open ; cr:about ?thing ; cr:property ?p ; cr:text ?text . """ .
+
+# Close a question whose property has been filled.
+cr:close a lr:Operation ; rdfs:label "close an answered question" ;
+  lr:params "open" ;
+  lr:where  """ ?open a cr:Open ; cr:about ?thing ; cr:property ?p .
+                 ?thing ?p ?v . """ ;
+  lr:steps ( [ lr:where "?open ?a ?b ." ; lr:delete "?open ?a ?b ." ] ) .
+
+# --------------------------------------------------------------- select (a recipe)
+
+# The best option (least ?key) of the declared kind for the subject, once.
+cr:select a lr:Operation ; rdfs:label "select the best option" ;
+  lr:params "subject" ;
+  lr:where  """ ?sel a cr:Selection ; cr:about ?subjectClass ; cr:option ?optionClass ;
+                     cr:of ?link ; cr:order ?key .
+                 ?subject a ?subjectClass .
+                 ?option a ?optionClass ; ?link ?subject ; ?key ?value .
+                 FILTER NOT EXISTS { ?subject cr:selected ?any }
+                 FILTER NOT EXISTS { ?subject cr:resolved ?sel }
+                 FILTER NOT EXISTS { ?other a ?optionClass ; ?link ?subject ; ?key ?otherValue .
+                                     FILTER(?otherValue < ?value) } """ ;
+  lr:insert """ ?subject cr:selected ?option ; cr:resolved ?sel . """ .

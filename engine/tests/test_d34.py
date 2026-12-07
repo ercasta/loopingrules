@@ -147,6 +147,7 @@ SHOW_WITHOUT_SOLVER = ("proposer 'pace the solver with the display' takes input 
 
 @pytest.mark.parametrize("example, packs, expected", [
     ("folder-scan", ("big-folders",), []), ("folder-scan-goal", (), []), ("tutorial", (), []),
+    ("train-recipes", (), []),  # D53: recipes over the common vocabulary (layers/core)
     ("rubik", ("rubik-show",), [SHOW_WITHOUT_SOLVER]),  # D36: it paces the solver when there is one
 ])
 def test_the_examples_are_lint_free(tmp_path, example, packs, expected):

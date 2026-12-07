@@ -1,0 +1,9 @@
+@prefix train: <https://example.org/train#> .
+@prefix st:    <https://example.org/station#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+
+st:Milano  a train:Station ; rdfs:label "Milano Centrale" .
+st:Bologna a train:Station ; rdfs:label "Bologna Centrale" .
+st:Firenze a train:Station ; rdfs:label "Firenze Santa Maria Novella" .
+st:Roma    a train:Station ; rdfs:label "Roma Termini" .
+st:Napoli  a train:Station ; rdfs:label "Napoli Centrale" .

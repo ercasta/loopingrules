@@ -154,6 +154,11 @@ compiled macro, fine iff the macro is defined somewhere). Today that exists in t
 stack, `Repeat`/`Until`), and the "make a plan, list of steps, do them, check each one" pattern of
 `code_manipulation.md`. The generalization is to make the recipe a **named object over roles**.
 
+*A first slice is built: [`examples/train-recipes`](../examples/train-recipes) (D53) — a `core` library
+pack whose `cr:ask` / `cr:close` / `cr:select` are domain-free, with "take the first train by
+departure" as a `cr:Selection` triple. The interpreter below (the fixed request/answer machine) is the
+target, not yet built.*
+
 ### A domain-free language, interpreted by a pack
 
 > **A recipe language = a vocabulary + SHACL shapes (its grammar) + a pack of operations (its

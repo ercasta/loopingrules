@@ -1,0 +1,76 @@
+@prefix lr:    <https://loopingrules.org/ns#> .
+@prefix train: <https://example.org/train#> .
+@prefix cr:    <https://loopingrules.org/core#> .
+@prefix sh:    <http://www.w3.org/ns/shacl#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The train part is only nouns: a Trip, a Train, a Station, and the timetable tool.
+# The questions, the close and the choice come from the core vocabulary (layers/core).
+
+# ---------------------------------------------------------------- shapes
+
+train:TripWantedShape a sh:NodeShape ; sh:targetClass train:TripWanted ;
+  sh:description "plan a trip" .
+
+train:SearchWantedShape a sh:NodeShape ; sh:targetClass train:SearchWanted ;
+  sh:description "search trains for this trip" .
+
+train:TripShape a sh:NodeShape ; sh:targetClass train:Trip ;
+  sh:property [ sh:path train:from ; sh:maxCount 1 ; sh:class train:Station ;
+                sh:description "departure station" ] ;
+  sh:property [ sh:path train:to ; sh:maxCount 1 ; sh:class train:Station ;
+                sh:description "arrival station" ] ;
+  sh:property [ sh:path train:date ; sh:maxCount 1 ; sh:pattern "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" ;
+                sh:description "day of travel, like 2026-12-20" ] ;
+  sh:property [ sh:path train:chosen ; sh:maxCount 1 ; sh:class train:Train ;
+                sh:description "the train chosen by the recipe" ] ;
+  sh:property [ sh:path train:budget ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+                sh:description "what you are willing to spend" ] .
+
+train:TrainShape a sh:NodeShape ; sh:targetClass train:Train ;
+  sh:property [ sh:path train:forTrip ; sh:maxCount 1 ; sh:class train:Trip ] .
+
+# ---------------------------------------------------------------- questions (data)
+
+train:Trip cr:asks train:qFrom , train:qTo , train:qDate .
+train:qFrom cr:property train:from ; cr:text "Where are you leaving from?" .
+train:qTo   cr:property train:to   ; cr:text "Where are you going?" .
+train:qDate cr:property train:date ; cr:text "Which day? (like 2026-12-20)" .
+
+# ---------------------------------------------------------------- the recipe (data)
+
+# "Take the first train, ordered by departure" — as data, not an operation.
+train:firstTrain a cr:Selection ; rdfs:label "take the first train by departure" ;
+  cr:about train:Trip ; cr:option train:Train ; cr:of train:forTrip ; cr:order train:departs .
+
+# ---------------------------------------------------------------- planning
+
+train:plan a lr:Operation ; rdfs:label "plan a trip" ;
+  lr:where  "?wish a train:TripWanted ." ;
+  lr:delete "?wish a train:TripWanted ." ;
+  lr:insert "[] a train:Trip, train:SearchWanted ." .
+
+# ---------------------------------------------------------------- searching
+
+train:search a lr:Operation ; rdfs:label "search trains" ;
+  lr:params "trip" ;
+  lr:where  """ ?trip a train:Trip, train:SearchWanted ; train:from ?from ; train:to ?to ; train:date ?date .
+                 ?from a train:Station . ?to a train:Station .
+                 FILTER(REGEX(STR(?date), "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+                 BIND(CONCAT('python "$LR_PROJECT/trains.py" ', "'", STR(?trip), "' '", STR(?from), "' '",
+                             STR(?to), "' '", STR(?date), "'") AS ?cmd) """ ;
+  lr:delete "?trip a train:SearchWanted ." ;
+  lr:insert "[] a lr:ShellCall ; lr:command ?cmd ; lr:status lr:Pending ; lr:stdoutFormat lr:Turtle ." .
+
+# ---------------------------------------------------------------- consume the recipe
+
+# What "selected by the recipe" means here: it becomes the trip's chosen train.
+train:adoptSelection a lr:Operation ; rdfs:label "take the selected train" ;
+  lr:params "trip" ;
+  lr:where  """ ?trip a train:Trip ; cr:selected ?train . ?train a train:Train .
+                 FILTER NOT EXISTS { ?trip train:chosen ?any } """ ;
+  lr:delete "?trip cr:selected ?train ." ;
+  lr:insert "?trip train:chosen ?train ." .
+
+train:wait a lr:Operation ; rdfs:label "wait for you" ; lr:where "" .

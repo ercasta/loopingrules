@@ -1,0 +1,50 @@
+"""examples/train-recipes: recipes over the common vocabulary (layers/core, doc/patterns.md §4)."""
+
+import shutil
+from pathlib import Path
+
+from rdflib import RDF, Literal, Namespace
+
+from loopingrules.engine import Engine
+from loopingrules.project import Project, mint
+
+EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "train-recipes"
+T = Namespace("https://example.org/train#")
+CR = Namespace("https://loopingrules.org/core#")
+ST = Namespace("https://example.org/station#")
+
+
+def test_the_recipe_chooses_the_first_train(tmp_path):
+    proj = tmp_path / "train recipes"
+    shutil.copytree(EXAMPLE, proj, ignore=shutil.ignore_patterns(".lr"))
+    eng = Engine(Project.load(proj), approver=lambda call: True)
+
+    def settle():
+        result = eng.run(max_ticks=80)
+        assert result.status == "stopped" and result.application.operation.name == "wait for you", result
+        eng.refresh()
+
+    def questions():
+        return sorted(str(eng.sheet.value(q, CR.text)) for q in eng.sheet.subjects(RDF.type, CR.Open))
+
+    # The core vocabulary opens the questions the model declared, one per missing value.
+    eng.edit(add=[(mint(), RDF.type, T.TripWanted)])
+    settle()
+    [trip] = eng.sheet.subjects(RDF.type, T.Trip)
+    assert len(questions()) == 3 and not list(eng.sheet.subjects(RDF.type, T.TripWanted))
+
+    eng.edit(add=[(trip, T["from"], ST.Milano), (trip, T.to, ST.Roma)])
+    settle()
+    assert questions() == ["Which day? (like 2026-12-20)"]
+
+    # The search is the project's own; the choice is the recipe's — from the data, not an operation.
+    eng.edit(add=[(trip, T.date, Literal("2026-12-20"))])
+    settle()
+    departs = {t: str(eng.sheet.value(t, T.departs)) for t in eng.sheet.subjects(RDF.type, T.Train)}
+    assert len(departs) == 3 and not questions()
+    earliest = min(departs, key=departs.get)
+    assert departs[earliest] == "07:00"
+    assert eng.sheet.value(trip, T.chosen) == earliest
+    # The core result is consumed, and the recipe is marked resolved for the trip.
+    assert not list(eng.sheet.objects(trip, CR.selected))
+    assert (trip, CR.resolved, T.firstTrain) in eng.sheet

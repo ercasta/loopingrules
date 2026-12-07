@@ -1460,3 +1460,17 @@ The learning story (D49/D51) claims the context is reconstructable from `(seed +
 - **A bug found on the way:** `snapshot()` wrote Turtle through text mode, so on Windows a newline inside a multi-line literal became CRLF and the literal was corrupted on the next load. Fixed to write bytes with LF (the same Windows gotcha the handoff already lists).
 
 The remaining gap before the human sessions is small: the dry run uses scripted stand-ins; nothing here has met a real person.
+
+## D53. A common vocabulary as a library pack: a recipe as data (2026-12-07)
+
+*Status: first slice built. `examples/train-recipes` (with its `layers/core` library pack), `tests/test_train_recipes.py`; the example joins the D23 and D34 sweeps. Design: [`doc/patterns.md`](patterns.md) §4, [`doc/slm.md`](slm.md) §3.*
+
+The train trip is recast so the reusable moves are **not train's**. A **library pack, `core`** (D31), carries the common vocabulary; the project adds only nouns (`train:Trip`, `train:Train`, `train:Station`, and the timetable tool).
+
+- **`cr:ask` / `cr:close`** — a question is data (`?class cr:asks ?q` ; `?q cr:property ?p ; cr:text "…"`). The mechanism opens one for every missing value and closes it when the value is filled. The project writes no operation for asking.
+- **`cr:select`** — a **recipe as data**: `?sel a cr:Selection ; cr:about ?subjectClass ; cr:option ?optionClass ; cr:of ?link ; cr:order ?key`. It picks the least `?key` option of the subject and writes `?subject cr:selected ?option` and `?subject cr:resolved ?sel`; the project turns "selected" into what it means (`train:adoptSelection` sets `train:chosen`).
+- So *"take the first train by departure"* is a **triple** — `train:firstTrain a cr:Selection …` — not an operation.
+
+No engine change (a library pack, D31). The example is lint-free, and the recipe chooses the earliest train.
+
+**A first slice, not the design.** The built `cr:ask`/`close`/`select` are direct generic operations; the fuller design — a recipe as a program interpreted by a fixed request/answer machine ([`patterns.md`](patterns.md) §4) — and the learned consolidation of recipes into rules ([`slm.md`](slm.md) §3) are not built. Still to extract from train's own model: the **lookup** (the search) and the **elicit** (reason → preference); and `cr:resolved` is not yet reset on a re-search.

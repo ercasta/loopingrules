@@ -1,0 +1,16 @@
+@prefix lr:    <https://loopingrules.org/ns#> .
+@prefix train: <https://example.org/train#> .
+@prefix cr:    <https://loopingrules.org/core#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The core mechanisms and the train steps run on autopilot. (What "automatic" means is
+# the project's choice: the core pack is domain-free, so it lists no controllers.)
+
+train:automatic a lr:OperationController ; rdfs:label "automatic steps" ;
+  lr:query """SELECT (2 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                VALUES ?op { cr:ask cr:close cr:select
+                             train:plan train:search train:adoptSelection } }""" .
+
+train:rest a lr:OperationController ; rdfs:label "rest" ;
+  lr:query """SELECT (0.5 AS ?score) WHERE { GRAPH lr:action { lr:this lr:operation train:wait } }""" .
