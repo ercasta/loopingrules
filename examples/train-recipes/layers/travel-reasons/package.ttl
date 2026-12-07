@@ -1,0 +1,12 @@
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix lr: <https://loopingrules.org/ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<urn:lr:package> a lr:Package ;
+    dcterms:creator "Antonio Castaldo D'Ursi" ;
+    dcterms:description "A small taxonomy of why a trip is taken (pur:Reason), for models that elicit a preference from the reason's attributes." ;
+    dcterms:license "MIT" ;
+    dcterms:title "travel-reasons" ;
+    lr:library true ;
+    lr:version "0.1.0" .
+

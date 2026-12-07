@@ -1,0 +1,13 @@
+@prefix pur:  <https://example.org/purpose#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# What a reason is: a named category of why. The UI reads this to offer pur:Reason when you
+# start a new thing, and rdfs:label when you edit one (design D15). A reason carries no
+# preferences of its own — a model that cares reads it and decides (the answerer is the bridge).
+
+pur:ReasonShape a sh:NodeShape ; sh:targetClass pur:Reason ;
+  sh:description "why a trip is taken" ;
+  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "what it is" ] .

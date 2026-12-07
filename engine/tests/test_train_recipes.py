@@ -3,6 +3,7 @@
 import shutil
 from pathlib import Path
 
+import pytest
 from rdflib import RDF, Literal, Namespace
 
 from loopingrules.engine import Engine
@@ -12,12 +13,17 @@ EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "train-recipes"
 T = Namespace("https://example.org/train#")
 CR = Namespace("https://loopingrules.org/core#")
 ST = Namespace("https://example.org/station#")
+PUR = Namespace("https://example.org/purpose#")
+
+
+def _engine(tmp_path):
+    proj = tmp_path / "train recipes"
+    shutil.copytree(EXAMPLE, proj, ignore=shutil.ignore_patterns(".lr"))
+    return Engine(Project.load(proj), approver=lambda call: True)
 
 
 def test_the_recipe_chooses_the_first_train(tmp_path):
-    proj = tmp_path / "train recipes"
-    shutil.copytree(EXAMPLE, proj, ignore=shutil.ignore_patterns(".lr"))
-    eng = Engine(Project.load(proj), approver=lambda call: True)
+    eng = _engine(tmp_path)
 
     def settle():
         result = eng.run(max_ticks=80)
@@ -48,3 +54,22 @@ def test_the_recipe_chooses_the_first_train(tmp_path):
     # The core result is consumed, and the recipe is marked resolved for the trip.
     assert not list(eng.sheet.objects(trip, CR.selected))
     assert (trip, CR.resolved, T.firstTrain) in eng.sheet
+
+
+@pytest.mark.parametrize("reason, prop, value", [
+    (PUR.Appointment, T.riskAversion, Literal("high")),
+    (PUR.Holiday, T.preferFewChanges, Literal(True)),
+])
+def test_a_reason_elicits_a_preference(tmp_path, reason, prop, value):
+    """The reason is a category from another domain; the mapping to a preference is data."""
+    eng = _engine(tmp_path)
+    trip = mint()
+    eng.edit(add=[(trip, RDF.type, T.Trip), (trip, RDF.type, T.SearchWanted),
+                  (trip, T["from"], ST.Milano), (trip, T.to, ST.Roma), (trip, T.date, Literal("2026-12-20")),
+                  (trip, T.reason, reason)])
+    result = eng.run(max_ticks=80)
+    assert result.status == "stopped", result
+    eng.refresh()
+    assert eng.sheet.value(trip, prop) == value
+    # The ask/answer is recorded and then closed: no question is left open for the preference.
+    assert not [q for q in eng.sheet.subjects(RDF.type, CR.Open) if eng.sheet.value(q, CR.property) == prop]

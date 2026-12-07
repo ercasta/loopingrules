@@ -1,6 +1,7 @@
 @prefix lr:    <https://loopingrules.org/ns#> .
 @prefix train: <https://example.org/train#> .
 @prefix cr:    <https://loopingrules.org/core#> .
+@prefix pur:   <https://example.org/purpose#> .
 @prefix sh:    <http://www.w3.org/ns/shacl#> .
 @prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
@@ -26,7 +27,13 @@ train:TripShape a sh:NodeShape ; sh:targetClass train:Trip ;
   sh:property [ sh:path train:chosen ; sh:maxCount 1 ; sh:class train:Train ;
                 sh:description "the train chosen by the recipe" ] ;
   sh:property [ sh:path train:budget ; sh:maxCount 1 ; sh:datatype xsd:integer ;
-                sh:description "what you are willing to spend" ] .
+                sh:description "what you are willing to spend" ] ;
+  sh:property [ sh:path train:reason ; sh:maxCount 1 ; sh:class pur:Reason ;
+                sh:description "why you are travelling (a pur:Reason)" ] ;
+  sh:property [ sh:path train:riskAversion ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "inferred: how much a delay matters" ] ;
+  sh:property [ sh:path train:preferFewChanges ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+                sh:description "inferred: a change is a nuisance" ] .
 
 train:TrainShape a sh:NodeShape ; sh:targetClass train:Train ;
   sh:property [ sh:path train:forTrip ; sh:maxCount 1 ; sh:class train:Trip ] .
@@ -43,6 +50,16 @@ train:qDate cr:property train:date ; cr:text "Which day? (like 2026-12-20)" .
 # "Take the first train, ordered by departure" — as data, not an operation.
 train:firstTrain a cr:Selection ; rdfs:label "take the first train by departure" ;
   cr:about train:Trip ; cr:option train:Train ; cr:of train:forTrip ; cr:order train:departs .
+
+# ---------------------------------------------------------------- elicitation (data)
+
+# The reason (from the travel-reasons pack, another domain) implies a preference. The
+# mapping is data; core's cr:askElicit / cr:answerElicit does the asking and answering.
+train:Trip cr:elicits train:byAppointment , train:byHoliday .
+train:byAppointment cr:when train:reason ; cr:match pur:Appointment ;
+  cr:preference train:riskAversion ; cr:value "high" ; cr:text "does a delay matter?" .
+train:byHoliday cr:when train:reason ; cr:match pur:Holiday ;
+  cr:preference train:preferFewChanges ; cr:value true ; cr:text "is a change a nuisance?" .
 
 # ---------------------------------------------------------------- planning
 

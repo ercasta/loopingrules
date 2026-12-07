@@ -53,3 +53,30 @@ cr:select a lr:Operation ; rdfs:label "select the best option" ;
                  FILTER NOT EXISTS { ?other a ?optionClass ; ?link ?subject ; ?key ?otherValue .
                                      FILTER(?otherValue < ?value) } """ ;
   lr:insert """ ?subject cr:selected ?option ; cr:resolved ?sel . """ .
+
+# --------------------------------------------------------------- elicit (the why)
+
+# A domain declares a mapping from a condition to a preference — typically a reason from
+# another domain:
+#   ?class cr:elicits ?e .
+#   ?e cr:when ?condition ; cr:match ?value ; cr:preference ?preference ;
+#      cr:value ?answer ; cr:text "…" .
+# The mechanism asks (opens a question) and answers (writes the preference). The mapping is
+# data, so it can be shared, and later learned (doc/agent_net.md §6).
+
+cr:askElicit a lr:Operation ; rdfs:label "ask why" ;
+  lr:where  """ ?thing a ?class .
+                 ?class cr:elicits ?e .
+                 ?e cr:when ?condition ; cr:match ?value ; cr:preference ?preference ; cr:text ?text .
+                 ?thing ?condition ?value .
+                 FILTER NOT EXISTS { ?thing ?preference ?any }
+                 FILTER NOT EXISTS { ?open a cr:Open ; cr:about ?thing ; cr:property ?preference } """ ;
+  lr:insert """ [] a cr:Open ; cr:about ?thing ; cr:property ?preference ; cr:text ?text . """ .
+
+cr:answerElicit a lr:Operation ; rdfs:label "answer why" ;
+  lr:where  """ ?open a cr:Open ; cr:about ?thing ; cr:property ?preference .
+                 ?thing a ?class .
+                 ?class cr:elicits ?e .
+                 ?e cr:when ?condition ; cr:match ?value ; cr:preference ?preference ; cr:value ?answer .
+                 ?thing ?condition ?value . """ ;
+  lr:insert """ ?thing ?preference ?answer . """ .
