@@ -9,8 +9,13 @@
 train:automatic a lr:OperationController ; rdfs:label "automatic steps" ;
   lr:query """SELECT (2 AS ?score) WHERE {
                 GRAPH lr:action { lr:this lr:operation ?op }
-                VALUES ?op { cr:ask cr:close cr:select cr:askElicit cr:answerElicit
+                VALUES ?op { cr:ask cr:close cr:select cr:askElicit cr:answerElicit cr:request
                              train:plan train:search train:adoptSelection } }""" .
 
 train:rest a lr:OperationController ; rdfs:label "rest" ;
   lr:query """SELECT (0.5 AS ?score) WHERE { GRAPH lr:action { lr:this lr:operation train:wait } }""" .
+
+# Switch on to have core discard results whose recorded inputs no longer match the trip.
+# (A result the recipe has chosen is kept: the shape blocks discarding it.)
+train:tidy a lr:OperationController ; rdfs:label "tidy up automatically" ; lr:active false ;
+  lr:query """SELECT (1 AS ?score) WHERE { GRAPH lr:action { lr:this lr:operation cr:stale } }""" .

@@ -42,6 +42,7 @@ def test_the_recipe_chooses_the_first_train(tmp_path):
     eng.edit(add=[(trip, T["from"], ST.Milano), (trip, T.to, ST.Roma)])
     settle()
     assert questions() == ["Which day? (like 2026-12-20)"]
+    assert not list(eng.sheet.subjects(RDF.type, T.Train))  # the gate: not ready until every need is present
 
     # The search is the project's own; the choice is the recipe's — from the data, not an operation.
     eng.edit(add=[(trip, T.date, Literal("2026-12-20"))])
@@ -73,3 +74,26 @@ def test_a_reason_elicits_a_preference(tmp_path, reason, prop, value):
     assert eng.sheet.value(trip, prop) == value
     # The ask/answer is recorded and then closed: no question is left open for the preference.
     assert not [q for q in eng.sheet.subjects(RDF.type, CR.Open) if eng.sheet.value(q, CR.property) == prop]
+
+
+def test_stale_results_are_discarded(tmp_path):
+    """Core's cr:stale drops results whose recorded inputs no longer match the thing."""
+    eng = _engine(tmp_path)
+    trip = mint()
+    eng.edit(add=[(trip, RDF.type, T.Trip), (trip, RDF.type, T.SearchWanted),
+                  (trip, T["from"], ST.Milano), (trip, T.to, ST.Roma), (trip, T.date, Literal("2026-12-20"))])
+    result = eng.run(max_ticks=100)
+    assert result.status == "stopped", result
+    eng.refresh()
+    chosen = eng.sheet.value(trip, T.chosen)
+    assert chosen and len(list(eng.sheet.subjects(RDF.type, T.Train))) == 3
+
+    for c in eng.controllers:
+        if c.name == "tidy up automatically":
+            c.active = True
+    # Every result is now stale; the chosen one is kept (the shape blocks discarding it).
+    eng.edit(add=[(trip, T.date, Literal("2026-12-21"))], remove=[(trip, T.date, Literal("2026-12-20"))])
+    result = eng.run(max_ticks=100)
+    assert result.status == "stopped", result
+    eng.refresh()
+    assert list(eng.sheet.subjects(RDF.type, T.Train)) == [chosen]

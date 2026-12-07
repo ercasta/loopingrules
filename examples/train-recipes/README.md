@@ -22,8 +22,8 @@ lr serve examples/train-recipes     # starts with autopilot listening
 
 | | |
 |---|---|
-| **`layers/core`** (the common vocabulary) | `cr:ask` — open a question for a property a class asks about (`?class cr:asks ?q ; cr:property ?p ; cr:text "…"`); `cr:close` — close it when the property is filled; `cr:select` — the best option (least `cr:order`) of a declared kind, a **recipe** (`?sel a cr:Selection ; cr:about ?subjClass ; cr:option ?optClass ; cr:of ?link ; cr:order ?key`); `cr:askElicit` / `cr:answerElicit` — a condition implies a preference, the mapping declared as data |
-| **the project** | `train:Trip`, `train:Train`, `train:Station`; the questions as data (`train:Trip cr:asks …`); the recipe as data (`train:firstTrain a cr:Selection`); the elicitation as data (`train:byAppointment cr:when train:reason ; cr:match pur:Appointment ; cr:preference train:riskAversion ; cr:value "high"`); `train:plan`; `train:search` (the timetable tool); `train:adoptSelection` — what *selected* means here (`cr:selected` → `train:chosen`); `train:wait` |
+| **`layers/core`** (the common vocabulary) | `cr:ask` — open a question for a property a class asks about (`?class cr:asks ?q ; cr:property ?p ; cr:text "…"`); `cr:close` — close it when the property is filled; `cr:select` — the best option (least `cr:order`) of a declared kind, a **recipe** (`?sel a cr:Selection ; cr:about ?subjClass ; cr:option ?optClass ; cr:of ?link ; cr:order ?key`); `cr:askElicit` / `cr:answerElicit` — a condition implies a preference, the mapping declared as data; `cr:request` — mark a thing ready for its lookup (occasion + every `cr:needs` present); `cr:stale` — discard results whose recorded inputs no longer match the thing |
+| **the project** | `train:Trip`, `train:Train`, `train:Station`; the questions as data (`train:Trip cr:asks …`); the recipe as data (`train:firstTrain a cr:Selection`); the elicitation as data (`train:byAppointment cr:when train:reason ; cr:match pur:Appointment ; cr:preference train:riskAversion ; cr:value "high"`); `train:plan`; `train:search` (the timetable tool); the **lookup declaration** (`train:searchTrain a cr:Lookup …` — the *command* stays the project's, the tool boundary); `train:adoptSelection` — what *selected* means here (`cr:selected` → `train:chosen`); `train:wait` |
 
 The project writes **no** operation for asking, closing or choosing. It **declares data** and
 **consumes** the result: `cr:select` writes `?subject cr:selected ?option`, and one train operation
@@ -32,7 +32,8 @@ nouns are local.
 
 ## Not yet
 
-- `train:search` is still the project's own: extracting the **lookup** into core is the next slice.
-- A re-search does not re-run the recipe yet (`cr:resolved` is not reset): selecting again after the
-  trip changes is a later slice.
+- A re-search does not re-run the recipe yet (`cr:resolved` is not reset), and the recipe does not
+  yet consider only *current* results: selecting again after the trip changes is a later slice.
+- The lookup's *command* stays the project's — core owns the protocol (when it is ready, which
+  results are stale), not the call (the tool boundary).
 - Ties in the order key pick more than one option; a tie-break belongs to the recipe (data).

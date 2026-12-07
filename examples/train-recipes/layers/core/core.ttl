@@ -80,3 +80,28 @@ cr:answerElicit a lr:Operation ; rdfs:label "answer why" ;
                  ?e cr:when ?condition ; cr:match ?value ; cr:preference ?preference ; cr:value ?answer .
                  ?thing ?condition ?value . """ ;
   lr:insert """ ?thing ?preference ?answer . """ .
+
+# --------------------------------------------------------------- lookup (a tool call)
+
+# A lookup is a tool call. The *command* stays the project's (the tool boundary — patterns
+# §3.1); core provides the protocol around it. A domain declares:
+#   ?look a cr:Lookup ; cr:about ?subjectClass ; cr:occasion ?occasion ;
+#        cr:needs ?p ; cr:results ?link .
+# Core marks a thing *ready* for its lookup (the occasion holds and every need is present),
+# for the project's call operation to require; and discards *stale* results (whose recorded
+# inputs differ from the thing's current ones — the results carry the signature).
+
+cr:request a lr:Operation ; rdfs:label "request a lookup" ;
+  lr:params "thing" ;
+  lr:where  """ ?look a cr:Lookup ; cr:about ?class ; cr:occasion ?occasion .
+                 ?thing a ?class ; a ?occasion .
+                 FILTER NOT EXISTS { ?look cr:needs ?need . FILTER NOT EXISTS { ?thing ?need ?value } }
+                 FILTER NOT EXISTS { ?thing cr:ready ?look } """ ;
+  lr:insert """ ?thing cr:ready ?look . """ .
+
+cr:stale a lr:Operation ; rdfs:label "discard stale results" ;
+  lr:params "result" ;
+  lr:where  """ ?look a cr:Lookup ; cr:about ?class ; cr:needs ?need ; cr:results ?link .
+                 ?result ?link ?thing . ?thing a ?class .
+                 ?result ?need ?old . ?thing ?need ?new . FILTER(?old != ?new) """ ;
+  lr:steps ( [ lr:where "?result ?a ?b ." ; lr:delete "?result ?a ?b ." ] ) .

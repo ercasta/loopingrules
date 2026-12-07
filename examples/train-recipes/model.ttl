@@ -61,6 +61,14 @@ train:byAppointment cr:when train:reason ; cr:match pur:Appointment ;
 train:byHoliday cr:when train:reason ; cr:match pur:Holiday ;
   cr:preference train:preferFewChanges ; cr:value true ; cr:text "is a change a nuisance?" .
 
+# ---------------------------------------------------------------- lookup (data)
+
+# The command stays the project's (the tool boundary); the declaration tells core when the
+# trip is ready for its lookup and which results are stale.
+train:searchTrain a cr:Lookup ;
+  cr:about train:Trip ; cr:occasion train:SearchWanted ;
+  cr:needs train:from , train:to , train:date ; cr:results train:forTrip .
+
 # ---------------------------------------------------------------- planning
 
 train:plan a lr:Operation ; rdfs:label "plan a trip" ;
@@ -72,12 +80,12 @@ train:plan a lr:Operation ; rdfs:label "plan a trip" ;
 
 train:search a lr:Operation ; rdfs:label "search trains" ;
   lr:params "trip" ;
-  lr:where  """ ?trip a train:Trip, train:SearchWanted ; train:from ?from ; train:to ?to ; train:date ?date .
+  lr:where  """ ?trip a train:Trip ; cr:ready train:searchTrain ; train:from ?from ; train:to ?to ; train:date ?date .
                  ?from a train:Station . ?to a train:Station .
                  FILTER(REGEX(STR(?date), "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
                  BIND(CONCAT('python "$LR_PROJECT/trains.py" ', "'", STR(?trip), "' '", STR(?from), "' '",
                              STR(?to), "' '", STR(?date), "'") AS ?cmd) """ ;
-  lr:delete "?trip a train:SearchWanted ." ;
+  lr:delete "?trip a train:SearchWanted ; cr:ready train:searchTrain ." ;
   lr:insert "[] a lr:ShellCall ; lr:command ?cmd ; lr:status lr:Pending ; lr:stdoutFormat lr:Turtle ." .
 
 # ---------------------------------------------------------------- consume the recipe
