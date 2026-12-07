@@ -4,7 +4,8 @@
 decision; read it together with D34–D37, D41, D45 and D48. It refines the proposer/controller
 model of D35/D36 into a single picture — **proposers generate, a net of rescorers chooses** —
 and adds a learning story on top. The driving example is [`examples/train-trip`](../examples/train-trip)
-(`doc/train_planner.md`).*
+(`doc/train_planner.md`). The named moves it is composed from — patterns and antipatterns, the
+recipe language, and the G×S efficiency frame — are collected in [`patterns.md`](patterns.md).*
 
 An **agent** is anything that helps decide, from the sheet, what happens next. Today that is a
 controller (D20/D34) or a proposer (D35–D37). This note generalizes both and fixes the shape.
@@ -384,7 +385,8 @@ Built so far: §2's manual-only declaration and its lint, and §7's activity log
    are still unseen.
 
 *The decomposition side of questions 1–2 — how far to lower a decision, what is derived vs
-elicited, and what may be shared — is developed in [`grounding.md`](grounding.md).*
+elicited, and what may be shared — is developed in [`grounding.md`](grounding.md); the reusable
+moves are named in [`patterns.md`](patterns.md).*
 
 ---
 

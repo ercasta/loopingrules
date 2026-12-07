@@ -2,7 +2,8 @@
 
 *Design discussion, not a decision (2026-12-06). Nothing here is built. Read with D49–D52 and
 [`agent_net.md`](agent_net.md) §6–§8 and §11.2; the running example is
-[`examples/train-trip`](../examples/train-trip) (`doc/train_planner.md`).*
+[`examples/train-trip`](../examples/train-trip) (`doc/train_planner.md`). The moves it relies on are
+named in [`patterns.md`](patterns.md).*
 
 The learning story (D49) imitates a person's choices from traces. Two questions decide whether
 that can work, and they turn out to be the same question: **what does it mean to skip a
@@ -161,9 +162,10 @@ The discipline that keeps this from becoming CYC:
   weights to the model version — so bumping it invalidates trained rescorers. Keep it small and
   stable; make *adding an atom* cheap and additive.
 - **Watch the coupling.** A universal pack is a monoculture and a single point of failure. Minimal
-  and pinnable. Note the concrete obstacle: packs cannot extend packs (D19), so a foundational
-  pack others build on needs either copies or that limitation fixed first; a small library-pack
-  catalog would help.
+  and pinnable. Packs *can* extend packs (D28, built — the D19 restriction was superseded): a
+  foundational pack others build on is ordinary layering, not an obstacle. What remains is **version
+  constraints on `lr:extends`** (still title-only, so a bump cannot be pinned) and installing or
+  disabling a layer without deleting its folder; a small library-pack catalog would help.
 - **A starter set, deliberately small:** `core` (agent / event / commitment / time / quantity /
   value-seam), `time`, `money`, `reasons` (exists), and an overridable `norms` (punctuality,
   waiting). Each proven by two apps before it ships.
