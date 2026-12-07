@@ -131,6 +131,8 @@ M+N bet is hardest.
    blackboard is M×N per source. The pieces exist (D42, `pyast`, `sympy_eq`), but no named pattern.
    Candidates: **tools translate, operations decide** (a tool never returns a decision), and **the
    tool is a sensor, not a knowledge source**. The win is on reasoning, not sensing; be explicit.
+   **The human is a sensor too:** English rules → packs, and natural-language input → SPO, are the
+   same boundary, treated in [`slm.md`](slm.md).
 2. **Semantic interaction — the genuinely unsolved one.** Validity (SHACL) stops *invalid* states;
    nothing stops two *legal* operations from producing an *unintended* one. This is the classic
    expert-system killer, and the catalog has only the bare **Veto** filter against it. The M+N
