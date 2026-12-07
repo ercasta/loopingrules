@@ -97,3 +97,24 @@ def test_stale_results_are_discarded(tmp_path):
     assert result.status == "stopped", result
     eng.refresh()
     assert list(eng.sheet.subjects(RDF.type, T.Train)) == [chosen]
+
+
+def test_a_new_search_supersedes_the_choice(tmp_path):
+    """A re-search re-resolves on the current results (cr:select only counts current options)."""
+    eng = _engine(tmp_path)
+    trip = mint()
+    eng.edit(add=[(trip, RDF.type, T.Trip), (trip, RDF.type, T.SearchWanted),
+                  (trip, T["from"], ST.Milano), (trip, T.to, ST.Roma), (trip, T.date, Literal("2026-12-20"))])
+    result = eng.run(max_ticks=100)
+    assert result.status == "stopped", result
+    eng.refresh()
+    assert eng.sheet.value(eng.sheet.value(trip, T.chosen), T.date) == Literal("2026-12-20")
+
+    eng.edit(add=[(trip, T.date, Literal("2026-12-21")), (trip, RDF.type, T.SearchWanted)],
+             remove=[(trip, T.date, Literal("2026-12-20"))])
+    result = eng.run(max_ticks=100)
+    assert result.status == "stopped", result
+    eng.refresh()
+    chosen = eng.sheet.value(trip, T.chosen)
+    assert eng.sheet.value(chosen, T.date) == Literal("2026-12-21")  # the current train, not the stale one
+    assert eng.sheet.value(chosen, T.departs) == Literal("07:00")

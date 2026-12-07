@@ -49,7 +49,8 @@ train:qDate cr:property train:date ; cr:text "Which day? (like 2026-12-20)" .
 
 # "Take the first train, ordered by departure" — as data, not an operation.
 train:firstTrain a cr:Selection ; rdfs:label "take the first train by departure" ;
-  cr:about train:Trip ; cr:option train:Train ; cr:of train:forTrip ; cr:order train:departs .
+  cr:about train:Trip ; cr:option train:Train ; cr:of train:forTrip ; cr:order train:departs ;
+  cr:via train:searchTrain .
 
 # ---------------------------------------------------------------- elicitation (data)
 
@@ -86,7 +87,11 @@ train:search a lr:Operation ; rdfs:label "search trains" ;
                  BIND(CONCAT('python "$LR_PROJECT/trains.py" ', "'", STR(?trip), "' '", STR(?from), "' '",
                              STR(?to), "' '", STR(?date), "'") AS ?cmd) """ ;
   lr:delete "?trip a train:SearchWanted ; cr:ready train:searchTrain ." ;
-  lr:insert "[] a lr:ShellCall ; lr:command ?cmd ; lr:status lr:Pending ; lr:stdoutFormat lr:Turtle ." .
+  lr:insert "[] a lr:ShellCall ; lr:command ?cmd ; lr:status lr:Pending ; lr:stdoutFormat lr:Turtle ." ;
+  # a new search supersedes the last: the recipe resolves again on the new (current) results
+  lr:steps (
+    [ lr:where "?trip cr:resolved ?sel ." ; lr:delete "?trip cr:resolved ?sel ." ]
+    [ lr:where "?trip train:chosen ?c ." ; lr:delete "?trip train:chosen ?c ." ] ) .
 
 # ---------------------------------------------------------------- consume the recipe
 

@@ -32,8 +32,8 @@ nouns are local.
 
 ## Not yet
 
-- A re-search does not re-run the recipe yet (`cr:resolved` is not reset), and the recipe does not
-  yet consider only *current* results: selecting again after the trip changes is a later slice.
+- A re-search re-runs the recipe on the *current* results (the selection's `cr:via` leaves out stale
+  options); stale trains still linger in the sheet unless **tidy up automatically** is on.
 - The lookup's *command* stays the project's — core owns the protocol (when it is ready, which
   results are stale), not the call (the tool boundary).
 - Ties in the order key pick more than one option; a tie-break belongs to the recipe (data).

@@ -10,9 +10,10 @@
 #
 #   # a question to ask about a property of a class
 #   ?class cr:asks ?q . ?q cr:property ?p ; cr:text "…" .
-#   # a recipe: the best option by a declared order
+#   # a recipe: the best option by a declared order (cr:via ties it to a lookup, so only
+#   # current options count — those matching the subject on the lookup's cr:needs)
 #   ?sel a cr:Selection ; cr:about ?subjectClass ; cr:option ?optionClass ;
-#        cr:of ?link ; cr:order ?key .
+#        cr:of ?link ; cr:order ?key .            # , cr:via ?look (optional)
 #
 # The mechanism writes ?subject cr:selected ?option and ?subject cr:resolved ?sel ;
 # the project turns that into whatever "chosen" means to it (see train:adoptSelection).
@@ -51,7 +52,12 @@ cr:select a lr:Operation ; rdfs:label "select the best option" ;
                  FILTER NOT EXISTS { ?subject cr:selected ?any }
                  FILTER NOT EXISTS { ?subject cr:resolved ?sel }
                  FILTER NOT EXISTS { ?other a ?optionClass ; ?link ?subject ; ?key ?otherValue .
-                                     FILTER(?otherValue < ?value) } """ ;
+                                     FILTER(?otherValue < ?value) }
+                 # only current options: with cr:via, the option must match the subject on
+                 # every cr:need of that lookup (the stale ones are left out)
+                 FILTER NOT EXISTS { ?sel cr:via ?look . ?look cr:needs ?need .
+                                     FILTER NOT EXISTS { ?option ?need ?ov . ?subject ?need ?sv .
+                                                         FILTER(?ov = ?sv) } } """ ;
   lr:insert """ ?subject cr:selected ?option ; cr:resolved ?sel . """ .
 
 # --------------------------------------------------------------- elicit (the why)
