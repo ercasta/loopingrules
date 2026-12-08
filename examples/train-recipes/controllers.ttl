@@ -9,8 +9,8 @@
 train:automatic a lr:OperationController ; rdfs:label "automatic steps" ;
   lr:query """SELECT (2 AS ?score) WHERE {
                 GRAPH lr:action { lr:this lr:operation ?op }
-                VALUES ?op { cr:ask cr:close cr:select cr:askElicit cr:answerElicit cr:request
-                             train:plan train:search train:adoptSelection } }""" .
+                VALUES ?op { cr:ask cr:close cr:askElicit cr:answerElicit cr:request cr:begin cr:dropFrames cr:dropRuns
+                             train:plan train:search } }""" .
 
 train:rest a lr:OperationController ; rdfs:label "rest" ;
   lr:query """SELECT (0.5 AS ?score) WHERE { GRAPH lr:action { lr:this lr:operation train:wait } }""" .

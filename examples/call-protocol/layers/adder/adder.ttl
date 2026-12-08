@@ -1,0 +1,19 @@
+@prefix lr:    <https://loopingrules.org/ns#> .
+@prefix req:   <https://loopingrules.org/request#> .
+@prefix cli:   <https://example.org/cli#> .
+@prefix adder: <https://example.org/adder#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The callee model. It declares which interface it serves (knowledge, so the driver sees it)
+# and answers a pending frame: it reads the request and the job's inputs, never the caller's
+# operations. Answering consumes the frame by *status* — the frame is kept, not deleted.
+
+cli:Sum req:servedBy adder:sum .
+
+adder:sum a lr:Operation ; rdfs:label "answer: sum" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cli:Sum ; req:over ?job ; lr:status lr:Pending .
+                ?job cli:x ?x ; cli:y ?y .
+                BIND(?x + ?y AS ?s) """ ;
+  lr:delete "?req lr:status lr:Pending ." ;
+  lr:insert "?req req:answer ?s ; lr:status lr:Done ." .

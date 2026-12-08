@@ -1,0 +1,25 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix req:  <https://loopingrules.org/request#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The request/answer protocol (doc/orchestration.md). Domain-free: a model posts a
+# req:Request, another answers it. No engine change — a shape and one controller.
+
+# The frame. Structure only, and OPEN: a payload carries any SPO (no sh:closed; the value
+# fields have no fixed term type). The interface owns its answer's shape, not this.
+req:RequestShape a sh:NodeShape ; sh:targetClass req:Request ;
+  sh:property [ sh:path req:wants  ; sh:maxCount 1 ] ;
+  sh:property [ sh:path req:over   ; sh:maxCount 1 ] ;
+  sh:property [ sh:path req:caller ; sh:maxCount 1 ] ;
+  sh:property [ sh:path lr:status  ; sh:maxCount 1 ] ;
+  sh:property [ sh:path req:answer ] .
+
+# The driver: a pending request is served first. Soft (a score, not a veto) — which pending
+# request, and ties, is the net's job (Phase 2, doc/orchestration.md §1). An interface is
+# served by the operations that declare  ?interface req:servedBy ?op  (knowledge).
+req:pendingFirst a lr:OperationController ; rdfs:label "serve pending requests first" ;
+  lr:query """SELECT (5 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                ?r a req:Request ; lr:status lr:Pending ; req:wants ?i .
+                ?i req:servedBy ?op }""" .

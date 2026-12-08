@@ -1,0 +1,96 @@
+@prefix lr:    <https://loopingrules.org/ns#> .
+@prefix cr:    <https://loopingrules.org/core#> .
+@prefix req:   <https://loopingrules.org/request#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+
+# A recipe as a PROGRAM (doc/patterns.md §4, doc/orchestration.md). Additive: core.ttl's
+# one-shot cr:select stays; this is the interpreter D53 called "the direct generic operation
+# version" — a program the net runs step by step.
+#
+# A program is a chain of instructions:
+#   ?recipe cr:first ?i1 . ?i1 cr:next ?i2 . ?i2 cr:next cr:end .
+# A cr:Run executes it: it points at the current instruction (cr:at) and posts that step as a
+# req:Request — the PC *is* a request (doc/orchestration.md §4). Each interpreter operation
+# answers one instruction kind (req:servedBy) and advances; the net's pendingFirst driver
+# (layers/requests) hoists it, soft — so the assembly interleaves mid-program.
+
+# The shared terminal instruction.
+cr:end a cr:End .
+
+# begin — a class declares a recipe; the run starts once its first step can proceed (a real
+# occasion, not "the thing exists": no free-floating operation, and no run left waiting).
+cr:begin a lr:Operation ; rdfs:label "begin the recipe" ;
+  lr:params "thing" ;
+  lr:where """ ?thing a ?class . ?class cr:recipe ?recipe .
+                FILTER NOT EXISTS { ?thing cr:resolved ?recipe }
+                FILTER NOT EXISTS { ?run a cr:Run ; cr:of ?recipe ; cr:on ?thing .
+                                    FILTER NOT EXISTS { ?run cr:done true } }
+                ?recipe cr:first ?first . ?first a ?kind .
+                # the first step's readiness — here a Select needs an option to choose from.
+                # EXISTS, not a join: binding the option would mint one run per option.
+                ?first a cr:Select ; cr:option ?oc ; cr:of ?link .
+                FILTER EXISTS { ?option a ?oc ; ?link ?thing . } """ ;
+  lr:insert """ _:run a cr:Run ; cr:of ?recipe ; cr:on ?thing ; cr:at ?first .
+                _:req a req:Request ; req:wants ?kind ; req:over ?thing ; req:caller _:run ;
+                   lr:status lr:Pending . """ .
+
+# step: select — bind the best option by a declared order (the select, as a step).
+cr:stepSelect a lr:Operation ; rdfs:label "step: select" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:Select ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending .
+                ?run a cr:Run ; cr:at ?pc ; cr:on ?thing .
+                ?pc a cr:Select ; cr:of ?link ; cr:option ?oc ; cr:order ?key ; cr:next ?next .
+                ?next a ?nkind .
+                ?option a ?oc ; ?link ?thing ; ?key ?value .
+                FILTER NOT EXISTS { ?thing cr:selected ?any }
+                FILTER NOT EXISTS { ?other a ?oc ; ?link ?thing ; ?key ?ov . FILTER(?ov < ?value) }
+                FILTER NOT EXISTS { ?pc cr:via ?look . ?look cr:needs ?need .
+                                    FILTER NOT EXISTS { ?option ?need ?ov2 . ?thing ?need ?sv .
+                                                        FILTER(?ov2 = ?sv) } } """ ;
+  lr:delete "?run cr:at ?pc . ?req lr:status lr:Pending ." ;
+  lr:insert """ ?thing cr:selected ?option . ?run cr:at ?next . ?req lr:status lr:Done .
+                 _:pull a req:Request ; req:wants ?nkind ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending . """ .
+
+# step: adopt — commit the selection to a declared link.
+cr:stepAdopt a lr:Operation ; rdfs:label "step: adopt" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:Adopt ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending .
+                ?run a cr:Run ; cr:at ?pc ; cr:on ?thing .
+                ?pc a cr:Adopt ; cr:set ?link ; cr:next ?next . ?next a ?nkind .
+                ?thing cr:selected ?option . """ ;
+  lr:delete "?run cr:at ?pc . ?req lr:status lr:Pending . ?thing cr:selected ?option ." ;
+  lr:insert """ ?thing ?link ?option . ?run cr:at ?next . ?req lr:status lr:Done .
+                 _:pull a req:Request ; req:wants ?nkind ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending . """ .
+
+# finish — the program is done (and the thing is marked resolved on the recipe).
+cr:finish a lr:Operation ; rdfs:label "end the recipe" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:End ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending .
+                ?run a cr:Run ; cr:of ?recipe ; cr:on ?thing . """ ;
+  lr:delete "?req lr:status lr:Pending ." ;
+  lr:insert "?run cr:done true . ?req lr:status lr:Done . ?thing cr:resolved ?recipe ." .
+
+# sweep — a finished run is bookkeeping, not a record (the ask/answer *record* is the activity
+# log, D49/D52): remove its frames and the run itself, so the sheet doesn't fill with done runs
+# over many re-searches. A re-search clears cr:resolved, so cr:begin starts a fresh run.
+# (Two plain operations, not steps: a step's where is evaluated against a per-application
+# overlay, where a join across frames doesn't behave; the top-level where is reliable.)
+cr:dropFrames a lr:Operation ; rdfs:label "sweep recipe frames" ;
+  lr:params "req" ;
+  lr:where "?run a cr:Run ; cr:done true . ?req a req:Request ; req:caller ?run ; ?p ?o ." ;
+  lr:delete "?req ?p ?o ." .
+
+cr:dropRuns a lr:Operation ; rdfs:label "sweep finished runs" ;
+  lr:params "run" ;
+  lr:where "?run a cr:Run ; cr:done true ; ?p ?o ." ;
+  lr:delete "?run ?p ?o ." .
+
+# Which interpreter serves which instruction kind (knowledge, so the driver can read it).
+cr:Select req:servedBy cr:stepSelect .
+cr:Adopt  req:servedBy cr:stepAdopt .
+cr:End    req:servedBy cr:finish .

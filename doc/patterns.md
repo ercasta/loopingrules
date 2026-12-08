@@ -144,6 +144,22 @@ M+N bet is hardest.
    the source), and minted names give identity; **Provenance link** and **Stable names** are not yet
    named as reusable patterns. They are what makes an abstraction auditable and a journal replayable.
 
+> *A note on SKOS — not a decision, not adopted, nothing built (2026-12-08).* One candidate for the
+> **guide** half of a vocabulary — the human-facing documentation of terms, as against the machine
+> vocabulary the net matches through — is a **SKOS** layer over the shared packs: a `skos:Concept`
+> per shared term with `prefLabel`/`altLabel`, `definition`/`scopeNote`, and
+> `mappingRelation`/`closeMatch` to reconcile two packs' terms, kept in a separate graph the
+> controllers never read. Scoped that way it adds no inference and no matching dimension — it pays no
+> rent in §6's sense, and it redefines nothing — but it is still description length, so it is
+> *documentation*, not vocabulary, and best counted as such or explicitly left out. Reusing a
+> standard rather than inventing a documentation vocabulary is itself *don't invent*. Three traps if
+> it is ever adopted: it is a **third source of truth** (lint the concepts against the predicates,
+> §7); it carries a little entailment (`related` is symmetric, `exactMatch` transitive), so it must
+> stay out of the query graphs or it becomes a shadow reasoner; and `broader`/`related` must not
+> drift into the subsumption the net matches through, nor into the reason → preference **value seam**
+> (`grounding` §2, §5). It closes none of this hole: SKOS has no version mechanism, so pinning under
+> D49 is still open. Recorded only; adopt deliberately, if ever.
+
 ---
 
 ## 4. Recipes: procedures as data
@@ -152,7 +168,10 @@ A **recipe** is a *macro* — a named, shareable, decomposable procedure (`groun
 compiled macro, fine iff the macro is defined somewhere). Today that exists in three places: D22's
 `lr:steps` (ordered steps inside an operation), D31's planning pack (a plan in the sheet, a call
 stack, `Repeat`/`Until`), and the "make a plan, list of steps, do them, check each one" pattern of
-`code_manipulation.md`. The generalization is to make the recipe a **named object over roles**.
+`code_manipulation.md`. The generalization is to make the recipe a **named object over roles**. The
+**substrate** a recipe runs on — how its current step is hoisted as a request and answered by a domain
+operation — is the request/answer protocol in [`orchestration.md`](orchestration.md). A first *program* is
+built in [`layers/core/program.ttl`](../examples/train-recipes/layers/core/program.ttl).
 
 *A first slice is built: [`examples/train-recipes`](../examples/train-recipes) (D53) — a `core` library
 pack whose `cr:ask` / `cr:close` / `cr:select` are domain-free, with "take the first train by

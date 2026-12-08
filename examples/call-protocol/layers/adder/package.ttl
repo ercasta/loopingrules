@@ -1,0 +1,9 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<urn:lr:package:adder> a lr:Package ;
+  dcterms:title "adder" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "A model that answers another's request: it serves cli:Sum by reading the frame and the job's inputs. It never reads the caller's operations." ;
+  dcterms:license "MIT" .

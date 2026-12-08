@@ -51,6 +51,26 @@ An operation is an RDF resource whose parts are SPARQL fragments:
 
   They may still be useful later for *derived* triples, such as computed columns.
 
+> **Note (2026-12-08): the manipulation language, revisited.** The same three reasons rule out **SWRL**:
+> it is Horn rules over OWL — monotonic entailment to a fixpoint, insert-only (no delete), no
+> negation-as-failure, decidable only in fragments, and it needs an OWL reasoner where D9 wants pure
+> data with the engine as the only writer. It conflates "what is entailed" with "what changes next",
+> which is exactly the distinction the proposal/selection model (D35) rests on. Beyond the three, what
+> keeps SPARQL is: candidates are **bindings** to be ranked, not firings; matching, guard and effect
+> stay **separable** (the effect is applied to the winner only); `FILTER NOT EXISTS` is used
+> everywhere; and controllers already speak SPARQL (D34), so one language serves both matching and
+> scoring. SHACL keeps its correct role as the validity guard (D4), and its rules' only plausible
+> niche — *derived* triples — is already D38's, done with plain `CONSTRUCT`. **The improvement axis is
+> sugar over SPARQL, not a new engine:** if raw fragments get painful, the answer is the recipe
+> vocabulary ([`patterns.md`](patterns.md) §4), which raises the abstraction while SPARQL stays the
+> target semantics.
+>
+> The *recipe* language is a different question, and is **not a rule language at all**: a vocabulary +
+> shapes + an interpreter pack, **interpreted on the tick loop, not lowered to SPARQL**
+> ([`patterns.md`](patterns.md) §4). SWRL and SHACL rules are the wrong category there because they
+> have no program counter to pull on — no instruction that is itself a decision, no place for the net
+> to steer, no ask.
+
 ### D4. SHACL acts as a guard on results
 - For each application, the engine computes the potential next state and validates it against the model's shapes.
 - An application whose result is invalid is **not offered**: it is either hidden or shown greyed out with the violations.

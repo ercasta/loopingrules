@@ -2,6 +2,7 @@
 @prefix train: <https://example.org/train#> .
 @prefix cr:    <https://loopingrules.org/core#> .
 @prefix pur:   <https://example.org/purpose#> .
+@prefix req:   <https://loopingrules.org/request#> .
 @prefix sh:    <http://www.w3.org/ns/shacl#> .
 @prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
@@ -45,12 +46,14 @@ train:qFrom cr:property train:from ; cr:text "Where are you leaving from?" .
 train:qTo   cr:property train:to   ; cr:text "Where are you going?" .
 train:qDate cr:property train:date ; cr:text "Which day? (like 2026-12-20)" .
 
-# ---------------------------------------------------------------- the recipe (data)
+# ---------------------------------------------------------------- the recipe (a program)
 
-# "Take the first train, ordered by departure" — as data, not an operation.
-train:firstTrain a cr:Selection ; rdfs:label "take the first train by departure" ;
-  cr:about train:Trip ; cr:option train:Train ; cr:of train:forTrip ; cr:order train:departs ;
-  cr:via train:searchTrain .
+# "Take the first train by departure, then make it the choice" — a program (layers/core/program).
+train:Trip cr:recipe train:firstTrain .
+train:firstTrain cr:first train:ft1 .
+train:ft1 a cr:Select ; cr:of train:forTrip ; cr:option train:Train ; cr:order train:departs ;
+  cr:via train:searchTrain ; cr:next train:ft2 .
+train:ft2 a cr:Adopt ; cr:set train:chosen ; cr:next cr:end .
 
 # ---------------------------------------------------------------- elicitation (data)
 
@@ -93,14 +96,6 @@ train:search a lr:Operation ; rdfs:label "search trains" ;
     [ lr:where "?trip cr:resolved ?sel ." ; lr:delete "?trip cr:resolved ?sel ." ]
     [ lr:where "?trip train:chosen ?c ." ; lr:delete "?trip train:chosen ?c ." ] ) .
 
-# ---------------------------------------------------------------- consume the recipe
-
-# What "selected by the recipe" means here: it becomes the trip's chosen train.
-train:adoptSelection a lr:Operation ; rdfs:label "take the selected train" ;
-  lr:params "trip" ;
-  lr:where  """ ?trip a train:Trip ; cr:selected ?train . ?train a train:Train .
-                 FILTER NOT EXISTS { ?trip train:chosen ?any } """ ;
-  lr:delete "?trip cr:selected ?train ." ;
-  lr:insert "?trip train:chosen ?train ." .
+# ---------------------------------------------------------------- rest
 
 train:wait a lr:Operation ; rdfs:label "wait for you" ; lr:where "" .

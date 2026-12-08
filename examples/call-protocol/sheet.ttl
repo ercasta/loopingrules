@@ -1,0 +1,6 @@
+@prefix lr:  <https://loopingrules.org/ns#> .
+@prefix cli: <https://example.org/cli#> .
+
+cli:welcome lr:channel lr:out ; a lr:Say ; lr:text """A caller and a callee, talking through one request.
+
+Add a  cli:Job  with  cli:x  and  cli:y : the caller posts  cli:Sum , the adder pack answers it, and the caller writes  cli:total .""" .
