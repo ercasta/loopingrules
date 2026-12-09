@@ -2,8 +2,8 @@
 
 *Design, not a decision (2026-12-07). Nothing here is built. Read with [`agent_net.md`](agent_net.md)
 (the shape of agents and the learning story), [`grounding.md`](grounding.md) (the knowledge-acquisition
-side) and [`patterns.md`](patterns.md) (ask-don't-guess, reuse-don't-invent); decisions D25, D29,
-D35, D37, D39, D42, D49, D50.*
+side), [`patterns.md`](patterns.md) (ask-don't-guess, reuse-don't-invent) and [`intent.md`](intent.md)
+(the target for a prompt that *steers*); decisions D25, D29, D35, D37, D39, D42, D49, D50.*
 
 A language model is useful here for one reason: **the targets are small, formal and checkable.** A
 pack is Turtle the engine loads, validates and lints; user input is SPO the shapes already constrain.
@@ -94,6 +94,12 @@ predicates (per class) and the objects (`sh:in`, `sh:class`, `sh:datatype`, `sh:
 repo already exposes that as the suggestion API and validates before sending. So this is **constrained
 slot-filling against a known grammar**, not open translation. The model makes the *fuzzy* choices; the
 shapes make the *hard* constraints.
+
+**Steering intent has its own target.** A prompt that *pushes* the computation — *"prefer the
+fastest"*, *"avoid a change"* — is neither a fact nor a command; it is a **want**, and its slot is
+`lp:Want` ([`intent.md`](intent.md) §9). Under that design a prompt is a triple the fixed scorer
+reads, so steering is **data** (safe, additive, undoable, and itself a label) rather than a controller
+edit — which is exactly why `lp:Want` is the right runtime-input target for it.
 
 ### The algorithm
 

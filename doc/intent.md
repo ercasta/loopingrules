@@ -133,3 +133,44 @@ Define `lp:Want` + one structured scorer (per-source weighted sum + a floor) + t
 re-express **`req:pendingFirst`** as a rule that writes a want per pending frame; keep the *choices*
 unchanged as the test, and assert **no domain term enters the base**. Then a derived-want rule (two
 jobs, one machine) for the staging path.
+
+## 9. Controllability by a prompt
+
+Which strategy is steerable by a **user prompt** — SPOs that push the computation one way rather than
+another (the runtime-input target of [`slm.md`](slm.md) §2)? **B — and for the same reason it fits
+learning: a prompt's job is to set an *input*, and only B exposes inputs as named slots.**
+
+A prompt becomes a **want**:
+
+```turtle
+_:w a lp:Want ; lp:operation ?op ; lp:about ?thing ; lp:weight ?w ; lp:because ?reason .
+```
+
+the fixed scorer reads it, the choice steers — nothing is edited, nothing is unlocked.
+
+> **A is controllable by an *author*; B is controllable by a *prompt*.**
+
+Under A the only lever is to edit a controller, and a controller is `lr:query` — a *string of SPARQL*,
+not a slot; editing it is a **model edit** (the editor and a trusted change, D37), not a runtime post.
+The one way A *can* take a prompt is a bespoke **state knob** a controller already reads —
+`examples/big-folders`' `ex:settings ex:batchThreshold` is exactly that — but it is one knob per
+controller, only where the author remembered to build it. Under B **every want is a knob**, by
+construction.
+
+What follows, and why it matters for a prompt: it is **runtime-safe** (data, not code —
+[`patterns.md`](patterns.md) §4; settable by a paste or an `lr:in` message, D25, with no unlock, D9);
+**additive** (prompts stack, because wants sum — *never amend*, [`patterns.md`](patterns.md) §5,
+where two controller edits can overwrite each other); **legible and undoable** (a triple to read and
+delete, and `lp:because` explains it); **captured as a label** (the prompt *is* the ask/answer record,
+D49/D50 — a want weight is supervised data, where an A-controller edit leaves no learnable artifact);
+and it **steers through the shared vocabulary** (`lp:because pur:Appointment` → a rule maps reason →
+weight, the M+N bridge, [`agent_net.md`](agent_net.md) §6), so the user's words enter through a shared
+taxonomy, not free text.
+
+The condition is the same line as §6: the want vocabulary must stay **small and slot-like** and the
+combination **fixed**, or the prompt's target is not a constrained, checkable slot —
+[`slm.md`](slm.md) §2's "constrained slot-filling". So this note also answers a question `slm.md` §2
+leaves open: **the runtime-input (NL → SPO) target should be `lp:Want`.**
+
+*(A prompt need not *assert* a want — it can **ask**; under B the answer is a want too, so assert and
+ask land in one place.)*
