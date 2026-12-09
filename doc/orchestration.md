@@ -208,8 +208,11 @@ before the parent resumes). The continuation is exactly §4's recommended first 
 the caller's own node, `?parent cr:at ?call` — and it makes the chain **reentrant**: a grandchild
 resumes *its* parent, depth-first under the fair driver. The recipe is also **domain-free**: it
 names roles and a `cr:RecipeUse` binds them ([`patterns.md`](patterns.md) §4), so the same program
-runs a second domain unchanged. One rough edge remains: `cr:begin`'s readiness gate is still
-`cr:Select`-specific, so a *root* recipe must not start with a `cr:Call`.
+runs a second domain unchanged, and control is complete but for `repeat`/`until` — a `cr:Branch`
+takes a role-bound condition (then/else). Its readiness gate is now general (a first `cr:Select`
+waits for an option; any other first instruction starts at once), so the remaining rough edge is
+*deep* readiness: a `cr:Call`'s sub-recipe isn't checked, so a run may park at a step that isn't
+ready yet.
 
 That is all of Phase 1: two models, talking through one frame, interruptible, with gaps made loud
 instead of silent.

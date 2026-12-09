@@ -27,14 +27,18 @@ cr:end a cr:End .
 # ?use ?role ?term), so one recipe serves any domain (doc/patterns.md §4). The use is carried
 # on the run by cr:begin, and a child run (cr:stepCall) inherits it.
 
-# "Take the first option of a link, ordered by a key, via a lookup, then commit the choice."
-cr:takeFirstOf a cr:Recipe ; rdfs:label "take the first option, then commit" ;
-  cr:first cr:tfo1 .
-cr:tfo1 a cr:Select ; cr:of rc:link ; cr:option rc:option ; cr:order rc:order ;
-  cr:via rc:lookup ; cr:next cr:tfo2 .
-cr:tfo2 a cr:Call ; cr:calls cr:commitIt ; cr:next cr:end .
+# "Pick the best option of a link, then commit it." If the thing carries the rc:constraint
+# property (a budget), the order key is rc:cost (prefer the cheapest); otherwise rc:order.
+cr:pickBest a cr:Recipe ; rdfs:label "pick the best option, then commit" ;
+  cr:first cr:pb1 .
+cr:pb1 a cr:Branch ; cr:when rc:constraint ; cr:then cr:pbCheap ; cr:else cr:pbOrder .
+cr:pbCheap a cr:Select ; cr:of rc:link ; cr:option rc:option ; cr:order rc:cost ;
+  cr:via rc:lookup ; cr:next cr:pbCall .
+cr:pbOrder a cr:Select ; cr:of rc:link ; cr:option rc:option ; cr:order rc:order ;
+  cr:via rc:lookup ; cr:next cr:pbCall .
+cr:pbCall a cr:Call ; cr:calls cr:commitIt ; cr:next cr:end .
 
-# The sub-recipe the first calls: commit the selected option to the commit link.
+# The sub-recipe cr:pickBest calls: commit the selected option to the commit link.
 cr:commitIt a cr:Recipe ; rdfs:label "commit the selection" ; cr:first cr:ci1 .
 cr:ci1 a cr:Adopt ; cr:set rc:commit ; cr:next cr:end .
 
@@ -48,11 +52,14 @@ cr:begin a lr:Operation ; rdfs:label "begin the recipe" ;
                 FILTER NOT EXISTS { ?run a cr:Run ; cr:of ?recipe ; cr:on ?thing .
                                     FILTER NOT EXISTS { ?run cr:done true } }
                 ?recipe cr:first ?first . ?first a ?kind .
-                # the first step's readiness — a Select needs an option to choose from, resolved
-                # through the use's roles. EXISTS, not a join (a join would mint a run per option).
-                ?first a cr:Select ; cr:option ?roleOpt ; cr:of ?roleLink .
-                ?use ?roleOpt ?oc ; ?roleLink ?link .
-                FILTER EXISTS { ?option a ?oc ; ?link ?thing . } """ ;
+                # readiness — a Select needs an option to choose from (resolved through the use's
+                # roles); any other first instruction (a Branch, a Call) is ready. Written as a
+                # negative: "not ready" = a Select with no option (a positive EXISTS would need
+                # the option bound, minting a run per option).
+                FILTER NOT EXISTS {
+                    ?first a cr:Select ; cr:option ?roleOpt ; cr:of ?roleLink .
+                    ?use ?roleOpt ?oc ; ?roleLink ?link .
+                    FILTER NOT EXISTS { ?option a ?oc ; ?link ?thing } } """ ;
   lr:insert """ _:run a cr:Run ; cr:of ?recipe ; cr:use ?use ; cr:on ?thing ; cr:at ?first .
                 _:req a req:Request ; req:wants ?kind ; req:over ?thing ; req:caller _:run ;
                    lr:status lr:Pending . """ .
@@ -90,6 +97,33 @@ cr:stepAdopt a lr:Operation ; rdfs:label "step: adopt" ;
                 ?thing cr:selected ?option . """ ;
   lr:delete "?run cr:at ?pc . ?req lr:status lr:Pending . ?thing cr:selected ?option ." ;
   lr:insert """ ?thing ?link ?option . ?run cr:at ?next . ?req lr:status lr:Done .
+                 _:pull a req:Request ; req:wants ?nkind ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending . """ .
+
+# step: branch — a conditional edge. cr:when names a role; resolved through the use it is a
+# predicate. "then" is taken when the thing has that property, "else" otherwise (and when the
+# role is unbound). Two operations, so exactly one arm is valid — the shape of finish/finishCall.
+cr:stepThen a lr:Operation ; rdfs:label "step: branch (then)" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:Branch ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending .
+                ?run a cr:Run ; cr:at ?pc ; cr:use ?use ; cr:on ?thing .
+                ?pc a cr:Branch ; cr:when ?roleCond ; cr:then ?next . ?next a ?nkind .
+                ?use ?roleCond ?p . ?thing ?p ?o . """ ;
+  lr:delete "?run cr:at ?pc . ?req lr:status lr:Pending ." ;
+  lr:insert """ ?run cr:at ?next . ?req lr:status lr:Done .
+                 _:pull a req:Request ; req:wants ?nkind ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending . """ .
+
+cr:stepElse a lr:Operation ; rdfs:label "step: branch (else)" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:Branch ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending .
+                ?run a cr:Run ; cr:at ?pc ; cr:use ?use ; cr:on ?thing .
+                ?pc a cr:Branch ; cr:when ?roleCond ; cr:else ?next . ?next a ?nkind .
+                FILTER NOT EXISTS { ?use ?roleCond ?p . ?thing ?p ?o } """ ;
+  lr:delete "?run cr:at ?pc . ?req lr:status lr:Pending ." ;
+  lr:insert """ ?run cr:at ?next . ?req lr:status lr:Done .
                  _:pull a req:Request ; req:wants ?nkind ; req:over ?thing ; req:caller ?run ;
                     lr:status lr:Pending . """ .
 
@@ -155,6 +189,7 @@ cr:dropRuns a lr:Operation ; rdfs:label "sweep finished runs" ;
 # Which interpreter serves which instruction kind (knowledge, so the driver can read it).
 cr:Select req:servedBy cr:stepSelect .
 cr:Adopt  req:servedBy cr:stepAdopt .
+cr:Branch req:servedBy cr:stepThen , cr:stepElse .
 cr:Call   req:servedBy cr:stepCall .
 # End is served by two ops: a called run returns through cr:finishCall, a root ends through
 # cr:finish. Both are credited when an End is pending; only the one whose precondition holds

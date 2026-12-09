@@ -49,11 +49,14 @@ train:qDate cr:property train:date ; cr:text "Which day? (like 2026-12-20)" .
 
 # ---------------------------------------------------------------- the recipe (a program)
 
-# The trip *uses* the domain-free recipe cr:takeFirstOf (layers/core/program): take the first
-# train (via the search lookup), then commit the choice. The recipe names only roles; this use
-# binds them to train terms (doc/patterns.md §4). No operation is written for any of it.
+# The trip *uses* the domain-free recipe cr:pickBest (layers/core/program): pick the best train
+# (via the search lookup) and commit the choice. The recipe names only roles; this use binds them
+# to train terms (doc/patterns.md §4). No operation is written for any of it. The recipe has a
+# branch (prefer rc:cost when rc:constraint is present) that this use leaves untriggered — so it
+# always orders by rc:order (departure). (A budget branch here would hit a tie: a line's services
+# share a price, and a tied order key selects several options — the tie-break is still open.)
 train:Trip cr:use train:tripRecipe .
-train:tripRecipe a cr:RecipeUse ; cr:recipe cr:takeFirstOf ;
+train:tripRecipe a cr:RecipeUse ; cr:recipe cr:pickBest ;
   rc:link train:forTrip ; rc:option train:Train ; rc:order train:departs ;
   rc:lookup train:searchTrain ; rc:commit train:chosen .
 

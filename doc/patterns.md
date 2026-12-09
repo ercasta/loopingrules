@@ -179,13 +179,15 @@ departure" as a `cr:Selection` triple. The program interpreter
 ([`layers/core/program.ttl`](../examples/train-recipes/layers/core/program.ttl)) is built for
 **sequence** (`cr:first`/`cr:next`), **subgoal** (`cr:Call`: the parent parks, a child run serves
 the sub-recipe, `cr:finishCall` resumes the parent — the reentrant call of
-[`orchestration.md`](orchestration.md) §8), and **roles**: the recipe `cr:takeFirstOf` names only
+[`orchestration.md`](orchestration.md) §8), and **roles**: the recipe `cr:pickBest` names only
 roles (`rc:link`, `rc:option`, `rc:order`, `rc:lookup`, `rc:commit`), a project binds them with a
 `cr:RecipeUse` (a role is bound by a triple whose predicate *is* the role, `?use rc:option
 train:Train`), and the interpreter resolves each through the run's use. Tested by a second use over
 a different domain (`test_train_recipes.py`: the second-app rule, [`grounding.md`](grounding.md)
-§5). **Control remains** — `branch`, and `repeat`/`until`, which wait on the loop-breaker
-(`orchestration.md` §5).*
+§5). **Control** is the last kind: **branch** is built (`cr:Branch` — a role-bound condition takes
+the `cr:then` arm when the thing has the property, else `cr:else`; two ops, the shape of
+`finish`/`finishCall`), while **`repeat`/`until`** wait on the loop-breaker (`orchestration.md`
+§5), since a back-edge that does not converge otherwise spins the autopilot.*
 
 ### A domain-free language, interpreted by a pack
 
