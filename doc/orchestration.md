@@ -206,8 +206,10 @@ ordinary run, so the same step operations serve it unchanged; `cr:finishCall` re
 and leaves the finished child to be swept (so there is no window in which the sweep collects it
 before the parent resumes). The continuation is exactly §4's recommended first shape — a link on
 the caller's own node, `?parent cr:at ?call` — and it makes the chain **reentrant**: a grandchild
-resumes *its* parent, depth-first under the fair driver. One rough edge remains: `cr:begin`'s
-readiness gate is still `cr:Select`-specific, so a *root* recipe must not start with a `cr:Call`.
+resumes *its* parent, depth-first under the fair driver. The recipe is also **domain-free**: it
+names roles and a `cr:RecipeUse` binds them ([`patterns.md`](patterns.md) §4), so the same program
+runs a second domain unchanged. One rough edge remains: `cr:begin`'s readiness gate is still
+`cr:Select`-specific, so a *root* recipe must not start with a `cr:Call`.
 
 That is all of Phase 1: two models, talking through one frame, interruptible, with gaps made loud
 instead of silent.

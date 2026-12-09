@@ -177,11 +177,15 @@ built in [`layers/core/program.ttl`](../examples/train-recipes/layers/core/progr
 pack whose `cr:ask` / `cr:close` / `cr:select` are domain-free, with "take the first train by
 departure" as a `cr:Selection` triple. The program interpreter
 ([`layers/core/program.ttl`](../examples/train-recipes/layers/core/program.ttl)) is built for
-**sequence** (`cr:first`/`cr:next`) and **subgoal** (`cr:Call`: the parent parks, a child run
-serves the sub-recipe, `cr:finishCall` resumes the parent — the reentrant call of
-[`orchestration.md`](orchestration.md) §8). **Control** (branch / repeat / until) and **roles**
-(the role bindings that make a recipe domain-free) are the remaining kinds; `repeat`/`until` wait
-on the loop-breaker (`orchestration.md` §5), a plain `branch` need not.*
+**sequence** (`cr:first`/`cr:next`), **subgoal** (`cr:Call`: the parent parks, a child run serves
+the sub-recipe, `cr:finishCall` resumes the parent — the reentrant call of
+[`orchestration.md`](orchestration.md) §8), and **roles**: the recipe `cr:takeFirstOf` names only
+roles (`rc:link`, `rc:option`, `rc:order`, `rc:lookup`, `rc:commit`), a project binds them with a
+`cr:RecipeUse` (a role is bound by a triple whose predicate *is* the role, `?use rc:option
+train:Train`), and the interpreter resolves each through the run's use. Tested by a second use over
+a different domain (`test_train_recipes.py`: the second-app rule, [`grounding.md`](grounding.md)
+§5). **Control remains** — `branch`, and `repeat`/`until`, which wait on the loop-breaker
+(`orchestration.md` §5).*
 
 ### A domain-free language, interpreted by a pack
 

@@ -15,6 +15,8 @@ CR = Namespace("https://loopingrules.org/core#")
 ST = Namespace("https://example.org/station#")
 PUR = Namespace("https://example.org/purpose#")
 REQ = Namespace("https://loopingrules.org/request#")
+RC = Namespace("https://loopingrules.org/recipe#")
+PICK = Namespace("https://example.org/pick#")
 
 
 def _engine(tmp_path):
@@ -55,14 +57,14 @@ def test_the_recipe_chooses_the_first_train(tmp_path):
     assert eng.sheet.value(trip, T.chosen) == earliest
     # The core result is consumed, and the recipe is marked resolved for the trip.
     assert not list(eng.sheet.objects(trip, CR.selected))
-    assert (trip, CR.resolved, T.planTrip) in eng.sheet
+    assert (trip, CR.resolved, CR.takeFirstOf) in eng.sheet
 
 
 def test_a_call_runs_a_sub_recipe_and_resumes_the_parent(tmp_path):
     """cr:Call (doc/orchestration.md §9): the parent parks, the child runs, the parent resumes.
 
-    The parent's Select chooses the train; the commit is handed to train:commitTrain; the
-    finished child is swept, and no run or frame is left behind."""
+    The parent's Select chooses the train; the commit is handed to the sub-recipe cr:commitIt;
+    the finished child is swept, and no run or frame is left behind."""
     eng = _engine(tmp_path)
     trip = mint()
     eng.edit(add=[(trip, RDF.type, T.Trip), (trip, RDF.type, T.SearchWanted),
@@ -75,10 +77,38 @@ def test_a_call_runs_a_sub_recipe_and_resumes_the_parent(tmp_path):
     # The child did the commit, and the parent is the resolved recipe.
     departs = {t: str(eng.sheet.value(t, T.departs)) for t in eng.sheet.subjects(RDF.type, T.Train)}
     assert eng.sheet.value(trip, T.chosen) == min(departs, key=departs.get)
-    assert (trip, CR.resolved, T.planTrip) in eng.sheet
+    assert (trip, CR.resolved, CR.takeFirstOf) in eng.sheet
     # Both runs are done and swept: nothing is left waiting.
     assert not list(eng.sheet.subjects(RDF.type, CR.Run))
     assert not list(eng.sheet.subjects(RDF.type, REQ.Request))
+
+
+def test_the_same_recipe_serves_another_domain(tmp_path):
+    """The recipe is domain-free: a second use, over different terms, drives it unchanged.
+
+    This is the second-app rule (doc/grounding.md §5) in miniature: cr:takeFirstOf is not
+    train's — a project binds its roles (rc:link/option/order/commit) to its own vocabulary."""
+    eng = _engine(tmp_path)
+    task, early, late = mint(), mint(), mint()
+    eng.edit(add=[
+        (task, RDF.type, PICK.Task),
+        # a use of the same recipe, bound to pick terms (no cr:lookup role: no staleness filter)
+        (PICK.Task, CR.use, PICK.firstOption),
+        (PICK.firstOption, RDF.type, CR.RecipeUse),
+        (PICK.firstOption, CR.recipe, CR.takeFirstOf),
+        (PICK.firstOption, RC.link, PICK.forTask),
+        (PICK.firstOption, RC.option, PICK.Option),
+        (PICK.firstOption, RC.order, PICK.rank),
+        (PICK.firstOption, RC.commit, PICK.chosen),
+        (early, RDF.type, PICK.Option), (early, PICK.forTask, task), (early, PICK.rank, Literal(1)),
+        (late, RDF.type, PICK.Option), (late, PICK.forTask, task), (late, PICK.rank, Literal(2)),
+    ])
+    result = eng.run(max_ticks=60)
+    assert result.status == "stopped", result
+    eng.refresh()
+
+    assert eng.sheet.value(task, PICK.chosen) == early  # least rank
+    assert (task, CR.resolved, CR.takeFirstOf) in eng.sheet
 
 
 @pytest.mark.parametrize("reason, prop, value", [

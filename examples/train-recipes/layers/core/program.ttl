@@ -1,5 +1,6 @@
 @prefix lr:    <https://loopingrules.org/ns#> .
 @prefix cr:    <https://loopingrules.org/core#> .
+@prefix rc:    <https://loopingrules.org/recipe#> .
 @prefix req:   <https://loopingrules.org/request#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 
@@ -17,20 +18,42 @@
 # The shared terminal instruction.
 cr:end a cr:End .
 
-# begin — a class declares a recipe; the run starts once its first step can proceed (a real
-# occasion, not "the thing exists": no free-floating operation, and no run left waiting).
+# ---------------------------------------------------------------- the recipe language (roles)
+
+# A recipe is domain-free: it names ROLES (namespace rc:), never a domain term. A cr:RecipeUse
+# in a domain binds each role by a triple whose predicate *is* the role:
+#     ?use rc:option train:Train .        # in this domain the role rc:option is train:Train
+# The interpreter resolves every role through the run's use (a variable-predicate join,
+# ?use ?role ?term), so one recipe serves any domain (doc/patterns.md §4). The use is carried
+# on the run by cr:begin, and a child run (cr:stepCall) inherits it.
+
+# "Take the first option of a link, ordered by a key, via a lookup, then commit the choice."
+cr:takeFirstOf a cr:Recipe ; rdfs:label "take the first option, then commit" ;
+  cr:first cr:tfo1 .
+cr:tfo1 a cr:Select ; cr:of rc:link ; cr:option rc:option ; cr:order rc:order ;
+  cr:via rc:lookup ; cr:next cr:tfo2 .
+cr:tfo2 a cr:Call ; cr:calls cr:commitIt ; cr:next cr:end .
+
+# The sub-recipe the first calls: commit the selected option to the commit link.
+cr:commitIt a cr:Recipe ; rdfs:label "commit the selection" ; cr:first cr:ci1 .
+cr:ci1 a cr:Adopt ; cr:set rc:commit ; cr:next cr:end .
+
+# begin — a class *uses* a recipe (the use binds the recipe's roles); the run starts once its
+# first step can proceed (a real occasion, not "the thing exists": no free-floating operation,
+# and no run left waiting).
 cr:begin a lr:Operation ; rdfs:label "begin the recipe" ;
   lr:params "thing" ;
-  lr:where """ ?thing a ?class . ?class cr:recipe ?recipe .
+  lr:where """ ?thing a ?class . ?class cr:use ?use . ?use cr:recipe ?recipe .
                 FILTER NOT EXISTS { ?thing cr:resolved ?recipe }
                 FILTER NOT EXISTS { ?run a cr:Run ; cr:of ?recipe ; cr:on ?thing .
                                     FILTER NOT EXISTS { ?run cr:done true } }
                 ?recipe cr:first ?first . ?first a ?kind .
-                # the first step's readiness — here a Select needs an option to choose from.
-                # EXISTS, not a join: binding the option would mint one run per option.
-                ?first a cr:Select ; cr:option ?oc ; cr:of ?link .
+                # the first step's readiness — a Select needs an option to choose from, resolved
+                # through the use's roles. EXISTS, not a join (a join would mint a run per option).
+                ?first a cr:Select ; cr:option ?roleOpt ; cr:of ?roleLink .
+                ?use ?roleOpt ?oc ; ?roleLink ?link .
                 FILTER EXISTS { ?option a ?oc ; ?link ?thing . } """ ;
-  lr:insert """ _:run a cr:Run ; cr:of ?recipe ; cr:on ?thing ; cr:at ?first .
+  lr:insert """ _:run a cr:Run ; cr:of ?recipe ; cr:use ?use ; cr:on ?thing ; cr:at ?first .
                 _:req a req:Request ; req:wants ?kind ; req:over ?thing ; req:caller _:run ;
                    lr:status lr:Pending . """ .
 
@@ -39,13 +62,16 @@ cr:stepSelect a lr:Operation ; rdfs:label "step: select" ;
   lr:params "req" ;
   lr:where """ ?req a req:Request ; req:wants cr:Select ; req:over ?thing ; req:caller ?run ;
                     lr:status lr:Pending .
-                ?run a cr:Run ; cr:at ?pc ; cr:on ?thing .
-                ?pc a cr:Select ; cr:of ?link ; cr:option ?oc ; cr:order ?key ; cr:next ?next .
+                ?run a cr:Run ; cr:at ?pc ; cr:use ?use ; cr:on ?thing .
+                ?pc a cr:Select ; cr:of ?roleLink ; cr:option ?roleOpt ; cr:order ?roleOrder ;
+                   cr:next ?next .
                 ?next a ?nkind .
+                ?use ?roleLink ?link ; ?roleOpt ?oc ; ?roleOrder ?key .
                 ?option a ?oc ; ?link ?thing ; ?key ?value .
                 FILTER NOT EXISTS { ?thing cr:selected ?any }
                 FILTER NOT EXISTS { ?other a ?oc ; ?link ?thing ; ?key ?ov . FILTER(?ov < ?value) }
-                FILTER NOT EXISTS { ?pc cr:via ?look . ?look cr:needs ?need .
+                FILTER NOT EXISTS { ?pc cr:via ?roleLook . ?use ?roleLook ?look .
+                                    ?look cr:needs ?need .
                                     FILTER NOT EXISTS { ?option ?need ?ov2 . ?thing ?need ?sv .
                                                         FILTER(?ov2 = ?sv) } } """ ;
   lr:delete "?run cr:at ?pc . ?req lr:status lr:Pending ." ;
@@ -58,8 +84,9 @@ cr:stepAdopt a lr:Operation ; rdfs:label "step: adopt" ;
   lr:params "req" ;
   lr:where """ ?req a req:Request ; req:wants cr:Adopt ; req:over ?thing ; req:caller ?run ;
                     lr:status lr:Pending .
-                ?run a cr:Run ; cr:at ?pc ; cr:on ?thing .
-                ?pc a cr:Adopt ; cr:set ?link ; cr:next ?next . ?next a ?nkind .
+                ?run a cr:Run ; cr:at ?pc ; cr:use ?use ; cr:on ?thing .
+                ?pc a cr:Adopt ; cr:set ?roleSet ; cr:next ?next . ?next a ?nkind .
+                ?use ?roleSet ?link .
                 ?thing cr:selected ?option . """ ;
   lr:delete "?run cr:at ?pc . ?req lr:status lr:Pending . ?thing cr:selected ?option ." ;
   lr:insert """ ?thing ?link ?option . ?run cr:at ?next . ?req lr:status lr:Done .
@@ -74,11 +101,12 @@ cr:stepCall a lr:Operation ; rdfs:label "step: call a recipe" ;
   lr:params "req" ;
   lr:where """ ?req a req:Request ; req:wants cr:Call ; req:over ?thing ; req:caller ?parent ;
                     lr:status lr:Pending .
-                ?parent a cr:Run ; cr:at ?call ; cr:on ?thing .
+                ?parent a cr:Run ; cr:at ?call ; cr:use ?use ; cr:on ?thing .
                 ?call a cr:Call ; cr:calls ?recipe .
                 ?recipe cr:first ?subFirst . ?subFirst a ?skind . """ ;
   lr:delete "?req lr:status lr:Pending ." ;
-  lr:insert """ _:child a cr:Run ; cr:of ?recipe ; cr:on ?thing ; cr:caller ?parent ; cr:at ?subFirst .
+  lr:insert """ _:child a cr:Run ; cr:of ?recipe ; cr:use ?use ; cr:on ?thing ; cr:caller ?parent ;
+                 cr:at ?subFirst .
                  ?req lr:status lr:Done .
                  _:pull a req:Request ; req:wants ?skind ; req:over ?thing ; req:caller _:child ;
                     lr:status lr:Pending . """ .
