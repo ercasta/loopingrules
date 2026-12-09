@@ -102,6 +102,13 @@ built-in already proposes `show:wait` (a no-op, unowned) at 0, so it wins. Same 
 candidate — which is the general case: the *alternative* to doing X is already in the support
 (D21's stop principle, generalized).
 
+> *Where a rescorer's scores come from — whether "arbitrary" is *expressible* and *learnable*,
+> precondition 2 — is the open problem. A note, [`intent.md`](intent.md), proposes making intent
+> **data**: a *want* is a triple (operation, about, weight, because, source), one fixed scorer
+> composes wants, and the net lives in the graph (sources, gates, derived wants). It separates the
+> named features the learner fits from the fixed combination, and keeps the floor and the weights
+> as cheap, composable state.*
+
 ---
 
 ## 4. The net is cheap pruning — by ordering, not truncation
