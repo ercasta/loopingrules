@@ -1,0 +1,9 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<urn:lr:package:approver> a lr:Package ;
+  dcterms:title "approver" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "A model that answers another's purchase approval: it says yes when the chosen quote is within budget (or there is no budget), and otherwise leaves the frame Pending for a human to answer." ;
+  dcterms:license "MIT" .

@@ -1,0 +1,124 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix cr:   <https://loopingrules.org/core#> .
+
+# The common vocabulary (a domain-free library pack). A project declares data and
+# consumes the results; it never writes an operation for any of this.
+#
+#   # a question to ask about a property of a class
+#   ?class cr:asks ?q . ?q cr:property ?p ; cr:text "…" .
+#   # a recipe: the best option by a declared order (cr:via ties it to a lookup, so only
+#   # current options count — those matching the subject on the lookup's cr:needs)
+#   ?sel a cr:Selection ; cr:about ?subjectClass ; cr:option ?optionClass ;
+#        cr:of ?link ; cr:order ?key .            # , cr:via ?look (optional)
+#
+# The mechanism writes ?subject cr:selected ?option and ?subject cr:resolved ?sel ;
+# the project turns that into whatever "chosen" means to it (see train:adoptSelection).
+
+cr:OpenShape a sh:NodeShape ; sh:targetClass cr:Open ;
+  sh:property [ sh:path cr:about ; sh:maxCount 1 ] ;
+  sh:property [ sh:path cr:property ; sh:maxCount 1 ] ;
+  sh:property [ sh:path cr:text ; sh:maxCount 1 ; sh:datatype xsd:string ] .
+
+# --------------------------------------------------------------- ask
+
+# Open a question for every property a class asks about and the thing still lacks.
+cr:ask a lr:Operation ; rdfs:label "ask" ; lr:defaultScore 2 ;
+  lr:where  """ ?thing a ?class .
+                 ?class cr:asks ?q . ?q cr:property ?p ; cr:text ?text .
+                 FILTER NOT EXISTS { ?thing ?p ?v }
+                 FILTER NOT EXISTS { ?open a cr:Open ; cr:about ?thing ; cr:property ?p } """ ;
+  lr:insert """ [] a cr:Open ; cr:about ?thing ; cr:property ?p ; cr:text ?text . """ .
+
+# Close a question whose property has been filled.
+cr:close a lr:Operation ; rdfs:label "close an answered question" ; lr:defaultScore 2 ;
+  lr:params "open" ;
+  lr:where  """ ?open a cr:Open ; cr:about ?thing ; cr:property ?p .
+                 ?thing ?p ?v . """ ;
+  lr:steps ( [ lr:where "?open ?a ?b ." ; lr:delete "?open ?a ?b ." ] ) .
+
+# --------------------------------------------------------------- select (a recipe)
+
+# The best option (least ?key) of the declared kind for the subject, once.
+cr:select a lr:Operation ; rdfs:label "select the best option" ;
+  lr:params "subject" ;
+  lr:where  """ ?sel a cr:Selection ; cr:about ?subjectClass ; cr:option ?optionClass ;
+                     cr:of ?link ; cr:order ?key .
+                 ?subject a ?subjectClass .
+                 ?option a ?optionClass ; ?link ?subject ; ?key ?value .
+                 FILTER NOT EXISTS { ?subject cr:selected ?any }
+                 FILTER NOT EXISTS { ?subject cr:resolved ?sel }
+                 FILTER NOT EXISTS { ?other a ?optionClass ; ?link ?subject ; ?key ?otherValue .
+                                     FILTER(?otherValue < ?value) }
+                 # only current options: with cr:via, the option must match the subject on
+                 # every cr:need of that lookup (the stale ones are left out)
+                 FILTER NOT EXISTS { ?sel cr:via ?look . ?look cr:needs ?need .
+                                     FILTER NOT EXISTS { ?option ?need ?ov . ?subject ?need ?sv .
+                                                         FILTER(?ov = ?sv) } } """ ;
+  lr:insert """ ?subject cr:selected ?option ; cr:resolved ?sel . """ .
+
+# --------------------------------------------------------------- elicit (the why)
+
+# A domain declares a mapping from a condition to a preference — typically a reason from
+# another domain:
+#   ?class cr:elicits ?e .
+#   ?e cr:when ?condition ; cr:match ?value ; cr:preference ?preference ;
+#      cr:value ?answer ; cr:text "…" .
+# The mechanism asks (opens a question) and answers (writes the preference). The mapping is
+# data, so it can be shared, and later learned (doc/agent_net.md §6).
+
+cr:askElicit a lr:Operation ; rdfs:label "ask why" ; lr:defaultScore 2 ;
+  lr:where  """ ?thing a ?class .
+                 ?class cr:elicits ?e .
+                 ?e cr:when ?condition ; cr:match ?value ; cr:preference ?preference ; cr:text ?text .
+                 ?thing ?condition ?value .
+                 FILTER NOT EXISTS { ?thing ?preference ?any }
+                 FILTER NOT EXISTS { ?open a cr:Open ; cr:about ?thing ; cr:property ?preference } """ ;
+  lr:insert """ [] a cr:Open ; cr:about ?thing ; cr:property ?preference ; cr:text ?text . """ .
+
+cr:answerElicit a lr:Operation ; rdfs:label "answer why" ; lr:defaultScore 2 ;
+  lr:where  """ ?open a cr:Open ; cr:about ?thing ; cr:property ?preference .
+                 ?thing a ?class .
+                 ?class cr:elicits ?e .
+                 ?e cr:when ?condition ; cr:match ?value ; cr:preference ?preference ; cr:value ?answer .
+                 ?thing ?condition ?value . """ ;
+  lr:insert """ ?thing ?preference ?answer . """ .
+
+# --------------------------------------------------------------- lookup (a tool call)
+
+# A lookup is a tool call. The *command* stays the project's (the tool boundary — patterns
+# §3.1); core provides the protocol around it. A domain declares:
+#   ?look a cr:Lookup ; cr:about ?subjectClass ; cr:occasion ?occasion ;
+#        cr:needs ?p ; cr:results ?link .
+# Core marks a thing *ready* for its lookup (the occasion holds and every need is present),
+# for the project's call operation to require; and discards *stale* results (whose recorded
+# inputs differ from the thing's current ones — the results carry the signature).
+
+cr:request a lr:Operation ; rdfs:label "request a lookup" ; lr:defaultScore 2 ;
+  lr:params "thing" ;
+  lr:where  """ ?look a cr:Lookup ; cr:about ?class ; cr:occasion ?occasion .
+                 ?thing a ?class ; a ?occasion .
+                 FILTER NOT EXISTS { ?look cr:needs ?need . FILTER NOT EXISTS { ?thing ?need ?value } }
+                 FILTER NOT EXISTS { ?thing cr:ready ?look } """ ;
+  lr:insert """ ?thing cr:ready ?look . """ .
+
+cr:stale a lr:Operation ; rdfs:label "discard stale results" ;
+  lr:params "result" ;
+  lr:where  """ ?look a cr:Lookup ; cr:about ?class ; cr:needs ?need ; cr:results ?link .
+                 ?result ?link ?thing . ?thing a ?class .
+                 ?result ?need ?old . ?thing ?need ?new . FILTER(?old != ?new) """ ;
+  lr:steps ( [ lr:where "?result ?a ?b ." ; lr:delete "?result ?a ?b ." ] ) .
+
+# --------------------------------------------------------------- default priority
+
+# An operation declares its own default score (`lr:defaultScore`); one generic controller runs
+# everything that declares one. A pack is then drop-in — its operations carry their priority —
+# and a project never has to list another pack's operations. `cr:stale` declares none: tidying
+# up is the project's choice (`train:tidy`, off by default).
+cr:automatic a lr:OperationController ; rdfs:label "the vocabulary's own steps" ;
+  lr:query """SELECT ?score WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                ?op lr:defaultScore ?score }""" .

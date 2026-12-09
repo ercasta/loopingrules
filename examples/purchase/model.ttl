@@ -1,0 +1,110 @@
+@prefix lr:    <https://loopingrules.org/ns#> .
+@prefix buy:   <https://example.org/buy#> .
+@prefix cr:    <https://loopingrules.org/core#> .
+@prefix rc:    <https://loopingrules.org/recipe#> .
+@prefix req:   <https://loopingrules.org/request#> .
+@prefix sh:    <http://www.w3.org/ns/shacl#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+
+# A purchase request. The nouns are buy's own; the questions, the choice, the branch (fastest
+# vs cheapest) and the protocol come from layers/core — the *same* core as train-recipes, reused
+# unchanged. The domain's one extra move: after a quote is chosen, ask for an approval, answered
+# by another model (layers/approver).
+
+# ---------------------------------------------------------------- shapes
+
+buy:RequestShape a sh:NodeShape ; sh:targetClass buy:Request ;
+  sh:property [ sh:path buy:item ; sh:maxCount 1 ; sh:class buy:Item ;
+                sh:description "what to buy" ] ;
+  sh:property [ sh:path buy:quantity ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+                sh:description "how many" ] ;
+  sh:property [ sh:path buy:neededBy ; sh:maxCount 1 ; sh:pattern "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" ;
+                sh:description "needed by, like 2026-12-20" ] ;
+  sh:property [ sh:path buy:budget ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+                sh:description "spend no more than (optional — choose the cheapest)" ] ;
+  sh:property [ sh:path buy:chosen ; sh:maxCount 1 ; sh:class buy:Quote ;
+                sh:description "the chosen quote" ] ;
+  sh:property [ sh:path buy:ordered ; sh:maxCount 1 ; sh:class buy:Order ;
+                sh:description "the issued order" ] .
+
+buy:QuoteShape a sh:NodeShape ; sh:targetClass buy:Quote ;
+  sh:property [ sh:path buy:forRequest ; sh:maxCount 1 ; sh:class buy:Request ] .
+
+buy:OrderShape a sh:NodeShape ; sh:targetClass buy:Order ;
+  sh:property [ sh:path buy:orderOf ; sh:maxCount 1 ; sh:class buy:Request ] .
+
+# ---------------------------------------------------------------- questions (data)
+
+buy:Request cr:asks buy:qItem , buy:qQty , buy:qBy .
+buy:qItem cr:property buy:item     ; cr:text "What do you want to buy?" .
+buy:qQty  cr:property buy:quantity ; cr:text "How many?" .
+buy:qBy   cr:property buy:neededBy ; cr:text "Needed by? (like 2026-12-20)" .
+
+# ---------------------------------------------------------------- the recipe (a use)
+
+# The same domain-free recipe as train-recipes (cr:pickBest): order by lead time, or by total
+# when a budget is present, then commit the choice. Only the role bindings name this domain.
+buy:Request cr:use buy:reqRecipe .
+buy:reqRecipe a cr:RecipeUse ; cr:recipe cr:pickBest ;
+  rc:link buy:forRequest ; rc:option buy:Quote ; rc:order buy:leadDays ;
+  rc:constraint buy:budget ; rc:cost buy:total ;
+  rc:lookup buy:quotes ; rc:commit buy:chosen .
+
+# ---------------------------------------------------------------- lookup (data + the call)
+
+buy:quotes a cr:Lookup ; cr:about buy:Request ; cr:occasion buy:QuoteWanted ;
+  cr:needs buy:item , buy:quantity , buy:neededBy ; cr:results buy:forRequest .
+
+# ---------------------------------------------------------------- planning
+
+buy:plan a lr:Operation ; rdfs:label "start a purchase request" ; lr:defaultScore 2 ;
+  lr:where  "?w a buy:Wanted ." ;
+  lr:delete "?w a buy:Wanted ." ;
+  lr:insert "[] a buy:Request, buy:QuoteWanted ." .
+
+# ---------------------------------------------------------------- the quote lookup
+
+buy:quote a lr:Operation ; rdfs:label "get quotes" ; lr:defaultScore 2 ;
+  lr:params "request" ;
+  lr:where  """ ?request a buy:Request ; cr:ready buy:quotes ;
+                    buy:item ?item ; buy:quantity ?qty ; buy:neededBy ?by .
+                 ?item a buy:Item .
+                 FILTER(REGEX(STR(?by), "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))
+                 BIND(CONCAT('python "$LR_PROJECT/suppliers.py" ', "'", STR(?request), "' '", STR(?item),
+                             "' '", STR(?qty), "' '", STR(?by), "'") AS ?cmd) """ ;
+  lr:delete "?request a buy:QuoteWanted ; cr:ready buy:quotes ." ;
+  lr:insert "[] a lr:ShellCall ; lr:command ?cmd ; lr:status lr:Pending ; lr:stdoutFormat lr:Turtle ." ;
+  # a new quote search supersedes the last
+  lr:steps (
+    [ lr:where "?request cr:resolved ?sel ." ; lr:delete "?request cr:resolved ?sel ." ]
+    [ lr:where "?request buy:chosen ?c ." ; lr:delete "?request buy:chosen ?c ." ] ) .
+
+# ---------------------------------------------------------------- approval (collaboration)
+
+# Once a quote is chosen, ask for a yes: a frame another model answers (layers/approver). This
+# is the request/answer protocol applied to a decision the app can't make alone.
+buy:requestApproval a lr:Operation ; rdfs:label "ask for approval" ; lr:defaultScore 2 ;
+  lr:params "request" ;
+  lr:where  """ ?request a buy:Request ; buy:chosen ?q .
+                 FILTER NOT EXISTS { ?r a req:Request ; req:over ?request } """ ;
+  lr:insert """ [] a req:Request ; req:wants buy:Approval ; req:over ?request ; req:caller ?request ;
+                  lr:status lr:Pending . """ .
+
+# Resume on the approval: an answered frame with a yes issues the order and announces it.
+buy:issue a lr:Operation ; rdfs:label "issue the order" ; lr:defaultScore 2 ;
+  lr:params "request" ;
+  lr:where  """ ?request a buy:Request ; buy:chosen ?q .
+                 ?r a req:Request ; req:over ?request ; req:wants buy:Approval ;
+                    lr:status lr:Done ; req:answer true .
+                 FILTER NOT EXISTS { ?request buy:ordered ?o }
+                 ?q buy:total ?total .
+                 BIND(CONCAT("Order placed; the supplier will confirm (", STR(?total), ").") AS ?msg) """ ;
+  lr:insert """ _:order a buy:Order ; buy:orderOf ?request ; buy:orderQuote ?q .
+                  ?request buy:ordered _:order .
+                  [] a lr:Say ; lr:channel lr:out ; lr:text ?msg . """ .
+
+# ---------------------------------------------------------------- rest
+
+# The weakest step: a no-op that wins only when nothing else applies (D21, "rest").
+buy:wait a lr:Operation ; rdfs:label "wait for you" ; lr:where "" ; lr:defaultScore 0.5 .

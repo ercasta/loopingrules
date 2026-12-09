@@ -148,6 +148,7 @@ SHOW_WITHOUT_SOLVER = ("proposer 'pace the solver with the display' takes input 
 @pytest.mark.parametrize("example, packs, expected", [
     ("folder-scan", ("big-folders",), []), ("folder-scan-goal", (), []), ("tutorial", (), []),
     ("train-recipes", (), []),  # D53: recipes over the common vocabulary (layers/core)
+    ("purchase", (), []),       # a second app over core, reused unchanged (layers/core, layers/approver)
     ("call-protocol", (), []),  # the request/answer protocol (layers/requests, layers/adder)
     ("rubik", ("rubik-show",), [SHOW_WITHOUT_SOLVER]),  # D36: it paces the solver when there is one
 ])

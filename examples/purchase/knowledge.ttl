@@ -1,0 +1,7 @@
+@prefix buy:   <https://example.org/buy#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The noun the request is about. A second app's own nouns — the vocabulary is core's.
+buy:Laptop   a buy:Item ; rdfs:label "Laptop" .
+buy:Chair    a buy:Item ; rdfs:label "Office chair" .
+buy:Printer  a buy:Item ; rdfs:label "Printer" .

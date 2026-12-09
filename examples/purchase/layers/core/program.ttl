@@ -1,0 +1,197 @@
+@prefix lr:    <https://loopingrules.org/ns#> .
+@prefix cr:    <https://loopingrules.org/core#> .
+@prefix rc:    <https://loopingrules.org/recipe#> .
+@prefix req:   <https://loopingrules.org/request#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+
+# A recipe as a PROGRAM (doc/patterns.md §4, doc/orchestration.md). Additive: core.ttl's
+# one-shot cr:select stays; this is the interpreter D53 called "the direct generic operation
+# version" — a program the net runs step by step.
+#
+# A program is a chain of instructions:
+#   ?recipe cr:first ?i1 . ?i1 cr:next ?i2 . ?i2 cr:next cr:end .
+# A cr:Run executes it: it points at the current instruction (cr:at) and posts that step as a
+# req:Request — the PC *is* a request (doc/orchestration.md §4). Each interpreter operation
+# answers one instruction kind (req:servedBy) and advances; the net's pendingFirst driver
+# (layers/requests) hoists it, soft — so the assembly interleaves mid-program.
+
+# The shared terminal instruction.
+cr:end a cr:End .
+
+# ---------------------------------------------------------------- the recipe language (roles)
+
+# A recipe is domain-free: it names ROLES (namespace rc:), never a domain term. A cr:RecipeUse
+# in a domain binds each role by a triple whose predicate *is* the role:
+#     ?use rc:option train:Train .        # in this domain the role rc:option is train:Train
+# The interpreter resolves every role through the run's use (a variable-predicate join,
+# ?use ?role ?term), so one recipe serves any domain (doc/patterns.md §4). The use is carried
+# on the run by cr:begin, and a child run (cr:stepCall) inherits it.
+
+# "Pick the best option of a link, then commit it." If the thing carries the rc:constraint
+# property (a budget), the order key is rc:cost (prefer the cheapest); otherwise rc:order.
+cr:pickBest a cr:Recipe ; rdfs:label "pick the best option, then commit" ;
+  cr:first cr:pb1 .
+cr:pb1 a cr:Branch ; cr:when rc:constraint ; cr:then cr:pbCheap ; cr:else cr:pbOrder .
+cr:pbCheap a cr:Select ; cr:of rc:link ; cr:option rc:option ; cr:order rc:cost ;
+  cr:via rc:lookup ; cr:next cr:pbCall .
+cr:pbOrder a cr:Select ; cr:of rc:link ; cr:option rc:option ; cr:order rc:order ;
+  cr:via rc:lookup ; cr:next cr:pbCall .
+cr:pbCall a cr:Call ; cr:calls cr:commitIt ; cr:next cr:end .
+
+# The sub-recipe cr:pickBest calls: commit the selected option to the commit link.
+cr:commitIt a cr:Recipe ; rdfs:label "commit the selection" ; cr:first cr:ci1 .
+cr:ci1 a cr:Adopt ; cr:set rc:commit ; cr:next cr:end .
+
+# begin — a class *uses* a recipe (the use binds the recipe's roles); the run starts once its
+# first step can proceed (a real occasion, not "the thing exists": no free-floating operation,
+# and no run left waiting).
+cr:begin a lr:Operation ; rdfs:label "begin the recipe" ; lr:defaultScore 2 ;
+  lr:params "thing" ;
+  lr:where """ ?thing a ?class . ?class cr:use ?use . ?use cr:recipe ?recipe .
+                FILTER NOT EXISTS { ?thing cr:resolved ?recipe }
+                FILTER NOT EXISTS { ?run a cr:Run ; cr:of ?recipe ; cr:on ?thing .
+                                    FILTER NOT EXISTS { ?run cr:done true } }
+                ?recipe cr:first ?first . ?first a ?kind .
+                # readiness — a Select needs an option to choose from (resolved through the use's
+                # roles); any other first instruction (a Branch, a Call) is ready. Written as a
+                # negative: "not ready" = a Select with no option (a positive EXISTS would need
+                # the option bound, minting a run per option).
+                FILTER NOT EXISTS {
+                    ?first a cr:Select ; cr:option ?roleOpt ; cr:of ?roleLink .
+                    ?use ?roleOpt ?oc ; ?roleLink ?link .
+                    FILTER NOT EXISTS { ?option a ?oc ; ?link ?thing } } """ ;
+  lr:insert """ _:run a cr:Run ; cr:of ?recipe ; cr:use ?use ; cr:on ?thing ; cr:at ?first .
+                _:req a req:Request ; req:wants ?kind ; req:over ?thing ; req:caller _:run ;
+                   lr:status lr:Pending . """ .
+
+# step: select — bind the best option by a declared order (the select, as a step).
+cr:stepSelect a lr:Operation ; rdfs:label "step: select" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:Select ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending .
+                ?run a cr:Run ; cr:at ?pc ; cr:use ?use ; cr:on ?thing .
+                ?pc a cr:Select ; cr:of ?roleLink ; cr:option ?roleOpt ; cr:order ?roleOrder ;
+                   cr:next ?next .
+                ?next a ?nkind .
+                ?use ?roleLink ?link ; ?roleOpt ?oc ; ?roleOrder ?key .
+                ?option a ?oc ; ?link ?thing ; ?key ?value .
+                FILTER NOT EXISTS { ?thing cr:selected ?any }
+                FILTER NOT EXISTS { ?other a ?oc ; ?link ?thing ; ?key ?ov . FILTER(?ov < ?value) }
+                FILTER NOT EXISTS { ?pc cr:via ?roleLook . ?use ?roleLook ?look .
+                                    ?look cr:needs ?need .
+                                    FILTER NOT EXISTS { ?option ?need ?ov2 . ?thing ?need ?sv .
+                                                        FILTER(?ov2 = ?sv) } } """ ;
+  lr:delete "?run cr:at ?pc . ?req lr:status lr:Pending ." ;
+  lr:insert """ ?thing cr:selected ?option . ?run cr:at ?next . ?req lr:status lr:Done .
+                 _:pull a req:Request ; req:wants ?nkind ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending . """ .
+
+# step: adopt — commit the selection to a declared link.
+cr:stepAdopt a lr:Operation ; rdfs:label "step: adopt" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:Adopt ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending .
+                ?run a cr:Run ; cr:at ?pc ; cr:use ?use ; cr:on ?thing .
+                ?pc a cr:Adopt ; cr:set ?roleSet ; cr:next ?next . ?next a ?nkind .
+                ?use ?roleSet ?link .
+                ?thing cr:selected ?option . """ ;
+  lr:delete "?run cr:at ?pc . ?req lr:status lr:Pending . ?thing cr:selected ?option ." ;
+  lr:insert """ ?thing ?link ?option . ?run cr:at ?next . ?req lr:status lr:Done .
+                 _:pull a req:Request ; req:wants ?nkind ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending . """ .
+
+# step: branch — a conditional edge. cr:when names a role; resolved through the use it is a
+# predicate. "then" is taken when the thing has that property, "else" otherwise (and when the
+# role is unbound). Two operations, so exactly one arm is valid — the shape of finish/finishCall.
+cr:stepThen a lr:Operation ; rdfs:label "step: branch (then)" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:Branch ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending .
+                ?run a cr:Run ; cr:at ?pc ; cr:use ?use ; cr:on ?thing .
+                ?pc a cr:Branch ; cr:when ?roleCond ; cr:then ?next . ?next a ?nkind .
+                ?use ?roleCond ?p . ?thing ?p ?o . """ ;
+  lr:delete "?run cr:at ?pc . ?req lr:status lr:Pending ." ;
+  lr:insert """ ?run cr:at ?next . ?req lr:status lr:Done .
+                 _:pull a req:Request ; req:wants ?nkind ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending . """ .
+
+cr:stepElse a lr:Operation ; rdfs:label "step: branch (else)" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:Branch ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending .
+                ?run a cr:Run ; cr:at ?pc ; cr:use ?use ; cr:on ?thing .
+                ?pc a cr:Branch ; cr:when ?roleCond ; cr:else ?next . ?next a ?nkind .
+                FILTER NOT EXISTS { ?use ?roleCond ?p . ?thing ?p ?o } """ ;
+  lr:delete "?run cr:at ?pc . ?req lr:status lr:Pending ." ;
+  lr:insert """ ?run cr:at ?next . ?req lr:status lr:Done .
+                 _:pull a req:Request ; req:wants ?nkind ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending . """ .
+
+# step: call — invoke another recipe on the same subject. The child run remembers its caller
+# (?child cr:caller ?parent) and starts at the sub-recipe's first instruction; the parent
+# parks at the Call. This is the reentrancy of doc/orchestration.md §9, and it needs no new
+# substrate: a child run is an ordinary run, so the same step operations serve it.
+cr:stepCall a lr:Operation ; rdfs:label "step: call a recipe" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:Call ; req:over ?thing ; req:caller ?parent ;
+                    lr:status lr:Pending .
+                ?parent a cr:Run ; cr:at ?call ; cr:use ?use ; cr:on ?thing .
+                ?call a cr:Call ; cr:calls ?recipe .
+                ?recipe cr:first ?subFirst . ?subFirst a ?skind . """ ;
+  lr:delete "?req lr:status lr:Pending ." ;
+  lr:insert """ _:child a cr:Run ; cr:of ?recipe ; cr:use ?use ; cr:on ?thing ; cr:caller ?parent ;
+                 cr:at ?subFirst .
+                 ?req lr:status lr:Done .
+                 _:pull a req:Request ; req:wants ?skind ; req:over ?thing ; req:caller _:child ;
+                    lr:status lr:Pending . """ .
+
+# finish (a call) — the child reached its end: resume its caller. The parent is still parked at
+# the Call, so ?next is its next instruction; a new request is posted for the parent, and the
+# finished child is left to be swept (it is done, and no longer needed) — so there is no window
+# in which the sweep could collect it before the parent resumes.
+cr:finishCall a lr:Operation ; rdfs:label "return from a call" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:End ; req:caller ?child ; lr:status lr:Pending .
+                ?child a cr:Run ; cr:caller ?parent ; cr:on ?thing .
+                ?parent cr:at ?call . ?call a cr:Call ; cr:next ?next . ?next a ?nkind . """ ;
+  lr:delete "?req lr:status lr:Pending . ?parent cr:at ?call ." ;
+  lr:insert """ ?child cr:done true . ?req lr:status lr:Done .
+                 ?parent cr:at ?next .
+                 _:pull a req:Request ; req:wants ?nkind ; req:over ?thing ; req:caller ?parent ;
+                    lr:status lr:Pending . """ .
+
+# finish — the root program is done (and the thing is marked resolved on the recipe). Only a
+# run with no caller ends the thing; a called run returns through cr:finishCall above.
+cr:finish a lr:Operation ; rdfs:label "end the recipe" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:End ; req:over ?thing ; req:caller ?run ;
+                    lr:status lr:Pending .
+                ?run a cr:Run ; cr:of ?recipe ; cr:on ?thing .
+                FILTER NOT EXISTS { ?run cr:caller ?who } """ ;
+  lr:delete "?req lr:status lr:Pending ." ;
+  lr:insert "?run cr:done true . ?req lr:status lr:Done . ?thing cr:resolved ?recipe ." .
+
+# sweep — a finished run is bookkeeping, not a record (the ask/answer *record* is the activity
+# log, D49/D52): remove its frames and the run itself, so the sheet doesn't fill with done runs
+# over many re-searches. A re-search clears cr:resolved, so cr:begin starts a fresh run.
+# (Two plain operations, not steps: a step's where is evaluated against a per-application
+# overlay, where a join across frames doesn't behave; the top-level where is reliable.)
+cr:dropFrames a lr:Operation ; rdfs:label "sweep recipe frames" ; lr:defaultScore 2 ;
+  lr:params "req" ;
+  lr:where "?run a cr:Run ; cr:done true . ?req a req:Request ; req:caller ?run ; ?p ?o ." ;
+  lr:delete "?req ?p ?o ." .
+
+cr:dropRuns a lr:Operation ; rdfs:label "sweep finished runs" ; lr:defaultScore 2 ;
+  lr:params "run" ;
+  lr:where "?run a cr:Run ; cr:done true ; ?p ?o ." ;
+  lr:delete "?run ?p ?o ." .
+
+# Which interpreter serves which instruction kind (knowledge, so the driver can read it).
+cr:Select req:servedBy cr:stepSelect .
+cr:Adopt  req:servedBy cr:stepAdopt .
+cr:Branch req:servedBy cr:stepThen , cr:stepElse .
+cr:Call   req:servedBy cr:stepCall .
+# End is served by two ops: a called run returns through cr:finishCall, a root ends through
+# cr:finish. Both are credited when an End is pending; only the one whose precondition holds
+# is a valid candidate (the driver is soft, the validity gate is not).
+cr:End    req:servedBy cr:finish , cr:finishCall .

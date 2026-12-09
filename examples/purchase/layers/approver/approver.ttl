@@ -1,0 +1,21 @@
+@prefix lr:    <https://loopingrules.org/ns#> .
+@prefix buy:   <https://example.org/buy#> .
+@prefix app:   <https://example.org/approver#> .
+@prefix req:   <https://loopingrules.org/request#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The approver: a separate model that answers a purchase approval. It says yes when the chosen
+# quote is within budget (or there is no budget); over budget it does *not* fire, so the frame
+# stays Pending and a human answers — the stepping mode of doc/agent_net.md §9 (D50). It reads
+# only the frame and the request's own facts, never the caller's operations.
+
+buy:Approval a req:Interface ; req:servedBy app:approve .
+
+app:approve a lr:Operation ; rdfs:label "approve within budget" ; lr:defaultScore 2 ;
+  lr:params "frame" ;
+  lr:where  """ ?frame a req:Request ; req:wants buy:Approval ; req:over ?request ; lr:status lr:Pending .
+                 ?request buy:chosen ?q . ?q buy:total ?total .
+                 OPTIONAL { ?request buy:budget ?budget }
+                 FILTER( !BOUND(?budget) || ?total <= ?budget ) """ ;
+  lr:delete "?frame lr:status lr:Pending ." ;
+  lr:insert "?frame req:answer true ; lr:status lr:Done ." .

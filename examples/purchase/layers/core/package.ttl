@@ -1,0 +1,9 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<urn:lr:package:core> a lr:Package ;
+  dcterms:title "core" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "The common vocabulary: ask a question (declared as data), close it when answered, and select the best option by a declared order — a recipe. Domain-free; a project adds only its own nouns." ;
+  dcterms:license "MIT" .
