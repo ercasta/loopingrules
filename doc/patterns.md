@@ -175,8 +175,13 @@ built in [`layers/core/program.ttl`](../examples/train-recipes/layers/core/progr
 
 *A first slice is built: [`examples/train-recipes`](../examples/train-recipes) (D53) — a `core` library
 pack whose `cr:ask` / `cr:close` / `cr:select` are domain-free, with "take the first train by
-departure" as a `cr:Selection` triple. The interpreter below (the fixed request/answer machine) is the
-target, not yet built.*
+departure" as a `cr:Selection` triple. The program interpreter
+([`layers/core/program.ttl`](../examples/train-recipes/layers/core/program.ttl)) is built for
+**sequence** (`cr:first`/`cr:next`) and **subgoal** (`cr:Call`: the parent parks, a child run
+serves the sub-recipe, `cr:finishCall` resumes the parent — the reentrant call of
+[`orchestration.md`](orchestration.md) §8). **Control** (branch / repeat / until) and **roles**
+(the role bindings that make a recipe domain-free) are the remaining kinds; `repeat`/`until` wait
+on the loop-breaker (`orchestration.md` §5), a plain `branch` need not.*
 
 ### A domain-free language, interpreted by a pack
 

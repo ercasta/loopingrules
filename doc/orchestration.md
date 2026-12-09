@@ -198,6 +198,17 @@ the D23 and D34 sweeps).*
 - **Interrupt test:** run until the frame is `Pending`, *stop autopilot*, edit a station, resume —
   the frame persists; a stale answer is voided; the run continues.
 
+**The subgoal, built (2026-12-09).** The recipe program on `train-recipes`
+([`layers/core/program.ttl`](../examples/train-recipes/layers/core/program.ttl)) now *calls* a
+sub-recipe: a `cr:Call` instruction parks the parent at the Call and starts a **child run**
+(`cr:caller` = the parent, `cr:at` = the sub-recipe's first instruction). A child run is an
+ordinary run, so the same step operations serve it unchanged; `cr:finishCall` resumes the caller
+and leaves the finished child to be swept (so there is no window in which the sweep collects it
+before the parent resumes). The continuation is exactly §4's recommended first shape — a link on
+the caller's own node, `?parent cr:at ?call` — and it makes the chain **reentrant**: a grandchild
+resumes *its* parent, depth-first under the fair driver. One rough edge remains: `cr:begin`'s
+readiness gate is still `cr:Select`-specific, so a *root* recipe must not start with a `cr:Call`.
+
 That is all of Phase 1: two models, talking through one frame, interruptible, with gaps made loud
 instead of silent.
 
@@ -205,8 +216,8 @@ instead of silent.
 
 1. **Negotiation (Phase 2).** Which pending frame is served, and how independent intentions are
    weighed — [`agent_net.md`](agent_net.md) §11.3. The load-bearing one.
-2. **Reentrancy / ordering.** The `lr:caller` chain must *permit* depth-first (innermost first); the
-   ordering itself is Phase 2.
+2. **Reentrancy / ordering.** *Depth-first is now exercised* (the `cr:Call` subgoal above); the
+   `lr:caller` chain permits it, and the ordering among independent frames is Phase 2.
 3. **Frame sharing.** Two jobs wanting the same interface over the same subject: one shared frame
    (dedup/caching) or one each? Idempotence.
 4. **Answer as node or subgraph.** A value node with a shape vs a fragment of triples (provenance to

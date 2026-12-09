@@ -48,12 +48,17 @@ train:qDate cr:property train:date ; cr:text "Which day? (like 2026-12-20)" .
 
 # ---------------------------------------------------------------- the recipe (a program)
 
-# "Take the first train by departure, then make it the choice" — a program (layers/core/program).
-train:Trip cr:recipe train:firstTrain .
-train:firstTrain cr:first train:ft1 .
-train:ft1 a cr:Select ; cr:of train:forTrip ; cr:option train:Train ; cr:order train:departs ;
-  cr:via train:searchTrain ; cr:next train:ft2 .
-train:ft2 a cr:Adopt ; cr:set train:chosen ; cr:next cr:end .
+# "Take the first train, then commit the choice" — as two recipes (layers/core/program).
+# The parent chooses; a cr:Call hands the commit to a sub-recipe (doc/orchestration.md §9).
+train:Trip cr:recipe train:planTrip .
+train:planTrip cr:first train:pp1 .
+train:pp1 a cr:Select ; cr:of train:forTrip ; cr:option train:Train ; cr:order train:departs ;
+  cr:via train:searchTrain ; cr:next train:pp2 .
+train:pp2 a cr:Call ; cr:calls train:commitTrain ; cr:next cr:end .
+
+# The sub-recipe: commit the selection (a one-instruction program, called by the parent).
+train:commitTrain cr:first train:ck1 .
+train:ck1 a cr:Adopt ; cr:set train:chosen ; cr:next cr:end .
 
 # ---------------------------------------------------------------- elicitation (data)
 

@@ -66,12 +66,46 @@ cr:stepAdopt a lr:Operation ; rdfs:label "step: adopt" ;
                  _:pull a req:Request ; req:wants ?nkind ; req:over ?thing ; req:caller ?run ;
                     lr:status lr:Pending . """ .
 
-# finish — the program is done (and the thing is marked resolved on the recipe).
+# step: call — invoke another recipe on the same subject. The child run remembers its caller
+# (?child cr:caller ?parent) and starts at the sub-recipe's first instruction; the parent
+# parks at the Call. This is the reentrancy of doc/orchestration.md §9, and it needs no new
+# substrate: a child run is an ordinary run, so the same step operations serve it.
+cr:stepCall a lr:Operation ; rdfs:label "step: call a recipe" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:Call ; req:over ?thing ; req:caller ?parent ;
+                    lr:status lr:Pending .
+                ?parent a cr:Run ; cr:at ?call ; cr:on ?thing .
+                ?call a cr:Call ; cr:calls ?recipe .
+                ?recipe cr:first ?subFirst . ?subFirst a ?skind . """ ;
+  lr:delete "?req lr:status lr:Pending ." ;
+  lr:insert """ _:child a cr:Run ; cr:of ?recipe ; cr:on ?thing ; cr:caller ?parent ; cr:at ?subFirst .
+                 ?req lr:status lr:Done .
+                 _:pull a req:Request ; req:wants ?skind ; req:over ?thing ; req:caller _:child ;
+                    lr:status lr:Pending . """ .
+
+# finish (a call) — the child reached its end: resume its caller. The parent is still parked at
+# the Call, so ?next is its next instruction; a new request is posted for the parent, and the
+# finished child is left to be swept (it is done, and no longer needed) — so there is no window
+# in which the sweep could collect it before the parent resumes.
+cr:finishCall a lr:Operation ; rdfs:label "return from a call" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cr:End ; req:caller ?child ; lr:status lr:Pending .
+                ?child a cr:Run ; cr:caller ?parent ; cr:on ?thing .
+                ?parent cr:at ?call . ?call a cr:Call ; cr:next ?next . ?next a ?nkind . """ ;
+  lr:delete "?req lr:status lr:Pending . ?parent cr:at ?call ." ;
+  lr:insert """ ?child cr:done true . ?req lr:status lr:Done .
+                 ?parent cr:at ?next .
+                 _:pull a req:Request ; req:wants ?nkind ; req:over ?thing ; req:caller ?parent ;
+                    lr:status lr:Pending . """ .
+
+# finish — the root program is done (and the thing is marked resolved on the recipe). Only a
+# run with no caller ends the thing; a called run returns through cr:finishCall above.
 cr:finish a lr:Operation ; rdfs:label "end the recipe" ;
   lr:params "req" ;
   lr:where """ ?req a req:Request ; req:wants cr:End ; req:over ?thing ; req:caller ?run ;
                     lr:status lr:Pending .
-                ?run a cr:Run ; cr:of ?recipe ; cr:on ?thing . """ ;
+                ?run a cr:Run ; cr:of ?recipe ; cr:on ?thing .
+                FILTER NOT EXISTS { ?run cr:caller ?who } """ ;
   lr:delete "?req lr:status lr:Pending ." ;
   lr:insert "?run cr:done true . ?req lr:status lr:Done . ?thing cr:resolved ?recipe ." .
 
@@ -93,4 +127,8 @@ cr:dropRuns a lr:Operation ; rdfs:label "sweep finished runs" ;
 # Which interpreter serves which instruction kind (knowledge, so the driver can read it).
 cr:Select req:servedBy cr:stepSelect .
 cr:Adopt  req:servedBy cr:stepAdopt .
-cr:End    req:servedBy cr:finish .
+cr:Call   req:servedBy cr:stepCall .
+# End is served by two ops: a called run returns through cr:finishCall, a root ends through
+# cr:finish. Both are credited when an End is pending; only the one whose precondition holds
+# is a valid candidate (the driver is soft, the validity gate is not).
+cr:End    req:servedBy cr:finish , cr:finishCall .

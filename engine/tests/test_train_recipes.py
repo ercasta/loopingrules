@@ -14,6 +14,7 @@ T = Namespace("https://example.org/train#")
 CR = Namespace("https://loopingrules.org/core#")
 ST = Namespace("https://example.org/station#")
 PUR = Namespace("https://example.org/purpose#")
+REQ = Namespace("https://loopingrules.org/request#")
 
 
 def _engine(tmp_path):
@@ -54,7 +55,30 @@ def test_the_recipe_chooses_the_first_train(tmp_path):
     assert eng.sheet.value(trip, T.chosen) == earliest
     # The core result is consumed, and the recipe is marked resolved for the trip.
     assert not list(eng.sheet.objects(trip, CR.selected))
-    assert (trip, CR.resolved, T.firstTrain) in eng.sheet
+    assert (trip, CR.resolved, T.planTrip) in eng.sheet
+
+
+def test_a_call_runs_a_sub_recipe_and_resumes_the_parent(tmp_path):
+    """cr:Call (doc/orchestration.md §9): the parent parks, the child runs, the parent resumes.
+
+    The parent's Select chooses the train; the commit is handed to train:commitTrain; the
+    finished child is swept, and no run or frame is left behind."""
+    eng = _engine(tmp_path)
+    trip = mint()
+    eng.edit(add=[(trip, RDF.type, T.Trip), (trip, RDF.type, T.SearchWanted),
+                  (trip, T["from"], ST.Milano), (trip, T.to, ST.Roma),
+                  (trip, T.date, Literal("2026-12-20"))])
+    result = eng.run(max_ticks=120)
+    assert result.status == "stopped", result
+    eng.refresh()
+
+    # The child did the commit, and the parent is the resolved recipe.
+    departs = {t: str(eng.sheet.value(t, T.departs)) for t in eng.sheet.subjects(RDF.type, T.Train)}
+    assert eng.sheet.value(trip, T.chosen) == min(departs, key=departs.get)
+    assert (trip, CR.resolved, T.planTrip) in eng.sheet
+    # Both runs are done and swept: nothing is left waiting.
+    assert not list(eng.sheet.subjects(RDF.type, CR.Run))
+    assert not list(eng.sheet.subjects(RDF.type, REQ.Request))
 
 
 @pytest.mark.parametrize("reason, prop, value", [
