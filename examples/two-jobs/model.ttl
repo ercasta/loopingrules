@@ -1,0 +1,32 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix job:  <https://example.org/job#> .
+@prefix req:  <https://loopingrules.org/request#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# Two independent jobs, one machine (doc/orchestration.md §9, Phase 2). Each job asks to *hold*
+# the machine, computes its result while holding it, then releases it. The machine answers only
+# while it is free (layers/machine), so the two jobs compete: the question is *which pending
+# request the net serves*, and whether a priority reorders it. This is a probe, not a solution.
+
+job:JobShape a sh:NodeShape ; sh:targetClass job:Job ;
+  sh:property [ sh:path job:x ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+  sh:property [ sh:path job:result ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
+
+# The two jobs' frames are seeded in the sheet (job:aFrame / job:bFrame), so both are pending at
+# once and the machine really has a competition to arbitrate (§9 Q3: "one each", named here).
+
+# Resume: holding the machine, do the work and release it. The released machine is what lets the
+# *other* job be served — no deadlock, one holder at a time.
+job:use a lr:Operation ; rdfs:label "work, then release the machine" ;
+  lr:params "job" ;
+  lr:where  """ ?job a job:Job ; job:holds job:Machine ; job:x ?x .
+                 ?frame a req:Request ; req:over ?job ; req:wants job:Machine ;
+                    lr:status lr:Done ; req:answer true .
+                 FILTER NOT EXISTS { ?job job:result ?r }
+                 BIND(xsd:integer(?x * 2) AS ?d) """ ;
+  lr:delete "?job job:holds job:Machine ." ;
+  lr:insert "?job job:result ?d ." .
+
+job:wait a lr:Operation ; rdfs:label "wait" ; lr:where "" .

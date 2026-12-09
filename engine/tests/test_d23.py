@@ -61,7 +61,7 @@ def test_operation_outside_the_subset_is_refused_at_load():
         load_operations(g)
 
 
-@pytest.mark.parametrize("example", ["folder-scan", "folder-scan-goal", "train-recipes", "purchase", "call-protocol"])
+@pytest.mark.parametrize("example", ["folder-scan", "folder-scan-goal", "train-recipes", "purchase", "two-jobs", "call-protocol"])
 def test_examples_fit_the_subset(example):
     model = Graph().parse(EXAMPLES / example / "model.ttl")
     assert load_operations(model)

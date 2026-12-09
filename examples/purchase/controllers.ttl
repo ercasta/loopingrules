@@ -1,0 +1,14 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix buy:  <https://example.org/buy#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The project's own steps, at the project's own priority. Core runs core's (layers/core's
+# cr:automatic) and the approver pack runs its own, so nothing here lists them.
+
+buy:automatic a lr:OperationController ; rdfs:label "automatic steps" ;
+  lr:query """SELECT (2 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                VALUES ?op { buy:plan buy:quote buy:requestApproval buy:issue } }""" .
+
+buy:rest a lr:OperationController ; rdfs:label "rest" ;
+  lr:query """SELECT (0.5 AS ?score) WHERE { GRAPH lr:action { lr:this lr:operation buy:wait } }""" .

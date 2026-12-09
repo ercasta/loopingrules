@@ -1,0 +1,35 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix job:  <https://example.org/job#> .
+@prefix req:  <https://loopingrules.org/request#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The steps run at their own priority. (An operation's own lr:defaultScore can't be used —
+# definitions are not in the state a controller reads, a finding this probe surfaced — so the
+# list is explicit.)
+job:automatic a lr:OperationController ; rdfs:label "the steps" ;
+  lr:query """SELECT (2 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                VALUES ?op { job:grant job:use } }""" .
+
+job:rest a lr:OperationController ; rdfs:label "rest" ;
+  lr:query """SELECT (0.5 AS ?score) WHERE { GRAPH lr:action { lr:this lr:operation job:wait } }""" .
+
+# Off by default: the base behaviour is the naive, frame-agnostic driver (req:pendingFirst,
+# layers/requests), which scores every operation serving *any* pending frame the same. The two
+# jobs' frames are then ordered by their names, so which one wins is arbitrary.
+#
+# Switch one on to test whether a priority reorders the competition — Phase 2's "weighing
+# independent intentions". Each is a within-operation controller (D34): it ranks job:grant's
+# frames by the job they are over.
+
+job:serveAFirst a lr:Controller ; rdfs:label "serve job A's frame first" ; lr:active false ;
+  lr:query """SELECT (2 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation job:grant ;
+                                  lr:binds [ lr:var "frame" ; lr:value ?frame ] }
+                ?frame req:over job:A }""" .
+
+job:serveBFirst a lr:Controller ; rdfs:label "serve job B's frame first" ; lr:active false ;
+  lr:query """SELECT (2 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation job:grant ;
+                                  lr:binds [ lr:var "frame" ; lr:value ?frame ] }
+                ?frame req:over job:B }""" .

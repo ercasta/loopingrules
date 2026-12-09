@@ -1,0 +1,9 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<urn:lr:package:requests> a lr:Package ;
+  dcterms:title "requests" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "The request/answer protocol (doc/orchestration.md): the frame's shape and a naive fair driver that serves pending requests first." ;
+  dcterms:license "MIT" .

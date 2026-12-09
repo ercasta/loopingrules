@@ -3,9 +3,18 @@
 @prefix cr:    <https://loopingrules.org/core#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 
-# Most steps declare their own priority (`lr:defaultScore`), and core's `cr:automatic` runs
-# them — so nothing here lists them. The one controller left is the project's own choice:
-# whether to tidy up stale results automatically.
+# The project's own steps, at the project's own priority. Core runs *its* steps
+# (layers/core's cr:automatic), so nothing here lists them; what "automatic" means for the
+# project's operations is the project's choice.
+
+train:automatic a lr:OperationController ; rdfs:label "automatic steps" ;
+  lr:query """SELECT (2 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                VALUES ?op { train:plan train:search } }""" .
+
+# The weakest step: a no-op that wins only when nothing else applies (D21, "rest").
+train:rest a lr:OperationController ; rdfs:label "rest" ;
+  lr:query """SELECT (0.5 AS ?score) WHERE { GRAPH lr:action { lr:this lr:operation train:wait } }""" .
 
 # Switch on to have core discard results whose recorded inputs no longer match the trip.
 # (A result the recipe has chosen is kept: the shape blocks discarding it.)

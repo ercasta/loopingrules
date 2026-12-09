@@ -1,0 +1,14 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix job:  <https://example.org/job#> .
+@prefix req:  <https://loopingrules.org/request#> .
+
+# Two independent jobs on one sheet, each already asking to hold the machine — so the machine
+# faces two pending frames at once and must choose. The net decides which is served.
+
+job:A a job:Job ; job:x 3 .
+job:B a job:Job ; job:x 5 .
+
+job:aFrame a req:Request ; req:wants job:Machine ; req:over job:A ; req:caller job:A ;
+  lr:status lr:Pending .
+job:bFrame a req:Request ; req:wants job:Machine ; req:over job:B ; req:caller job:B ;
+  lr:status lr:Pending .

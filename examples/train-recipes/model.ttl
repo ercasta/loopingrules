@@ -80,14 +80,14 @@ train:searchTrain a cr:Lookup ;
 
 # ---------------------------------------------------------------- planning
 
-train:plan a lr:Operation ; rdfs:label "plan a trip" ; lr:defaultScore 2 ;
+train:plan a lr:Operation ; rdfs:label "plan a trip" ;
   lr:where  "?wish a train:TripWanted ." ;
   lr:delete "?wish a train:TripWanted ." ;
   lr:insert "[] a train:Trip, train:SearchWanted ." .
 
 # ---------------------------------------------------------------- searching
 
-train:search a lr:Operation ; rdfs:label "search trains" ; lr:defaultScore 2 ;
+train:search a lr:Operation ; rdfs:label "search trains" ;
   lr:params "trip" ;
   lr:where  """ ?trip a train:Trip ; cr:ready train:searchTrain ; train:from ?from ; train:to ?to ; train:date ?date .
                  ?from a train:Station . ?to a train:Station .
@@ -104,4 +104,4 @@ train:search a lr:Operation ; rdfs:label "search trains" ; lr:defaultScore 2 ;
 # ---------------------------------------------------------------- rest
 
 # The weakest step: a no-op that wins only when nothing else applies (D21, "rest").
-train:wait a lr:Operation ; rdfs:label "wait for you" ; lr:where "" ; lr:defaultScore 0.5 .
+train:wait a lr:Operation ; rdfs:label "wait for you" ; lr:where "" .

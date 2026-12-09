@@ -1,0 +1,9 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<urn:lr:package:machine> a lr:Package ;
+  dcterms:title "machine" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "A model that owns one machine and answers job:Machine only while it is free. The scarce resource two jobs compete for." ;
+  dcterms:license "MIT" .

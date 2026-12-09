@@ -11,7 +11,7 @@
 
 buy:Approval a req:Interface ; req:servedBy app:approve .
 
-app:approve a lr:Operation ; rdfs:label "approve within budget" ; lr:defaultScore 2 ;
+app:approve a lr:Operation ; rdfs:label "approve within budget" ;
   lr:params "frame" ;
   lr:where  """ ?frame a req:Request ; req:wants buy:Approval ; req:over ?request ; lr:status lr:Pending .
                  ?request buy:chosen ?q . ?q buy:total ?total .
@@ -19,3 +19,8 @@ app:approve a lr:Operation ; rdfs:label "approve within budget" ; lr:defaultScor
                  FILTER( !BOUND(?budget) || ?total <= ?budget ) """ ;
   lr:delete "?frame lr:status lr:Pending ." ;
   lr:insert "?frame req:answer true ; lr:status lr:Done ." .
+
+# The approver runs its own operation, at its own priority.
+app:automatic a lr:OperationController ; rdfs:label "answer the approval" ;
+  lr:query """SELECT (2 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation app:approve } }""" .

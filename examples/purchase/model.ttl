@@ -58,14 +58,14 @@ buy:quotes a cr:Lookup ; cr:about buy:Request ; cr:occasion buy:QuoteWanted ;
 
 # ---------------------------------------------------------------- planning
 
-buy:plan a lr:Operation ; rdfs:label "start a purchase request" ; lr:defaultScore 2 ;
+buy:plan a lr:Operation ; rdfs:label "start a purchase request" ;
   lr:where  "?w a buy:Wanted ." ;
   lr:delete "?w a buy:Wanted ." ;
   lr:insert "[] a buy:Request, buy:QuoteWanted ." .
 
 # ---------------------------------------------------------------- the quote lookup
 
-buy:quote a lr:Operation ; rdfs:label "get quotes" ; lr:defaultScore 2 ;
+buy:quote a lr:Operation ; rdfs:label "get quotes" ;
   lr:params "request" ;
   lr:where  """ ?request a buy:Request ; cr:ready buy:quotes ;
                     buy:item ?item ; buy:quantity ?qty ; buy:neededBy ?by .
@@ -84,7 +84,7 @@ buy:quote a lr:Operation ; rdfs:label "get quotes" ; lr:defaultScore 2 ;
 
 # Once a quote is chosen, ask for a yes: a frame another model answers (layers/approver). This
 # is the request/answer protocol applied to a decision the app can't make alone.
-buy:requestApproval a lr:Operation ; rdfs:label "ask for approval" ; lr:defaultScore 2 ;
+buy:requestApproval a lr:Operation ; rdfs:label "ask for approval" ;
   lr:params "request" ;
   lr:where  """ ?request a buy:Request ; buy:chosen ?q .
                  FILTER NOT EXISTS { ?r a req:Request ; req:over ?request } """ ;
@@ -92,7 +92,7 @@ buy:requestApproval a lr:Operation ; rdfs:label "ask for approval" ; lr:defaultS
                   lr:status lr:Pending . """ .
 
 # Resume on the approval: an answered frame with a yes issues the order and announces it.
-buy:issue a lr:Operation ; rdfs:label "issue the order" ; lr:defaultScore 2 ;
+buy:issue a lr:Operation ; rdfs:label "issue the order" ;
   lr:params "request" ;
   lr:where  """ ?request a buy:Request ; buy:chosen ?q .
                  ?r a req:Request ; req:over ?request ; req:wants buy:Approval ;
@@ -107,4 +107,4 @@ buy:issue a lr:Operation ; rdfs:label "issue the order" ; lr:defaultScore 2 ;
 # ---------------------------------------------------------------- rest
 
 # The weakest step: a no-op that wins only when nothing else applies (D21, "rest").
-buy:wait a lr:Operation ; rdfs:label "wait for you" ; lr:where "" ; lr:defaultScore 0.5 .
+buy:wait a lr:Operation ; rdfs:label "wait for you" ; lr:where "" .

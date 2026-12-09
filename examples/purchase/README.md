@@ -29,7 +29,7 @@ lr serve examples/purchase     # starts with autopilot listening
 
 | | |
 |---|---|
-| **`layers/core`** (reused unchanged) | ask/close, elicit, the lookup protocol (`cr:request`/`cr:stale`), the recipe program (`cr:pickBest`, `cr:Branch`, `cr:Call`), and the default-priority convention (`lr:defaultScore` + `cr:automatic`) |
+| **`layers/core`** (reused unchanged) | ask/close, elicit, the lookup protocol (`cr:request`/`cr:stale`), the recipe program (`cr:pickBest`, `cr:Branch`, `cr:Call`), and core's own `cr:automatic` controller (the project lists only its own ops) |
 | **`layers/approver`** (a second model) | one operation that answers `buy:Approval` |
 | **the app** | `buy:` nouns; the questions as data; the recipe as a **use** (`buy:Request cr:use buy:reqRecipe`, binding `rc:leadDays`/`rc:total`/`rc:budget`/…); the quote lookup declaration + its command (`suppliers.py`); `buy:plan`, `buy:quote`, `buy:requestApproval`, `buy:issue`; `buy:wait` |
 

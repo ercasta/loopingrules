@@ -45,7 +45,7 @@ cr:ci1 a cr:Adopt ; cr:set rc:commit ; cr:next cr:end .
 # begin — a class *uses* a recipe (the use binds the recipe's roles); the run starts once its
 # first step can proceed (a real occasion, not "the thing exists": no free-floating operation,
 # and no run left waiting).
-cr:begin a lr:Operation ; rdfs:label "begin the recipe" ; lr:defaultScore 2 ;
+cr:begin a lr:Operation ; rdfs:label "begin the recipe" ;
   lr:params "thing" ;
   lr:where """ ?thing a ?class . ?class cr:use ?use . ?use cr:recipe ?recipe .
                 FILTER NOT EXISTS { ?thing cr:resolved ?recipe }
@@ -176,12 +176,12 @@ cr:finish a lr:Operation ; rdfs:label "end the recipe" ;
 # over many re-searches. A re-search clears cr:resolved, so cr:begin starts a fresh run.
 # (Two plain operations, not steps: a step's where is evaluated against a per-application
 # overlay, where a join across frames doesn't behave; the top-level where is reliable.)
-cr:dropFrames a lr:Operation ; rdfs:label "sweep recipe frames" ; lr:defaultScore 2 ;
+cr:dropFrames a lr:Operation ; rdfs:label "sweep recipe frames" ;
   lr:params "req" ;
   lr:where "?run a cr:Run ; cr:done true . ?req a req:Request ; req:caller ?run ; ?p ?o ." ;
   lr:delete "?req ?p ?o ." .
 
-cr:dropRuns a lr:Operation ; rdfs:label "sweep finished runs" ; lr:defaultScore 2 ;
+cr:dropRuns a lr:Operation ; rdfs:label "sweep finished runs" ;
   lr:params "run" ;
   lr:where "?run a cr:Run ; cr:done true ; ?p ?o ." ;
   lr:delete "?run ?p ?o ." .

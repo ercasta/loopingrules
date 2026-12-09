@@ -1,0 +1,17 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix job:  <https://example.org/job#> .
+@prefix req:  <https://loopingrules.org/request#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The machine model — a second model that owns one machine and answers a job's request only
+# while the machine is free. It never reads the jobs' other facts; it reads the frame and the
+# machine's own state. This is the scarce resource the two jobs compete for.
+
+job:Machine a req:Interface ; req:servedBy job:grant .
+
+job:grant a lr:Operation ; rdfs:label "grant the machine" ;
+  lr:params "frame" ;
+  lr:where  """ ?frame a req:Request ; req:wants job:Machine ; req:over ?job ; lr:status lr:Pending .
+                 FILTER NOT EXISTS { ?other job:holds job:Machine } """ ;
+  lr:delete "?frame lr:status lr:Pending ." ;
+  lr:insert "?frame req:answer true ; lr:status lr:Done . ?job job:holds job:Machine ." .
