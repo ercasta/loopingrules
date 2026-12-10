@@ -259,7 +259,34 @@ amplification, and it is the empirical companion to the stress ladder (§4).
 - the **monolith** matches N experts — cooperation was decentralization;
 - a **serial twin** where T1 is *worse* — there is no regime.
 
-## 9. Open questions
+## 9. Why this beats a language model at context
+
+A language model's context is a **finite window**, and attention dilutes as it fills: the same
+computation on every token, with a hard cut. This engine treats the **state as the context**, and the
+state is **external, durable and unbounded** — the sheet and its knowledge are triples, persisted and
+queryable, and a tick reads only the **slice it needs**: an operation sees the bindings its `lr:where`
+matches, a controller the state it names, a proposer only its declared `lr:reads` (D37). Nothing has
+to be *held*; it only has to be *found* (D33's read sets).
+
+Stated fairly:
+
+- **"Infinite" context.** The working set grows with the domain without a window to overflow — a
+  million triples is a bigger store, not a longer prompt. What a decision reads stays small because it
+  is **selected by the query**, not stuffed in.
+- **The memory is the artifact.** The context is not reconstructed (or hallucinated) each step: it is
+  the same triples every reader agrees on, so a decision is reproducible and reviewable (D52).
+- **But it is not the same ability, and not free.** The engine is superior at *(1) holding and
+  selecting a large, exact context* and *(2) composing local, checkable decisions over it*. It does
+  not *understand* prose, generalize from few examples, or fill a gap by judgement — which is exactly
+  what [`slm.md`](slm.md) fits a language model to do: **English → SPO**, and **knowledge
+  acquisition**. The picture is not "instead of" but **a model that writes into a substrate that does
+  not forget**.
+
+> **The engine's context is unbounded but exact; a model's context is bounded but flexible.** Put the
+> model at the boundary (NL → triples, [`slm.md`](slm.md) §2) and let the substrate hold the
+> unbounded, exact state the model cannot.
+
+## 10. Open questions
 
 1. **Does the interaction compose or multiply?** The load-bearing one. Can N experts' invariants be
    authored so their conjunction stays sound and total (`patterns.md` §2), or does each new expert
