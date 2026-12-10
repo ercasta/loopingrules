@@ -1,0 +1,31 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix ar:   <https://example.org/architect#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# Operation controllers (D34): what to do. Selecting (and selecting under a waiver) is
+# the work; repairing and clarifying come next; reports come last.
+
+ar:serve a lr:OperationController ; rdfs:label "serve the design" ; lr:active true ;
+  lr:query """SELECT (2 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                VALUES ?op { ar:select ar:selectWaived } }""" .
+
+ar:fix a lr:OperationController ; rdfs:label "repair and clarify" ; lr:active true ;
+  lr:query """SELECT (1 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                VALUES ?op { ar:waive ar:defaultHosting } }""" .
+
+# Within a selection, prefer the cheaper component (D34: rank the candidates).
+ar:cheap a lr:Controller ; rdfs:label "prefer cheaper components" ; lr:active true ;
+  lr:query """SELECT ?score WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op ;
+                                  lr:binds [ lr:var "c" ; lr:value ?c ] }
+                ?c ar:licenseCost ?cost . BIND(-?cost AS ?score) }""" .
+
+# Off by default: a second preference, to steer by hand. Toggle it on to see the choice
+# move (it only breaks ties among equally cheap components).
+ar:preferMature a lr:Controller ; rdfs:label "prefer mature components" ; lr:active false ;
+  lr:query """SELECT ?score WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op ;
+                                  lr:binds [ lr:var "c" ; lr:value ?c ] }
+                ?c ar:maturity ?m . BIND(?m AS ?score) }""" .

@@ -1,0 +1,40 @@
+@prefix ar:   <https://example.org/architect#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The catalog, as knowledge (D28): read-only, never journaled, shared across designs.
+# A component provides a capability, runs on a hosting, and costs money. Designs select
+# from it; nothing here changes.
+
+# --- capabilities
+
+ar:Auth        a ar:Capability ; rdfs:label "authentication" .
+ar:Storage     a ar:Capability ; rdfs:label "persistent storage" .
+ar:Messaging   a ar:Capability ; rdfs:label "messaging" .
+ar:CDN         a ar:Capability ; rdfs:label "content delivery" .
+ar:FeatureFlag a ar:Capability ; rdfs:label "feature flags" .
+
+# --- components.  hosting ∈ { OnPrem, Cloud, Any }; licenceCost in the project's currency.
+
+ar:Keycloak a ar:Component ; rdfs:label "Keycloak" ;
+  ar:provides ar:Auth ; ar:hosting ar:OnPrem ; ar:licenseCost 0 ; ar:maturity 3 .
+
+ar:Auth0 a ar:Component ; rdfs:label "Auth0" ;
+  ar:provides ar:Auth ; ar:hosting ar:Cloud ; ar:licenseCost 20 ; ar:maturity 3 .
+
+ar:Postgres a ar:Component ; rdfs:label "PostgreSQL" ;
+  ar:provides ar:Storage ; ar:hosting ar:OnPrem ; ar:licenseCost 0 ; ar:maturity 4 .
+
+ar:RdsPostgres a ar:Component ; rdfs:label "RDS PostgreSQL" ;
+  ar:provides ar:Storage ; ar:hosting ar:Cloud ; ar:licenseCost 30 ; ar:maturity 4 .
+
+ar:Kafka a ar:Component ; rdfs:label "Kafka" ;
+  ar:provides ar:Messaging ; ar:hosting ar:OnPrem ; ar:licenseCost 0 ; ar:maturity 3 .
+
+ar:Sqs a ar:Component ; rdfs:label "SQS" ;
+  ar:provides ar:Messaging ; ar:hosting ar:Cloud ; ar:licenseCost 10 ; ar:maturity 4 .
+
+# Content delivery is cloud-only: an on-prem requirement cannot be met without a waiver.
+ar:Cloudflare a ar:Component ; rdfs:label "Cloudflare" ;
+  ar:provides ar:CDN ; ar:hosting ar:Cloud ; ar:licenseCost 5 ; ar:maturity 4 .
+
+# Nothing provides feature flags yet: a real gap, for a human to close.

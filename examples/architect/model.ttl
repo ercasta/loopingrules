@@ -1,0 +1,114 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix ar:   <https://example.org/architect#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# A design picks components from the catalog to satisfy its required capabilities.
+# Hosting is a *hard* constraint, enforced in the operations (the candidate must be
+# compatible); "cheap" is a *soft* preference, a controller (controllers.ttl).
+# When nothing compatible exists, a repair rule waives the constraint, with a reason.
+
+# ---------------------------------------------------------------- shapes
+
+ar:DesignShape a sh:NodeShape ;
+  sh:targetClass ar:Design ;
+  sh:property [ sh:path ar:capability ; sh:class ar:Capability ; sh:minCount 1 ;
+                sh:description "a capability the project needs" ] ;
+  sh:property [ sh:path ar:hosting ; sh:maxCount 1 ; sh:in ( ar:OnPrem ar:Cloud ar:Any ) ;
+                sh:description "where it may run: on-prem, cloud, or any (a hard constraint)" ] ;
+  sh:property [ sh:path ar:budget ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+                sh:description "licence budget" ] ;
+  sh:property [ sh:path ar:selected ; sh:class ar:Component ;
+                sh:description "a component chosen for one of the required capabilities" ] ;
+  sh:property [ sh:path ar:waived ; sh:class ar:Capability ;
+                sh:description "a hosting constraint relaxed for a capability, with a reason" ] ;
+  sh:property [ sh:path ar:totalCost ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
+
+ar:ComponentShape a sh:NodeShape ;
+  sh:targetClass ar:Component ;
+  sh:property [ sh:path ar:provides ; sh:minCount 1 ; sh:class ar:Capability ;
+                sh:description "the capability it provides" ] ;
+  sh:property [ sh:path ar:hosting ; sh:minCount 1 ; sh:maxCount 1 ;
+                sh:in ( ar:OnPrem ar:Cloud ar:Any ) ] ;
+  sh:property [ sh:path ar:licenseCost ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+  sh:property [ sh:path ar:maturity ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
+
+# ------------------------------------------------------------ operations
+
+# Pick a compatible component for a capability that isn't covered yet. The hosting
+# filter *is* the hard constraint: an incompatible component is never a candidate.
+ar:select a lr:Operation ; rdfs:label "select a component" ;
+  lr:where """
+    ?d a ar:Design ; ar:capability ?cap ; ar:hosting ?hosting .
+    FILTER NOT EXISTS { ?d ar:selected ?y . ?y ar:provides ?cap }
+    FILTER NOT EXISTS { ?d ar:waived ?cap }
+    ?c a ar:Component ; ar:provides ?cap ; ar:hosting ?ch .
+    FILTER(?hosting = ar:Any || ?ch = ?hosting || ?ch = ar:Any)
+  """ ;
+  lr:insert "?d ar:selected ?c ." .
+
+# The same, once the hosting constraint has been waived for that capability.
+ar:selectWaived a lr:Operation ; rdfs:label "select a component (hosting waived)" ;
+  lr:where """
+    ?d a ar:Design ; ar:capability ?cap .
+    ?d ar:waived ?cap .
+    FILTER NOT EXISTS { ?d ar:selected ?y . ?y ar:provides ?cap }
+    ?c a ar:Component ; ar:provides ?cap .
+  """ ;
+  lr:insert "?d ar:selected ?c ." .
+
+# Repair: a hard constraint that nothing compatible can satisfy is waived, explicitly,
+# with a reason. (It fires only when a component exists but clashes with the hosting.)
+ar:waive a lr:Operation ; rdfs:label "waive the hosting constraint" ;
+  lr:where """
+    ?d a ar:Design ; ar:capability ?cap ; ar:hosting ?hosting .
+    FILTER(?hosting != ar:Any)
+    FILTER NOT EXISTS { ?d ar:waived ?cap }
+    FILTER NOT EXISTS { ?d ar:selected ?y . ?y ar:provides ?cap }
+    FILTER EXISTS     { ?c0 a ar:Component ; ar:provides ?cap }
+    FILTER NOT EXISTS { ?c1 a ar:Component ; ar:provides ?cap ; ar:hosting ?hosting }
+    FILTER NOT EXISTS { ?c2 a ar:Component ; ar:provides ?cap ; ar:hosting ar:Any }
+    BIND(CONCAT("no ", STRAFTER(STR(?hosting), "#"), " component provides ",
+                STRAFTER(STR(?cap), "#"), ": waiving the ", STRAFTER(STR(?hosting), "#"),
+                " constraint for it") AS ?why)
+  """ ;
+  lr:insert """
+    ?d ar:waived ?cap .
+    [] lr:channel lr:out ; a lr:Say ; lr:text ?why .
+  """ .
+
+# Clarify by default: a design that hasn't said where it runs runs anywhere, and is told.
+ar:defaultHosting a lr:Operation ; rdfs:label "default the hosting" ;
+  lr:where """
+    ?d a ar:Design .
+    FILTER NOT EXISTS { ?d ar:hosting ?h }
+    BIND("no hosting stated: defaulting to any" AS ?why)
+  """ ;
+  lr:insert """
+    ?d ar:hosting ar:Any .
+    [] lr:channel lr:out ; a lr:Say ; lr:text ?why .
+  """ .
+
+# ------------------------------------------------------------ findings
+# A finding (lr:out of type lr:Finding) makes `lr check` fail: something needs a human.
+
+ar:reportGap a lr:Operation ; rdfs:label "report: capability nothing provides" ;
+  lr:where """
+    ?d a ar:Design ; ar:capability ?cap .
+    FILTER NOT EXISTS { ?d ar:selected ?y . ?y ar:provides ?cap }
+    FILTER NOT EXISTS { ?c a ar:Component ; ar:provides ?cap }
+    FILTER NOT EXISTS { ?f a lr:Finding ; ar:missing ?cap }
+    BIND(CONCAT("no component provides ", STRAFTER(STR(?cap), "#"),
+                ": add one to the catalog or drop the requirement") AS ?text)
+  """ ;
+  lr:insert "[] lr:channel lr:out ; a lr:Finding ; lr:text ?text ; ar:missing ?cap ." .
+
+ar:reportOverBudget a lr:Operation ; rdfs:label "report: over budget" ;
+  lr:where """
+    ?d a ar:Design ; ar:budget ?b ; ar:totalCost ?total .
+    FILTER(?total > ?b)
+    FILTER NOT EXISTS { ?f a lr:Finding ; ar:overBudgetOf ?d }
+    BIND(CONCAT("the design costs ", STR(?total), " > budget ", STR(?b)) AS ?text)
+  """ ;
+  lr:insert "[] lr:channel lr:out ; a lr:Finding ; lr:text ?text ; ar:overBudgetOf ?d ." .

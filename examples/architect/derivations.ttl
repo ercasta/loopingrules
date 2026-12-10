@@ -1,0 +1,16 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix ar:   <https://example.org/architect#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# Derivations (D38): computed from the state, kept up to date, never saved.
+# The estimate is just the sum of the chosen components' licence cost.
+
+ar:totalCost a lr:Derivation ; rdfs:label "total licence cost" ;
+  lr:query """
+    CONSTRUCT { ?d ar:totalCost ?total }
+    WHERE { SELECT ?d (SUM(?cost) AS ?total)
+            WHERE { ?d a ar:Design ; ar:selected ?c . ?c ar:licenseCost ?cost }
+            GROUP BY ?d }
+  """ .

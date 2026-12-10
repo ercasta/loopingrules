@@ -150,6 +150,7 @@ SHOW_WITHOUT_SOLVER = ("proposer 'pace the solver with the display' takes input 
     ("train-recipes", (), []),  # D53: recipes over the common vocabulary (layers/core)
     ("purchase", (), []),       # a second app over core, reused unchanged (layers/core, layers/approver)
     ("two-jobs", (), []),       # two intentions competing for one machine (Phase 2 probe)
+    ("architect", (), []),      # a catalog, requirements, and a repair trajectory
     ("call-protocol", (), []),  # the request/answer protocol (layers/requests, layers/adder)
     ("rubik", ("rubik-show",), [SHOW_WITHOUT_SOLVER]),  # D36: it paces the solver when there is one
 ])
