@@ -1,9 +1,11 @@
 # Patterns and antipatterns
 
-*Design, not a decision (2026-12-07). Names are descriptive, not a committed vocabulary, and nothing
-here is built beyond what it cites. Read it with D34–D52, [`agent_net.md`](agent_net.md) (the shape
-of agents and the learning story) and [`grounding.md`](grounding.md) (where reasoning bottoms out).
-The running example is [`examples/train-trip`](../examples/train-trip) (`doc/train_planner.md`).*
+*Design, not a decision (2026-12-07; the control and safety rows extended 2026-12-10). Names are
+descriptive, not a committed vocabulary, and nothing here is built beyond what it cites. Read it with
+D34–D52, [`agent_net.md`](agent_net.md) (the shape of agents and the learning story),
+[`intent.md`](intent.md) (wants as data — the slot the scorers read) and [`grounding.md`](grounding.md)
+(where reasoning bottoms out). The running example is [`examples/train-trip`](../examples/train-trip)
+(`doc/train_planner.md`).*
 
 LoopingRules is a **blackboard**: a shared state (the sheet and the knowledge), local rules
 (operations), and a control layer (proposers, rescorers, controllers) that decides. Its promise is
@@ -36,6 +38,7 @@ writes the (situation × action) product, M×N; a blackboard writes the situatio
 |---|---|---|
 | situation × action | state predicates (M) + local operations (N) | externalize the situation |
 | operation × its candidates | operation-level score + candidate-level score | **filter early, rank late** (D34) |
+| possibility × preference | a complete support + one scorer | **split support from score** (`agent_net` §2–§3) |
 | reason × choice | reason → preference + preference × candidate → choice | **elicit the why** (`agent_net` §6) |
 | request × answer | requests and answers as data | **pull, then push** (D31) |
 | world × model | a tool emits triples; operations decide | **the tool boundary** (D42) |
@@ -86,11 +89,14 @@ the whole difference.
 | **Two-level scoring** | decide *between operations* by the state, *within* by parameters; filter early, rank late | *candidate-dependent comparison between operations* — belongs in `lr:where` (D34) |
 | **Pull, then push** | a request for information wins; then an answer to it wins | *eager push* — facts nobody asked for |
 | **Rescore-only** | downstream nodes reweight/gate/sum; never add, amend or drop a candidate by identity | *a combiner that transforms proposals* (D49) |
+| **Split support from score** | a proposer owns *what is possible* (a complete support); a scorer owns *what is preferred* (an order) | *a proposer that encodes preference* — silent truncation; the winner could be below the cut (`agent_net` §2, §4) |
+| **Bias is data, capability is code** | a pure-preference node is a fixed, shared composer over explicit bias-data; content (a solver, a matcher) may be arbitrary code | *bias baked in a query* — unreadable and unsteerable (D49) |
 | **Prune by ordering, not truncation** | walk an order lazily; stop at the first valid winner | *soft truncation* — the winner could be below the cut (`agent_net` §4) |
 | **Stop is a state property** | a no-op that must strictly beat everything (D21) | *inferring "done" from the policy's shape* |
 | **Modules talk through the sheet** | requests and answers as data; a pack never reads the domain's state | *reading internals* (D31) |
 | **A pack steers by wrapping** | add a node that reads existing scores and adjusts them | *amending a definition* (§5) |
 | **Gates name their inputs** | a gate reads what it wraps; the gated node doesn't know it is gated | *a gate that requires modifying what it gates* (D36) |
+| **Steer by slot, not by edit** | a node that can be steered reads a *declared slot*, written by a default, a situation rule, or the user | *a baked knob* — the threshold is a literal only an author can change |
 | **Announce before execute** | prefer announcing so the viewer sees every state | *racing ahead* — the `show:wait`/sync deadlock |
 | **Coverage is a lint** | every agent-eligible operation is proposed | *owned operation with no proposer* (`agent_net` §2) |
 
@@ -102,6 +108,8 @@ the whole difference.
 | **Elicit the why** | preference is a triple; the chooser never reads the reason directly | *flat reason → choice* (M×N) (`grounding` §2) |
 | **Ask, don't refuse** | structural breakage is a lint; ambiguity is a request (§4) | *refuse-at-load* (can't see the data) and *silent pick* (hidden state) |
 | **Fill the gap** | each slot walks specified → default → ask → stop | *ask everything* (nag) and *silent default* (hidden state) |
+| **One slot, two tiers** | a steerable input is a declared slot; *soft* ones (wants) order, *hard* ones (constraints) drop — each with the same three writers: default, situation rule, user | *a knob per decision* — a bespoke control for each preference and each constraint |
+| **Promote a preference to a constraint** | want → rule → veto: a rule raises a want to a hard filter when it crosses a threshold | *a fitted cutoff* — a boundary no one can read |
 | **Share the language, not the values** | ship vocabulary and defaults-as-priors; learn the deviation | *weights as ground truth* (`grounding` §5) |
 | **Classify, don't compare** | a discard is a ranking label / a coverage gap / an edit | *training on a manual-only pick as a ranking label* (D50) |
 | **Granularity-agnostic imitation** | a skip is fine iff its macro is defined somewhere | *teach-every-step* — you learn the teaching policy (`grounding` §1) |
@@ -114,6 +122,8 @@ the whole difference.
 |---|---|---|
 | **Findings, not violations** | report through `lr:Finding`; never by breaking a shape | *making the state invalid to report* (D29) |
 | **A veto must be total** | a hard filter that can't empty the support (or dropping the last candidate stops) | *a veto that deadlocks* (`agent_net` §5) |
+| **State the constraint, share the filter** | the *filter tier* is domain-blind and total; the *constraint* is data — a default, a situation rule, or the user | *a baked-in veto* (only the author can set it); *a learned veto* (`agent_net` §5) |
+| **Show the drop** | a veto removes a candidate from the report, so *why* it dropped must be visible | *silent truncation* — the candidate is simply absent |
 | **Shapes type, filters judge** | validity is structural; policy is the filter tier | *policy in shapes* — a preference hidden where the net should score it |
 | **A message asks, it doesn't edit** | a post describes only its own new nodes | *a message asserting state facts* (D25) |
 | **Trust is the reader's** | per-user, per-project, hash-pinned; tools can't forge `lr:` | *model-carried trust or code* (D37) |
@@ -389,3 +399,7 @@ stay a *judgement*, and where `grounding.md` §3's is–ought seam lives.
    (ask) — declared, not computed.
 6. **The vocabulary optimum** (§6): how *close* the MDL proxy can be computed, and how a shared term
    is retired once it stops paying rent.
+7. **The promotion boundary** (§2, *Promote a preference to a constraint*): when does a want become a
+   veto — what rule, on what threshold, and how is the promotion made visible and undoable?
+8. **The slot vocabulary** (§2, *One slot, two tiers*): how want slots and constraint slots are named,
+   typed and versioned together, so a pack ships both without shipping values.
