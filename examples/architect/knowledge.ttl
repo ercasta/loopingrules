@@ -2,16 +2,18 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 # The catalog, as knowledge (D28): read-only, never journaled, shared across designs.
-# A component provides a capability, runs on a hosting, and costs money. Designs select
-# from it; nothing here changes.
+# A component provides a capability, runs on a hosting, costs money, and may *depend on*
+# other capabilities the design must therefore also provide. Nothing here changes.
 
 # --- capabilities
 
-ar:Auth        a ar:Capability ; rdfs:label "authentication" .
-ar:Storage     a ar:Capability ; rdfs:label "persistent storage" .
-ar:Messaging   a ar:Capability ; rdfs:label "messaging" .
-ar:CDN         a ar:Capability ; rdfs:label "content delivery" .
-ar:FeatureFlag a ar:Capability ; rdfs:label "feature flags" .
+ar:Auth          a ar:Capability ; rdfs:label "authentication" .
+ar:Storage       a ar:Capability ; rdfs:label "persistent storage" .
+ar:Messaging     a ar:Capability ; rdfs:label "messaging" .
+ar:CDN           a ar:Capability ; rdfs:label "content delivery" .
+ar:Gateway       a ar:Capability ; rdfs:label "api gateway" .
+ar:Observability a ar:Capability ; rdfs:label "observability" .
+ar:Secrets       a ar:Capability ; rdfs:label "secret management" .
 
 # --- components.  hosting ∈ { OnPrem, Cloud, Any }; licenceCost in the project's currency.
 
@@ -37,4 +39,11 @@ ar:Sqs a ar:Component ; rdfs:label "SQS" ;
 ar:Cloudflare a ar:Component ; rdfs:label "Cloudflare" ;
   ar:provides ar:CDN ; ar:hosting ar:Cloud ; ar:licenseCost 5 ; ar:maturity 4 .
 
-# Nothing provides feature flags yet: a real gap, for a human to close.
+# The gateway needs two capabilities of its own: observability (available) and secret
+# management (nothing provides it — a dependency the catalog cannot satisfy).
+ar:ApiGateway a ar:Component ; rdfs:label "Kong API gateway" ;
+  ar:provides ar:Gateway ; ar:hosting ar:OnPrem ; ar:licenseCost 0 ; ar:maturity 3 ;
+  ar:dependsOn ar:Observability , ar:Secrets .
+
+ar:Prometheus a ar:Component ; rdfs:label "Prometheus" ;
+  ar:provides ar:Observability ; ar:hosting ar:OnPrem ; ar:licenseCost 0 ; ar:maturity 3 .

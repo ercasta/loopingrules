@@ -2,18 +2,28 @@
 @prefix ar:   <https://example.org/architect#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-# Operation controllers (D34): what to do. Selecting (and selecting under a waiver) is
-# the work; repairing and clarifying come next; reports come last.
+# Operation controllers (D34): what to do. Selecting is the work; the sanity check and the
+# repairs come after; clearing resolved findings last. (Gating also orders them: the check
+# only runs when the design has settled, and a repair only when a finding exists.)
 
 ar:serve a lr:OperationController ; rdfs:label "serve the design" ; lr:active true ;
-  lr:query """SELECT (2 AS ?score) WHERE {
+  lr:query """SELECT (3 AS ?score) WHERE {
                 GRAPH lr:action { lr:this lr:operation ?op }
                 VALUES ?op { ar:select ar:selectWaived } }""" .
 
-ar:fix a lr:OperationController ; rdfs:label "repair and clarify" ; lr:active true ;
+ar:review a lr:OperationController ; rdfs:label "sanity check" ; lr:active true ;
+  lr:query """SELECT (2 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation ar:check } }""" .
+
+ar:repair a lr:OperationController ; rdfs:label "repair" ; lr:active true ;
+  lr:query """SELECT (2 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                VALUES ?op { ar:resolve } }""" .
+
+ar:tidy a lr:OperationController ; rdfs:label "tidy" ; lr:active true ;
   lr:query """SELECT (1 AS ?score) WHERE {
                 GRAPH lr:action { lr:this lr:operation ?op }
-                VALUES ?op { ar:waive ar:defaultHosting } }""" .
+                VALUES ?op { ar:waive ar:defaultHosting ar:clearResolved } }""" .
 
 # Within a selection, prefer the cheaper component (D34: rank the candidates).
 ar:cheap a lr:Controller ; rdfs:label "prefer cheaper components" ; lr:active true ;
@@ -22,8 +32,7 @@ ar:cheap a lr:Controller ; rdfs:label "prefer cheaper components" ; lr:active tr
                                   lr:binds [ lr:var "c" ; lr:value ?c ] }
                 ?c ar:licenseCost ?cost . BIND(-?cost AS ?score) }""" .
 
-# Off by default: a second preference, to steer by hand. Toggle it on to see the choice
-# move (it only breaks ties among equally cheap components).
+# Off by default: a second preference, to steer by hand (it only breaks ties).
 ar:preferMature a lr:Controller ; rdfs:label "prefer mature components" ; lr:active false ;
   lr:query """SELECT ?score WHERE {
                 GRAPH lr:action { lr:this lr:operation ?op ;

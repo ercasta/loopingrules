@@ -2,47 +2,68 @@
 
 A small **architecture designer**: a project's requirements pick components from a **catalog**,
 and the model finds a design that fits. The point is not the catalog — it's that a requirement is
-*data*, so adding one is a line, not a rewrite.
+*data*, so adding one is a line, not a rewrite; and that the design's *drift* is reported, not
+silently repaired.
 
 - `knowledge.ttl`: the catalog (D28). Capabilities and the components that provide them, each with
-  a **hosting** (`OnPrem` / `Cloud` / `Any`) and a **licence cost**. Read-only; shared across designs.
+  a **hosting** (`OnPrem` / `Cloud` / `Any`), a **licence cost**, and possibly a **dependency**
+  (`ar:dependsOn`) on other capabilities the design must then also provide. Read-only; shared.
 - `sheet.ttl`: the projects. `ar:proj` runs **on-premises** with a small budget; `ar:proj2` hasn't
   said where it runs.
-- `model.ttl`: the shapes and the operations — `select` a compatible component for an uncovered
-  capability, `waive` a hosting constraint nothing fits, `defaultHosting` for an unstated one, and two
-  **findings** (a capability nothing provides; an over-budget design).
-- `controllers.ttl`: the preferences — cheaper components first (a within-operation controller, D34);
-  and a second, off by default, to see the choice move.
-- `derivations.ttl`: the estimate — the sum of the chosen components' licence cost (D38).
+- `model.ttl`: the shapes and the operations — `select` a compatible component for a stated
+  capability, `waive` a hosting constraint nothing fits, `defaultHosting` for an unstated one, a
+  **sanity check**, two repairs, and a finding for an over-budget design.
+- `controllers.ttl`: the preferences — cheaper components first (a within-operation controller,
+  D34); and a second, off by default, to see the choice move.
+- `derivations.ttl`: the estimate, "settled", and the **unmet needs** (D38).
 
 ```bash
 lr run examples/architect
+lr check examples/architect     # exits 1: the findings below
 ```
 
 ## What it shows
 
 1. **A hard constraint is a filter, not a check.** `select`'s `lr:where` only matches a compatible
-   component, so an on-prem project can never pick a cloud one — no shape needed.
+   component, so an on-prem project can never pick a cloud one.
 2. **A soft preference is a controller.** Among the compatibles, `cheap` ranks by cost.
-3. **Repair.** Content delivery is cloud-only, so an on-prem project has no candidate: `waive` relaxes
-   the hosting for *that capability* and records why (an `lr:out` message), and `selectWaived` then
-   fills it. The trajectory goes **off track and back on**.
-4. **Clarify.** A project with no `ar:hosting` is defaulted to `ar:Any`, and told
+3. **A dependency cascades.** The gateway depends on **observability** and **secret management**, so
+   choosing it creates two *new* needs the project never stated.
+4. **Repair, off track and back on.** Content delivery is cloud-only: `waive` relaxes the hosting for
+   that capability and records *why*; `selectWaived` then fills it. The trajectory recovers.
+5. **Clarify.** A project with no `ar:hosting` is defaulted to `ar:Any`, and told
    (`specified → default → ask → stop`, [`patterns.md`](../../doc/patterns.md) §4).
-5. **Assess.** Feature flags have no component, and the design is over budget: both are **findings**,
-   so `lr check` fails — a human is asked, not surprised.
+
+## No truth maintenance — and the sanity check
+
+The system keeps no store of "what is stale". There is no truth-maintenance layer. Instead:
+
+- **Drift is a derivation.** `ar:unmet` (a need with nothing providing it) and `ar:settled` are
+  *views*, recomputed from the state, never stored — so nothing has to be kept up to date.
+- **The sanity check is an operation, gated.** `ar:check` runs only once the design has **settled**
+  ("after a few changes"), and only for a need that isn't already reported. It *reports*: it writes
+  an **`lr:Finding`** on the sheet. It fixes nothing.
+- **Findings trigger repairs.** `ar:resolve` fires on a finding whose need a component can provide,
+  and chooses one. `ar:clearResolved` retracts the finding *explicitly*, once its need is met.
+- **A need nothing provides stays a finding.** Secret management has no component: the finding
+  survives, and `lr check` fails — a human is asked, not surprised.
+
+So a violation is *on the sheet*, and the repair is an *operation an author wrote*, triggered by it —
+never a hidden invalidation. A sanity check performed by a **regular tool** would slot in the same
+place: the tool runs (D42), its output lands as triples, and the same repairs fire.
 
 ## The point: requirements are cheap
 
 To add a requirement you add a line to `sheet.ttl` (`ar:capability ar:NewThing`). To make it
-satisfiable you add a component to `knowledge.ttl`. Neither touches the operations, the controllers or
-the shapes — contrast a hand-written designer, where "support another hosting policy" edits every
-decision that names one. That difference is the M+N bet ([`doc/expert_cooperation.md`](../../doc/expert_cooperation.md) §8).
+satisfiable you add a component to `knowledge.ttl`. Neither touches the operations, the controllers
+or the shapes — contrast a hand-written designer, where "support another hosting policy" edits every
+decision that names one. That difference is the M+N bet
+([`doc/expert_cooperation.md`](../../doc/expert_cooperation.md) §8).
 
 ## Next
 
-- **Substitute**: a design that no longer fits (a new budget, a new constraint) is repaired in place,
-  not rebuilt.
+- **Substitute**: a design that no longer fits (a new budget, a new constraint) is repaired in place.
 - **A real ask**: when even the default is wrong, a request the user answers (not just a default).
-- **Dependencies**: components that require others (`ar:dependsOn`), and `Any`-hosting reconciliation.
+- **The check as a tool**: the costly check (a real compatibility source) runs only on the occasion,
+  its output written on the sheet.
 - **Elicited risk**: cost is derived; "how risky is this choice" is a judgement — an ask.

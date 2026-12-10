@@ -4,10 +4,11 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 
-# A design picks components from the catalog to satisfy its required capabilities.
-# Hosting is a *hard* constraint, enforced in the operations (the candidate must be
-# compatible); "cheap" is a *soft* preference, a controller (controllers.ttl).
-# When nothing compatible exists, a repair rule waives the constraint, with a reason.
+# A design picks components from the catalog to satisfy its required capabilities. Hosting is
+# a *hard* constraint (enforced by the operations' filters); "cheap" is a *soft* preference
+# (a controller). There is no truth maintenance: drift is a derivation, the sanity check
+# reports it as findings on the sheet, and the repairs are operations triggered by those
+# findings. Nothing is fixed or retracted except by an operation.
 
 # ---------------------------------------------------------------- shapes
 
@@ -20,10 +21,9 @@ ar:DesignShape a sh:NodeShape ;
   sh:property [ sh:path ar:budget ; sh:maxCount 1 ; sh:datatype xsd:integer ;
                 sh:description "licence budget" ] ;
   sh:property [ sh:path ar:selected ; sh:class ar:Component ;
-                sh:description "a component chosen for one of the required capabilities" ] ;
+                sh:description "a component chosen for a need" ] ;
   sh:property [ sh:path ar:waived ; sh:class ar:Capability ;
-                sh:description "a hosting constraint relaxed for a capability, with a reason" ] ;
-  sh:property [ sh:path ar:totalCost ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
+                sh:description "a hosting constraint relaxed for a capability, with a reason" ] .
 
 ar:ComponentShape a sh:NodeShape ;
   sh:targetClass ar:Component ;
@@ -31,13 +31,15 @@ ar:ComponentShape a sh:NodeShape ;
                 sh:description "the capability it provides" ] ;
   sh:property [ sh:path ar:hosting ; sh:minCount 1 ; sh:maxCount 1 ;
                 sh:in ( ar:OnPrem ar:Cloud ar:Any ) ] ;
+  sh:property [ sh:path ar:dependsOn ; sh:class ar:Capability ;
+                sh:description "a capability it needs, which the design must also provide" ] ;
   sh:property [ sh:path ar:licenseCost ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
   sh:property [ sh:path ar:maturity ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
 
 # ------------------------------------------------------------ operations
 
-# Pick a compatible component for a capability that isn't covered yet. The hosting
-# filter *is* the hard constraint: an incompatible component is never a candidate.
+# Pick a compatible component for a *stated* capability that isn't covered yet. The hosting
+# filter is the hard constraint: an incompatible component is never a candidate.
 ar:select a lr:Operation ; rdfs:label "select a component" ;
   lr:where """
     ?d a ar:Design ; ar:capability ?cap ; ar:hosting ?hosting .
@@ -48,7 +50,6 @@ ar:select a lr:Operation ; rdfs:label "select a component" ;
   """ ;
   lr:insert "?d ar:selected ?c ." .
 
-# The same, once the hosting constraint has been waived for that capability.
 ar:selectWaived a lr:Operation ; rdfs:label "select a component (hosting waived)" ;
   lr:where """
     ?d a ar:Design ; ar:capability ?cap .
@@ -58,8 +59,8 @@ ar:selectWaived a lr:Operation ; rdfs:label "select a component (hosting waived)
   """ ;
   lr:insert "?d ar:selected ?c ." .
 
-# Repair: a hard constraint that nothing compatible can satisfy is waived, explicitly,
-# with a reason. (It fires only when a component exists but clashes with the hosting.)
+# Repair: a hard constraint nothing compatible can satisfy is waived, explicitly, with a
+# reason — not silently (D-explicit-retraction).
 ar:waive a lr:Operation ; rdfs:label "waive the hosting constraint" ;
   lr:where """
     ?d a ar:Design ; ar:capability ?cap ; ar:hosting ?hosting .
@@ -90,19 +91,46 @@ ar:defaultHosting a lr:Operation ; rdfs:label "default the hosting" ;
     [] lr:channel lr:out ; a lr:Say ; lr:text ?why .
   """ .
 
-# ------------------------------------------------------------ findings
-# A finding (lr:out of type lr:Finding) makes `lr check` fail: something needs a human.
+# ------------------------------------------------------------ the sanity check
+# Runs once the design has settled: it *reports* an unmet need as a finding on the sheet.
+# A finding (lr:out of type lr:Finding) makes `lr check` fail; it does not fix anything.
 
-ar:reportGap a lr:Operation ; rdfs:label "report: capability nothing provides" ;
+ar:check a lr:Operation ; rdfs:label "sanity check" ;
   lr:where """
-    ?d a ar:Design ; ar:capability ?cap .
-    FILTER NOT EXISTS { ?d ar:selected ?y . ?y ar:provides ?cap }
-    FILTER NOT EXISTS { ?c a ar:Component ; ar:provides ?cap }
-    FILTER NOT EXISTS { ?f a lr:Finding ; ar:missing ?cap }
-    BIND(CONCAT("no component provides ", STRAFTER(STR(?cap), "#"),
-                ": add one to the catalog or drop the requirement") AS ?text)
+    ?d a ar:Design ; ar:settled true ; ar:unmet ?cap .
+    FILTER NOT EXISTS { ?f a lr:Finding ; ar:unmet ?cap ; ar:ofDesign ?d }
+    BIND(CONCAT("the design needs ", STRAFTER(STR(?cap), "#"),
+                ", which nothing provides: add a component or drop the dependency") AS ?text)
   """ ;
-  lr:insert "[] lr:channel lr:out ; a lr:Finding ; lr:text ?text ; ar:missing ?cap ." .
+  lr:insert """
+    [] lr:channel lr:out ; a lr:Finding ; lr:text ?text ; ar:unmet ?cap ; ar:ofDesign ?d .
+  """ .
+
+# ------------------------------------------------------------ repairs
+# Triggered by a finding on the sheet, never by the engine. A dependency that a component can
+# provide is resolved by choosing one; a need nothing provides is left for a human.
+
+ar:resolve a lr:Operation ; rdfs:label "resolve a dependency" ;
+  lr:where """
+    ?f a lr:Finding ; ar:unmet ?cap ; ar:ofDesign ?d .
+    ?d a ar:Design ; ar:hosting ?hosting .
+    ?c a ar:Component ; ar:provides ?cap ; ar:hosting ?ch .
+    FILTER(?hosting = ar:Any || ?ch = ?hosting || ?ch = ar:Any)
+    FILTER NOT EXISTS { ?d ar:selected ?c }
+  """ ;
+  lr:insert "?d ar:selected ?c ." .
+
+# Retraction is explicit: a finding whose need is now provided is cleared by an operation.
+# (Its triples are deleted by name, so the whole finding goes in one step — deleting `?f ?p ?o`
+# would remove the ar:unmet anchor first and leave the rest behind.)
+ar:clearResolved a lr:Operation ; rdfs:label "clear resolved findings" ;
+  lr:where """
+    ?f a lr:Finding ; ar:unmet ?cap ; ar:ofDesign ?d ; lr:text ?t ; lr:channel ?ch .
+    ?d ar:selected ?y . ?y ar:provides ?cap
+  """ ;
+  lr:delete """
+    ?f a lr:Finding ; ar:unmet ?cap ; ar:ofDesign ?d ; lr:text ?t ; lr:channel ?ch .
+  """ .
 
 ar:reportOverBudget a lr:Operation ; rdfs:label "report: over budget" ;
   lr:where """

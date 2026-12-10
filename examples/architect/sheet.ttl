@@ -1,10 +1,11 @@
 @prefix ar: <https://example.org/architect#> .
 
-# ar:proj  — a project with a hard constraint (on-prem) and a small budget.
+# ar:proj  — a project with a hard constraint (on-prem) and a small budget. Its gateway
+#            depends on observability and secrets: the second is not in the catalog.
 # ar:proj2 — a project that hasn't said where it runs; the model defaults it to "any".
 
 ar:proj a ar:Design ;
-  ar:capability ar:Auth , ar:Storage , ar:Messaging , ar:CDN , ar:FeatureFlag ;
+  ar:capability ar:Auth , ar:Storage , ar:Messaging , ar:CDN , ar:Gateway ;
   ar:hosting ar:OnPrem ;
   ar:budget 3 .
 

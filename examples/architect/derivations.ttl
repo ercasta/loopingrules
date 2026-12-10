@@ -1,16 +1,38 @@
 @prefix lr:   <https://loopingrules.org/ns#> .
 @prefix ar:   <https://example.org/architect#> .
-@prefix sh:   <http://www.w3.org/ns/shacl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
-@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 
-# Derivations (D38): computed from the state, kept up to date, never saved.
-# The estimate is just the sum of the chosen components' licence cost.
+# Derivations (D38): computed from the state, kept up to date, never saved. This is the
+# system's *only* notion of "the design has drifted" — and it is a view, not stored state,
+# so nothing has to be maintained (no truth maintenance, D-explicit-retraction).
 
+# The estimate: the sum of the chosen components' licence cost.
 ar:totalCost a lr:Derivation ; rdfs:label "total licence cost" ;
   lr:query """
     CONSTRUCT { ?d ar:totalCost ?total }
     WHERE { SELECT ?d (SUM(?cost) AS ?total)
             WHERE { ?d a ar:Design ; ar:selected ?c . ?c ar:licenseCost ?cost }
             GROUP BY ?d }
+  """ .
+
+# Settled: every capability the project states is provided. The design has stopped growing,
+# so it is time to check it — "after a few changes".
+ar:settled a lr:Derivation ; rdfs:label "the design is settled" ;
+  lr:query """
+    CONSTRUCT { ?d ar:settled true }
+    WHERE { ?d a ar:Design .
+            FILTER NOT EXISTS {
+              ?d ar:capability ?cap .
+              FILTER NOT EXISTS { ?d ar:selected ?y . ?y ar:provides ?cap } } }
+  """ .
+
+# A need with nothing providing it. Needs are the project's capabilities *plus* what the
+# chosen components depend on. Derived, so it stays current as the design changes.
+ar:unmet a lr:Derivation ; rdfs:label "needs nothing provides" ;
+  lr:query """
+    CONSTRUCT { ?d ar:unmet ?cap }
+    WHERE {
+      ?d a ar:Design .
+      { ?d ar:capability ?cap } UNION { ?d ar:selected ?cc . ?cc ar:dependsOn ?cap }
+      FILTER NOT EXISTS { ?d ar:selected ?y . ?y ar:provides ?cap } }
   """ .
