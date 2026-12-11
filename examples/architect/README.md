@@ -67,3 +67,13 @@ decision that names one. That difference is the M+N bet
 - **The check as a tool**: the costly check (a real compatibility source) runs only on the occasion,
   its output written on the sheet.
 - **Elicited risk**: cost is derived; "how risky is this choice" is a judgement — an ask.
+
+## Reviews on top: `layers/review`
+
+The `review` pack answers **architecture-review questions** — "is this enterprise-grade?",
+"what fails under load?", "make me a prototype" — as data. A question is a `rev:Review`
+naming a `rev:Lens` (knowledge); three derivations (`rev:missing`, `rev:excess`,
+`rev:atRisk`) and a few generic operations report or repair whatever the lens names, and
+the one judgement (your risk appetite) is **asked**, not guessed. A new question of an
+existing kind is a line, not a rule. See
+[`layers/review/README.md`](layers/review/README.md) and `engine/tests/test_arch_review.py`.

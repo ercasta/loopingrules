@@ -1,0 +1,44 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix ar:   <https://example.org/architect#> .
+@prefix rev:  <https://example.org/review#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# Three premises, each one small view over the state (D38). A review that needs a new
+# *kind* of premise adds one of these; a review that reuses one adds only a lens.
+# Everything below is generic: none of it names a question.
+#
+# Each premise is keyed on the *review* (?r), not the design: a review is an occasion
+# (D45), so it only reports what its own lens names. Key it on the design and two
+# questions about the same design leak into each other (the N-question 2^N leak).
+
+# A requirement the lens imposes that the design does not meet (Q2 enterprise, Q5 security).
+rev:missing a lr:Derivation ; rdfs:label "requirements a review leaves unmet" ;
+  lr:query """CONSTRUCT { ?r rev:missing ?cap }
+    WHERE {
+      ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
+      ?lens rev:requires ?cap .
+      FILTER NOT EXISTS { ?d ar:selected ?c . ?c ar:provides ?cap }
+    }""" .
+
+# A component the design carries that this lens would drop and nothing depends on
+# (Q1 simplify, Q3 prototype).
+rev:excess a lr:Derivation ; rdfs:label "components a review would drop" ;
+  lr:query """CONSTRUCT { ?r rev:excess ?c }
+    WHERE {
+      ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
+      ?lens rev:drops ?cap .
+      ?d ar:selected ?c . ?c ar:provides ?cap .
+      FILTER NOT EXISTS { ?x ar:dependsOn ?cap . ?d ar:selected ?x }
+    }""" .
+
+# A structural risk: a node with no redundancy that something else selected relies on,
+# a function of the design's topology alone (Q4 under load).
+rev:singlePoint a lr:Derivation ; rdfs:label "single points of failure" ;
+  lr:query """CONSTRUCT { ?r rev:atRisk ?c . ?c rev:riskKind rev:SinglePoint }
+    WHERE {
+      ?r a rev:Review ; rev:about ?d .
+      ?d ar:selected ?c .
+      FILTER NOT EXISTS { ?c ar:replicas ?n . FILTER(?n > 1) }
+      ?d ar:selected ?dep . ?dep ar:dependsOn ?cap . ?c ar:provides ?cap .
+      FILTER(?dep != ?c)
+    }""" .

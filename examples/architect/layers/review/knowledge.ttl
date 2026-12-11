@@ -1,0 +1,49 @@
+@prefix ar:   <https://example.org/architect#> .
+@prefix rev:  <https://example.org/review#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# --- facts about the catalog the review needs --------------------------------
+# Redundancy, as knowledge: how many independent instances a component runs on
+# (unstated = 1). The "at risk" premise reads this. Add or change a line here; no
+# rule changes.
+
+ar:Keycloak    ar:replicas 1 .
+ar:Postgres    ar:replicas 1 .
+ar:Kafka       ar:replicas 1 .
+ar:Cloudflare  ar:replicas 1 .
+ar:ApiGateway  ar:replicas 1 .
+ar:Prometheus  ar:replicas 1 .
+ar:Auth0       ar:replicas 3 .
+ar:RdsPostgres ar:replicas 3 .
+ar:Sqs         ar:replicas 3 .
+
+# --- lenses: what a review cares about ---------------------------------------
+# A new question of an existing kind is one line here. "requires" -> a before/after
+# gap (needs a component); "concerns" -> a structural risk kind; "drops" -> what a
+# simpler or prototype design would not carry.
+
+rev:Enterprise a rev:Lens ; rdfs:label "enterprise-ready" ;
+  rev:requires ar:Auth , ar:Observability , ar:Secrets , ar:Audit .
+
+rev:Security a rev:Lens ; rdfs:label "security-hardened" ;
+  rev:requires ar:Secrets , ar:Auth .
+
+rev:Resilience a rev:Lens ; rdfs:label "resilient under load" ;
+  rev:concerns rev:SinglePoint .
+
+rev:Simpler a rev:Lens ; rdfs:label "simpler" ;
+  rev:drops ar:Messaging .
+
+rev:Prototype a rev:Lens ; rdfs:label "a prototype" ;
+  rev:drops ar:Messaging , ar:CDN .
+
+# --- the risk scale, for the ask rung ----------------------------------------
+# How bad each risk kind is, and how much each appetite tolerates. The verdict of a
+# risk question is a judgement: it is *elicited* (an ask), never derived. The mapping
+# from an appetite to a limit is data, so it can be stated, defaulted or, later, learned.
+
+rev:SinglePoint rev:severity 3 .
+
+rev:Low    a rev:Appetite ; rdfs:label "low"    ; rev:atMost 0 .
+rev:Medium a rev:Appetite ; rdfs:label "medium" ; rev:atMost 2 .
+rev:High   a rev:Appetite ; rdfs:label "high"   ; rev:atMost 5 .

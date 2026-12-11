@@ -1,0 +1,10 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<urn:lr:package> a lr:Package ;
+  dcterms:title "review" ;
+  lr:version "0.1.0" ;
+  lr:extends "architect" ;
+  dcterms:description "Answer architecture-review questions about a design. A question is a rev:Review naming a rev:Lens; a lens is knowledge (its requirements, the risks it cares about, what it would drop). Generic operations report or repair whatever three derivations find, so a new question is a line, not a new operation." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" .

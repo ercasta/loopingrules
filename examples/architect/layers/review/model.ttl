@@ -1,0 +1,113 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix ar:   <https://example.org/architect#> .
+@prefix rev:  <https://example.org/review#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# --- a question is a goal in the sheet ---------------------------------------
+
+rev:ReviewShape a sh:NodeShape ;
+  sh:targetClass rev:Review ;
+  sh:property [ sh:path rev:about ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ar:Design ;
+                sh:description "the design under review" ] ;
+  sh:property [ sh:path rev:lens ; sh:minCount 1 ; sh:maxCount 1 ; sh:class rev:Lens ;
+                sh:description "what the review is about: its requirements, risks or drops" ] ;
+  sh:property [ sh:path rev:tolerates ; sh:maxCount 1 ; sh:in ( rev:Low rev:Medium rev:High ) ;
+                sh:description "the risk appetite: how much risk this review accepts" ] ;
+  sh:property [ sh:path rev:applies ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+                sh:description "true: the review applies its drops (a command), not just reports them" ] .
+
+# --- the backbone: one operation per *form* of answer, not per question -------
+# Each is gated on a rev:Review (an occasion, D45): with no question, nothing happens.
+# Each finding is keyed on the review that asked (rev:ofReview), so two questions about
+# the same design never report each other's premises.
+
+# Report a requirement this lens imposes that the design does not meet (Q2, Q5).
+rev:reportMissing a lr:Operation ; rdfs:label "report: an unmet requirement" ;
+  lr:where """
+    ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
+    ?r rev:missing ?cap .
+    FILTER NOT EXISTS { ?f a lr:Finding ; rev:ofReview ?r ; rev:missing ?cap }
+    BIND(CONCAT("not ", STRAFTER(STR(?lens), "#"), "-ready: nothing provides ",
+                STRAFTER(STR(?cap), "#")) AS ?text)
+  """ ;
+  lr:insert """
+    [] lr:channel lr:out ; a lr:Finding ; lr:text ?text ;
+       rev:ofReview ?r ; rev:missing ?cap ; rev:ofDesign ?d .
+  """ .
+
+# Report a structural risk this lens cares about, but only beyond what the review
+# *tolerates* (Q4). The premise is derived; the verdict is the elicited appetite.
+rev:reportRisk a lr:Operation ; rdfs:label "report: at risk under load" ;
+  lr:where """
+    ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
+    ?r rev:tolerates ?tol . ?tol rev:atMost ?limit .
+    ?r rev:atRisk ?c . ?c rev:riskKind ?kind . ?lens rev:concerns ?kind .
+    ?kind rev:severity ?sev . FILTER(?sev > ?limit)
+    FILTER NOT EXISTS { ?f a lr:Finding ; rev:ofReview ?r ; rev:atRisk ?c ; rev:riskKind ?kind }
+    BIND(CONCAT(STRAFTER(STR(?c), "#"), " has no failover (", STRAFTER(STR(?kind), "#"),
+                "), beyond the review's tolerance (", STRAFTER(STR(?tol), "#"), ")") AS ?text)
+  """ ;
+  lr:insert """
+    [] lr:channel lr:out ; a lr:Finding ; lr:text ?text ;
+       rev:ofReview ?r ; rev:atRisk ?c ; rev:riskKind ?kind .
+  """ .
+
+# Report what this lens would drop, without doing it (Q1 simplify: a report).
+rev:reportExcess a lr:Operation ; rdfs:label "report: not needed" ;
+  lr:where """
+    ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
+    ?r rev:excess ?c .
+    FILTER NOT EXISTS { ?f a lr:Finding ; rev:ofReview ?r ; rev:excess ?c }
+    BIND(CONCAT(STRAFTER(STR(?c), "#"), " is not needed by a ",
+                STRAFTER(STR(?lens), "#"), " design") AS ?text)
+  """ ;
+  lr:insert """
+    [] lr:channel lr:out ; a lr:Finding ; lr:text ?text ;
+       rev:ofReview ?r ; rev:excess ?c ; rev:ofDesign ?d .
+  """ .
+
+# --- the ask rung: a judgement, elicited not guessed (Q4) ---------------------
+# A risk question whose verdict is a judgement posts a rev:Clarify instead of a finding.
+# The user answers by stating rev:tolerates on the review; then the verdict is computed
+# (reportRisk) and the question is closed. This is the ladder's ask: specified -> ask.
+
+rev:askAppetite a lr:Operation ; rdfs:label "ask the risk appetite" ;
+  lr:params "r" ;
+  lr:where """
+    ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
+    ?lens rev:concerns ?kind .
+    ?r rev:atRisk ?c .
+    FILTER NOT EXISTS { ?r rev:tolerates ?t }
+    FILTER NOT EXISTS { ?existing a rev:Clarify ; rev:ofReview ?r ; rev:asks rev:tolerates }
+    BIND(IRI(CONCAT(STR(?r), "-clarify")) AS ?q)
+    BIND(CONCAT("state a risk appetite for the ", STRAFTER(STR(?lens), "#"),
+                " review: add  ?r rev:tolerates rev:Low | rev:Medium | rev:High") AS ?text)
+  """ ;
+  lr:insert """
+    ?q lr:channel lr:out ; a rev:Clarify ; lr:text ?text ;
+       rev:ofReview ?r ; rev:asks rev:tolerates ; lr:status lr:Pending .
+  """ .
+
+rev:closeClarify a lr:Operation ; rdfs:label "close an answered question" ;
+  lr:params "clarify" ;
+  lr:where """
+    ?clarify a rev:Clarify ; rev:ofReview ?r ; rev:asks ?slot .
+    ?r ?slot ?answer .
+  """ ;
+  lr:steps ( [ lr:where "?clarify ?a ?b ." ; lr:delete "?clarify ?a ?b ." ] ) .
+
+# --- a command: the same premise, applied (Q3 "make a simpler version") --------
+# A review reports unless it says rev:applies true; then this drops what it found.
+
+rev:trim a lr:Operation ; rdfs:label "drop what the review does not need" ;
+  lr:where """
+    ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
+    ?r rev:applies true .
+    ?r rev:excess ?c . ?c ar:provides ?cap . ?lens rev:drops ?cap .
+  """ ;
+  lr:delete """
+    ?d ar:selected ?c .
+    ?d ar:capability ?cap .
+  """ .
