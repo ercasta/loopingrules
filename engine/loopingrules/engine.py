@@ -9,13 +9,14 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Literal as Lit
 
-from rdflib import RDF, Graph, URIRef
+from rdflib import RDF, Graph, Literal, URIRef, Variable
 
 from . import activity
 from .channels import Message, PostError, messages, mint_post, parse_post
 from .controllers import APPLICATION, OPERATION, Controller, load_controllers, operation_view, scoring_view
 from .definitions import Source, conflicts, source
 from .derivations import Derivation, Derived, Dropped, faults, is_derived_fault, load_derivations, order
+from .experts import Pool, fires as hand_fires, load_experts, root_of
 from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
                          load_operations, match)
 from .proposer_code import CodeRef, code_ref, load
@@ -26,12 +27,18 @@ from .mirror import RdflibMatcher, make_mirror
 from .project import GEN, Project
 from .readsets import affected, controller_shape, pattern_reads, reads, touched
 from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, apply_delta, prepared, prologue,
-                    recording_copy)
+                    recording_copy, select)
 from .tools.shell import PendingCall, ShellTool, subprocess_executor
 from .validation import split_shapes, validate, validate_change, violation_key
 from .vocab import BUILTIN_SHAPES, DONE, LR, PENDING
 
 GEN_PREFIX = str(GEN)  # minted names (D8)
+
+# Pool controllers score experts by identity (doc/experts.md): ?score is trust, ?intensity
+# is how strongly the member's hand rises (what a pool passes up to its parent).
+_EXPERT = Variable("expert")
+_SCORE = Variable("score")
+_INTENSITY = Variable("intensity")
 
 # approver(call) -> True (run), False (reject), None (leave pending for later)
 Approver = Callable[[PendingCall], "bool | None"]
@@ -172,6 +179,7 @@ class Engine:
         self.controllers: list[Controller] = []
         self.proposers: list[Proposer] = []
         derivations: list[Derivation] = []
+        experts, pools, pool_controllers = [], [], []
         folders = {None: self.project.path, **{layer.name: layer.path for layer in self.project.layers}}
         for src in self.sources:
             for prefix, ns in list(src.definitions.namespaces()) + list(src.knowledge.namespaces()):
@@ -181,6 +189,10 @@ class Engine:
             self.controllers += load_controllers(src.definitions, layer=src.layer)
             self.proposers += load_proposers(src.definitions, layer=src.layer, folder=folders.get(src.layer))
             derivations += load_derivations(src.definitions, layer=src.layer)
+            e, p, pc = load_experts(src.definitions, layer=src.layer)
+            experts += e.values()
+            pools += p.values()
+            pool_controllers += pc.values()
             for t in src.knowledge:
                 self.knowledge.add(t)
                 self.knowledge_source.setdefault(t, "knowledge" if src.layer is None else src.name)
@@ -204,6 +216,47 @@ class Engine:
                                    if op.iri not in external and not op.manual_only]
         self.display_operations = sorted(self.builtin_operations + self.manual_operations,
                                          key=lambda op: str(op.iri))
+        # Experts and pools (doc/experts.md): a hierarchical router over the operations' owners.
+        # With no pool, routing is off and every tick is exactly D34/D36.
+        self.experts = {e.iri: e for e in experts}
+        self.pools = {p.iri: p for p in pools}
+        self.pool_controllers = {c.iri: c for c in pool_controllers}
+        for p in self.pools.values():
+            for m in p.members:
+                if m not in self.pools and m not in self.experts:
+                    raise ValueError(f"{p.name} has a member {m} that is not an expert or a pool")
+        for c in self.pool_controllers.values():
+            for p in c.pools:
+                if p not in self.pools:
+                    raise ValueError(f"{c.name}: lr:pool {p} is not a lr:Pool")
+        # each pool sums its own controllers (D34 one level up); a controller names its pool
+        self._pool_controllers_for: dict = {}
+        for c in sorted(self.pool_controllers.values(), key=lambda c: str(c.iri)):
+            for p in c.pools:
+                self._pool_controllers_for.setdefault(p, []).append(c)
+        self._intensity_cache: dict = {}  # a node's resolved hand intensity, per tick
+        # Router inertia (doc/experts.md): each node's decaying momentum. On an applied tick
+        # every node on the winning path gains 1, and every node decays by `momentum_decay`.
+        self._parents: dict = {}
+        for p in self.pools.values():
+            for m in p.members:
+                self._parents.setdefault(m, []).append(p.iri)
+        self._momentum: dict = {iri: 0.0 for iri in [*self.experts, *self.pools]}
+        owner: dict = {}
+        for e in self.experts.values():
+            for o in e.owns:
+                if o not in by_iri:
+                    raise ValueError(f"{e.name} owns an unknown operation {o}")
+                if o in owner:
+                    raise ValueError(f"operation {by_iri[o].name} is owned by two experts "
+                                     f"({owner[o].name}, {e.name})")
+                owner[o] = e
+        self._owning_expert = {o: e.iri for o, e in owner.items()}
+        self._owned_builtin = {e.iri: [op for op in self.builtin_operations if op.iri in set(e.owns)]
+                               for e in self.experts.values()}
+        self._unowned_builtin = [op for op in self.builtin_operations if op.iri not in owner]
+        self.root_pool = root_of(self.pools)
+        self._check_pools()
         self._dispatch = Dispatch(self.proposers)
         self._net = Net(self.proposers)  # D36: who reads whose proposals
         self._change: set | None = None  # this tick's change, for the triggers (set by _begin)
@@ -275,6 +328,10 @@ class Engine:
     # (D33); tests turn it off to compare.
     reuse = True
 
+    # Router inertia (doc/experts.md): a node's momentum decays by this each applied tick,
+    # and +1 is added to the winning path — so an incumbent's edge fades (γ = 0: no memory).
+    momentum_decay = 0.5
+
     def _begin(self) -> None:
         """Start a tick: take the change since the last one, sync the mirror, and decide
         what it invalidates (D33). Operations are matched later, when they're needed
@@ -289,6 +346,7 @@ class Engine:
                 self.mirror.sync(self.sheet, self.view, None)
             derived = self._derive(None) if self.derivations else (set(), set())
         self._matcher = self.mirror.sync(self.sheet, self.view, change) if self.mirror else None
+        self._intensity_cache = {}  # hand intensities are recomputed each tick
         if change is not None and (derived[0] or derived[1]):  # a derived value changing is a change too
             change = (change[0] | derived[0], change[1] | derived[1])
         self._change = change[0] | change[1] if change is not None and self._kept is not None else None
@@ -543,6 +601,171 @@ class Engine:
                 tick.score(app)
         return apps
 
+    # --- experts and pools (doc/experts.md) -------------------------------
+    def _check_pools(self) -> None:
+        """A pool may not be reached through a cycle (or walking it never ends)."""
+        if self.root_pool is None:
+            return
+        state: dict = {}
+
+        def visit(iri) -> None:
+            state[iri] = "open"
+            if iri in self.pools:
+                for m in self.pools[iri].members:
+                    if m in self.pools:
+                        if state.get(m) == "open":
+                            raise ValueError(f"the expert pools form a cycle through {self.pools[m].name}")
+                        if state.get(m) is None:
+                            visit(m)
+            state[iri] = "done"
+
+        visit(self.root_pool)
+
+    def _raises(self, iri) -> bool:
+        """Whether an expert (or any member of a pool) raises a hand this tick."""
+        if iri in self.experts:
+            return self.experts[iri].raises(self.view, self._change)
+        pool = self.pools[iri]
+        if pool.hands and any(hand_fires(h, self.view, self._change) for h in pool.hands):
+            return True
+        return any(self._raises(m) for m in pool.members)
+
+    def _pool_rank(self, pool: Pool):
+        """One pool's raised members, their summed trust, and the intensity each contributes.
+
+        The controllers are the pool's own (D34 one level up): each returns `?score` (trust)
+        and may return `?intensity`, the intensity that member contributes to the pool's hand.
+        A controller with no `lr:pool` is linted and scores nowhere.
+        """
+        raised = [m for m in pool.members if self._raises(m)]
+        trust = {m: 0.0 for m in raised}
+        contrib: dict = {}
+        for ctl in [c for c in self._pool_controllers_for.get(pool.iri, []) if c.active]:
+            scores, intens = self._pool_run(pool.iri, ctl, raised)
+            for m, s in scores.items():
+                if m in trust:
+                    trust[m] += ctl.weight * s
+            for m, v in intens.items():
+                if m in trust and v > contrib.get(m, float("-inf")):
+                    contrib[m] = v
+        return raised, trust, contrib
+
+    def _intensity(self, iri) -> float:
+        """A node's hand intensity: what its parent reads. An expert's is declared
+        (`lr:intensity`, default 1); a pool's is its controllers' `?intensity` for its raised
+        members, else each member's own intensity — the loudest member (a fixed rule)."""
+        if iri in self._intensity_cache:
+            return self._intensity_cache[iri]
+        if iri in self.experts:
+            value = self.experts[iri].intensity
+        else:
+            raised, _trust, contrib = self._pool_rank(self.pools[iri])
+            value = max((contrib.get(m, self._intensity(m)) for m in raised), default=0.0)
+        self._intensity_cache[iri] = value
+        return value
+
+    def _winning_nodes(self, expert) -> set:
+        """Every node on an expert's path to the root: itself, its pool, that pool's pool, up."""
+        out: set = set()
+        stack = [expert]
+        while stack:
+            n = stack.pop()
+            if n in out:
+                continue
+            out.add(n)
+            stack += self._parents.get(n, [])
+        return out
+
+    def _update_momentum(self, op_iri) -> None:
+        """One applied tick: every node's momentum decays, and the winning path gains 1. A
+        node's momentum is what a pool controller reads (`?expert lr:momentum`) for inertia."""
+        for k in self._momentum:
+            self._momentum[k] *= self.momentum_decay
+        expert = self._owning_expert.get(op_iri)
+        if expert is not None:
+            for n in self._winning_nodes(expert):
+                self._momentum[n] = self._momentum.get(n, 0.0) + 1.0
+
+    def _pool_order(self, pool: Pool, members: list) -> list:
+        """The raised members, the pool's controllers' summed trust highest first (ties by IRI)."""
+        _raised, trust, _contrib = self._pool_rank(pool)
+        return sorted(members, key=lambda m: (-trust.get(m, 0.0), str(m)))
+
+    def _pool_run(self, pool_iri, ctl, members: list):
+        """One controller: {member: ?score} and {member: ?intensity} (only where bound). GRAPH
+        lr:hands carries the pool, every raised member, its manifest, and its resolved
+        intensity (`lr:intensity`), so a controller reads how strongly each member's hand rises."""
+        wanted = set(members)
+        hands = Graph(identifier=LR.hands)
+        hands.add((LR.this, LR.pool, pool_iri))
+        for m in members:
+            hands.add((LR.this, LR.expert, m))
+            for t in self.model.triples((m, None, None)):
+                if t[1] != LR.intensity:  # the resolved value is injected below
+                    hands.add(t)
+            hands.add((m, LR.intensity, Literal(self._intensity(m))))
+            hands.add((m, LR.momentum, Literal(self._momentum.get(m, 0.0))))
+        view = self.view
+        named = NamedGraphs({LR.before: lambda: NamedView(view, LR.before),
+                             LR.hands: lambda: hands})
+        q = prepared(prologue(self.model, self.sheet) + ctl.query)
+        scores: dict = {}
+        intens: dict = {}
+        for row in select(q, view, named):
+            e = row.get(_EXPERT)
+            if e not in wanted:
+                continue
+            v = row.get(_SCORE)
+            try:
+                scores[e] = float(v.toPython()) if v is not None else 0.0
+            except (TypeError, ValueError, AttributeError) as ex:
+                raise ValueError(f"{ctl.name}: ?score is not numeric: {v!r}") from ex
+            i = row.get(_INTENSITY)
+            if i is not None:
+                try:
+                    intens[e] = float(i.toPython())
+                except (TypeError, ValueError, AttributeError) as ex:
+                    raise ValueError(f"{ctl.name}: ?intensity is not numeric: {i!r}") from ex
+        return scores, intens
+
+    def _route(self) -> list | None:
+        """The operations as groups, in the experts' order (top-down), or None with no pool.
+        A member that didn't raise a hand is skipped, so its branch is not walked."""
+        if self.root_pool is None:
+            return None
+        groups: list = []
+        seen: set = set()
+
+        def walk(iri) -> None:
+            if iri in seen:
+                return
+            seen.add(iri)
+            if iri in self.pools:
+                pool = self.pools[iri]
+                raised, _trust, _contrib = self._pool_rank(pool)
+                for m in self._pool_order(pool, raised):
+                    walk(m)
+            else:
+                ops = self._owned_builtin.get(iri)
+                if ops:
+                    groups.append(ops)
+
+        walk(self.root_pool)
+        if self._unowned_builtin:  # operations no expert owns are always candidates
+            groups.append(self._unowned_builtin)
+        return groups
+
+    def _ranked_operations(self, tick: "_Tick") -> list:
+        """Autopilot's operation order: routed by the experts (doc/experts.md) when a pool
+        exists, else D34's flat ranking. Within a group, the operation controllers order."""
+        def key(op):
+            return (-sum(tick.op_scores(op).values()), op.noop)
+
+        groups = self._route()
+        if groups is None:
+            return sorted(self.builtin_operations, key=key)
+        return [op for g in groups for op in sorted(g, key=key)]
+
     def pick(self) -> Application | None:
         """The application autopilot would choose: `choose` over the agent-eligible
         applications (D34; a manual-only operation, D49, is never proposed to an agent).
@@ -557,8 +780,8 @@ class Engine:
 
     def _pick(self) -> Application | None:
         tick = _Tick(self)
-        ranked = sorted(self.builtin_operations, key=lambda op: (-sum(tick.op_scores(op).values()), op.noop))
-        for op in ranked:  # sorted is stable: among equals, operation IRI order
+        # The experts route the operations (doc/experts.md); with no pool, D34's flat ranking.
+        for op in self._ranked_operations(tick):  # sorted is stable: among equals, operation IRI order
             apps = [a for a in self._candidates(op) if a.valid]
             if not apps:
                 continue
@@ -703,7 +926,7 @@ class Engine:
         """Every candidate of the built-in operations, not built, in D34's order (operation
         preference, effects before a no-op, operation IRI, then the controllers' score
         within), with equal probabilities: the order is carried as the rank."""
-        ranked = sorted(self.builtin_operations, key=lambda op: (-sum(tick.op_scores(op).values()), op.noop))
+        ranked = self._ranked_operations(tick)
         out = []
         for op in ranked:
             apps = [a for a in self._candidates(op) if a.valid]
@@ -794,6 +1017,7 @@ class Engine:
         if app.noop:  # choosing to stop changes nothing, so there's nothing to journal
             return
         apply_delta(self.sheet, app.deletes, app.inserts)
+        self._update_momentum(app.operation.iri)  # router inertia: the winning path gains 1
         # Effects are computed once and kept while nothing they read changes, new names
         # included: once applied, compute them again, or the next time makes nothing new.
         for kept in (self._kept or {}).get(app.operation.iri, ()):

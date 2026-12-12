@@ -1,0 +1,10 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<urn:lr:package> a lr:Package ;
+  dcterms:title "experts" ;
+  lr:version "0.1.0" ;
+  lr:extends "architect" ;
+  dcterms:description "Wrap the architect operations as experts in a pool: each owns a set of operations and raises a hand by a cheap rule, and a pool controller decides who to trust. Only the winning expert's operations are candidates. Wraps the base without editing it." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" .

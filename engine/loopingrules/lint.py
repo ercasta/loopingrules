@@ -7,13 +7,18 @@ Warnings never refuse a model; `lr check`, `lr run` and `lr serve` print them.
   which application wins: it was probably meant as an lr:OperationController.
 - Proposers (D35-D37): a declared proposer that can't run (no implementation, code not
   approved, a missing file); an input that isn't declared; code that declares no lr:reads.
+- Pools (doc/experts.md): a pool controller that names no pool (it scores nobody), or one
+  whose score can't vary across members (it doesn't read the expert it scores).
 """
 
 from __future__ import annotations
 
+from rdflib import Variable
+
 from .controllers import APPLICATION
-from .readsets import GATED, OPERATION, controller_shape, level
-from .store import prologue
+from .readsets import GATED, OPERATION, _nodes, controller_shape, level
+from .store import prepared, prologue
+from .vocab import LR
 
 
 def lint_controllers(controllers, operations, prefixes: str) -> list[str]:
@@ -57,7 +62,41 @@ def lint_operations(operations, proposers) -> list[str]:
             for pr in proposers for o in pr.proposes if o in manual]
 
 
+def _pool_controller_varies(prefixes: str, query: str) -> bool:
+    """Whether a pool controller's ?score can differ across members: it must read the expert
+    it scores — the `lr:this lr:expert ?expert` identity alone gives everyone one score."""
+    patterns: list = []
+    values: set = set()
+    for node in _nodes(prepared(prefixes + query).algebra):
+        triples = node.get("triples")
+        if isinstance(triples, list):
+            patterns += [t for t in triples if isinstance(t, (list, tuple)) and len(t) == 3]
+        if node.name in ("values", "ToMultiSet"):
+            for row in node.get("res") or []:
+                if isinstance(row, dict):
+                    values |= set(row)
+    expert = next((o for s, p, o in patterns
+                   if s == LR.this and p == LR.expert and isinstance(o, Variable)), None)
+    if expert is None:
+        return False
+    return expert in values or any(expert in (s, p, o) and (s, p, o) != (LR.this, LR.expert, expert)
+                                   for s, p, o in patterns)
+
+
+def lint_pools(pools, controllers, prefixes: str) -> list[str]:
+    """doc/experts.md: a controller names the pool it scores (lr:pool), and must be able to
+    tell its members apart (D34, one level up)."""
+    out = [f"{c.name} names no pool (lr:pool), so it scores nobody"
+           for c in controllers.values() if not c.pools]
+    out += [f"{c.name} can't tell its members apart (it doesn't read the expert it scores), "
+            "so it can't change who wins (D34)"
+            for c in controllers.values() if c.pools and not _pool_controller_varies(prefixes, c.query)]
+    return out
+
+
 def lint(engine) -> list[str]:
-    return (lint_controllers(engine.controllers, engine.operations, prologue(engine.model, engine.sheet))
+    prefixes = prologue(engine.model, engine.sheet)
+    return (lint_controllers(engine.controllers, engine.operations, prefixes)
             + lint_proposers(engine.proposers, engine._net)
-            + lint_operations(engine.operations, engine.proposers))
+            + lint_operations(engine.operations, engine.proposers)
+            + lint_pools(engine.pools, engine.pool_controllers, prefixes))

@@ -16,6 +16,22 @@ LR = Namespace("https://loopingrules.org/ns#")
 #              lr:weight (number, default 1; total = sum of weight * score)
 # Proposers (D35-D37): lr:Proposer with lr:proposes, lr:trigger, lr:input, lr:query
 #              or lr:implementation "file.py#Name" with lr:reads; see proposers.py
+# Experts (doc/experts.md): a lr:Expert owns operations (lr:owns) and raises a hand
+#              (lr:handRaise, a trigger-shaped rule); a lr:Pool has lr:member (experts or
+#              pools). Each pool's controllers name the pool (lr:pool) and their weighted
+#              scores are summed (D34 one level up): a lr:PoolController has lr:query
+#              (SELECT ?expert ?score over the state and GRAPH lr:hands — the pool, its
+#              raised members, their manifests), lr:weight (default 1) and lr:active.
+#              A controller may also SELECT ?intensity, the intensity a member's hand
+#              contributes; lr:intensity is a node's declared hand intensity (default 1),
+#              and a pool's is the loudest raised member — it propagates up to the parent.
+#              The engine injects each member's lr:momentum too (a decaying count of recent
+#              wins: the winning path gains 1 each applied tick, all decay by
+#              Engine.momentum_decay) — a controller scores it for inertia.
+#              Steer by slot: a controller reads the current state, so a sheet triple steers
+#              it — e.g. ?expert lr:trust ?w lifts a member's declared weight, written by a
+#              user edit, an operation or a derivation (no model or engine change).
+#              With no pool the tick is exactly D34/D36.
 # Tool calls:  lr:ShellCall with lr:command, lr:status,
 #              lr:exitCode, lr:stdoutLine / lr:stderrLine -> [ lr:index ; lr:text ];
 #              lr:stdoutFormat lr:Turtle: stdout added as triples, lr:produced n (D42)
@@ -103,4 +119,25 @@ lr:DerivationVocab a sh:NodeShape ; sh:targetClass lr:Derivation ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
   sh:property [ sh:path lr:query ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
                 sh:description "a CONSTRUCT: the triples it derives (D38)" ] .
+
+lr:ExpertVocab a sh:NodeShape ; sh:targetClass lr:Expert ;
+  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
+  sh:property [ sh:path lr:owns ; sh:class lr:Operation ; sh:description "an operation this expert owns" ] ;
+  sh:property [ sh:path lr:handRaise ; sh:description "a cheap rule that raises its hand: [ lr:subject ; lr:predicate ; lr:object ; lr:on lr:change|lr:state ]" ] ;
+  sh:property [ sh:path lr:weight ; sh:maxCount 1 ; sh:description "its default trust (the pool controller may read it)" ] ;
+  sh:property [ sh:path lr:intensity ; sh:maxCount 1 ; sh:description "its hand intensity (default 1; what its parent reads)" ] .
+
+lr:PoolVocab a sh:NodeShape ; sh:targetClass lr:Pool ;
+  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path lr:member ; sh:description "an expert or a nested pool" ] ;
+  sh:property [ sh:path lr:handRaise ; sh:description "an optional hand on the pool itself" ] ;
+  sh:property [ sh:path lr:intensity ; sh:maxCount 1 ; sh:description "a default hand intensity (a pool's is computed from its raised members)" ] .
+
+lr:PoolControllerVocab a sh:NodeShape ; sh:targetClass lr:PoolController ;
+  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+  sh:property [ sh:path lr:pool ; sh:description "a pool it scores (several are summed per pool, D34 one level up)" ] ;
+  sh:property [ sh:path lr:query ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "SPARQL SELECT ?expert ?score (and optional ?intensity) over the state and GRAPH lr:hands" ] ;
+  sh:property [ sh:path lr:weight ; sh:maxCount 1 ; sh:description "its score is multiplied by this (default 1)" ] ;
+  sh:property [ sh:path lr:active ; sh:maxCount 1 ; sh:datatype xsd:boolean ; sh:description "on by default" ] .
 """

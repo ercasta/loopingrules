@@ -572,6 +572,7 @@ my-project/
 - [ ] Controllers learned from your manual choices (anti-unification, RIPPER)
 - [x] Proposers: solvers, queries and gates that propose what to do, in a net; the engine checks every proposal (D35, D36)
 - [x] Proposer code declared by the project, given only what it reads, approved per project; proposals in the UI (D37)
+- [x] Experts: a hierarchical router over the *owners* of operations — pools, hand-raise, a pool controller that decides who to trust (see [`doc/experts.md`](doc/experts.md))
 - [ ] A WASM tier for proposer code that runs without approval
 - [x] Derivations: derived triples (aggregates included) kept up to date by the engine (D38)
 - [x] Live authoring: the model edited in the sheet, written back to its files, with a live preview (D39)

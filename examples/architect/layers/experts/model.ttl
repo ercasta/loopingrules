@@ -1,0 +1,72 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix ar:   <https://example.org/architect#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# Experts (doc/experts.md): a hierarchical router over the *owners* of operations. Each
+# expert owns a set of the base model's operations and raises a hand, by a cheap rule,
+# when it might want to intervene. A pool's controllers rank the members that raised a
+# hand — *who to trust* this tick — and only the winning expert's operations are
+# candidates. The base controllers still order them; shapes, guards and vetoes are
+# unchanged. This layer wraps the base: it edits nothing.
+#
+# The three experts are the base's own tiers, named:
+#   provide — fill a stated capability             (select, selectWaived)                 base score 3
+#   repair  — report drift and repair a dependency (check, resolve)                       base score 2
+#   tidy    — defaults, waivers and retraction      (defaultHosting, waive, clearResolved) base score 1
+
+ar:provideExpert a lr:Expert ; rdfs:label "provide" ;
+  lr:owns ar:select , ar:selectWaived ;
+  lr:handRaise [ lr:predicate rdf:type ; lr:object ar:Design ; lr:on lr:state ] ;
+  lr:weight 3 .
+
+ar:repairExpert a lr:Expert ; rdfs:label "repair" ;
+  lr:owns ar:check , ar:resolve ;
+  lr:handRaise [ lr:predicate ar:settled ; lr:on lr:state ] ;                        # settled: time to check
+  lr:handRaise [ lr:predicate rdf:type ; lr:object lr:Finding ; lr:on lr:state ] ;  # a finding to repair
+  lr:weight 2 .
+
+ar:tidyExpert a lr:Expert ; rdfs:label "tidy" ;
+  lr:owns ar:defaultHosting , ar:waive , ar:clearResolved ;
+  lr:handRaise [ lr:predicate rdf:type ; lr:object ar:Design ; lr:on lr:state ] ;   # hosting to default or waive
+  lr:handRaise [ lr:predicate rdf:type ; lr:object lr:Finding ; lr:on lr:state ] ;  # a finding to retract
+  lr:weight 1 .
+
+# The pool: the experts raise hands; the pool's controllers rank the ones that did.
+ar:designPool a lr:Pool ; rdfs:label "the design pool" ;
+  lr:member ar:provideExpert , ar:repairExpert , ar:tidyExpert .
+
+# The pool's controllers. Each names the pool it scores (lr:pool), so a pack adds a term
+# without editing the pool; the pool sums their weighted scores (D34, one level up).
+
+# Read each expert's declared weight. This is the whole of the base model's tuning.
+ar:tierTrust a lr:PoolController ; rdfs:label "trust by declared weight" ; lr:pool ar:designPool ;
+  lr:query """SELECT ?expert ?score WHERE {
+                GRAPH lr:hands { lr:this lr:expert ?expert . ?expert lr:weight ?score } }""" .
+
+# Off by default (like the base's ar:preferMature): a second, independent term. Turn it on
+# and repair is trusted whenever a finding exists — the same route, steered by one more
+# summed query, no edit to the pool or to tierTrust.
+ar:repairOnDrift a lr:PoolController ; rdfs:label "trust repair when a finding exists" ;
+  lr:pool ar:designPool ; lr:weight 1 ; lr:active false ;
+  lr:query """SELECT ?expert ?score WHERE {
+                GRAPH lr:hands { lr:this lr:expert ?expert }
+                ?f a lr:Finding .
+                VALUES (?expert ?score) { (ar:repairExpert 5) } }""" .
+
+# Off by default: router inertia. The engine credits the member on each tick's winning path
+# (decaying), exposed as lr:momentum; this term rewards the incumbent, so the pool doesn't
+# swap experts every tick. A persistent challenger still wins as the incumbent's edge fades.
+ar:inertia a lr:PoolController ; rdfs:label "prefer the incumbent" ;
+  lr:pool ar:designPool ; lr:weight 1 ; lr:active false ;
+  lr:query """SELECT ?expert ?score WHERE {
+                GRAPH lr:hands { lr:this lr:expert ?expert . ?expert lr:momentum ?score } }""" .
+
+# Active, and inert until the sheet writes the slot: the *state* may give an expert a trust
+# (lr:trust) that lifts the declared weight — a user edit, an operation, or a derivation.
+# So the pool is steerable live, without editing the pool or any other controller.
+ar:steered a lr:PoolController ; rdfs:label "trust the state states" ; lr:pool ar:designPool ;
+  lr:query """SELECT ?expert ?score WHERE {
+                GRAPH lr:hands { lr:this lr:expert ?expert }
+                ?expert lr:trust ?score }""" .

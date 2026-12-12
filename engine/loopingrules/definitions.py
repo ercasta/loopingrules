@@ -2,7 +2,7 @@
 
 Definitions are recognised by their type: the manifest (lr:Package), operations
 (lr:Operation), shapes (sh:NodeShape, sh:PropertyShape, or a subject with a SHACL
-target or sh:property / sh:path) and controllers (lr:Controller, lr:OperationController) and proposers (lr:Proposer, D35). A definition
+target or sh:property / sh:path) and controllers (lr:Controller, lr:OperationController) and proposers (lr:Proposer, D35) and experts (lr:Expert, lr:Pool, lr:PoolController; doc/experts.md). A definition
 includes the blank nodes reachable from it (sh:property [ … ], lr:steps ( … ), …).
 Every other triple is knowledge: read-only facts beside the sheet.
 """
@@ -17,7 +17,8 @@ from .vocab import LR
 
 SH = Namespace("http://www.w3.org/ns/shacl#")
 
-DEFINITION_TYPES = {LR.Package, LR.Operation, LR.Controller, LR.OperationController, LR.Proposer, LR.Derivation, SH.NodeShape, SH.PropertyShape}
+DEFINITION_TYPES = {LR.Package, LR.Operation, LR.Controller, LR.OperationController, LR.Proposer, LR.Derivation,
+                    LR.Expert, LR.Pool, LR.PoolController, SH.NodeShape, SH.PropertyShape}
 SHAPE_PROPERTIES = {SH.targetClass, SH.targetNode, SH.targetSubjectsOf, SH.targetObjectsOf, SH.property, SH.path}
 
 
