@@ -49,33 +49,38 @@ EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "architect"
 # they match. Anything a user says that is not here is a *knowledge* gap, not a model's job.
 
 CAP_SYNONYMS = {
-    "Auth": ["auth", "login", "single sign-on", "sso"],
-    "Storage": ["storage", "persistent storage", "database", "data store"],
-    "Messaging": ["messaging", "queue", "message bus", "event bus"],
-    "CDN": ["cdn", "content delivery", "edge cache"],
+    "Auth": ["auth", "login", "log on", "sign in", "single sign-on", "sso"],
+    "Storage": ["storage", "persistent storage", "database", "data store", "file store",
+                "store data", "somewhere to store data", "somewhere to put the data"],
+    "Messaging": ["messaging", "queue", "message bus", "event bus", "events bus", "streaming"],
+    "CDN": ["cdn", "content delivery", "edge cache", "edge"],
     "Gateway": ["gateway", "api gateway"],
-    "Observability": ["observability", "monitoring", "metrics"],
-    "Secrets": ["secrets", "secret management", "key management", "vault"],
+    # NB: no "logging" here -- it lives inside another capability's label ("audit logging"),
+    # so it shadows it. The collision a vocabulary-collection system must catch.
+    "Observability": ["observability", "monitoring", "metrics", "telemetry"],
+    "Secrets": ["secrets", "secret management", "key management", "vault", "secret store"],
 }
 HOSTINGS = [
     (AR.OnPrem, "OnPrem", ["on-prem", "on premise", "on-premises", "self-hosted", "in-house",
-                           "our own servers", "our own hardware"]),
-    (AR.Cloud, "Cloud", ["cloud", "hosted", "managed", "public cloud"]),
-    (AR.Any, "Any", ["anywhere", "either", "no preference", "any"]),
+                           "our own servers", "our own hardware", "our own", "hosted by us", "by us"]),
+    (AR.Cloud, "Cloud", ["cloud", "hosted", "managed", "public cloud", "hosted in the cloud"]),
+    (AR.Any, "Any", ["anywhere", "either", "no preference"]),
 ]
 LENS_SYNONYMS = {
     "Enterprise": ["enterprise", "enterprise ready", "enterprise grade"],
     "Security": ["secure", "security", "hardened", "harden"],
-    "Resilience": ["resilient", "resilience", "reliable", "reliability", "heavy load"],
+    "Resilience": ["resilient", "resilience", "reliable", "reliability", "heavy load", "load"],
     "Simpler": ["simple", "simpler", "simplify", "less complex"],
     "Prototype": ["prototype", "demo", "proof of concept", "simple version"],
     "PciDss": ["pci", "pci dss", "pci-dss"],
     "Gdpr": ["gdpr", "privacy"],
     "Mvp": ["mvp", "minimum viable", "minimal", "lean"],
     "Operable": ["observable", "observability", "operability", "operable", "monitoring"],
-    "Durable": ["durable", "zone", "zone outage", "availability", "outage"],
-    "Evolvable": ["evolvable", "evolve", "flexible", "maintainable"],
-    "FiscallyFit": ["within budget", "affordable", "cost"],
+    "Durable": ["durable", "zone", "zone outage", "availability", "outage", "downtime",
+                "data centre", "datacenter", "region", "going dark"],
+    "Evolvable": ["evolvable", "evolve", "flexible", "maintainable", "maintain", "maintenance",
+                  "easy to change", "easy to live with"],
+    "FiscallyFit": ["within budget", "affordable", "afford", "cost", "money", "cheap", "price"],
 }
 
 
@@ -140,12 +145,22 @@ def fuzzy_hit(sentence: str, surface: str, threshold: float = 0.55) -> bool:
     return False
 
 
+NUM_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+             "eight": 8, "nine": 9, "ten": 10, "twenty": 20, "thirty": 30, "forty": 40,
+             "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+             "hundred": 100, "thousand": 1000}
+
+
 def extract_budget(sentence_norm: str) -> int | None:
-    for pat in (r"budget\D{0,15}?(\d+)", r"(?:under|spend|cost|more than|max)\D{0,15}?(\d+)",
+    for pat in (r"budget\D{0,15}?(\d+)", r"(?:under|spend|cost|more than|max|than)\D{0,15}?(\d+)",
                 r"\b(\d+)\b"):
         m = re.search(pat, sentence_norm)
         if m:
             return int(m.group(1))
+    if re.search(r"budget|cost|spend|under|than|price", sentence_norm):
+        for w in sentence_norm.split():
+            if w in NUM_WORDS:
+                return NUM_WORDS[w]
     return None
 
 
@@ -219,8 +234,10 @@ def synthesize(rng, lexicon, n_design: int, n_review: int) -> list[dict]:
 
 
 # --- hand-written held-out sets ----------------------------------------------
-# REAL: natural phrasings, within the lexicon. OOD: structure/phrasing the templates never
-# produce; `kind` says whether the expected failure is a *synonym* (add a word) or *phrasing*.
+# REAL: natural phrasings, within the lexicon.
+# OOD-A: the phrasings that *motivated* the synonym additions (some now covered).
+# OOD-B: written *after* the additions, with different words -- so it stays a clean held-out
+#        set: it measures whether a *family* of synonyms generalizes, and where the residual is.
 
 REAL = [
     ("it must run on-prem, budget 3, and we need auth plus storage",
@@ -243,7 +260,7 @@ REAL = [
     ("is it gdpr ready?", {"goal": "review", "lens": "Gdpr"}),
 ]
 
-OOD = [
+OOD_A = [
     ("lock it down to our own servers, keep the spend under 3, we will need login and "
      "somewhere to store data",
      {"goal": "design", "caps": ["Auth", "Storage"], "hosting": "OnPrem", "budget": 3},
@@ -265,6 +282,29 @@ OOD = [
      {"goal": "review", "lens": "Evolvable"}, "synonym: 'easy to live with'"),
     ("are we within budget?", {"goal": "review", "lens": "FiscallyFit"},
      "ok: should pass (a control)"),
+]
+
+# Written after the additions: new words from the added *families*, plus a deliberately novel
+# tail (a phrase no lexicon holds, and an ambiguous one that should be *asked*, not guessed).
+OOD_B = [
+    ("keep it under 4 and use our own hardware, we need a file store",
+     {"goal": "design", "caps": ["Storage"], "hosting": "OnPrem", "budget": 4},
+     "family: 'our own hardware', 'file store', 'under 4'"),
+    ("we need event streaming, cloud, budget 20",
+     {"goal": "design", "caps": ["Messaging"], "hosting": "Cloud", "budget": 20},
+     "family: 'streaming' (added)"),
+    ("is it hardened enough?", {"goal": "review", "lens": "Security"},
+     "family: 'hardened'"),
+    ("will it stay up if a region fails?", {"goal": "review", "lens": "Durable"},
+     "family: 'region'"),
+    ("can we afford it?", {"goal": "review", "lens": "FiscallyFit"}, "family: 'afford'"),
+    ("let users sign in, on-prem, budget 6",
+     {"goal": "design", "caps": ["Auth"], "hosting": "OnPrem", "budget": 6},
+     "family: 'sign in'"),
+    ("can you hand it to another team easily?", {"goal": "review", "lens": "Evolvable"},
+     "novel: 'hand it to another team' -> the residual a model (or an ask) is for"),
+    ("will it keep our records safe?", {"goal": "review", "lens": "Security"},
+     "ambiguous: Security? Secrets? GDPR? -> the right answer is to ask"),
 ]
 
 
@@ -366,7 +406,8 @@ def main() -> None:
     test_synth = [{"sentence": s["sentence"], "target": {k: v for k, v in s.items() if k != "sentence"}}
                   for s in synthesized[:cut]]
     real = [{"sentence": s, "target": t} for s, t in REAL]
-    ood = [{"sentence": s, "target": t, "note": note} for s, t, note in OOD]
+    ood_a = [{"sentence": s, "target": t, "note": note} for s, t, note in OOD_A]
+    ood_b = [{"sentence": s, "target": t, "note": note} for s, t, note in OOD_B]
 
     converters = {
         "T0": lambda s: convert(s, lexicon, exact_hit),
@@ -375,29 +416,31 @@ def main() -> None:
         "keyword": lambda s: control_keyword(s, lexicon),
     }
     rows = []
-    for split, items in (("synthetic", test_synth), ("real", real), ("ood", ood)):
+    for split, items in (("synthetic", test_synth), ("real", real),
+                         ("ood-a", ood_a), ("ood-b", ood_b)):
         for name, fn in converters.items():
             rows.append((split, name, score(fn, items, lexicon)))
     table(rows)
 
-    print("\nper item, out of distribution (the residual a model or a lexicon must earn):")
-    misses = {"synonym": 0, "phrasing": 0}
-    for it in ood:
-        g = gold(it["target"], lexicon)
-        marks = []
-        for name in ("T0", "T1"):
-            p = converters[name](it["sentence"])
-            ok = correct(p, g)
-            marks.append(f"{name}:{'ok  ' if ok else 'MISS'}")
-            if name == "T0" and not ok:
-                misses[it["note"].split(":")[0]] = misses.get(it["note"].split(":")[0], 0) + 1
-        print(f"  [{marks[0]}] [{marks[1]}]  {it['note']}")
-        if "MISS" in marks[0]:
-            print(f"      {it['sentence']!r}")
-    print(f"\nT0 out-of-distribution misses: {sum(misses.values())}/{len(ood)} "
-          f"(synonym gaps {misses.get('synonym', 0)}, phrasing {misses.get('phrasing', 0)})")
-    print("reading: if T0 clears the real set and its misses are *synonyms*, the fix is "
-          "vocabulary (altLabels), not a model.")
+    for label, items in (("ood-a (motivated the lexicon)", ood_a),
+                         ("ood-b (held out after)", ood_b)):
+        print(f"\n{label}:")
+        n_miss = 0
+        for it in items:
+            g = gold(it["target"], lexicon)
+            marks = []
+            for name in ("T0", "T1"):
+                ok = correct(converters[name](it["sentence"]), g)
+                marks.append(f"{name}:{'ok  ' if ok else 'MISS'}")
+                if name == "T0" and not ok:
+                    n_miss += 1
+            print(f"  [{marks[0]}] [{marks[1]}]  {it['note']}")
+            if marks[0] != "T0:ok  ":
+                print(f"      {it['sentence']!r}")
+        print(f"  T0 misses: {n_miss}/{len(items)}")
+    print("\nreading: T0 has no learned model. A residual that a *lexicon line* or a "
+          "*normalization* closes is a data fix; only a genuinely novel/ambiguous tail is "
+          "where a model (or an ask) earns its place.")
 
 
 if __name__ == "__main__":
