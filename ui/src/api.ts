@@ -67,6 +67,9 @@ export type QueryResult =
 
 export type PasteResult = { count: number; triples?: Triple[]; violations?: Violation[] };
 
+/** A runtime NL draft (`loopingrules/nl.py`): the Turtle to apply, and the spans it matched. */
+export type NLDraft = { turtle: string; spans: { span: string; term: Term }[]; triples: Triple[] };
+
 export type Application = {
   id: string;
   operation: string;
@@ -247,8 +250,10 @@ export const api = {
       `/suggest?${new URLSearchParams({ field, s, p, q, ...(model ? { model: "true" } : {}) })}`,
     ),
   query: (query: string) => call<QueryResult>("POST", "/query", { query }),
-  paste: (turtle: string, model: boolean, dry_run: boolean, force = false) =>
-    call<PasteResult>("POST", "/paste", { turtle, model, dry_run, force }),
+  nl: (text: string, focus?: string | null) =>
+    call<NLDraft>("POST", "/nl", { text, focus: focus ?? null }),
+  paste: (turtle: string, model: boolean, dry_run: boolean, force = false, nl?: { text: string; focus?: string | null }) =>
+    call<PasteResult>("POST", "/paste", { turtle, model, dry_run, force, nl: nl ?? null }),
   addTriple: (s: string, p: string, o: string, force = false) => call<{ subject: string }>("POST", "/sheet/triples", { s, p, o, force }),
   deleteTriple: (t: Triple, force = false) =>
     call("POST", "/sheet/delete", { s: t.s.n3, p: t.p.n3, o: t.o.n3, force }),

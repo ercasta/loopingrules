@@ -1,0 +1,14 @@
+@prefix lr:  <https://loopingrules.org/ns#> .
+@prefix ar:  <https://example.org/architect#> .
+@prefix rev: <https://example.org/review#> .
+
+# What a runtime NL input may *state* (`loopingrules/nl.py`). Declared, because a shape also
+# allows things the engine writes (ar:selected, ar:waived) that a user never types.
+# A goal with no lr:about is filled on the focus; one with an lr:about is a new node about it.
+
+ar:Design a lr:InputGoal ;
+  lr:slot ar:capability , ar:hosting , ar:budget .
+
+rev:Review a lr:InputGoal ;
+  lr:about rev:about ;
+  lr:slot rev:lens .

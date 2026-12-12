@@ -84,6 +84,9 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
   // the sheet row being edited in place, and the column it was opened from
   const [row, setRow] = useState<{ key: string; focus: "s" | "p" | "o" } | null>(null);
   const [pasteInitial, setPasteInitial] = useState<string | undefined>(undefined);
+  // runtime NL input: the sentence, and what it was about (for the paste's record)
+  const [nlText, setNlText] = useState("");
+  const [nlMeta, setNlMeta] = useState<{ text: string; focus: string | null } | undefined>(undefined);
   useEffect(() => {
     if (modelMode) api.model().then(setModel, onError);
   }, [modelMode, sheet?.version]);
@@ -281,6 +284,26 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
     }
     onAddHandled?.();
   }, [addRequest]);
+
+  // Runtime NL input (`loopingrules/nl.py`): turn a sentence about the selected thing into a
+  // draft, then show it in the paste dialog so it is one undoable, shape-checked edit.
+  const askInWords = async () => {
+    const text = nlText.trim();
+    if (!text || !selected) return;
+    try {
+      const draft = await api.nl(text, selected.n3);
+      if (!draft.turtle) {
+        onError(new Error("nothing in that sentence matched the model — try naming a capability, a hosting or a budget"));
+        return;
+      }
+      setNlMeta({ text, focus: selected.n3 });
+      setPasteInitial(draft.turtle);
+      setPasting(true);
+      setNlText("");
+    } catch (e) {
+      onError(e);
+    }
+  };
 
   let group = 0;
   let prevSubject = "";
@@ -509,9 +532,11 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
           model={modelMode}
           initial={pasteInitial}
           force={appMode}
+          nl={nlMeta}
           onClose={() => {
             setPasting(false);
             setPasteInitial(undefined);
+            setNlMeta(undefined);
           }}
           onError={onError}
         />
@@ -580,6 +605,29 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
         {objInfo && describe(objInfo.constraint, objInfo.hint) && (
           <div className={`assist expect ${objInfo.constraint.full ? "warn" : ""}`}>
             <span className="label">{draft.p} expects</span> {describe(objInfo.constraint, objInfo.hint)}
+          </div>
+        )}
+        {!modelMode && (
+          <div className="nl-row" title="Say it in words: it becomes triples about the selected thing, shown for you to apply">
+            <span className="nl-glyph" aria-hidden>💬</span>
+            <input
+              value={nlText}
+              spellCheck={false}
+              disabled={!selected}
+              placeholder={selected
+                ? `say it in words about ${selected.short}…   e.g. must run on-prem, budget 3, we need auth and storage`
+                : "select the thing you mean, then say it in words…"}
+              onChange={(e) => setNlText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  askInWords();
+                }
+              }}
+            />
+            <button type="button" className="btn ghost" disabled={!selected || !nlText.trim()} onClick={askInWords}>
+              Ask
+            </button>
           </div>
         )}
         <form

@@ -307,6 +307,15 @@ tr:hover .icon { opacity: 1; }
 .add-cell { flex: 1; }
 .add-cell input { width: 100%; font-family: var(--mono); font-size: 12px; }
 
+/* runtime NL input (`loopingrules/nl.py`): say it in words about the selected thing */
+.nl-row {
+  display: flex; align-items: center; gap: 6px; padding: 8px 10px;
+  border-top: 1px solid var(--line); background: var(--panel-2);
+}
+.nl-row input { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12px; }
+.nl-row input:focus { border-color: var(--accent); }
+.nl-glyph { opacity: .55; }
+
 /* ------------------------------------------------------------ applications */
 .filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .filters > input { flex: 1; min-width: 140px; }

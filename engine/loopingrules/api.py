@@ -32,6 +32,7 @@ from .vocab import LR_VOCAB_SHAPES
 from .package import PackageError, declared, export_bytes, manifests, read_manifest
 from .security import check_query
 from .suggest import Suggester
+from . import nl
 from .activity import default_path as default_activity_path
 from .trust import TemplateError, TrustStore, generalize
 
@@ -376,11 +377,20 @@ class QueryIn(BaseModel):
     query: str
 
 
+class NLIn(BaseModel):
+    """Runtime NL input (`loopingrules/nl.py`): a sentence about the focus."""
+    text: str
+    focus: str | None = None  # n3 of the thing it is about (e.g. the selected cell)
+
+
 class PasteIn(BaseModel):
     turtle: str
     model: bool = False   # into the model (D39) instead of the sheet
     dry_run: bool = False  # parse and check only: what would be added
     force: bool = False
+    # when the paste came from a runtime NL draft: record the (sentence, proposed, kept) pair
+    # for the lexicon learner (`doc/vocabulary_learning.md`)
+    nl: NLIn | None = None
 
 
 class PreviewIn(BaseModel):
@@ -1056,6 +1066,9 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             return {"count": len(triples)}
         skolemize(g)
         added = sorted(set(g) - set(engine.sheet), key=key)
+        # a paste from an NL draft: what the converter proposed, for the activity record
+        nl_focus = from_n3(body.nl.focus) if body.nl is not None and body.nl.focus else None
+        nl_draft = nl.convert(engine, body.nl.text, nl_focus) if body.nl is not None else None
 
         def check():
             engine.refresh()
@@ -1066,7 +1079,31 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
         if body.dry_run or not added:
             return out
         await session._mutate(lambda: engine.edit(add=added), log=session._log("edit", f"pasted {len(added)} triples"))
+        if nl_draft is not None:  # one runtime-input record (sentence, proposed, kept terms)
+            kept = [o for _, _, o in added if isinstance(o, URIRef)]
+            engine.record_input(body.nl.text, nl_focus, nl_draft["spans"], kept)
         return {"count": len(added), "violations": violations}
+
+    @app.post("/api/nl")
+    async def nl_input(body: NLIn):
+        """Runtime NL input (`loopingrules/nl.py`, `doc/vocabulary_learning.md`): a sentence
+        about the focus -> a *draft* (Turtle + the spans it matched). Read-only: the UI shows
+        it and applies it through `/api/paste`, so it is one undoable edit, checked by the
+        shapes."""
+        focus = None
+        if body.focus:
+            try:
+                focus = from_n3(body.focus)
+            except Exception:
+                raise HTTPException(400, f"bad focus {body.focus!r}")
+            if not isinstance(focus, URIRef):
+                focus = None
+        async with session.lock:
+            draft = await asyncio.to_thread(nl.convert, engine, body.text, focus)
+        t = session.terms
+        return {"turtle": draft["turtle"],
+                "spans": [{"span": s["span"], "term": t.term(s["term"])} for s in draft["spans"]],
+                "triples": [t.triple(x) for x in draft["triples"]]}
 
     @app.post("/api/controllers/{name}/toggle")
     async def toggle(name: str):

@@ -1043,6 +1043,19 @@ class Engine:
         activity.write(self.activity_path, rec)
         return rec
 
+    def record_input(self, sentence: str, focus, proposed: list[dict],
+                     kept: list | None = None, correction: list[dict] | None = None) -> dict | None:
+        """Append one runtime-input record (`doc/vocabulary_learning.md`): the utterance, the
+        spans the converter proposed, the terms the user kept. The learner
+        (`benchmarks/learn_vocabulary.py`) reads these. Nothing when the project isn't
+        persistent."""
+        if not self.project.persist:
+            return None
+        rec = activity.input_record(self.project, sentence, str(focus) if focus is not None else None,
+                                    proposed, kept or [], correction or [])
+        activity.write(self.activity_path, rec)
+        return rec
+
     def activity_log(self, limit: int | None = None) -> list[dict]:
         """The decisions recorded so far, oldest first (the last `limit` when given)."""
         return activity.read(self.activity_path, project=self.project, limit=limit)

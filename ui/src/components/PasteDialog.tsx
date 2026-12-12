@@ -7,13 +7,15 @@ type Props = {
   /** text to start from, e.g. a template for a new definition */
   initial?: string;
   force: boolean;
+  /** the runtime NL input this draft came from, recorded for the lexicon learner */
+  nl?: { text: string; focus?: string | null };
   onClose: () => void;
   onError: (e: unknown) => void;
 };
 
 /** Paste Turtle (D40): checked as you type (what would be added, the violations it would
  * cause), then added as one undoable edit. The model's and the sheet's prefixes are known. */
-export function PasteDialog({ model, initial, force, onClose, onError }: Props) {
+export function PasteDialog({ model, initial, force, nl, onClose, onError }: Props) {
   const [text, setText] = useState(initial ?? "");
   const [check, setCheck] = useState<PasteResult | { error: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -21,7 +23,7 @@ export function PasteDialog({ model, initial, force, onClose, onError }: Props) 
   useEffect(() => {
     if (!text.trim()) return setCheck(null);
     const t = window.setTimeout(() => {
-      api.paste(text, model, true, force).then(setCheck, (e) => setCheck({ error: e instanceof Error ? e.message : String(e) }));
+      api.paste(text, model, true, force, nl).then(setCheck, (e) => setCheck({ error: e instanceof Error ? e.message : String(e) }));
     }, 350);
     return () => window.clearTimeout(t);
   }, [text, model, force]);
@@ -29,7 +31,7 @@ export function PasteDialog({ model, initial, force, onClose, onError }: Props) 
   const add = async () => {
     setBusy(true);
     try {
-      await api.paste(text, model, false, force);
+      await api.paste(text, model, false, force, nl);
       onClose();
     } catch (e) {
       onError(e);

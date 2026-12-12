@@ -1,0 +1,50 @@
+@prefix ar:   <https://example.org/architect#> .
+@prefix rev:  <https://example.org/review#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The lexicon: surface forms a runtime NL input may be matched by, resolved to a canonical
+# term (`doc/vocabulary_learning.md`). Knowledge, so no rule reads it -- it is outside the
+# query graphs (`patterns.md` §3). The converter (`loopingrules/nl.py`) and, later, the
+# completion read it. `rdfs:label` is the primary surface; `skos:altLabel` the synonyms,
+# seeded here and grown from usage by the learner.
+
+# --- hostings: what "where it runs" may be called (the values have no labels elsewhere) ---
+ar:OnPrem rdfs:label "on-premises" ;
+  skos:altLabel "on-prem", "on premise", "self-hosted", "in-house", "our own servers",
+                "our own hardware", "our own", "hosted by us", "by us" .
+ar:Cloud rdfs:label "cloud" ;
+  skos:altLabel "hosted", "managed", "public cloud", "hosted in the cloud" .
+ar:Any rdfs:label "any hosting" ;
+  skos:altLabel "anywhere", "either", "no preference" .
+
+# --- capabilities ---
+ar:Auth skos:altLabel "auth", "login", "log on", "sign in", "single sign-on", "sso" .
+ar:Storage skos:altLabel "storage", "database", "data store", "file store", "store data",
+                         "somewhere to store data", "somewhere to put the data" .
+ar:Messaging skos:altLabel "queue", "message bus", "event bus", "events bus", "streaming" .
+ar:CDN skos:altLabel "cdn", "edge cache", "edge" .
+ar:Gateway skos:altLabel "gateway" .
+# no "logging": it lives inside ar:Audit's label ("audit logging") and would shadow it.
+ar:Observability skos:altLabel "monitoring", "metrics", "telemetry" .
+ar:Secrets skos:altLabel "secrets", "key management", "vault", "secret store" .
+ar:Encryption skos:altLabel "encryption", "encrypted", "at rest encryption" .
+ar:NetworkIsolation skos:altLabel "network isolation", "isolated network" .
+ar:DataResidency skos:altLabel "data residency", "data resident", "data stays put" .
+ar:Audit skos:altLabel "auditing", "audit trail", "audit log" .
+
+# --- lenses: how a question may be phrased ---
+rev:Enterprise skos:altLabel "enterprise", "enterprise grade" .
+rev:Security skos:altLabel "secure", "security", "hardened", "harden" .
+rev:Resilience skos:altLabel "resilient", "reliable", "reliability", "heavy load", "load" .
+rev:Simpler skos:altLabel "simple", "simplify", "less complex" .
+rev:Prototype skos:altLabel "prototype", "demo", "proof of concept", "simple version" .
+rev:PciDss skos:altLabel "pci", "pci-dss" .
+rev:Gdpr skos:altLabel "gdpr", "privacy" .
+rev:Mvp skos:altLabel "mvp", "minimum viable", "minimal", "lean" .
+rev:Operable skos:altLabel "observable", "operability", "operable" .
+rev:Durable skos:altLabel "durable", "zone", "zone outage", "availability", "outage",
+                       "downtime", "data centre", "region", "going dark" .
+rev:Evolvable skos:altLabel "evolvable", "evolve", "flexible", "maintainable", "maintain",
+                          "maintenance", "easy to change", "easy to live with" .
+rev:FiscallyFit skos:altLabel "affordable", "afford", "cost", "money", "cheap", "price" .

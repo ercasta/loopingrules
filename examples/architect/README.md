@@ -85,3 +85,25 @@ known shape is a knowledge line, a new *shape* is one derivation, and a genuinel
 is one derivation and one `rev:reaction` line — and no operation. See the classification in
 [`doc/architecture_pack_questions.md`](../../doc/architecture_pack_questions.md),
 [`layers/review/README.md`](layers/review/README.md), and `engine/tests/test_arch_review.py`.
+
+## Asking in words
+
+The sheet has a small **words** row (💬, above the add row): **select a thing, type a
+sentence**, and it becomes triples about it — shown for you to confirm, as one undoable,
+shape-checked edit.
+
+```text
+must run on-prem, budget 3, and we need auth and storage   ->  the Design's triples
+is it enterprise ready?                                    ->  a Review, lens Enterprise
+```
+
+It uses the model's **shapes** plus two small files: **`lexicon.ttl`** (what a term may be
+called — `rdfs:label` and `skos:altLabel`, seeded with synonyms) and **`nl.ttl`** (the
+**input-goal registry**: what a user may *state* — a Design's `capability`/`hosting`/`budget`;
+a Review *about* a design, with a `lens`). Declaring the goals is what keeps it from filling
+things the engine writes (`ar:selected`, `ar:waived`).
+
+No model is trained: it is rules and matching (`loopingrules/nl.py`), and the shapes check the
+result. What the converter proposed and what you kept is recorded per user — the raw material
+for learning the vocabulary from usage ([`doc/vocabulary_learning.md`](../../doc/vocabulary_learning.md)).
+Tests: `engine/tests/test_nl.py`.

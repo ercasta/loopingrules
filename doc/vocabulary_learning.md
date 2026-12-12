@@ -1,8 +1,11 @@
 # Learning the vocabulary from usage
 
-*Design note, 2026-12-12. Not built. Related: [`vocabulary.md`](vocabulary.md) (the checks),
-[`slm.md`](slm.md) §2–3 (corrections are labels), the activity log (D49/D52), and the runtime
-benchmark `engine/benchmarks/bench_nl_input.py`.*
+*Design note, 2026-12-12. **Partly built:** the runtime converter (`engine/loopingrules/nl.py`,
+with a pack `lexicon.ttl` and `nl.ttl` input-goal registry), the input record
+(`activity.input_record`), the learner prototype (`engine/benchmarks/learn_vocabulary.py`), and
+the sheet's words row (select a thing, type a sentence). Related: [`vocabulary.md`](vocabulary.md)
+(the checks), [`slm.md`](slm.md) §2–3 (corrections are labels), the activity log (D49/D52), and
+the runtime benchmark `engine/benchmarks/bench_nl_input.py`.*
 
 The question: can we collect **vocabulary and sentences** from real usage to improve the model
 of a given pack — automatically, without a pretrained model?
