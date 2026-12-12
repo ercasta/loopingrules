@@ -13,9 +13,11 @@ from rdflib import RDF, Namespace
 
 from loopingrules.engine import Engine
 from loopingrules.project import Project
+from loopingrules.readsets import ALL
 from loopingrules.vocab import LR
 
 AR = Namespace("https://example.org/architect#")
+HUB = Namespace("https://loopingrules.org/hub#")
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "architect"
 
 
@@ -47,6 +49,12 @@ def findings(eng: Engine):
     return list(eng.sheet.subjects(RDF.type, LR.Finding))
 
 
+def waivers(eng: Engine, design) -> set:
+    """The (capability, dimension) pairs a design has waived."""
+    return {(eng.sheet.value(w, AR.waives), eng.sheet.value(w, AR.dimension))
+            for w in eng.sheet.objects(design, AR.waived)}
+
+
 def test_it_selects_the_cheapest_compatible_components(tmp_path):
     eng = run(copy(tmp_path))
     assert chosen(eng, AR.proj) == {
@@ -59,10 +67,62 @@ def test_it_selects_the_cheapest_compatible_components(tmp_path):
 def test_a_cloud_only_capability_is_waived_off_track_and_back_on(tmp_path):
     eng = run(copy(tmp_path))
     g = eng.sheet
-    assert (AR.proj, AR.waived, AR.CDN) in g            # the constraint was relaxed ...
-    assert (AR.proj, AR.selected, AR.Cloudflare) in g   # ... and the cloud component chosen
+    assert (AR.CDN, AR.hosting) in waivers(eng, AR.proj)  # the constraint was relaxed ...
+    assert (AR.proj, AR.selected, AR.Cloudflare) in g     # ... and the cloud component chosen
     says = [str(t) for s, p, t in g.triples((None, LR.text, None))]
-    assert any("waiving the OnPrem constraint" in s for s in says)
+    assert any("waiving the hosting constraint" in s for s in says)
+
+
+def test_a_second_dimension_is_data_not_code(tmp_path):
+    """The claim widened: a *second* hard constraint (`ar:license`) is knowledge — one
+    dimension line, its values, each component's value. The selection operations name no
+    dimension, so they select by it unchanged (knowledge-only, like the first)."""
+    proj = copy(tmp_path)
+    with (proj / "sheet.ttl").open("a", encoding="utf-8") as f:
+        f.write('\nar:ossOnly a ar:Design ; ar:capability ar:Messaging , ar:Storage ;'
+                ' ar:license ar:OpenSource ; ar:budget 100 .\n')
+    eng = run(proj)
+    # the same operations pick the open-source providers, with no rule that names licensing
+    assert chosen(eng, AR.ossOnly) == {"Messaging": "Kafka", "Storage": "Postgres"}
+    assert {d for d in eng.knowledge.subjects(RDF.type, AR.Dimension)} == {AR.hosting, AR.license}
+    for op in eng.operations:
+        assert "ar:hosting" not in op.where and "ar:license" not in op.where, op.name
+
+
+def test_a_waiver_relaxes_only_its_own_dimension(tmp_path):
+    """The interaction: relaxing hosting for a capability must not silently relax its licence.
+    A cloud-only, commercial component breaks *two* dimensions, so it takes two waivers — the
+    one thing a single `ar:waived ?cap` flag could not express."""
+    proj = copy(tmp_path)
+    with (proj / "sheet.ttl").open("a", encoding="utf-8") as f:
+        f.write('\nar:strictCdn a ar:Design ; ar:capability ar:CDN ;'
+                ' ar:hosting ar:OnPrem ; ar:license ar:OpenSource ; ar:budget 100 .\n')
+    eng = run(proj)
+    assert waivers(eng, AR.strictCdn) == {(AR.CDN, AR.hosting), (AR.CDN, AR.license)}
+    assert (AR.strictCdn, AR.selected, AR.Cloudflare) in eng.sheet
+
+
+def test_a_licence_only_mismatch_waives_only_the_licence(tmp_path):
+    """A waiver is scoped: a design compatible on hosting but not on licence waives the licence
+    alone, and the component is then chosen off track and back on like any repair."""
+    proj = copy(tmp_path)
+    with (proj / "sheet.ttl").open("a", encoding="utf-8") as f:
+        f.write('\nar:ossCdn a ar:Design ; ar:capability ar:CDN ;'
+                ' ar:hosting ar:Any ; ar:license ar:OpenSource ; ar:budget 100 .\n')
+    eng = run(proj)
+    assert waivers(eng, AR.ossCdn) == {(AR.CDN, AR.license)}
+    assert (AR.ossCdn, AR.selected, AR.Cloudflare) in eng.sheet
+
+
+def test_the_generic_dimension_filter_costs_the_read_set(tmp_path):
+    """The honest boundary (D33, D55): naming the dimension only as a variable (`?dim`) makes
+    the selection operations read `ALL`, so they are re-matched every tick instead of pruned.
+    The alternative — one clause per dimension — keeps constant predicates but re-introduces
+    the fork (edit every decision). `check` names its predicates, so it stays narrow."""
+    eng = Engine(Project.load(copy(tmp_path), persist=False))
+    for op in (AR.select, AR.resolve, AR.waive, AR.defaultDimension):
+        assert ALL in eng._op_reads[op], op.name
+    assert ALL not in eng._op_reads[AR.check]
 
 
 def test_an_unstated_hosting_is_defaulted_and_told(tmp_path):
@@ -86,7 +146,7 @@ def test_unresolvable_needs_stay_as_findings(tmp_path):
     g = eng.sheet
     fs = findings(eng)
     assert any((f, AR.unmet, AR.Secrets) in g for f in fs)      # nothing provides secrets
-    assert any((f, AR.overBudgetOf, AR.proj) in g for f in fs)  # 5 > 3
+    assert any((f, HUB.overBudgetOf, AR.proj) in g for f in fs)  # 5 > 3, by the hub rule (doc/hubs.md)
 
 
 def test_adding_a_requirement_is_a_line(tmp_path):

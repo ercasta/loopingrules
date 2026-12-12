@@ -18,6 +18,11 @@ ar:Cloud rdfs:label "cloud" ;
 ar:Any rdfs:label "any hosting" ;
   skos:altLabel "anywhere", "either", "no preference" .
 
+# --- licences: the values of the ar:license dimension (labelled where they are declared) ---
+ar:OpenSource skos:altLabel "oss", "open-source", "free software", "no licence fee",
+                            "no vendor lock-in" .
+ar:Commercial skos:altLabel "proprietary", "paid", "vendor", "licensed" .
+
 # --- capabilities ---
 ar:Auth skos:altLabel "auth", "login", "log on", "sign in", "single sign-on", "sso" .
 ar:Storage skos:altLabel "storage", "database", "data store", "file store", "store data",

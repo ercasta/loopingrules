@@ -806,7 +806,9 @@ Ticks grow with the data too, so a run is quadratic: folder-scan with 400 files 
 **2. Read sets.** For each operation, the triple patterns of `lr:where`, its guards and its steps; for each controller, its patterns on the state (the default graph, and `GRAPH lr:before`). A read set is a set of keys:
 - a constant predicate `p` reads key `p`;
 - `?x a C` (constant class) reads `(rdf:type, C)`; `?x a ?c` reads every `rdf:type` key;
-- a variable predicate reads **everything** (the safe answer);
+- a variable predicate reads **everything** (the safe answer) — see D57: a predicate
+  **bounded by a declared class** (a dimension, a role) has a *finite* read set, so it is the
+  analysis, not the language, that makes it `ALL`;
 - patterns inside `FILTER (NOT) EXISTS`, `OPTIONAL` and `UNION` count too.
 
 A changed triple `(s, p, o)` touches key `p`, and `(rdf:type, o)` when `p` is `rdf:type`. Knowledge never changes between loads, so reading it costs nothing.
@@ -1510,3 +1512,46 @@ The concern that a derived layer **compounds** (view size, recompute-on-touch, t
 - **A budget, enforced.** A lint for a derivation that reads `ALL` (a variable predicate, a path, a variable class) or whose chain is too deep; a demand report — who reads what, and a derived predicate no one demands is dead weight.
 
 Applied: the review pack's `rev:missing`/`rev:excess`/`rev:overBudget`/`rev:noRedundancy`/`rev:highFanOut` stay *views* (now demand-driven); "what fails under load", when the load is *measured*, is an *acquisition* — a request answered by a tool (D42), written as a materialized observation. The **observation shape is the interface**, so a premise can move derived ↔ pulled as a source swap with no reader change (`slm.md` §2's "declared → sensed"; `code_manipulation.md`'s "materialized on demand, not derivations, too heavy").
+
+## D55. A hard constraint is a *dimension*: constraints as data, waived per dimension (2026-12-12)
+
+*Status: built (2026-12-12). Design: this entry; applied in [`examples/architect`](../examples/architect) (the base `select`/`waive`/`resolve` and a second dimension, `ar:license`). Related: D28 (knowledge), D33 (read sets), D34 (two-level scoring), D38 (derivations), D54 (views vs acquisitions), [`patterns.md`](patterns.md) §1/§6, [`expert_cooperation.md`](expert_cooperation.md) §8.*
+
+A **dimension** is a declared hard constraint a design states a value on and a component declares its own value on the same predicate (`ar:hosting` in OnPrem/Cloud/Any; `ar:license` in OpenSource/Commercial/Any). Compatibility is the **join over every dimension** (`?d ?dim ?wanted . ?dim a ar:Dimension . ?c ?dim ?have . FILTER(mismatch)`), and the operations name no dimension — only `?dim` — so:
+
+- **adding a dimension is knowledge**, not code: one `a ar:Dimension` line, its values, each component's value, and (optionally) one shape clause and one `rev:Lens`. The selection, repair, waive and default operations do not change. A hand-written designer edits every decision that names a dimension (the M+N bet, [`expert_cooperation.md`](expert_cooperation.md) §8).
+- **a waiver is scoped to the dimension it relaxes.** `ar:waive` writes an `ar:Waiver` naming the capability **and** the dimension (`?d ar:waived ?w ; ?w ar:waives ?cap ; ar:dimension ?dim`), and `select`/`resolve` ignore a dimension only where it is waived for that capability. Relaxing hosting must **not** silently relax licensing — the interaction a single `ar:waived ?cap` flag could not express (two dimensions on one capability take two waivers).
+
+Two honest costs, both kept visible:
+
+- **Genericity costs the read set (D33).** The variable `?dim` makes the selection operations read `ALL`, so they are re-matched every tick rather than pruned when irrelevant. For a small catalog that is free; the alternative — a per-dimension clause — keeps constant predicates but re-introduces the fork (edit every decision). The fix is **D57**: a predicate bounded by a declared class (`?dim a ar:Dimension`) has a *finite* read set, so the generic operations need not read `ALL` (and the "factor it into a derivation" path is blocked regardless — D38 forbids variable predicates in derivations).
+- **A dimension is not entirely free.** It adds a matching dimension ([`patterns.md`](patterns.md) §6 ceiling 2), so its values must be stated or it is silently unconstrained; and a per-dimension *repair* is where the design work lives (the waiver had to become generic and scoped, not one `waive` per dimension).
+
+Applied: `examples/architect` gains `ar:license` (a second dimension) with **no operation, controller or derivation touched** — `select`, `resolve`, `waive` and `defaultDimension` are generic; `defaultHosting` generalized to `defaultDimension`. `test_architect.py` gains four tests (a second dimension is knowledge-only; a waiver relaxes only its own dimension; a licence-only mismatch waives only the licence; the generic filter's read set is `ALL`, the honest cost). 474 tests green.
+
+## D56. A hub: a shared vocabulary pack other packs bind to (2026-12-12)
+
+*Status: first slice built (`examples/hub`, `examples/architect/layers/hub`, `engine/tests/test_hub.py`). Design: [`doc/hubs.md`](hubs.md). Related: D28 (knowledge/definitions), D31/D53 (library packs; roles via `cr:RecipeUse`), D55 (dimensions), [`patterns.md`](patterns.md) §2/§5/§6, [`grounding.md`](grounding.md) §5, [`agent_net.md`](agent_net.md) §6.*
+
+A shared concept — a **budget**, a **cost**, a **deadline** — belongs to no domain; left in each, every rule that uses it is written per domain. A **hub** is a **library pack** of **roles** (`hub:budget a hub:Role`) and **rules** that name only roles; a domain **binds** a role to its own predicate, in knowledge (`ar:Design hub:budget ar:budget ; hub:cost ar:totalCost`), and the same rule runs unchanged. It is `cr:RecipeUse` (D53) one level down — a role is a predicate whose object is the domain's term — for a single rule and shared **attributes**, not a recipe and verbs. A hub is the **shared sub-path** of [`agent_net.md`](agent_net.md) §6 and an articulation point of [`vocabulary.md`](vocabulary.md) §6: a highway.
+
+- **The rule names no domain word** — the adaptive half. `nl.py` already resolves a surface form against the available lexicon; a rule resolves a **role** against the available **binding**. The same move, two duals: runtime/lexical (input) and load/structural (rules).
+- **The walls.** *Extract, don't invent* (bind a role only when a second domain needs it, [`grounding.md`](grounding.md) §5); *share the word, never the value* ([`grounding.md`](grounding.md) §2/§5); **the road must have the same shape** — a role binds a predicate, but the rule also fixes the **join shape**, so `hub:overBudget` fits architect but not purchase, whose cost is on another node; a class bound twice to one role is a **lint**; and role resolution is a variable-predicate join, so the rule reads `ALL` (D33) — D55's cost again, fixed by **D57** (the role's universe is declared, so the read set is finite and the rule stays generic and pruned).
+- **Built:** `examples/hub` (`hub:budget`, `hub:cost`, `hub:overBudget`), installed as `examples/architect/layers/hub`; architect's own over-budget operation is removed (the hub provides it, one knowledge line binds the roles). `test_hub.py` drives the byte-identical pack over a **second synthetic domain** with only a binding line changed, and checks the rule text carries no domain word.
+- **Next:** purchase's **bridge** (a derivation putting the chosen quote's total on the request — the shape wall paid), the **role-aware lexicon** (`nl.py` follows the binding, so a hub word surfaces a slot in every domain), and the **`paired_twin`** so "one rule, many domains" is measured.
+
+## D57. A variable predicate bounded by a declared class has a finite read set (2026-12-12)
+
+*Status: design, not built. Design: [`doc/readsets.md`](readsets.md). Extends D33 (read sets); explains the cost D55/D56 paid. Related: D38 (derivations forbid variable predicates), D23 (the pattern subset and its lint), D3 (sugar over SPARQL), [`patterns.md`](patterns.md) §6/§7, [`vocabulary.md`](vocabulary.md) §6.*
+
+D33's read set returns `ALL` for a **variable predicate**, so a generic rule — `?d ?dim ?wanted` for dimensions (D55), `?x ?role ?value` for hub roles (D56) — is re-matched every tick. The finding: **this is the analysis, not the language.** `?p` is unbounded because **RDF is schemaless**; SPARQL is only where an unbounded name *appears*. Our dynamic names are in fact **bounded**: `?dim a ar:Dimension`, or `?role` the object of an immutable `hub:budget`, with the members in **knowledge** (immutable, D28). So the universe is finite at load, and the read set is a small set of keys:
+
+> `?x ?p ?o` bounded by `?p a C` reads `{ (rdf:type, C) } ∪ { p | (p, rdf:type, C) ∈ knowledge }`.
+
+It is **sound**: a change that adds/removes a member touches `(rdf:type, C)` (in the set → re-match); a change to a member's value touches that member's predicate (in the set); any other predicate is genuinely irrelevant.
+
+- **It keeps D33's shape** (predicate keys, not `ALL`), keeps the generic rules *generic* **and** pruned, and keeps a new dimension/role knowledge-only.
+- **A different language does not help** except by *closing the universe* — Datalog/SQL by a schema, Rete/DBSP by plan order — which is the same effect by another route. The improvement is **sugar/analysis over SPARQL, not a new engine** (D3), and it is a step D23's incremental matching anticipates.
+- **It corrects D55/D56's "middle path."** Factoring the coupling into a derivation of `ar:compatible` **cannot** be generic: D38 forbids variable predicates in derivations, so the derivation would enumerate dimensions by hand. The operation-level domain-aware read set is strictly better.
+- **The residual, and a lint:** a genuinely open `?s ?p ?o` (a delete-by-name, `cr:close`) still reads `ALL`, correctly. The guidance is not *never a variable predicate* but **bound the universe** — a lint for a variable predicate not bounded by a declared class.
+- **First slice:** `readsets.py` resolves the universe at load (`reads(query, universe)`); the tests that today assert `ALL` for `ar:select`/`hub:overBudget` (D55/D56) flip to the small set; the D33 equivalence test (`pick()` with reuse == without) still holds on every example.

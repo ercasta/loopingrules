@@ -12,12 +12,12 @@
 # unchanged. This layer wraps the base: it edits nothing.
 #
 # The three experts are the base's own tiers, named:
-#   provide — fill a stated capability             (select, selectWaived)                 base score 3
+#   provide — fill a stated capability             (select)                               base score 3
 #   repair  — report drift and repair a dependency (check, resolve)                       base score 2
-#   tidy    — defaults, waivers and retraction      (defaultHosting, waive, clearResolved) base score 1
+#   tidy    — defaults, waivers and retraction      (defaultDimension, waive, clearResolved) base score 1
 
 ar:provideExpert a lr:Expert ; rdfs:label "provide" ;
-  lr:owns ar:select , ar:selectWaived ;
+  lr:owns ar:select ;
   lr:handRaise [ lr:predicate rdf:type ; lr:object ar:Design ; lr:on lr:state ] ;
   lr:weight 3 .
 
@@ -28,8 +28,8 @@ ar:repairExpert a lr:Expert ; rdfs:label "repair" ;
   lr:weight 2 .
 
 ar:tidyExpert a lr:Expert ; rdfs:label "tidy" ;
-  lr:owns ar:defaultHosting , ar:waive , ar:clearResolved ;
-  lr:handRaise [ lr:predicate rdf:type ; lr:object ar:Design ; lr:on lr:state ] ;   # hosting to default or waive
+  lr:owns ar:defaultDimension , ar:waive , ar:clearResolved ;
+  lr:handRaise [ lr:predicate rdf:type ; lr:object ar:Design ; lr:on lr:state ] ;   # a dimension to default or waive
   lr:handRaise [ lr:predicate rdf:type ; lr:object lr:Finding ; lr:on lr:state ] ;  # a finding to retract
   lr:weight 1 .
 

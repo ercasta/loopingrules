@@ -5,17 +5,23 @@ and the model finds a design that fits. The point is not the catalog — it's th
 *data*, so adding one is a line, not a rewrite; and that the design's *drift* is reported, not
 silently repaired.
 
-- `knowledge.ttl`: the catalog (D28). Capabilities and the components that provide them, each with
-  a **hosting** (`OnPrem` / `Cloud` / `Any`), a **licence cost**, and possibly a **dependency**
-  (`ar:dependsOn`) on other capabilities the design must then also provide. Read-only; shared.
+- `knowledge.ttl`: the catalog (D28). Capabilities and the components that provide them. Each
+  component declares a value on each **dimension** — a hard constraint: `ar:hosting`
+  (`OnPrem` / `Cloud` / `Any`) and `ar:license` (`OpenSource` / `Commercial` / `Any`) — a
+  **licence cost**, and possibly a **dependency** (`ar:dependsOn`) on other capabilities the
+  design must then also provide. Read-only; shared.
 - `sheet.ttl`: the projects. `ar:proj` runs **on-premises** with a small budget; `ar:proj2` hasn't
   said where it runs.
 - `model.ttl`: the shapes and the operations — `select` a compatible component for a stated
-  capability, `waive` a hosting constraint nothing fits, `defaultHosting` for an unstated one, a
-  **sanity check**, two repairs, and a finding for an over-budget design.
-- `controllers.ttl`: the preferences — cheaper components first (a within-operation controller,
-  D34); and a second, off by default, to see the choice move.
+  capability, `waive` a constraint nothing fits, `defaultDimension` for an unstated one, and a
+  **sanity check** with two repairs.
+- `controllers.ttl`: the preferences — cheaper components first, open source (a second
+  dimension), mature components, each off by default unless noted (a within-operation
+  controller, D34).
 - `derivations.ttl`: the estimate, "settled", and the **unmet needs** (D38).
+- `layers/hub`: a shared **hub** pack ([`examples/hub`](../hub)) — its generic *over budget* rule
+  runs here unchanged; `knowledge.ttl` binds its roles to architect's words
+  (`ar:Design hub:budget ar:budget ; hub:cost ar:totalCost`). Over budget is not architect's code.
 
 ```bash
 lr run examples/architect
@@ -24,13 +30,19 @@ lr check examples/architect     # exits 1: the findings below
 
 ## What it shows
 
-1. **A hard constraint is a filter, not a check.** `select`'s `lr:where` only matches a compatible
-   component, so an on-prem project can never pick a cloud one.
+1. **A hard constraint is a dimension, not a check.** `select` only matches a component whose
+   *every* dimension matches the design's (a join over `ar:Dimension`), so an on-prem project
+   can never pick a cloud one — and adding a *second* dimension (`ar:license`) is a line in
+   `knowledge.ttl`, no operation changed. A hand-written designer would edit every decision
+   that names a dimension.
 2. **A soft preference is a controller.** Among the compatibles, `cheap` ranks by cost.
 3. **A dependency cascades.** The gateway depends on **observability** and **secret management**, so
    choosing it creates two *new* needs the project never stated.
-4. **Repair, off track and back on.** Content delivery is cloud-only: `waive` relaxes the hosting for
-   that capability and records *why*; `selectWaived` then fills it. The trajectory recovers.
+4. **Repair, off track and back on.** Content delivery is cloud-only (and commercial): `waive`
+   relaxes the *dimension it breaks* and records *why* — an `ar:Waiver` naming the capability
+   **and** the dimension; `select` then fills it. The trajectory recovers. Relaxing hosting does
+   **not** silently relax licensing: a second, separate waiver is needed (the interaction a
+   single flag could not express).
 5. **Clarify.** A project with no `ar:hosting` is defaulted to `ar:Any`, and told
    (`specified → default → ask → stop`, [`patterns.md`](../../doc/patterns.md) §4).
 

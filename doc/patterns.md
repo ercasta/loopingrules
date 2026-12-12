@@ -67,10 +67,12 @@ the whole difference.
 | **Projectible atom** | add a term iff the generalization it supports recurs | *gerrymandered disjunction* — a term that supports none (`grounding` §4) |
 | **A term must pay rent** | its reduction in residual > its description length (MDL feature selection, §6) | *dimension bloat* — predicates that add variance, not compression |
 | **Extract, don't invent** | promote to a shared pack only when two domains need it | *invented upper ontology* (CYC) (`grounding` §5) |
+| **A hub is a shared vocabulary** | a shared concept is a **role** in a library pack; a rule names the role, a domain binds it once | *a per-domain word* — every rule that uses it is rewritten per domain (D56, `hubs.md`) |
 | **Additive, never amend** | terms grow; an existing term's meaning is fixed | *redefinition* — silently invalidates every learned weight (D49) |
 | **One term, one distinction** | a predicate means one thing | *polysemy* — two matches where one was meant |
 | **Name the interface** | the signature a decision reads is a named role, not loose repeated properties | *loose signature* — repeated in four operations, drifts |
 | **Reference, don't paste** | pass identifiers, never typed text | *quoting bug* — `L'Aquila` breaks the shell argument (`train_planner` §5) |
+| **A constraint is a dimension** | a hard constraint is a value on a **declared dimension**; the filters join over *every* dimension, so a new one is knowledge, not code | *a named constraint* — every decision writes the dimension it checks (D55) |
 
 **Transformation — knowledge sources.**
 
@@ -99,6 +101,7 @@ the whole difference.
 | **Steer by slot, not by edit** | a node that can be steered reads a *declared slot*, written by a default, a situation rule, or the user | *a baked knob* — the threshold is a literal only an author can change |
 | **Announce before execute** | prefer announcing so the viewer sees every state | *racing ahead* — the `show:wait`/sync deadlock |
 | **Coverage is a lint** | every agent-eligible operation is proposed | *owned operation with no proposer* (`agent_net` §2) |
+| **Bound the universe** | a dynamic name (a role, a dimension) declares the finite set it ranges over, so the analysis is exact | *an open name* — a variable predicate with no declared class reads everything (D33/D57) |
 
 **Elicitation and learning — the thin residual.**
 

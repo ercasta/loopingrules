@@ -193,6 +193,66 @@ are noise. So: **the goal must be a triple**, and the user is expected to keep i
   **heuristic** (the design's own picture: greedy best-first search, controllers as the heuristic).
   This is D31's territory; the dream phase (§8) supplies `goal reached` labels with no user.
 
+### The routing table: goal-conditioned policies, options, and the compression
+
+A goal-conditioned policy is a map `(situation, goal) → move`. Written out as a **routing table** —
+from every situation, the move that serves the goal — it answers *"how do I get there"* explicitly,
+and reaching a goal becomes a walk over the model graph. Two questions decide whether that is a gain.
+
+**The compression is in the *shared* paths, not in the table.** A per-`(situation, goal)` table is
+`|Goals|·|Situations|` entries — a control-flow graph *per goal*, i.e. the **memorized answer**, not
+the reasoning. The saving appears only when a goal's path shares sub-paths with other goals: then
+the description is `|Goals| + |options|` for a *library of options* (macro-actions), and that
+library's optimum is an **MDL** one — the *vocabulary optimum* of [`patterns.md`](patterns.md) §6,
+with options in place of predicates. It is the call-graph lemma
+([`expert_cooperation.md`](expert_cooperation.md) §8) with the axes swapped: *goal × situation*
+replaces *situation × action*.
+
+Three levels, only one of which is the blackboard:
+
+| level | what is written | cost | |
+|---|---|---|---|
+| **memorize** | `π` per `(situation, goal)` | `\|G\|·\|S\|` | a CFG of every case — the product |
+| **route** | shared options + a per-goal routing over them | `≈ \|G\|·K + \|options\|` | a hierarchical automaton |
+| **reason** | local rules + preferences; the routing is computed per tick | `\|R\| + \|V\|` | the blackboard — the routing is *emergent* |
+
+Level 3 **explains** level 2: the sub-policies worth caching *are* the macros the rules generate, so
+writing them down gains nothing and loses reach (they cannot serve a goal or a situation nobody
+enumerated). "Memorizing versus reasoning" is **compiled versus interpreted**
+([`patterns.md`](patterns.md) §4): a CFG compiles the composition at author time; the engine composes
+at run time.
+
+**Reaching a goal is *parsing*.** A goal is an **acceptance region** of the graph (a financial review
+is a predicate over states, not one node), and a path is a derivation of the current state into it.
+Then "common paths" have a precise name: the shared sub-derivations — the **chart** of a chart parser
+(Earley/CYK), where sub-parses are memoized and reused across goals. So "compression vs a CFG" is
+**grammar vs enumerating its sentences**, or the **product `G ⊗ S` vs its expansion**: the expansion
+is the CFG, the product is the compressed policy, and the rules are the generator
+(`G ≈ L·log₂b / D`, [`patterns.md`](patterns.md) §6). The static form of "the routing table" is
+[`vocabulary.md`](vocabulary.md) §6's reachability graph (a plan search); the engine's per-tick
+`pick` is its dynamic form.
+
+**Where it breaks — the same wall.** Two preconditions, both already named:
+
+- **The goals must factor.** `G × H` is `|G| + |H|` only if the skeleton `H` is goal-independent;
+  goals that need different skeletons give the product back. That is the **interaction term**
+  ([`patterns.md`](patterns.md) §6 ceiling 2; [`expert_cooperation.md`](expert_cooperation.md) §1):
+  the compression is a property of *factoring*, not of graphs.
+- **The nodes must be abstract.** "Situations" must be predicates/types, not concrete sheets, or the
+  table is exponential and there is nothing to share — which is why the **vocabulary** (and its MDL
+  optimum) is the lever, not the raw graph.
+
+**And it is discovered, not authored.** Nobody writes `π(situation, goal)`. The shared skeleton is
+found as the recurrent structure of the enabling graph (subgoal discovery;
+[`vocabulary.md`](vocabulary.md) §6's SCCs) or learned from the activity log — either way the learned
+rescorer of §7 is **goal-conditioned**, and the goal is a triple (§6). In the intent frame
+([`intent.md`](intent.md)) a goal-conditioned policy is a scorer over **wants** — a want is a
+goal-specific preference — and the shared skeleton is the operations.
+
+*A hub ([`hubs.md`](hubs.md), D56) is that shared skeleton made a pack: a domain-free vocabulary
+of roles many rules name, which domains bind to their own words — so a hub is a **highway**
+through the computation, and the "common paths" above are the paths that go through it.*
+
 ### Eliciting the why: asks, not derivations
 
 A preference often comes with a **reason**: an important appointment implies little tolerance for

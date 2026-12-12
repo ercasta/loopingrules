@@ -1,0 +1,10 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<urn:lr:package:hub> a lr:Package ;
+  dcterms:title "hub" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "A domain-free vocabulary other packs bind to. The roles hub:budget and hub:cost, and the generic rule that reports a thing whose measured cost exceeds its budget. A domain adds one line naming its own predicates for the roles; the rule does not change. A hub is a shared packing of words, so rules and queries can route through it instead of recreating a dedicated path per domain." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" .

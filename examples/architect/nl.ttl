@@ -7,7 +7,7 @@
 # A goal with no lr:about is filled on the focus; one with an lr:about is a new node about it.
 
 ar:Design a lr:InputGoal ;
-  lr:slot ar:capability , ar:hosting , ar:budget .
+  lr:slot ar:capability , ar:hosting , ar:license , ar:budget .
 
 rev:Review a lr:InputGoal ;
   lr:about rev:about ;

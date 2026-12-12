@@ -1,0 +1,12 @@
+@prefix hub:  <https://loopingrules.org/hub#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The roles: the *words* a rule may name. A domain binds each to its own predicate, so the
+# words live here, once, and every rule that names a role works in every domain that binds it.
+# A hub term must pay rent (doc/patterns.md §6): add a role only when a second domain needs it
+# (extract, don't invent — doc/grounding.md §5).
+
+hub:budget a hub:Role ; rdfs:label "budget" ;
+  rdfs:comment "a limit a thing is held to" .
+hub:cost a hub:Role ; rdfs:label "cost" ;
+  rdfs:comment "the amount measured against the budget" .

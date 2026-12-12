@@ -4,11 +4,13 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 
-# A design picks components from the catalog to satisfy its required capabilities. Hosting is
-# a *hard* constraint (enforced by the operations' filters); "cheap" is a *soft* preference
-# (a controller). There is no truth maintenance: drift is a derivation, the sanity check
-# reports it as findings on the sheet, and the repairs are operations triggered by those
-# findings. Nothing is fixed or retracted except by an operation.
+# A design picks components from the catalog to satisfy its required capabilities. A dimension
+# (hosting, licence) is a *hard* constraint: the design states a value, the operations match it
+# against the component's, and compatibility is the join over *every* dimension — so a new
+# dimension is data, not code (knowledge.ttl). "Cheap" is a *soft* preference (a controller).
+# There is no truth maintenance: drift is a derivation, the sanity check reports it as findings
+# on the sheet, and the repairs are operations triggered by those findings. Nothing is fixed or
+# retracted except by an operation.
 
 # ---------------------------------------------------------------- shapes
 
@@ -18,12 +20,14 @@ ar:DesignShape a sh:NodeShape ;
                 sh:description "a capability the project needs" ] ;
   sh:property [ sh:path ar:hosting ; sh:maxCount 1 ; sh:in ( ar:OnPrem ar:Cloud ar:Any ) ;
                 sh:description "where it may run: on-prem, cloud, or any (a hard constraint)" ] ;
+  sh:property [ sh:path ar:license ; sh:maxCount 1 ; sh:in ( ar:OpenSource ar:Commercial ar:Any ) ;
+                sh:description "licensing it accepts: open source, commercial, or any (a hard constraint)" ] ;
   sh:property [ sh:path ar:budget ; sh:maxCount 1 ; sh:datatype xsd:integer ;
                 sh:description "licence budget" ] ;
   sh:property [ sh:path ar:selected ; sh:class ar:Component ;
                 sh:description "a component chosen for a need" ] ;
-  sh:property [ sh:path ar:waived ; sh:class ar:Capability ;
-                sh:description "a hosting constraint relaxed for a capability, with a reason" ] .
+  sh:property [ sh:path ar:waived ; sh:class ar:Waiver ;
+                sh:description "a constraint relaxed for a capability, with a reason" ] .
 
 ar:ComponentShape a sh:NodeShape ;
   sh:targetClass ar:Component ;
@@ -31,63 +35,80 @@ ar:ComponentShape a sh:NodeShape ;
                 sh:description "the capability it provides" ] ;
   sh:property [ sh:path ar:hosting ; sh:minCount 1 ; sh:maxCount 1 ;
                 sh:in ( ar:OnPrem ar:Cloud ar:Any ) ] ;
+  sh:property [ sh:path ar:license ; sh:minCount 1 ; sh:maxCount 1 ;
+                sh:in ( ar:OpenSource ar:Commercial ar:Any ) ] ;
   sh:property [ sh:path ar:dependsOn ; sh:class ar:Capability ;
                 sh:description "a capability it needs, which the design must also provide" ] ;
   sh:property [ sh:path ar:licenseCost ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
   sh:property [ sh:path ar:maturity ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
 
+# A waiver names *which* dimension it relaxes for a capability — so relaxing hosting does not
+# silently relax licensing (the interaction a single flag could not express).
+ar:WaiverShape a sh:NodeShape ;
+  sh:targetClass ar:Waiver ;
+  sh:property [ sh:path ar:ofDesign ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ar:Design ] ;
+  sh:property [ sh:path ar:waives ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ar:Capability ;
+                sh:description "the capability whose constraint was relaxed" ] ;
+  sh:property [ sh:path ar:dimension ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ar:Dimension ;
+                sh:description "which constraint was relaxed" ] .
+
 # ------------------------------------------------------------ operations
 
-# Pick a compatible component for a *stated* capability that isn't covered yet. The hosting
-# filter is the hard constraint: an incompatible component is never a candidate.
+# Pick a compatible component for a *stated* capability that isn't covered yet. Compatibility
+# is the join over every dimension (ar:Dimension): the design's value must match the
+# component's, unless either is ar:Any or the design has waived *that* dimension for *this*
+# capability. The operations name no dimension — only `?dim` — so adding one is knowledge.
 ar:select a lr:Operation ; rdfs:label "select a component" ;
   lr:where """
-    ?d a ar:Design ; ar:capability ?cap ; ar:hosting ?hosting .
-    FILTER NOT EXISTS { ?d ar:selected ?y . ?y ar:provides ?cap }
-    FILTER NOT EXISTS { ?d ar:waived ?cap }
-    ?c a ar:Component ; ar:provides ?cap ; ar:hosting ?ch .
-    FILTER(?hosting = ar:Any || ?ch = ?hosting || ?ch = ar:Any)
-  """ ;
-  lr:insert "?d ar:selected ?c ." .
-
-ar:selectWaived a lr:Operation ; rdfs:label "select a component (hosting waived)" ;
-  lr:where """
     ?d a ar:Design ; ar:capability ?cap .
-    ?d ar:waived ?cap .
     FILTER NOT EXISTS { ?d ar:selected ?y . ?y ar:provides ?cap }
     ?c a ar:Component ; ar:provides ?cap .
+    FILTER NOT EXISTS {
+      ?d ?dim ?wanted . ?dim a ar:Dimension .
+      FILTER NOT EXISTS { ?d ar:waived ?w . ?w ar:waives ?cap ; ar:dimension ?dim }
+      ?c ?dim ?have .
+      FILTER(?wanted != ar:Any && ?have != ar:Any && ?have != ?wanted) }
   """ ;
   lr:insert "?d ar:selected ?c ." .
 
-# Repair: a hard constraint nothing compatible can satisfy is waived, explicitly, with a
-# reason — not silently (D-explicit-retraction).
-ar:waive a lr:Operation ; rdfs:label "waive the hosting constraint" ;
+# Repair: a constraint nothing compatible can satisfy is waived, explicitly, with a reason —
+# and the waiver names the dimension, so a second dimension is not swept along with the first
+# (D-explicit-retraction).
+ar:waive a lr:Operation ; rdfs:label "waive a constraint" ;
+  lr:params "d cap dim" ;
   lr:where """
-    ?d a ar:Design ; ar:capability ?cap ; ar:hosting ?hosting .
-    FILTER(?hosting != ar:Any)
-    FILTER NOT EXISTS { ?d ar:waived ?cap }
+    ?d a ar:Design ; ar:capability ?cap .
+    ?d ?dim ?wanted . ?dim a ar:Dimension . FILTER(?wanted != ar:Any)
     FILTER NOT EXISTS { ?d ar:selected ?y . ?y ar:provides ?cap }
+    FILTER NOT EXISTS { ?d ar:waived ?w . ?w ar:waives ?cap ; ar:dimension ?dim }
     FILTER EXISTS     { ?c0 a ar:Component ; ar:provides ?cap }
-    FILTER NOT EXISTS { ?c1 a ar:Component ; ar:provides ?cap ; ar:hosting ?hosting }
-    FILTER NOT EXISTS { ?c2 a ar:Component ; ar:provides ?cap ; ar:hosting ar:Any }
-    BIND(CONCAT("no ", STRAFTER(STR(?hosting), "#"), " component provides ",
-                STRAFTER(STR(?cap), "#"), ": waiving the ", STRAFTER(STR(?hosting), "#"),
+    FILTER NOT EXISTS { ?c1 a ar:Component ; ar:provides ?cap .
+                        FILTER NOT EXISTS { ?c1 ?dim ?have .
+                                            FILTER(?have != ar:Any && ?have != ?wanted) } }
+    BIND(IRI(CONCAT(STR(?d), "-waive-", STRAFTER(STR(?cap), "#"), "-",
+                    STRAFTER(STR(?dim), "#"))) AS ?w)
+    BIND(CONCAT("no ", STRAFTER(STR(?wanted), "#"), " component provides ",
+                STRAFTER(STR(?cap), "#"), ": waiving the ", STRAFTER(STR(?dim), "#"),
                 " constraint for it") AS ?why)
   """ ;
   lr:insert """
-    ?d ar:waived ?cap .
+    ?d ar:waived ?w .
+    ?w a ar:Waiver ; ar:ofDesign ?d ; ar:waives ?cap ; ar:dimension ?dim .
     [] lr:channel lr:out ; a lr:Say ; lr:text ?why .
   """ .
 
-# Clarify by default: a design that hasn't said where it runs runs anywhere, and is told.
-ar:defaultHosting a lr:Operation ; rdfs:label "default the hosting" ;
+# Clarify by default: a design that hasn't stated a dimension accepts anything on it, and is
+# told. Generic like the rest: a new dimension is defaulted with no new operation.
+ar:defaultDimension a lr:Operation ; rdfs:label "default the constraints" ;
+  lr:params "d dim" ;
   lr:where """
     ?d a ar:Design .
-    FILTER NOT EXISTS { ?d ar:hosting ?h }
-    BIND("no hosting stated: defaulting to any" AS ?why)
+    ?dim a ar:Dimension .
+    FILTER NOT EXISTS { ?d ?dim ?h }
+    BIND(CONCAT("no ", STRAFTER(STR(?dim), "#"), " stated: defaulting to any") AS ?why)
   """ ;
   lr:insert """
-    ?d ar:hosting ar:Any .
+    ?d ?dim ar:Any .
     [] lr:channel lr:out ; a lr:Say ; lr:text ?why .
   """ .
 
@@ -113,10 +134,14 @@ ar:check a lr:Operation ; rdfs:label "sanity check" ;
 ar:resolve a lr:Operation ; rdfs:label "resolve a dependency" ;
   lr:where """
     ?f a lr:Finding ; ar:unmet ?cap ; ar:ofDesign ?d .
-    ?d a ar:Design ; ar:hosting ?hosting .
-    ?c a ar:Component ; ar:provides ?cap ; ar:hosting ?ch .
-    FILTER(?hosting = ar:Any || ?ch = ?hosting || ?ch = ar:Any)
+    ?d a ar:Design .
+    ?c a ar:Component ; ar:provides ?cap .
     FILTER NOT EXISTS { ?d ar:selected ?c }
+    FILTER NOT EXISTS {
+      ?d ?dim ?wanted . ?dim a ar:Dimension .
+      FILTER NOT EXISTS { ?d ar:waived ?w . ?w ar:waives ?cap ; ar:dimension ?dim }
+      ?c ?dim ?have .
+      FILTER(?wanted != ar:Any && ?have != ar:Any && ?have != ?wanted) }
   """ ;
   lr:insert "?d ar:selected ?c ." .
 
@@ -132,11 +157,7 @@ ar:clearResolved a lr:Operation ; rdfs:label "clear resolved findings" ;
     ?f a lr:Finding ; ar:unmet ?cap ; ar:ofDesign ?d ; lr:text ?t ; lr:channel ?ch .
   """ .
 
-ar:reportOverBudget a lr:Operation ; rdfs:label "report: over budget" ;
-  lr:where """
-    ?d a ar:Design ; ar:budget ?b ; ar:totalCost ?total .
-    FILTER(?total > ?b)
-    FILTER NOT EXISTS { ?f a lr:Finding ; ar:overBudgetOf ?d }
-    BIND(CONCAT("the design costs ", STR(?total), " > budget ", STR(?b)) AS ?text)
-  """ ;
-  lr:insert "[] lr:channel lr:out ; a lr:Finding ; lr:text ?text ; ar:overBudgetOf ?d ." .
+# Over budget is now a *hub* rule, not architect's: layer `hub` reports a thing whose measured
+# cost exceeds its budget (ar:Design binds hub:budget/hub:cost to ar:budget/ar:totalCost in
+# knowledge.ttl). One rule, reused by every domain that binds the roles — doc/hubs.md.
+# (The review pack has its own, question-driven over-budget form: rev:deriveBudget.)

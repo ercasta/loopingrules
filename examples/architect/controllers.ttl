@@ -9,7 +9,7 @@
 ar:serve a lr:OperationController ; rdfs:label "serve the design" ; lr:active true ;
   lr:query """SELECT (3 AS ?score) WHERE {
                 GRAPH lr:action { lr:this lr:operation ?op }
-                VALUES ?op { ar:select ar:selectWaived } }""" .
+                VALUES ?op { ar:select } }""" .
 
 ar:review a lr:OperationController ; rdfs:label "sanity check" ; lr:active true ;
   lr:query """SELECT (2 AS ?score) WHERE {
@@ -23,7 +23,7 @@ ar:repair a lr:OperationController ; rdfs:label "repair" ; lr:active true ;
 ar:tidy a lr:OperationController ; rdfs:label "tidy" ; lr:active true ;
   lr:query """SELECT (1 AS ?score) WHERE {
                 GRAPH lr:action { lr:this lr:operation ?op }
-                VALUES ?op { ar:waive ar:defaultHosting ar:clearResolved } }""" .
+                VALUES ?op { ar:waive ar:defaultDimension ar:clearResolved } }""" .
 
 # Within a selection, prefer the cheaper component (D34: rank the candidates).
 ar:cheap a lr:Controller ; rdfs:label "prefer cheaper components" ; lr:active true ;
@@ -38,3 +38,11 @@ ar:preferMature a lr:Controller ; rdfs:label "prefer mature components" ; lr:act
                 GRAPH lr:action { lr:this lr:operation ?op ;
                                   lr:binds [ lr:var "c" ; lr:value ?c ] }
                 ?c ar:maturity ?m . BIND(?m AS ?score) }""" .
+
+# Off by default: prefer a component that is open source — a preference over the new
+# dimension, written against the value, not the dimension (a controller, not a filter).
+ar:preferOpen a lr:Controller ; rdfs:label "prefer open source" ; lr:active false ;
+  lr:query """SELECT ?score WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op ;
+                                  lr:binds [ lr:var "c" ; lr:value ?c ] }
+                ?c ar:license ar:OpenSource . BIND(1 AS ?score) }""" .

@@ -1,0 +1,34 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix hub:  <https://loopingrules.org/hub#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# A hub is a shared *vocabulary*, not a workflow. A rule names the hub's **roles**; a domain
+# supplies the words for them — a binding triple, one line per role:
+#
+#     <its class> hub:budget <its budget predicate> ;
+#                 hub:cost   <its cost predicate> .
+#
+# The rule below names only hub:budget and hub:cost, so the *same* rule serves every domain
+# that binds them: the M+N bet on the vocabulary (doc/hubs.md; doc/patterns.md §2 "Name the
+# interface"). It is the `cr:RecipeUse` idea (`layers/core`) — a role is a predicate whose
+# object is the domain's term — one level down, for a rule rather than a recipe.
+#
+# A binding's subject must NOT be a definition (D28), so name the shape `<Class>Shape`, not
+# the class: a triple whose subject is a definition is not knowledge, and a rule never reads
+# the definitions.
+
+# Report a thing whose measured cost exceeds its budget. It reads the binding
+# (?class hub:budget ?budgetRole ; hub:cost ?costRole) and the two values through the roles,
+# so it never spells a domain predicate.
+hub:overBudget a lr:Operation ; rdfs:label "report: over budget" ;
+  lr:where """
+    ?x a ?class .
+    ?class hub:budget ?budgetRole ; hub:cost ?costRole .
+    ?x ?budgetRole ?budget ; ?costRole ?cost .
+    FILTER(?cost > ?budget)
+    FILTER NOT EXISTS { ?f a lr:Finding ; hub:overBudgetOf ?x }
+    BIND(CONCAT("over budget: ", STR(?cost), " > ", STR(?budget)) AS ?text)
+  """ ;
+  lr:insert """
+    [] lr:channel lr:out ; a lr:Finding ; lr:text ?text ; hub:overBudgetOf ?x .
+  """ .

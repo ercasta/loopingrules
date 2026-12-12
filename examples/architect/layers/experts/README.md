@@ -11,13 +11,13 @@ The three experts are the base's own tiers, named:
 
 | expert | owns | raises when | `lr:weight` |
 |---|---|---|---|
-| `ar:provideExpert` | `select`, `selectWaived` | the design needs a capability (a `Design` exists) | 3 |
+| `ar:provideExpert` | `select` | the design needs a capability (a `Design` exists) | 3 |
 | `ar:repairExpert`  | `check`, `resolve` | the design has settled, or a `Finding` exists | 2 |
-| `ar:tidyExpert`    | `defaultHosting`, `waive`, `clearResolved` | a `Design` or a `Finding` exists | 1 |
+| `ar:tidyExpert`    | `defaultDimension`, `waive`, `clearResolved` | a `Design` or a `Finding` exists | 1 |
 
 A hand is a **trigger** (D35): `lr:predicate rdf:type ; lr:object ar:Design`, say. It must
 be far cheaper than matching the operations — that is the point: an expert with nothing to
-do is never walked. An operation no expert owns (`reportOverBudget`, the `review` pack's
+do is never walked. An operation no expert owns (`hub:overBudget`, the `review` pack's
 operations) stays a candidate (appended after the experts), so the layer never hides work
 it did not wrap.
 

@@ -26,7 +26,7 @@ as before.
 
 ```turtle
 ar:provideExpert a lr:Expert ; rdfs:label "provide" ;
-  lr:owns ar:select , ar:selectWaived ;
+  lr:owns ar:select ;
   lr:handRaise [ lr:predicate rdf:type ; lr:object ar:Design ; lr:on lr:state ] ;
   lr:weight 3 .                                     # a term a controller may read
 

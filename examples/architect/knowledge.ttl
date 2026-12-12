@@ -1,9 +1,26 @@
 @prefix ar:   <https://example.org/architect#> .
+@prefix hub:  <https://loopingrules.org/hub#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 # The catalog, as knowledge (D28): read-only, never journaled, shared across designs.
-# A component provides a capability, runs on a hosting, costs money, and may *depend on*
-# other capabilities the design must therefore also provide. Nothing here changes.
+# A component provides a capability, runs on a hosting, carries a licence, costs money, and
+# may *depend on* other capabilities the design must therefore also provide. Nothing here
+# changes.
+
+# --- dimensions: the *hard* constraints a design states and a component declares ---------
+# A design states a value on a dimension (ar:hosting ar:OnPrem); a component declares its own
+# value on the same predicate. The selection operations read the **dimension** (?dim), never
+# its name, so a *new* constraint dimension is data: one line here, its values, and each
+# component's value — no operation, controller or derivation changes. (A hand-written designer
+# would edit every decision that names a dimension — the M+N bet, expert_cooperation.md §8.)
+
+ar:hosting a ar:Dimension .
+ar:license a ar:Dimension .
+
+# The licence values (ar:Any — "either" — is the value every dimension shares for "no
+# preference").
+ar:OpenSource  a ar:License ; rdfs:label "open source" .
+ar:Commercial  a ar:License ; rdfs:label "commercial" .
 
 # --- capabilities
 
@@ -19,35 +36,51 @@ ar:Encryption    a ar:Capability ; rdfs:label "encryption at rest" .
 ar:NetworkIsolation a ar:Capability ; rdfs:label "network isolation" .
 ar:DataResidency a ar:Capability ; rdfs:label "data residency" .
 
-# --- components.  hosting ∈ { OnPrem, Cloud, Any }; licenceCost in the project's currency.
+# --- components.  hosting ∈ { OnPrem, Cloud, Any }; license ∈ { OpenSource, Commercial, Any };
+#                  licenceCost in the project's currency.
 
 ar:Keycloak a ar:Component ; rdfs:label "Keycloak" ;
-  ar:provides ar:Auth ; ar:hosting ar:OnPrem ; ar:licenseCost 0 ; ar:maturity 3 .
+  ar:provides ar:Auth ; ar:hosting ar:OnPrem ; ar:license ar:OpenSource ;
+  ar:licenseCost 0 ; ar:maturity 3 .
 
 ar:Auth0 a ar:Component ; rdfs:label "Auth0" ;
-  ar:provides ar:Auth ; ar:hosting ar:Cloud ; ar:licenseCost 20 ; ar:maturity 3 .
+  ar:provides ar:Auth ; ar:hosting ar:Cloud ; ar:license ar:Commercial ;
+  ar:licenseCost 20 ; ar:maturity 3 .
 
 ar:Postgres a ar:Component ; rdfs:label "PostgreSQL" ;
-  ar:provides ar:Storage ; ar:hosting ar:OnPrem ; ar:licenseCost 0 ; ar:maturity 4 .
+  ar:provides ar:Storage ; ar:hosting ar:OnPrem ; ar:license ar:OpenSource ;
+  ar:licenseCost 0 ; ar:maturity 4 .
 
 ar:RdsPostgres a ar:Component ; rdfs:label "RDS PostgreSQL" ;
-  ar:provides ar:Storage ; ar:hosting ar:Cloud ; ar:licenseCost 30 ; ar:maturity 4 .
+  ar:provides ar:Storage ; ar:hosting ar:Cloud ; ar:license ar:Commercial ;
+  ar:licenseCost 30 ; ar:maturity 4 .
 
 ar:Kafka a ar:Component ; rdfs:label "Kafka" ;
-  ar:provides ar:Messaging ; ar:hosting ar:OnPrem ; ar:licenseCost 0 ; ar:maturity 3 .
+  ar:provides ar:Messaging ; ar:hosting ar:OnPrem ; ar:license ar:OpenSource ;
+  ar:licenseCost 0 ; ar:maturity 3 .
 
 ar:Sqs a ar:Component ; rdfs:label "SQS" ;
-  ar:provides ar:Messaging ; ar:hosting ar:Cloud ; ar:licenseCost 10 ; ar:maturity 4 .
+  ar:provides ar:Messaging ; ar:hosting ar:Cloud ; ar:license ar:Commercial ;
+  ar:licenseCost 10 ; ar:maturity 4 .
 
-# Content delivery is cloud-only: an on-prem requirement cannot be met without a waiver.
+# Content delivery is cloud-only and commercial: an on-prem or open-source requirement cannot
+# be met without waiving the dimension it breaks.
 ar:Cloudflare a ar:Component ; rdfs:label "Cloudflare" ;
-  ar:provides ar:CDN ; ar:hosting ar:Cloud ; ar:licenseCost 5 ; ar:maturity 4 .
+  ar:provides ar:CDN ; ar:hosting ar:Cloud ; ar:license ar:Commercial ;
+  ar:licenseCost 5 ; ar:maturity 4 .
 
 # The gateway needs two capabilities of its own: observability (available) and secret
 # management (nothing provides it — a dependency the catalog cannot satisfy).
 ar:ApiGateway a ar:Component ; rdfs:label "Kong API gateway" ;
-  ar:provides ar:Gateway ; ar:hosting ar:OnPrem ; ar:licenseCost 0 ; ar:maturity 3 ;
+  ar:provides ar:Gateway ; ar:hosting ar:OnPrem ; ar:license ar:OpenSource ;
+  ar:licenseCost 0 ; ar:maturity 3 ;
   ar:dependsOn ar:Observability , ar:Secrets .
 
 ar:Prometheus a ar:Component ; rdfs:label "Prometheus" ;
-  ar:provides ar:Observability ; ar:hosting ar:OnPrem ; ar:licenseCost 0 ; ar:maturity 3 .
+  ar:provides ar:Observability ; ar:hosting ar:OnPrem ; ar:license ar:OpenSource ;
+  ar:licenseCost 0 ; ar:maturity 3 .
+
+# --- the hub: bind the shared roles to *this* domain's words (doc/hubs.md). ----------------
+# One line per role. The hub pack's generic rule (layer `hub`) then runs over architect with no
+# change — and the same rule serves any other domain that binds the roles to its own predicates.
+ar:Design hub:budget ar:budget ; hub:cost ar:totalCost .

@@ -54,8 +54,8 @@ def test_the_router_walks_the_pool_and_the_hand_prunes_a_branch(tmp_path):
     # repair hasn't settled or found anything: it doesn't raise a hand, its branch isn't walked
     assert eng._raises(AR.provideExpert) and not eng._raises(AR.repairExpert) and eng._raises(AR.tidyExpert)
     names = [[op.name for op in g] for g in eng._route()]
-    assert names[0] == ["select a component", "select a component (hosting waived)"]   # trust 3
-    assert names[1] == ["clear resolved findings", "default the hosting", "waive the hosting constraint"]
+    assert names[0] == ["select a component"]                                          # trust 3
+    assert names[1] == ["clear resolved findings", "default the constraints", "waive a constraint"]
     assert set(names[-1]) >= {"report: over budget"}   # operations no expert owns stay candidates
 
 
