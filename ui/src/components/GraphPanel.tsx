@@ -1,6 +1,7 @@
 import cytoscape, { type Core, type ElementDefinition, type StylesheetJson } from "cytoscape";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Sheet, Term, Triple } from "../api";
+import { api, type Sheet, type Term, type Triple } from "../api";
+import { PasteDialog } from "./PasteDialog";
 import { TermView } from "./TermView";
 
 /** The sheet as a graph (design D27). Loaded lazily: the sheet view doesn't pay for Cytoscape. */
@@ -146,6 +147,11 @@ export default function GraphPanel({ sheet, theme, onShowInSheet }: Props) {
   const [hiddenPrefixes, setHiddenPrefixes] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
   const [hops, setHops] = useState(0);
+  // runtime NL input about the selected node (`loopingrules/nl.py`)
+  const [nlText, setNlText] = useState("");
+  const [nlError, setNlError] = useState<string | null>(null);
+  const [nlMeta, setNlMeta] = useState<{ text: string; focus: string } | undefined>(undefined);
+  const [pasteTurtle, setPasteTurtle] = useState<string | undefined>(undefined);
 
   const model = useMemo<Model>(() => (sheet ? build(sheet) : { nodes: new Map(), links: [] }), [sheet]);
 
@@ -306,6 +312,25 @@ export default function GraphPanel({ sheet, theme, onShowInSheet }: Props) {
 
   const sel = selected ? model.nodes.get(selected) : undefined;
 
+  // Runtime NL input about the selected node: a sentence -> a draft, shown in the paste dialog.
+  const askInWords = async (focus: string) => {
+    const text = nlText.trim();
+    if (!text) return;
+    setNlError(null);
+    try {
+      const draft = await api.nl(text, focus);
+      if (!draft.turtle) {
+        setNlError("nothing in that sentence matched the model — try naming a capability, a hosting or a budget");
+        return;
+      }
+      setNlMeta({ text, focus });
+      setPasteTurtle(draft.turtle);
+      setNlText("");
+    } catch (e) {
+      setNlError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   return (
     <section className="panel graph">
       <header className="panel-head graph-head">
@@ -397,6 +422,25 @@ export default function GraphPanel({ sheet, theme, onShowInSheet }: Props) {
                 </button>
               )}
             </div>
+            <div className="nl-row" title="Say it in words (w) about this node: it becomes triples, shown for you to apply">
+              <span className="nl-glyph" aria-hidden>💬</span>
+              <input
+                value={nlText}
+                spellCheck={false}
+                placeholder="say it in words (w)…"
+                onChange={(e) => setNlText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    askInWords(sel.term.n3);
+                  }
+                }}
+              />
+              <button type="button" className="btn ghost small" disabled={!nlText.trim()} onClick={() => askInWords(sel.term.n3)}>
+                Ask
+              </button>
+            </div>
+            {nlError && <div className="assist problem">⚠ {nlError}</div>}
             {sel.literals.length > 0 && (
               <dl className="gd-props">
                 {sel.literals.map(([p, v], i) => (
@@ -430,6 +474,19 @@ export default function GraphPanel({ sheet, theme, onShowInSheet }: Props) {
           </aside>
         )}
       </div>
+      {pasteTurtle !== undefined && (
+        <PasteDialog
+          model={false}
+          initial={pasteTurtle}
+          force={false}
+          nl={nlMeta}
+          onClose={() => {
+            setPasteTurtle(undefined);
+            setNlMeta(undefined);
+          }}
+          onError={(e) => setNlError(e instanceof Error ? e.message : String(e))}
+        />
+      )}
     </section>
   );
 }

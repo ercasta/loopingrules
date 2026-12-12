@@ -315,6 +315,13 @@ tr:hover .icon { opacity: 1; }
 .nl-row input { flex: 1; min-width: 0; font-family: var(--mono); font-size: 12px; }
 .nl-row input:focus { border-color: var(--accent); }
 .nl-glyph { opacity: .55; }
+/* the narrow aside of the graph: stack the words row */
+.graph-details .nl-row {
+  flex-direction: column; align-items: stretch; gap: 4px;
+  border-top: 1px solid var(--line); background: none; padding: 8px 0 4px;
+}
+.graph-details .nl-row input { width: 100%; }
+.graph-details .nl-row button { align-self: flex-end; }
 
 /* ------------------------------------------------------------ applications */
 .filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); }

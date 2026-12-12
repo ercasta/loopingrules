@@ -89,8 +89,8 @@ is one derivation and one `rev:reaction` line — and no operation. See the clas
 ## Asking in words
 
 The sheet has a small **words** row (💬, above the add row): **select a thing, type a
-sentence**, and it becomes triples about it — shown for you to confirm, as one undoable,
-shape-checked edit.
+sentence** (**w** jumps there), and it becomes triples about it — shown for you to confirm, as
+one undoable, shape-checked edit. The **Graph** tab has the same row for the selected node.
 
 ```text
 must run on-prem, budget 3, and we need auth and storage   ->  the Design's triples

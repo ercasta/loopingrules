@@ -63,6 +63,16 @@ export function App() {
         e.preventDefault();
         setView("sheet");
         setWantsAdd(true);
+      } else if (e.key === "w") {
+        // say it in words about the selected thing; the sheet if the current view has no
+        // words row (the graph shows one only once a node is selected)
+        e.preventDefault();
+        const focusWords = () => document.querySelector<HTMLInputElement>(".nl-row input")?.focus();
+        if (document.querySelector(".nl-row input")) focusWords();
+        else {
+          setView("sheet");
+          window.setTimeout(focusWords, 0);
+        }
       }
     };
     window.addEventListener("keydown", onKey);

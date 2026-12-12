@@ -608,15 +608,15 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
           </div>
         )}
         {!modelMode && (
-          <div className="nl-row" title="Say it in words: it becomes triples about the selected thing, shown for you to apply">
+          <div className="nl-row" title="Say it in words (w): it becomes triples about the selected thing, shown for you to apply">
             <span className="nl-glyph" aria-hidden>💬</span>
             <input
               value={nlText}
               spellCheck={false}
               disabled={!selected}
               placeholder={selected
-                ? `say it in words about ${selected.short}…   e.g. must run on-prem, budget 3, we need auth and storage`
-                : "select the thing you mean, then say it in words…"}
+                ? `say it in words (w) about ${selected.short}…   e.g. must run on-prem, budget 3, we need auth and storage`
+                : "select the thing you mean first, then say it in words (w)…"}
               onChange={(e) => setNlText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
