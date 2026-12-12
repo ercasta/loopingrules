@@ -98,6 +98,29 @@ def record(project, app, support, source: str) -> dict:
     }
 
 
+def input_record(project, sentence, focus, proposed, kept, correction=None) -> dict:
+    """One **runtime-input** record (`doc/vocabulary_learning.md`): the utterance a user typed,
+    what the NL converter proposed (`[{"span", "term"}]`), the terms the user kept, and any
+    correction (`[{"span", "from", "to"}]`). Beside the decision record, with the same context
+    fields, so a vocabulary proposal can be traced to a model version and a state. The learner
+    (`benchmarks/learn_vocabulary.py`) reads these; nothing else consumes them yet."""
+    rec = {
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "project": str(Path(project.path).resolve()),
+        "source": "input",
+        "model": model_version(project),
+        "journal_tx": len(project.journal),
+        "state": state_fingerprint(project.sheet),
+        "focus": focus,
+        "nl": sentence,
+        "proposed": list(proposed),
+        "kept": list(kept),
+    }
+    if correction:
+        rec["correction"] = list(correction)
+    return rec
+
+
 def write(path, rec: dict) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
