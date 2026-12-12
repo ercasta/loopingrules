@@ -77,7 +77,49 @@ for the UI (highlight untouched concepts in the Graph tab). **Never in the sheet
 a rule.** Like every lint here it **hints, does not block**, with a suppression list for the
 legitimate exceptions (tools, human-only, documentation predicates such as `rdfs:label`).
 
-## 6. Open questions
+## 6. The dynamic extension — enabling and reachability
+
+The graph above is *static* (what reads and writes what). Give it **direction** — an edge
+`A → B` when an operation *writes* a place the next operation *reads* — and the model becomes a
+transition system whose "control flow" is implicit. That is the exact frame for "compute all the
+possible paths the update loop enables", against a hand-written control-flow program:
+
+- **The model is a (guarded, coloured) Petri net.** Places = the predicates/types the operations
+  read (`readsets`); transitions = operations, firing when their input places are marked (the
+  `WHERE`, joins and `FILTER`s included); the marking = the sheet. The incidence structure is the
+  read set **plus** the write set (from the `INSERT`/`DELETE` templates) — both already
+  computable.
+- **Level 0 — the enabling graph** (static, small, always computable): the control-flow
+  *skeleton*. **SCCs** = potential loops (the architect's `check → resolve → select` is one — a
+  *hint*; the real test is a strictly decreasing measure, §2 and [`orchestration.md`](orchestration.md)
+  §5); **reachable from the seed** = which operations can ever fire (**dead rules** are the
+  unreachable ones); **sinks** = deadlocks. The vocabulary checks, made dynamic.
+- **Level 1 — the reachability graph** (dynamic, exact, exponential): BFS from a sheet applying
+  every application (`Engine.applications()` *is* the transition enumerator) — the exact set of
+  interleavings. Abstract to stay tractable: mask minted names (symmetry), predicate
+  abstraction, bounded depth.
+- **Level 2 — with the net** the transitions are weighted → a Markov decision process, i.e. a
+  **distribution** over paths (the support `learn_recovery` fits).
+
+**What it buys:** termination/loops (the open item), liveness/dead rules (coverage), deadlocks,
+goal reachability (a plan search), test generation, and — the direct answer to "vs hardcoding" —
+**extracting the equivalent script**: when the state is small, the reachability graph *projects*
+onto a control-flow graph, so you can write down the script the model is equivalent to, or
+compare them. Where it is large, that size **is** the expressiveness a fixed script cannot have
+(the call-graph lemma, [`expert_cooperation.md`](expert_cooperation.md) §8); a **recipe**
+([`patterns.md`](patterns.md) §4) is the middle — one chosen path *over* the net.
+
+**Honest limits:** the enabling graph **over-approximates** (a write *can* enable a read, not
+must), and guards/joins make it a *coloured* net — a skeleton, not the truth; exactness lives in
+the reachability graph, which explodes, so the durable artifacts are the structural
+(SCC/reachability) and the bounded/abstracted ones.
+
+**First slice:** add **writes** to this pass and build the enabling graph; report **SCCs**,
+**unreachable operations** and **sinks** — one reachability analysis for three of the queued
+lints. Then a **bounded reachability** on `architect` from its seed (which shows the
+`check → resolve → clearResolved` cycle shrinking a measure).
+
+## 7. Open questions
 
 1. **Loops:** what is the decreasing measure, and how does it meet the state-recurrence memory
    ([`orchestration.md`](orchestration.md) §5) — reuse the journal hashes, or a lighter graph
