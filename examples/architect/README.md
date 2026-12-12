@@ -72,8 +72,14 @@ decision that names one. That difference is the M+N bet
 
 The `review` pack answers **architecture-review questions** — "is this enterprise-grade?",
 "what fails under load?", "make me a prototype" — as data. A question is a `rev:Review`
-naming a `rev:Lens` (knowledge); three derivations (`rev:missing`, `rev:excess`,
-`rev:atRisk`) and a few generic operations report or repair whatever the lens names, and
-the one judgement (your risk appetite) is **asked**, not guessed. A new question of an
-existing kind is a line, not a rule. See
-[`layers/review/README.md`](layers/review/README.md) and `engine/tests/test_arch_review.py`.
+naming a `rev:Lens` (**the content of the question**: what it requires, the risk kinds it
+cares about, what it would drop). The premises (`rev:missing`, `rev:excess`, `rev:atRisk`,
+`rev:overBudget`) are derivations, a few generic operations report or repair whatever a
+premise finds, and the one judgement (your risk appetite) is **asked**, not guessed.
+
+The sample the pack is measured against grew from five questions to **twelve**, to test what
+each next question costs: four reuse a form (a lens line, no code), a new risk *kind* of a
+known shape is a knowledge line, a new *shape* is one derivation, and a genuinely new *form*
+is one derivation and one small report. See the classification in
+[`doc/architecture_pack_questions.md`](../../doc/architecture_pack_questions.md),
+[`layers/review/README.md`](layers/review/README.md), and `engine/tests/test_arch_review.py`.

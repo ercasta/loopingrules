@@ -4,7 +4,7 @@
 
 # --- facts about the catalog the review needs --------------------------------
 # Redundancy, as knowledge: how many independent instances a component runs on
-# (unstated = 1). The "at risk" premise reads this. Add or change a line here; no
+# (unstated = 1). The no-redundancy shape reads this. Add or change a line here; no
 # rule changes.
 
 ar:Keycloak    ar:replicas 1 .
@@ -18,10 +18,14 @@ ar:RdsPostgres ar:replicas 3 .
 ar:Sqs         ar:replicas 3 .
 
 # --- lenses: what a review cares about ---------------------------------------
-# A new question of an existing kind is one line here. "requires" -> a before/after
-# gap (needs a component); "concerns" -> a structural risk kind; "drops" -> what a
-# simpler or prototype design would not carry.
+# A new question of an existing kind is one line here.
+#   rev:requires ?cap   -> a capability the design may be missing  (premise rev:missing)
+#   rev:concerns ?kind  -> a structural risk kind to check          (premise rev:atRisk)
+#   rev:drops ?cap      -> a capability a simpler design needn't carry (premise rev:excess)
+#   rev:premise ?form   -> the answer form itself, for a kind with no natural trigger
+#                          predicate of its own (premise rev:overBudget)
 
+# the original five (Q1-Q5)
 rev:Enterprise a rev:Lens ; rdfs:label "enterprise-ready" ;
   rev:requires ar:Auth , ar:Observability , ar:Secrets , ar:Audit .
 
@@ -37,12 +41,45 @@ rev:Simpler a rev:Lens ; rdfs:label "simpler" ;
 rev:Prototype a rev:Lens ; rdfs:label "a prototype" ;
   rev:drops ar:Messaging , ar:CDN .
 
-# --- the risk scale, for the ask rung ----------------------------------------
-# How bad each risk kind is, and how much each appetite tolerates. The verdict of a
-# risk question is a judgement: it is *elicited* (an ask), never derived. The mapping
-# from an appetite to a limit is data, so it can be stated, defaulted or, later, learned.
+# the grown sample (Q6-Q12): four reuse a form with no new code ...
+rev:PciDss a rev:Lens ; rdfs:label "PCI-DSS compliant" ;
+  rev:requires ar:Encryption , ar:NetworkIsolation , ar:Audit .
 
-rev:SinglePoint rev:severity 3 .
+rev:Gdpr a rev:Lens ; rdfs:label "GDPR-ready" ;
+  rev:requires ar:DataResidency , ar:Audit .
+
+rev:Mvp a rev:Lens ; rdfs:label "a minimum viable product" ;
+  rev:drops ar:Messaging , ar:CDN , ar:Observability .
+
+rev:Operable a rev:Lens ; rdfs:label "operationally observable" ;
+  rev:requires ar:Observability , ar:Audit .
+
+# ... two are a new *kind* of a known premise (a line each) ...
+rev:Durable a rev:Lens ; rdfs:label "durable against a zone outage" ;
+  rev:concerns rev:ZonalOutage .
+
+rev:Evolvable a rev:Lens ; rdfs:label "easy to evolve" ;
+  rev:concerns rev:HighCoupling .
+
+# ... and one is a new *form* of answer (a derivation and a report; Q11).
+rev:FiscallyFit a rev:Lens ; rdfs:label "within budget" ;
+  rev:premise rev:overBudget .
+
+# --- risk kinds: a kind is knowledge; its *shape* is a derivation -------------
+# A risk question names a kind (rev:concerns). The kind says how bad it is
+# (rev:severity, against the appetites below) and which structural *shape* finds it
+# (rev:shape). A new kind of an existing shape is one line here; a new shape is one
+# derivation (rev:noRedundancy, rev:highFanOut). The verdict is a judgement: it is
+# *elicited* (an ask), never derived; the appetite-to-limit mapping is data.
+
+rev:SinglePoint  a rev:RiskKind ; rdfs:label "a single point of failure" ;
+  rev:severity 3 ; rev:shape rev:noRedundancy .
+
+rev:ZonalOutage  a rev:RiskKind ; rdfs:label "a zone-outage exposure" ;
+  rev:severity 3 ; rev:shape rev:noRedundancy .
+
+rev:HighCoupling a rev:RiskKind ; rdfs:label "a large fan-out" ;
+  rev:severity 2 ; rev:shape rev:highFanOut .
 
 rev:Low    a rev:Appetite ; rdfs:label "low"    ; rev:atMost 0 .
 rev:Medium a rev:Appetite ; rdfs:label "medium" ; rev:atMost 2 .

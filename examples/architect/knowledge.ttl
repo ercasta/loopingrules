@@ -14,6 +14,10 @@ ar:CDN           a ar:Capability ; rdfs:label "content delivery" .
 ar:Gateway       a ar:Capability ; rdfs:label "api gateway" .
 ar:Observability a ar:Capability ; rdfs:label "observability" .
 ar:Secrets       a ar:Capability ; rdfs:label "secret management" .
+ar:Audit         a ar:Capability ; rdfs:label "audit logging" .
+ar:Encryption    a ar:Capability ; rdfs:label "encryption at rest" .
+ar:NetworkIsolation a ar:Capability ; rdfs:label "network isolation" .
+ar:DataResidency a ar:Capability ; rdfs:label "data residency" .
 
 # --- components.  hosting ∈ { OnPrem, Cloud, Any }; licenceCost in the project's currency.
 

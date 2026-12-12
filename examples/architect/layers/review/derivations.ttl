@@ -3,15 +3,16 @@
 @prefix rev:  <https://example.org/review#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-# Three premises, each one small view over the state (D38). A review that needs a new
-# *kind* of premise adds one of these; a review that reuses one adds only a lens.
-# Everything below is generic: none of it names a question.
+# The premises, each a small view over the state (D38). A review that reuses one adds only
+# a lens; a review that needs a new *shape* adds one of these; a review that needs a new
+# *kind* of a known shape adds nothing here. Everything below is generic: none of it names
+# a question.
 #
 # Each premise is keyed on the *review* (?r), not the design: a review is an occasion
 # (D45), so it only reports what its own lens names. Key it on the design and two
 # questions about the same design leak into each other (the N-question 2^N leak).
 
-# A requirement the lens imposes that the design does not meet (Q2 enterprise, Q5 security).
+# A requirement the lens imposes that the design does not meet (Q2, Q5, Q6, Q7, Q9).
 rev:missing a lr:Derivation ; rdfs:label "requirements a review leaves unmet" ;
   lr:query """CONSTRUCT { ?r rev:missing ?cap }
     WHERE {
@@ -21,7 +22,7 @@ rev:missing a lr:Derivation ; rdfs:label "requirements a review leaves unmet" ;
     }""" .
 
 # A component the design carries that this lens would drop and nothing depends on
-# (Q1 simplify, Q3 prototype).
+# (Q1, Q3, Q8).
 rev:excess a lr:Derivation ; rdfs:label "components a review would drop" ;
   lr:query """CONSTRUCT { ?r rev:excess ?c }
     WHERE {
@@ -31,14 +32,38 @@ rev:excess a lr:Derivation ; rdfs:label "components a review would drop" ;
       FILTER NOT EXISTS { ?x ar:dependsOn ?cap . ?d ar:selected ?x }
     }""" .
 
-# A structural risk: a node with no redundancy that something else selected relies on,
-# a function of the design's topology alone (Q4 under load).
-rev:singlePoint a lr:Derivation ; rdfs:label "single points of failure" ;
-  lr:query """CONSTRUCT { ?r rev:atRisk ?c . ?c rev:riskKind rev:SinglePoint }
+# A structural risk *shape*: no redundancy, on a component something else relies on. The
+# *kind* comes from the lens (rev:concerns ?kind), so a new kind of this shape is one
+# knowledge line (Q4 resilience, Q10 zone outage).
+rev:noRedundancy a lr:Derivation ; rdfs:label "a dependency with no redundancy" ;
+  lr:query """CONSTRUCT { ?r rev:atRisk ?c . ?c rev:riskKind ?kind }
     WHERE {
-      ?r a rev:Review ; rev:about ?d .
+      ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
+      ?lens rev:concerns ?kind . ?kind rev:shape rev:noRedundancy .
       ?d ar:selected ?c .
       FILTER NOT EXISTS { ?c ar:replicas ?n . FILTER(?n > 1) }
       ?d ar:selected ?dep . ?dep ar:dependsOn ?cap . ?c ar:provides ?cap .
       FILTER(?dep != ?c)
+    }""" .
+
+# A second risk *shape*: a component with a large fan-out (two or more dependencies).
+# It is still a risk, so reportRisk and the elicited appetite are reused unchanged: a new
+# shape is one derivation (Q12 evolve).
+rev:highFanOut a lr:Derivation ; rdfs:label "a component with a large fan-out" ;
+  lr:query """CONSTRUCT { ?r rev:atRisk ?c . ?c rev:riskKind ?kind }
+    WHERE {
+      ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
+      ?lens rev:concerns ?kind . ?kind rev:shape rev:highFanOut .
+      ?d ar:selected ?c . ?c ar:dependsOn ?cap1 , ?cap2 . FILTER(?cap1 != ?cap2)
+    }""" .
+
+# A new *form* of answer: the design exceeds its budget. A comparison, not a gap, so no
+# existing premise expresses it. It reads the base's derived ar:totalCost, so it is a
+# derivation over a derivation (D38 orders them) (Q11 over budget).
+rev:overBudget a lr:Derivation ; rdfs:label "a design over its budget" ;
+  lr:query """CONSTRUCT { ?r rev:overBudget ?d }
+    WHERE {
+      ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
+      ?lens rev:premise rev:overBudget .
+      ?d ar:totalCost ?total ; ar:budget ?b . FILTER(?total > ?b)
     }""" .

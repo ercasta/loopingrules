@@ -21,8 +21,8 @@ REV = Namespace("https://example.org/review#")
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples" / "architect"
 
 
-def copy(tmp_path) -> Path:
-    proj = tmp_path / "architect"
+def copy(tmp_path, name: str = "architect") -> Path:
+    proj = tmp_path / name
     shutil.copytree(EXAMPLE, proj, ignore=shutil.ignore_patterns(".lr"))
     return proj
 
@@ -131,11 +131,88 @@ def test_a_prototype_review_drops_what_it_does_not_need(tmp_path):
 
 # --- the claim: the backbone does not grow with the questions -----------------
 
-def test_five_questions_share_one_backbone(tmp_path):
-    """Five lenses, five questions — one report per form of answer, one derivation per
-    kind of premise, one ask/close for the elicited verdict. Adding the next question of
-    an existing kind is a line."""
+def test_twelve_questions_share_one_backbone(tmp_path):
+    """Twelve questions, seven of them added after the first five — one report per form of
+    answer, one derivation per *shape* of premise, one ask/close for the elicited verdict.
+
+    Growing the sample costs what the ladder says it costs: four questions reuse a form (a
+    lens line each), a new risk *kind* with a known shape is a kind line (no code), a new
+    risk *shape* is one derivation (the ask is reused), and a new *form* is one derivation
+    and one report. The counts are the measurement; the table lives in
+    `doc/architecture_pack_questions.md`.
+    """
     eng = Engine(Project.load(copy(tmp_path), persist=False))
-    assert len(set(eng.knowledge.subjects(RDF.type, REV.Lens))) == 5
-    assert len([o for o in eng.operations if o.layer == "review"]) == 6
-    assert len([d for d in eng.derivations if d.layer == "review"]) == 3
+    assert len(set(eng.knowledge.subjects(RDF.type, REV.Lens))) == 12
+    assert len([o for o in eng.operations if o.layer == "review"]) == 7
+    assert len([d for d in eng.derivations if d.layer == "review"]) == 5
+
+
+# --- Q6 / Q7 / Q8 / Q9: reuse, one lens line each, no code ---------------------
+
+def test_pci_dss_gdpr_and_operability_reuse_report_missing(tmp_path):
+    """Three more questions of the "requires" form: one lens line each, same operation."""
+    pci = ask(copy(tmp_path, "pci"), "rev:qPci", "rev:PciDss")
+    assert findings(pci, {REV.missing: AR.Encryption})
+    assert findings(pci, {REV.missing: AR.NetworkIsolation})
+    assert findings(pci, {REV.missing: AR.Audit})
+    assert not findings(pci, {REV.missing: AR.Auth})            # Keycloak provides it
+
+    gdpr = ask(copy(tmp_path, "gdpr"), "rev:qGdpr", "rev:Gdpr")
+    assert findings(gdpr, {REV.missing: AR.DataResidency})
+
+    ops = ask(copy(tmp_path, "ops"), "rev:qOps", "rev:Operable")
+    assert findings(ops, {REV.missing: AR.Audit})
+    assert not findings(ops, {REV.missing: AR.Observability})   # Prometheus provides it
+
+
+def test_an_mvp_review_reuses_report_excess(tmp_path):
+    """"What is the minimum viable stack" is the "drops" form again: one lens line."""
+    eng = ask(copy(tmp_path), "rev:qMvp", "rev:Mvp")
+    assert findings(eng, {REV.excess: AR.Kafka})
+    assert findings(eng, {REV.excess: AR.Cloudflare})
+    assert not findings(eng, {REV.excess: AR.Postgres})         # storage stays
+
+
+# --- Q10: a new risk *kind* of a known shape — knowledge only ------------------
+
+def test_a_new_risk_kind_reuses_the_ask_and_the_report(tmp_path):
+    """"Can it survive a zone outage" names a new kind (rev:ZonalOutage) of the known
+    no-redundancy shape: one knowledge line, and the ask/report machinery is untouched."""
+    eng = ask(copy(tmp_path), "rev:qZone", "rev:Durable")
+    questions = list(eng.sheet.subjects(RDF.type, REV.Clarify))
+    assert questions and (questions[0], REV.ofReview, REV.qZone) in eng.sheet
+    assert not findings(eng, {REV.atRisk: AR.Prometheus})       # no appetite -> no verdict
+    eng.edit(add=[(REV.qZone, REV.tolerates, REV.Low)])
+    run_on(eng)
+    fs = findings(eng, {REV.atRisk: AR.Prometheus})
+    assert fs and (fs[0], REV.riskKind, REV.ZonalOutage) in eng.sheet
+
+
+# --- Q12: a new risk *shape* — one derivation, ask reused ----------------------
+
+def test_a_new_risk_shape_reuses_the_ask(tmp_path):
+    """"Will it be hard to evolve" names a new shape (a large fan-out). One derivation,
+    and reportRisk plus the elicited appetite are reused unchanged."""
+    eng = ask(copy(tmp_path), "rev:qEvol", "rev:Evolvable")
+    assert list(eng.sheet.subjects(RDF.type, REV.Clarify))       # it asks, like any risk
+    eng.edit(add=[(REV.qEvol, REV.tolerates, REV.Low)])
+    run_on(eng)
+    fs = findings(eng, {REV.atRisk: AR.ApiGateway})
+    assert fs and (fs[0], REV.riskKind, REV.HighCoupling) in eng.sheet
+
+
+# --- Q11: a new *form* of answer — a derivation and a report -------------------
+
+def test_an_over_budget_review_reports_a_comparison(tmp_path):
+    """"Are we over budget" is a comparison, not a gap: a new premise and a small report,
+    keyed on the review like every other finding."""
+    eng = ask(copy(tmp_path), "rev:qCost", "rev:FiscallyFit")
+    fs = findings(eng, {REV.overBudget: AR.proj})
+    assert fs and (fs[0], REV.ofReview, REV.qCost) in eng.sheet
+
+
+def test_a_within_budget_review_reports_nothing(tmp_path):
+    """The new premise is a fact about the design, not a constant: a design within budget
+    produces no finding (ar:proj2 costs 0, its budget is 100)."""
+    eng = ask(copy(tmp_path), "rev:qCost2", "rev:FiscallyFit", design="ar:proj2")
+    assert not findings(eng, {REV.overBudget: AR.proj2})
