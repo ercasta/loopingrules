@@ -167,6 +167,7 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 - **They follow the state, nothing else.** A derivation may read another's triples (they run in order), but not its own, even through others.
 - **A derived triple that breaks a shape simply disappears,** with the reason shown, and comes back when it's valid again. It never blocks an operation.
 - **No ownership:** an operation may state a triple a derivation also makes. Deleting it removes the stated copy; the derived one stays while the derivation makes it.
+- **A derivation is for a *view*** — a cheap, pure consequence you want always current. Something *acquired* (a tool's measurement, a person's judgement, an expensive comparison) belongs in an operation on an occasion, materialized on the sheet. See [`doc/derivations.md`](doc/derivations.md) (D54).
 
 `examples/folder-scan` derives the number of `.txt` files and the total lines per folder.
 
@@ -575,6 +576,7 @@ my-project/
 - [x] Experts: a hierarchical router over the *owners* of operations — pools, hand-raise, a pool controller that decides who to trust (see [`doc/experts.md`](doc/experts.md))
 - [ ] A WASM tier for proposer code that runs without approval
 - [x] Derivations: derived triples (aggregates included) kept up to date by the engine (D38)
+- [ ] Derivations, bounded: a *view* stays derived but demand-driven; an *acquisition* is pulled (D54; [`doc/derivations.md`](doc/derivations.md))
 - [x] Live authoring: the model edited in the sheet, written back to its files, with a live preview (D39)
 - [x] A SPARQL query box and Turtle paste; the `lr:` vocabulary in the model view (D40)
 - [x] Code checked against business definitions: tool output as Turtle, `pyast`, `accrual-check` (D42–D44)

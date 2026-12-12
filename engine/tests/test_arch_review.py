@@ -1,10 +1,11 @@
 """examples/architect/layers/review: answering architecture-review questions.
 
-A question is a rev:Review naming a rev:Lens. The lens is knowledge — what the review
-requires, the risks it cares about, what it would drop — and a few generic operations
-report or repair whatever three derivations find, with an ask for the judgement a
-derivation can't reach. So a new question is a line, not a new operation; a new *kind*
-of premise is one derivation.
+A question is a rev:Review naming a rev:Lens — the *content* of the question (what it
+requires, the risks it cares about, what it would drop). A derivation emits a **rev:Premise**
+observation; one operation per *reaction* (report / judge / act) consumes it. So a new question
+is a lens line, a new kind of a known shape is a knowledge line, a new shape is one derivation,
+and a new *form* is a derivation plus a rev:reaction line — no operation. The readers match the
+observation by **shape**, never by predicate, so no read set is ALL (D54).
 """
 
 import shutil
@@ -14,6 +15,7 @@ from rdflib import Namespace, RDF
 
 from loopingrules.engine import Engine
 from loopingrules.project import Project
+from loopingrules.readsets import ALL
 from loopingrules.vocab import LR
 
 AR = Namespace("https://example.org/architect#")
@@ -51,14 +53,22 @@ def findings(eng: Engine, wanted: dict):
             if all((f, p, o) in eng.sheet for p, o in wanted.items())]
 
 
+def reported(eng: Engine, form, target, kind=None):
+    """The findings filed for an observation of that (form, target)."""
+    wanted = {REV.form: form, REV.target: target}
+    if kind is not None:
+        wanted[REV.kind] = kind
+    return findings(eng, wanted)
+
+
 # --- Q2 / Q5: a requirement gap (knowledge-only) ------------------------------
 
 def test_an_enterprise_review_reports_the_capabilities_it_lacks(tmp_path):
     eng = ask(copy(tmp_path), "rev:qEnt", "rev:Enterprise")
-    assert findings(eng, {REV.missing: AR.Secrets})     # nothing provides secret management
-    assert findings(eng, {REV.missing: AR.Audit})       # no component provides auditing
-    assert not findings(eng, {REV.missing: AR.Auth})    # Keycloak already provides it
-    fs = findings(eng, {REV.missing: AR.Secrets})
+    assert reported(eng, REV.missing, AR.Secrets)       # nothing provides secret management
+    assert reported(eng, REV.missing, AR.Audit)         # no component provides auditing
+    assert not reported(eng, REV.missing, AR.Auth)      # Keycloak already provides it
+    fs = reported(eng, REV.missing, AR.Secrets)
     assert (fs[0], REV.ofReview, REV.qEnt) in eng.sheet  # the finding belongs to the question
     text = str(eng.sheet.value(fs[0], LR.text))
     assert "enterprise-ready" in text.lower() and "Secrets" in text
@@ -67,29 +77,29 @@ def test_an_enterprise_review_reports_the_capabilities_it_lacks(tmp_path):
 def test_a_security_review_reuses_the_same_operation(tmp_path):
     """A second question of the same form is one lens line: no new rule."""
     eng = ask(copy(tmp_path), "rev:qSec", "rev:Security")
-    assert findings(eng, {REV.missing: AR.Secrets})
-    assert not findings(eng, {REV.missing: AR.Auth})
+    assert reported(eng, REV.missing, AR.Secrets)
+    assert not reported(eng, REV.missing, AR.Auth)
 
 
 # --- Q4: a structural risk, gated by an elicited judgement (the ask) ----------
 
 def test_a_resilience_review_asks_for_a_risk_appetite(tmp_path):
-    """The premise is derived, but the *verdict* is a judgement: it asks, it does not guess."""
+    """The observation is derived, but the *verdict* is a judgement: it asks, it does not guess."""
     eng = ask(copy(tmp_path), "rev:qRes", "rev:Resilience")
     questions = list(eng.sheet.subjects(RDF.type, REV.Clarify))
     assert questions and (questions[0], REV.ofReview, REV.qRes) in eng.sheet
     assert (questions[0], REV.asks, REV.tolerates) in eng.sheet
-    assert not findings(eng, {REV.atRisk: AR.Prometheus})   # no appetite stated -> no verdict
+    assert not reported(eng, REV.atRisk, AR.Prometheus)   # no appetite stated -> no verdict
 
 
 def test_the_resilience_verdict_follows_the_answer(tmp_path):
     """The same review changes its verdict when the user answers the question."""
     eng = ask(copy(tmp_path), "rev:qRes", "rev:Resilience")
-    assert not findings(eng, {REV.atRisk: AR.Prometheus})
+    assert not reported(eng, REV.atRisk, AR.Prometheus)
     eng.edit(add=[(REV.qRes, REV.tolerates, REV.Low)])       # the user answers: low appetite
     run_on(eng)
-    fs = findings(eng, {REV.atRisk: AR.Prometheus})
-    assert fs and (fs[0], REV.riskKind, REV.SinglePoint) in eng.sheet
+    fs = reported(eng, REV.atRisk, AR.Prometheus, kind=REV.SinglePoint)
+    assert fs and (fs[0], REV.ofReview, REV.qRes) in eng.sheet
     assert not list(eng.sheet.subjects(RDF.type, REV.Clarify))   # the question is closed
 
 
@@ -97,15 +107,15 @@ def test_a_high_appetite_accepts_the_risk(tmp_path):
     eng = ask(copy(tmp_path), "rev:qRes", "rev:Resilience")
     eng.edit(add=[(REV.qRes, REV.tolerates, REV.High)])      # tolerate a lot
     run_on(eng)
-    assert not findings(eng, {REV.atRisk: AR.Prometheus})
+    assert not reported(eng, REV.atRisk, AR.Prometheus)
 
 
 def test_a_review_reports_only_what_its_own_lens_names(tmp_path):
-    """The premise is keyed on the review (the occasion), so an enterprise review does
+    """The observation is keyed on the review (the occasion), so an enterprise review does
     not report the excess or the risk that other lenses care about."""
     eng = ask(copy(tmp_path), "rev:qEnt", "rev:Enterprise")
-    assert not findings(eng, {REV.excess: AR.Kafka})        # only a "drops" lens sees excess
-    assert not findings(eng, {REV.atRisk: AR.Prometheus})   # only a "concerns" lens sees risk
+    assert not reported(eng, REV.excess, AR.Kafka)          # only a "drops" lens sees excess
+    assert not reported(eng, REV.atRisk, AR.Prometheus)     # only a "concerns" lens sees risk
     assert not list(eng.sheet.subjects(RDF.type, REV.Clarify))  # and it asks nothing
 
 
@@ -113,13 +123,13 @@ def test_a_review_reports_only_what_its_own_lens_names(tmp_path):
 
 def test_a_simpler_review_reports_but_does_not_change_the_design(tmp_path):
     eng = ask(copy(tmp_path), "rev:qSimp", "rev:Simpler")
-    assert findings(eng, {REV.excess: AR.Kafka})        # it drops only messaging
-    assert not findings(eng, {REV.excess: AR.Cloudflare})
+    assert reported(eng, REV.excess, AR.Kafka)          # it drops only messaging
+    assert not reported(eng, REV.excess, AR.Cloudflare)
     assert (AR.proj, AR.selected, AR.Kafka) in eng.sheet  # a report edits nothing
 
 
 def test_a_prototype_review_drops_what_it_does_not_need(tmp_path):
-    """The same premise, applied: a command produces a change, not a finding."""
+    """The same observation, applied: a command produces a change, not a finding."""
     eng = ask(copy(tmp_path), "rev:qProt", "rev:Prototype", applies=True)
     g = eng.sheet
     assert (AR.proj, AR.selected, AR.Kafka) not in g
@@ -129,48 +139,30 @@ def test_a_prototype_review_drops_what_it_does_not_need(tmp_path):
     assert (AR.proj, AR.selected, AR.Postgres) in g     # storage is still wanted
 
 
-# --- the claim: the backbone does not grow with the questions -----------------
-
-def test_twelve_questions_share_one_backbone(tmp_path):
-    """Twelve questions, seven of them added after the first five — one report per form of
-    answer, one derivation per *shape* of premise, one ask/close for the elicited verdict.
-
-    Growing the sample costs what the ladder says it costs: four questions reuse a form (a
-    lens line each), a new risk *kind* with a known shape is a kind line (no code), a new
-    risk *shape* is one derivation (the ask is reused), and a new *form* is one derivation
-    and one report. The counts are the measurement; the table lives in
-    `doc/architecture_pack_questions.md`.
-    """
-    eng = Engine(Project.load(copy(tmp_path), persist=False))
-    assert len(set(eng.knowledge.subjects(RDF.type, REV.Lens))) == 12
-    assert len([o for o in eng.operations if o.layer == "review"]) == 7
-    assert len([d for d in eng.derivations if d.layer == "review"]) == 5
-
-
 # --- Q6 / Q7 / Q8 / Q9: reuse, one lens line each, no code ---------------------
 
-def test_pci_dss_gdpr_and_operability_reuse_report_missing(tmp_path):
-    """Three more questions of the "requires" form: one lens line each, same operation."""
+def test_pci_dss_gdpr_and_operability_reuse_report(tmp_path):
+    """Three more questions of the "requires" form: one lens line each, the same operation."""
     pci = ask(copy(tmp_path, "pci"), "rev:qPci", "rev:PciDss")
-    assert findings(pci, {REV.missing: AR.Encryption})
-    assert findings(pci, {REV.missing: AR.NetworkIsolation})
-    assert findings(pci, {REV.missing: AR.Audit})
-    assert not findings(pci, {REV.missing: AR.Auth})            # Keycloak provides it
+    assert reported(pci, REV.missing, AR.Encryption)
+    assert reported(pci, REV.missing, AR.NetworkIsolation)
+    assert reported(pci, REV.missing, AR.Audit)
+    assert not reported(pci, REV.missing, AR.Auth)          # Keycloak provides it
 
     gdpr = ask(copy(tmp_path, "gdpr"), "rev:qGdpr", "rev:Gdpr")
-    assert findings(gdpr, {REV.missing: AR.DataResidency})
+    assert reported(gdpr, REV.missing, AR.DataResidency)
 
     ops = ask(copy(tmp_path, "ops"), "rev:qOps", "rev:Operable")
-    assert findings(ops, {REV.missing: AR.Audit})
-    assert not findings(ops, {REV.missing: AR.Observability})   # Prometheus provides it
+    assert reported(ops, REV.missing, AR.Audit)
+    assert not reported(ops, REV.missing, AR.Observability)  # Prometheus provides it
 
 
-def test_an_mvp_review_reuses_report_excess(tmp_path):
+def test_an_mvp_review_reuses_the_excess_form(tmp_path):
     """"What is the minimum viable stack" is the "drops" form again: one lens line."""
     eng = ask(copy(tmp_path), "rev:qMvp", "rev:Mvp")
-    assert findings(eng, {REV.excess: AR.Kafka})
-    assert findings(eng, {REV.excess: AR.Cloudflare})
-    assert not findings(eng, {REV.excess: AR.Postgres})         # storage stays
+    assert reported(eng, REV.excess, AR.Kafka)
+    assert reported(eng, REV.excess, AR.Cloudflare)
+    assert not reported(eng, REV.excess, AR.Postgres)       # storage stays
 
 
 # --- Q10: a new risk *kind* of a known shape — knowledge only ------------------
@@ -181,11 +173,11 @@ def test_a_new_risk_kind_reuses_the_ask_and_the_report(tmp_path):
     eng = ask(copy(tmp_path), "rev:qZone", "rev:Durable")
     questions = list(eng.sheet.subjects(RDF.type, REV.Clarify))
     assert questions and (questions[0], REV.ofReview, REV.qZone) in eng.sheet
-    assert not findings(eng, {REV.atRisk: AR.Prometheus})       # no appetite -> no verdict
+    assert not reported(eng, REV.atRisk, AR.Prometheus)     # no appetite -> no verdict
     eng.edit(add=[(REV.qZone, REV.tolerates, REV.Low)])
     run_on(eng)
-    fs = findings(eng, {REV.atRisk: AR.Prometheus})
-    assert fs and (fs[0], REV.riskKind, REV.ZonalOutage) in eng.sheet
+    fs = reported(eng, REV.atRisk, AR.Prometheus, kind=REV.ZonalOutage)
+    assert fs and (fs[0], REV.ofReview, REV.qZone) in eng.sheet
 
 
 # --- Q12: a new risk *shape* — one derivation, ask reused ----------------------
@@ -194,25 +186,52 @@ def test_a_new_risk_shape_reuses_the_ask(tmp_path):
     """"Will it be hard to evolve" names a new shape (a large fan-out). One derivation,
     and reportRisk plus the elicited appetite are reused unchanged."""
     eng = ask(copy(tmp_path), "rev:qEvol", "rev:Evolvable")
-    assert list(eng.sheet.subjects(RDF.type, REV.Clarify))       # it asks, like any risk
+    assert list(eng.sheet.subjects(RDF.type, REV.Clarify))   # it asks, like any risk
     eng.edit(add=[(REV.qEvol, REV.tolerates, REV.Low)])
     run_on(eng)
-    fs = findings(eng, {REV.atRisk: AR.ApiGateway})
-    assert fs and (fs[0], REV.riskKind, REV.HighCoupling) in eng.sheet
+    fs = reported(eng, REV.atRisk, AR.ApiGateway, kind=REV.HighCoupling)
+    assert fs and (fs[0], REV.ofReview, REV.qEvol) in eng.sheet
 
 
-# --- Q11: a new *form* of answer — a derivation and a report -------------------
+# --- Q11: a new *form* of answer — a derivation and a knowledge line -----------
 
 def test_an_over_budget_review_reports_a_comparison(tmp_path):
-    """"Are we over budget" is a comparison, not a gap: a new premise and a small report,
-    keyed on the review like every other finding."""
+    """"Are we over budget" is a comparison, not a gap: a new observation and its wording,
+    filed by the same generic report as every other form."""
     eng = ask(copy(tmp_path), "rev:qCost", "rev:FiscallyFit")
-    fs = findings(eng, {REV.overBudget: AR.proj})
+    fs = reported(eng, REV.overBudget, AR.proj)
     assert fs and (fs[0], REV.ofReview, REV.qCost) in eng.sheet
 
 
 def test_a_within_budget_review_reports_nothing(tmp_path):
-    """The new premise is a fact about the design, not a constant: a design within budget
+    """The observation is a fact about the design, not a constant: a design within budget
     produces no finding (ar:proj2 costs 0, its budget is 100)."""
     eng = ask(copy(tmp_path), "rev:qCost2", "rev:FiscallyFit", design="ar:proj2")
-    assert not findings(eng, {REV.overBudget: AR.proj2})
+    assert not reported(eng, REV.overBudget, AR.proj2)
+
+
+# --- the claim: the backbone does not grow with the questions -----------------
+
+def test_twelve_questions_share_one_backbone(tmp_path):
+    """Twelve questions, seven added after the first five. Four reuse a form (a lens line
+    each); a new risk *kind* is a knowledge line; a new risk *shape* is one derivation (the
+    ask reused); a new *form* is a derivation and a rev:reaction line — and no operation.
+    So the reactions (report / judge / act / ask / close) are fixed while the forms grow."""
+    eng = Engine(Project.load(copy(tmp_path), persist=False))
+    assert len(set(eng.knowledge.subjects(RDF.type, REV.Lens))) == 12
+    assert len([o for o in eng.operations if o.layer == "review"]) == 5
+    assert len([d for d in eng.derivations if d.layer == "review"]) == 5
+
+
+def test_the_observation_readers_are_form_blind_and_read_narrowly(tmp_path):
+    """The characteristic shape is the point (D54): every reader matches `?p a rev:Premise`
+    with constant predicates, so it neither names a form nor reads everything."""
+    eng = Engine(Project.load(copy(tmp_path), persist=False))
+    for op in eng.operations:
+        if op.layer == "review":
+            assert ALL not in eng._op_reads[op.iri], op.name
+    # the generic report dispatches on the form's reaction, not on any form itself
+    reads = eng._op_reads[REV.report]
+    assert REV.reaction in reads
+    for form in (REV.missing, REV.excess, REV.atRisk, REV.overBudget):
+        assert form not in reads

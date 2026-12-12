@@ -65,6 +65,17 @@ rev:Evolvable a rev:Lens ; rdfs:label "easy to evolve" ;
 rev:FiscallyFit a rev:Lens ; rdfs:label "within budget" ;
   rev:premise rev:overBudget .
 
+# --- forms: how an observation is reacted to ---------------------------------
+# A form is knowledge, like a lens. It names the reaction (rev:reaction), which is what lets
+# the readers in model.ttl be blind to the form: `rev:report` files any observation whose
+# form is report, `rev:reportRisk` judges a risk, `rev:trim` acts on a command. So a new
+# *form* is a derivation plus one line here — and no operation.
+
+rev:missing    rev:reaction rev:report .
+rev:excess     rev:reaction rev:report , rev:act .
+rev:overBudget rev:reaction rev:report .
+rev:atRisk     rev:reaction rev:judge .
+
 # --- risk kinds: a kind is knowledge; its *shape* is a derivation -------------
 # A risk question names a kind (rev:concerns). The kind says how bad it is
 # (rev:severity, against the appetites below) and which structural *shape* finds it

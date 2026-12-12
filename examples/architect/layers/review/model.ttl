@@ -18,84 +18,68 @@ rev:ReviewShape a sh:NodeShape ;
   sh:property [ sh:path rev:applies ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
                 sh:description "true: the review applies its drops (a command), not just reports them" ] .
 
-# --- the backbone: one operation per *form* of answer, not per question -------
+# --- an observation is a typed node, matched by *shape*, never by predicate ---
+# A derivation (or, later, a pull: a tool, a person) emits a rev:Premise. The readers below
+# match only `?p a rev:Premise ; …` with constant predicates — never `?p ?o` — so every read
+# set is narrow (D54, no `ALL`), and a new *form* (a derivation + a rev:reaction line) needs
+# no operation. rev:reaction (knowledge.ttl) says how a form is reacted to, so the reaction
+# set — file, judge, act — is fixed while the forms grow.
+
+rev:PremiseShape a sh:NodeShape ;
+  sh:targetClass rev:Premise ;
+  sh:property [ sh:path rev:ofReview ; sh:minCount 1 ; sh:maxCount 1 ; sh:class rev:Review ;
+                sh:description "the review that observed it" ] ;
+  sh:property [ sh:path rev:form ; sh:minCount 1 ;
+                sh:description "the form of answer (rev:missing | rev:excess | rev:atRisk | rev:overBudget)" ] ;
+  sh:property [ sh:path rev:target ; sh:minCount 1 ; sh:maxCount 1 ;
+                sh:description "what the observation is about" ] ;
+  sh:property [ sh:path rev:text ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "how the observation reads" ] .
+
+# --- the reactions: one operation per *reaction*, not per form or question ----
 # Each is gated on a rev:Review (an occasion, D45): with no question, nothing happens.
-# Each finding is keyed on the review that asked (rev:ofReview), so two questions about
-# the same design never report each other's premises.
+# Each finding is keyed on (review, form, target), so it is written once and never twice.
 
-# Report a requirement this lens imposes that the design does not meet (Q2, Q5, Q6, Q7, Q9).
-rev:reportMissing a lr:Operation ; rdfs:label "report: an unmet requirement" ;
+# File any observation whose form asks to be reported (Q1, Q2, Q5, Q6, Q7, Q8, Q9, Q11).
+rev:report a lr:Operation ; rdfs:label "file an observation as a finding" ;
   lr:where """
-    ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
-    ?r rev:missing ?cap .
-    FILTER NOT EXISTS { ?f a lr:Finding ; rev:ofReview ?r ; rev:missing ?cap }
-    BIND(CONCAT("not ", STRAFTER(STR(?lens), "#"), "-ready: nothing provides ",
-                STRAFTER(STR(?cap), "#")) AS ?text)
+    ?p a rev:Premise ; rev:ofReview ?r ; rev:form ?form ; rev:target ?x ; rev:text ?text .
+    ?form rev:reaction rev:report .
+    FILTER NOT EXISTS { ?f a lr:Finding ; rev:ofReview ?r ; rev:form ?form ; rev:target ?x }
   """ ;
   lr:insert """
     [] lr:channel lr:out ; a lr:Finding ; lr:text ?text ;
-       rev:ofReview ?r ; rev:missing ?cap ; rev:ofDesign ?d .
+       rev:ofReview ?r ; rev:form ?form ; rev:target ?x .
   """ .
 
-# Report a structural risk this lens cares about, but only beyond what the review
-# *tolerates* (Q4, Q10, Q12). The premise and the kind are data, so one operation serves
-# every risk question; the verdict is the elicited appetite.
-rev:reportRisk a lr:Operation ; rdfs:label "report: at risk" ;
+# Judge an observation the review's appetite decides on: file it only beyond the appetite
+# (Q4, Q10, Q12). The premise and the kind are data, so one operation serves every kind.
+rev:reportRisk a lr:Operation ; rdfs:label "file a risk beyond the appetite" ;
   lr:where """
-    ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
+    ?p a rev:Premise ; rev:ofReview ?r ; rev:form ?form ; rev:target ?c ; rev:kind ?kind ;
+       rev:text ?desc .
+    ?form rev:reaction rev:judge .
     ?r rev:tolerates ?tol . ?tol rev:atMost ?limit .
-    ?r rev:atRisk ?c . ?c rev:riskKind ?kind . ?lens rev:concerns ?kind .
-    ?kind rdfs:label ?klabel ; rev:severity ?sev . FILTER(?sev > ?limit)
-    FILTER NOT EXISTS { ?f a lr:Finding ; rev:ofReview ?r ; rev:atRisk ?c ; rev:riskKind ?kind }
-    BIND(CONCAT(STRAFTER(STR(?c), "#"), ": ", STR(?klabel), " (severity ", STR(?sev),
-                "), beyond the ", STRAFTER(STR(?tol), "#"), " appetite") AS ?text)
+    ?kind rev:severity ?sev . FILTER(?sev > ?limit)
+    FILTER NOT EXISTS { ?f a lr:Finding ; rev:ofReview ?r ; rev:form ?form ; rev:target ?c }
+    BIND(CONCAT(?desc, " (severity ", STR(?sev), "), beyond the ",
+                STRAFTER(STR(?tol), "#"), " appetite") AS ?text)
   """ ;
   lr:insert """
     [] lr:channel lr:out ; a lr:Finding ; lr:text ?text ;
-       rev:ofReview ?r ; rev:atRisk ?c ; rev:riskKind ?kind .
-  """ .
-
-# Report what this lens would drop, without doing it (Q1, Q8).
-rev:reportExcess a lr:Operation ; rdfs:label "report: not needed" ;
-  lr:where """
-    ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
-    ?r rev:excess ?c .
-    FILTER NOT EXISTS { ?f a lr:Finding ; rev:ofReview ?r ; rev:excess ?c }
-    BIND(CONCAT(STRAFTER(STR(?c), "#"), " is not needed by a ",
-                STRAFTER(STR(?lens), "#"), " design") AS ?text)
-  """ ;
-  lr:insert """
-    [] lr:channel lr:out ; a lr:Finding ; lr:text ?text ;
-       rev:ofReview ?r ; rev:excess ?c ; rev:ofDesign ?d .
-  """ .
-
-# Report a *new form* of answer: a design over its budget (Q11). A comparison, not a gap,
-# so it is its own premise (rev:overBudget) and its own small report — the honest cost of
-# a genuinely new form. Still keyed on the review, so two questions never leak.
-rev:reportOverBudget a lr:Operation ; rdfs:label "report: over budget" ;
-  lr:where """
-    ?r a rev:Review ; rev:about ?d .
-    ?r rev:overBudget ?d .
-    ?d ar:totalCost ?total ; ar:budget ?b .
-    FILTER NOT EXISTS { ?f a lr:Finding ; rev:ofReview ?r ; rev:overBudget ?d }
-    BIND(CONCAT("over budget: the design costs ", STR(?total), " > budget ", STR(?b)) AS ?text)
-  """ ;
-  lr:insert """
-    [] lr:channel lr:out ; a lr:Finding ; lr:text ?text ;
-       rev:ofReview ?r ; rev:overBudget ?d .
+       rev:ofReview ?r ; rev:form ?form ; rev:target ?c ; rev:kind ?kind .
   """ .
 
 # --- the ask rung: a judgement, elicited not guessed (Q4) ---------------------
-# A risk question whose verdict is a judgement posts a rev:Clarify instead of a finding.
-# The user answers by stating rev:tolerates on the review; then the verdict is computed
-# (reportRisk) and the question is closed. This is the ladder's ask: specified -> ask.
+# A judged observation with no appetite yet asks instead of guessing: it posts a rev:Clarify;
+# the user states rev:tolerates on the review; the verdict is filed and the question closes.
 
 rev:askAppetite a lr:Operation ; rdfs:label "ask the risk appetite" ;
   lr:params "r" ;
   lr:where """
-    ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
-    ?lens rev:concerns ?kind .
-    ?r rev:atRisk ?c .
+    ?p a rev:Premise ; rev:ofReview ?r ; rev:form ?form .
+    ?form rev:reaction rev:judge .
+    ?r rev:lens ?lens .
     FILTER NOT EXISTS { ?r rev:tolerates ?t }
     FILTER NOT EXISTS { ?existing a rev:Clarify ; rev:ofReview ?r ; rev:asks rev:tolerates }
     BIND(IRI(CONCAT(STR(?r), "-clarify")) AS ?q)
@@ -107,22 +91,29 @@ rev:askAppetite a lr:Operation ; rdfs:label "ask the risk appetite" ;
        rev:ofReview ?r ; rev:asks rev:tolerates ; lr:status lr:Pending .
   """ .
 
+# Close an answered question. (Deleting a node's triples by name would read `?clarify ?a ?b`,
+# a variable predicate, i.e. ALL; naming the predicates it actually carries keeps the read
+# set narrow. The one judgement slot is rev:tolerates.)
 rev:closeClarify a lr:Operation ; rdfs:label "close an answered question" ;
   lr:params "clarify" ;
   lr:where """
-    ?clarify a rev:Clarify ; rev:ofReview ?r ; rev:asks ?slot .
-    ?r ?slot ?answer .
+    ?clarify a rev:Clarify ; rev:ofReview ?r ; rev:asks rev:tolerates ;
+       lr:text ?text ; lr:channel ?ch ; lr:status ?st .
+    ?r rev:tolerates ?answer .
   """ ;
-  lr:steps ( [ lr:where "?clarify ?a ?b ." ; lr:delete "?clarify ?a ?b ." ] ) .
+  lr:delete """
+    ?clarify a rev:Clarify ; rev:ofReview ?r ; rev:asks rev:tolerates ;
+       lr:text ?text ; lr:channel ?ch ; lr:status ?st .
+  """ .
 
-# --- a command: the same premise, applied (Q3 "make a simpler version") --------
-# A review reports unless it says rev:applies true; then this drops what it found.
-
+# --- a command: the same observation, applied (Q3 "make a simpler version") ----
+# A review reports unless it says rev:applies true; then an acted-on observation is applied.
 rev:trim a lr:Operation ; rdfs:label "drop what the review does not need" ;
   lr:where """
-    ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
-    ?r rev:applies true .
-    ?r rev:excess ?c . ?c ar:provides ?cap . ?lens rev:drops ?cap .
+    ?p a rev:Premise ; rev:ofReview ?r ; rev:form ?form ; rev:target ?c .
+    ?form rev:reaction rev:act .
+    ?r rev:about ?d ; rev:applies true ; rev:lens ?lens .
+    ?c ar:provides ?cap . ?lens rev:drops ?cap .
   """ ;
   lr:delete """
     ?d ar:selected ?c .

@@ -3,40 +3,55 @@
 @prefix rev:  <https://example.org/review#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-# The premises, each a small view over the state (D38). A review that reuses one adds only
-# a lens; a review that needs a new *shape* adds one of these; a review that needs a new
-# *kind* of a known shape adds nothing here. Everything below is generic: none of it names
-# a question.
+# The *observations* (D38): each derivation emits a rev:Premise instead of a per-form triple,
 #
-# Each premise is keyed on the *review* (?r), not the design: a review is an occasion
-# (D45), so it only reports what its own lens names. Key it on the design and two
-# questions about the same design leak into each other (the N-question 2^N leak).
+#   ?p a rev:Premise ; rev:ofReview ?r ; rev:form ?form ; rev:target ?x ; rev:text ?text .
+#
+# so the readers (model.ttl) match by *shape* and never by predicate — no `?p ?o`, no read set
+# of `ALL` (D54). The form carries how the observation is reacted to (rev:reaction, in
+# knowledge.ttl), so a reader is blind to both the form and the source: a view today, a pull
+# (a tool, a person) later, behind the same shape.
+#
+# One derivation per *shape*. A new kind of a known shape (Q10) needs nothing here; a new
+# shape (Q12) is one derivation; a new *form* (Q11) is a derivation plus a rev:reaction line,
+# and no operation. Each is keyed on the review (?r, an occasion, D45), so questions never leak.
 
 # A requirement the lens imposes that the design does not meet (Q2, Q5, Q6, Q7, Q9).
-rev:missing a lr:Derivation ; rdfs:label "requirements a review leaves unmet" ;
-  lr:query """CONSTRUCT { ?r rev:missing ?cap }
+# (The derivation's IRI is its own: a *form* is knowledge (rev:reaction), and a subject that
+# is a definition is not knowledge — D28 — so a form and a derivation may not share an IRI.)
+rev:deriveMissing a lr:Derivation ; rdfs:label "requirements a review leaves unmet" ;
+  lr:query """CONSTRUCT {
+      ?p a rev:Premise ; rev:ofReview ?r ; rev:form rev:missing ; rev:target ?cap ; rev:text ?text }
     WHERE {
       ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
       ?lens rev:requires ?cap .
       FILTER NOT EXISTS { ?d ar:selected ?c . ?c ar:provides ?cap }
+      BIND(IRI(CONCAT(STR(?r), "-missing-", STRAFTER(STR(?cap), "#"))) AS ?p)
+      BIND(CONCAT("not ", STRAFTER(STR(?lens), "#"), "-ready: nothing provides ",
+                  STRAFTER(STR(?cap), "#")) AS ?text)
     }""" .
 
-# A component the design carries that this lens would drop and nothing depends on
-# (Q1, Q3, Q8).
-rev:excess a lr:Derivation ; rdfs:label "components a review would drop" ;
-  lr:query """CONSTRUCT { ?r rev:excess ?c }
+# A component the design carries that this lens would drop and nothing depends on (Q1, Q3, Q8).
+rev:deriveExcess a lr:Derivation ; rdfs:label "components a review would drop" ;
+  lr:query """CONSTRUCT {
+      ?p a rev:Premise ; rev:ofReview ?r ; rev:form rev:excess ; rev:target ?c ; rev:text ?text }
     WHERE {
       ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
       ?lens rev:drops ?cap .
       ?d ar:selected ?c . ?c ar:provides ?cap .
       FILTER NOT EXISTS { ?x ar:dependsOn ?cap . ?d ar:selected ?x }
+      BIND(IRI(CONCAT(STR(?r), "-excess-", STRAFTER(STR(?c), "#"))) AS ?p)
+      BIND(CONCAT(STRAFTER(STR(?c), "#"), " is not needed by a ",
+                  STRAFTER(STR(?lens), "#"), " design") AS ?text)
     }""" .
 
 # A structural risk *shape*: no redundancy, on a component something else relies on. The
 # *kind* comes from the lens (rev:concerns ?kind), so a new kind of this shape is one
 # knowledge line (Q4 resilience, Q10 zone outage).
 rev:noRedundancy a lr:Derivation ; rdfs:label "a dependency with no redundancy" ;
-  lr:query """CONSTRUCT { ?r rev:atRisk ?c . ?c rev:riskKind ?kind }
+  lr:query """CONSTRUCT {
+      ?p a rev:Premise ; rev:ofReview ?r ; rev:form rev:atRisk ; rev:target ?c ;
+         rev:kind ?kind ; rev:text ?text }
     WHERE {
       ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
       ?lens rev:concerns ?kind . ?kind rev:shape rev:noRedundancy .
@@ -44,26 +59,37 @@ rev:noRedundancy a lr:Derivation ; rdfs:label "a dependency with no redundancy" 
       FILTER NOT EXISTS { ?c ar:replicas ?n . FILTER(?n > 1) }
       ?d ar:selected ?dep . ?dep ar:dependsOn ?cap . ?c ar:provides ?cap .
       FILTER(?dep != ?c)
+      ?kind rdfs:label ?klabel .
+      BIND(IRI(CONCAT(STR(?r), "-risk-", STRAFTER(STR(?kind), "#"), "-",
+                      STRAFTER(STR(?c), "#"))) AS ?p)
+      BIND(CONCAT(STRAFTER(STR(?c), "#"), ": ", STR(?klabel)) AS ?text)
     }""" .
 
-# A second risk *shape*: a component with a large fan-out (two or more dependencies).
-# It is still a risk, so reportRisk and the elicited appetite are reused unchanged: a new
-# shape is one derivation (Q12 evolve).
+# A second risk *shape*: a component with a large fan-out (two or more dependencies) (Q12).
 rev:highFanOut a lr:Derivation ; rdfs:label "a component with a large fan-out" ;
-  lr:query """CONSTRUCT { ?r rev:atRisk ?c . ?c rev:riskKind ?kind }
+  lr:query """CONSTRUCT {
+      ?p a rev:Premise ; rev:ofReview ?r ; rev:form rev:atRisk ; rev:target ?c ;
+         rev:kind ?kind ; rev:text ?text }
     WHERE {
       ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
       ?lens rev:concerns ?kind . ?kind rev:shape rev:highFanOut .
       ?d ar:selected ?c . ?c ar:dependsOn ?cap1 , ?cap2 . FILTER(?cap1 != ?cap2)
+      ?kind rdfs:label ?klabel .
+      BIND(IRI(CONCAT(STR(?r), "-risk-", STRAFTER(STR(?kind), "#"), "-",
+                      STRAFTER(STR(?c), "#"))) AS ?p)
+      BIND(CONCAT(STRAFTER(STR(?c), "#"), ": ", STR(?klabel)) AS ?text)
     }""" .
 
 # A new *form* of answer: the design exceeds its budget. A comparison, not a gap, so no
-# existing premise expresses it. It reads the base's derived ar:totalCost, so it is a
-# derivation over a derivation (D38 orders them) (Q11 over budget).
-rev:overBudget a lr:Derivation ; rdfs:label "a design over its budget" ;
-  lr:query """CONSTRUCT { ?r rev:overBudget ?d }
+# existing shape expresses it. It reads the base's derived ar:totalCost (a derivation over a
+# derivation: D38 orders them). A new form is a derivation plus a rev:reaction line (Q11).
+rev:deriveOverBudget a lr:Derivation ; rdfs:label "a design over its budget" ;
+  lr:query """CONSTRUCT {
+      ?p a rev:Premise ; rev:ofReview ?r ; rev:form rev:overBudget ; rev:target ?d ; rev:text ?text }
     WHERE {
       ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
       ?lens rev:premise rev:overBudget .
       ?d ar:totalCost ?total ; ar:budget ?b . FILTER(?total > ?b)
+      BIND(IRI(CONCAT(STR(?r), "-budget")) AS ?p)
+      BIND(CONCAT("over budget: the design costs ", STR(?total), " > budget ", STR(?b)) AS ?text)
     }""" .

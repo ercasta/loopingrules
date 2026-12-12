@@ -73,13 +73,15 @@ decision that names one. That difference is the M+N bet
 The `review` pack answers **architecture-review questions** — "is this enterprise-grade?",
 "what fails under load?", "make me a prototype" — as data. A question is a `rev:Review`
 naming a `rev:Lens` (**the content of the question**: what it requires, the risk kinds it
-cares about, what it would drop). The premises (`rev:missing`, `rev:excess`, `rev:atRisk`,
-`rev:overBudget`) are derivations, a few generic operations report or repair whatever a
-premise finds, and the one judgement (your risk appetite) is **asked**, not guessed.
+cares about, what it would drop). A derivation emits a **`rev:Premise` observation** — a typed
+node the readers match by *shape*, never by predicate — and one operation per **reaction**
+(files a finding, judges a risk, applies a command) consumes it; the one judgement (your risk
+appetite) is **asked**, not guessed. Observing is split from reacting, so the reader is blind
+to the form and to the source (a view today, a tool or a person later).
 
 The sample the pack is measured against grew from five questions to **twelve**, to test what
 each next question costs: four reuse a form (a lens line, no code), a new risk *kind* of a
 known shape is a knowledge line, a new *shape* is one derivation, and a genuinely new *form*
-is one derivation and one small report. See the classification in
+is one derivation and one `rev:reaction` line — and no operation. See the classification in
 [`doc/architecture_pack_questions.md`](../../doc/architecture_pack_questions.md),
 [`layers/review/README.md`](layers/review/README.md), and `engine/tests/test_arch_review.py`.
