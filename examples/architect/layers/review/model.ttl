@@ -52,6 +52,20 @@ rev:report a lr:Operation ; rdfs:label "file an observation as a finding" ;
        rev:ofReview ?r ; rev:form ?form ; rev:target ?x .
   """ .
 
+# Say an observation as a **message** — a positive answer, not a problem. It shows in the
+# Messages panel, and it is not an lr:Finding, so `lr check` stays happy (a yes/no question
+# must answer either way: over budget files a finding, within budget says so).
+rev:say a lr:Operation ; rdfs:label "say an observation" ;
+  lr:where """
+    ?p a rev:Premise ; rev:ofReview ?r ; rev:form ?form ; rev:target ?x ; rev:text ?text .
+    ?form rev:reaction rev:say .
+    FILTER NOT EXISTS { ?m a lr:Say ; rev:ofReview ?r ; rev:form ?form ; rev:target ?x }
+  """ ;
+  lr:insert """
+    [] lr:channel lr:out ; a lr:Say ; lr:text ?text ;
+       rev:ofReview ?r ; rev:form ?form ; rev:target ?x .
+  """ .
+
 # Judge an observation the review's appetite decides on: file it only beyond the appetite
 # (Q4, Q10, Q12). The premise and the kind are data, so one operation serves every kind.
 rev:reportRisk a lr:Operation ; rdfs:label "file a risk beyond the appetite" ;

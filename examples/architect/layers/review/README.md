@@ -38,10 +38,15 @@ form and no question; the reaction set is fixed while the forms grow:
 
 | reaction | operation | what it does |
 |---|---|---|
-| `rev:report` | `rev:report` | files the observation as a `lr:Finding` |
+| `rev:report` | `rev:report` | files the observation as a `lr:Finding` (a problem) |
+| `rev:say` | `rev:say` | states it as a message (`lr:Say`) — a positive answer, not a problem |
 | `rev:judge` | `rev:reportRisk` | files it only beyond the review's elicited appetite |
 | `rev:act` | `rev:trim` | applies it (a command, `rev:applies true`) |
 | — | `rev:askAppetite` / `rev:closeClarify` | the ask for a judged form |
+
+A **yes/no** question answers *either way*: the outcome picks the form, so "is it within
+budget?" files a finding when over budget (`rev:overBudget`) and **says so** when within
+(`rev:withinBudget` → `rev:say`), instead of going silent.
 
 Because the anchor is `a rev:Premise` (a *constant* read key), no reader ever writes `?p ?o`,
 so **no read set is `ALL`** — the pack is incrementally cheap (D33) even as forms are added

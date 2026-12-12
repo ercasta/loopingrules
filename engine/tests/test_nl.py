@@ -83,3 +83,19 @@ def test_the_endpoint_returns_a_draft_and_the_paste_records_it(tmp_path):
     assert records[0]["focus"] == "https://example.org/architect#proj3"
     assert {s["span"] for s in records[0]["proposed"]} >= {"cloud", "auth", "storage"}
     assert "https://example.org/architect#Cloud" in records[0]["kept"]
+
+
+def test_a_review_said_in_words_gets_an_answer(tmp_path):
+    """The whole point: say a review in words, run the model, and it answers — here ar:proj is
+    over budget (5 > 3), so a finding."""
+    proj = copy(tmp_path)
+    focus = "<https://example.org/architect#proj>"
+    with TestClient(create_app(proj, trust_path=tmp_path / "trust.ttl")) as c:
+        draft = c.post("/api/nl", json={"text": "is it within budget?", "focus": focus}).json()
+        assert "rev:Review" in draft["turtle"]
+        c.post("/api/paste", json={"turtle": draft["turtle"], "nl": {"text": "is it within budget?", "focus": focus}})
+        for _ in range(60):
+            c.post("/api/autopilot/step")
+        sheet = c.get("/api/sheet").json()
+    texts = [t["o"]["short"] for t in sheet["triples"] if t["p"]["short"] == "lr:text"]
+    assert any("over budget" in s for s in texts)

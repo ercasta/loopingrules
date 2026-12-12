@@ -203,11 +203,13 @@ def test_an_over_budget_review_reports_a_comparison(tmp_path):
     assert fs and (fs[0], REV.ofReview, REV.qCost) in eng.sheet
 
 
-def test_a_within_budget_review_reports_nothing(tmp_path):
-    """The observation is a fact about the design, not a constant: a design within budget
-    produces no finding (ar:proj2 costs 0, its budget is 100)."""
+def test_a_within_budget_review_says_so(tmp_path):
+    """A yes/no question answers either way: within budget (ar:proj2 costs 0 of 100) it says
+    so — a message, not a finding, so `lr check` stays happy."""
     eng = ask(copy(tmp_path), "rev:qCost2", "rev:FiscallyFit", design="ar:proj2")
-    assert not reported(eng, REV.overBudget, AR.proj2)
+    assert not reported(eng, REV.overBudget, AR.proj2)     # not a problem, so not a finding
+    says = [s for s in eng.sheet.subjects(RDF.type, LR.Say) if eng.sheet.value(s, REV.ofReview)]
+    assert says and "within budget" in str(eng.sheet.value(says[0], LR.text))
 
 
 # --- the claim: the backbone does not grow with the questions -----------------
@@ -219,7 +221,7 @@ def test_twelve_questions_share_one_backbone(tmp_path):
     So the reactions (report / judge / act / ask / close) are fixed while the forms grow."""
     eng = Engine(Project.load(copy(tmp_path), persist=False))
     assert len(set(eng.knowledge.subjects(RDF.type, REV.Lens))) == 12
-    assert len([o for o in eng.operations if o.layer == "review"]) == 5
+    assert len([o for o in eng.operations if o.layer == "review"]) == 6
     assert len([d for d in eng.derivations if d.layer == "review"]) == 5
 
 

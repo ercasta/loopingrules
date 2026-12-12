@@ -80,16 +80,21 @@ rev:highFanOut a lr:Derivation ; rdfs:label "a component with a large fan-out" ;
       BIND(CONCAT(STRAFTER(STR(?c), "#"), ": ", STR(?klabel)) AS ?text)
     }""" .
 
-# A new *form* of answer: the design exceeds its budget. A comparison, not a gap, so no
-# existing shape expresses it. It reads the base's derived ar:totalCost (a derivation over a
-# derivation: D38 orders them). A new form is a derivation plus a rev:reaction line (Q11).
-rev:deriveOverBudget a lr:Derivation ; rdfs:label "a design over its budget" ;
+# A new *form* of answer: the budget. A comparison, not a gap, so no existing shape expresses
+# it. It reads the base's derived ar:totalCost (a derivation over a derivation: D38 orders
+# them). A yes/no question must answer **either way**, so the *outcome picks the form*: over
+# budget -> a finding (rev:overBudget, reaction report), within budget -> a message
+# (rev:withinBudget, reaction say). A new form is a derivation plus a rev:reaction line (Q11).
+rev:deriveBudget a lr:Derivation ; rdfs:label "whether a design is within its budget" ;
   lr:query """CONSTRUCT {
-      ?p a rev:Premise ; rev:ofReview ?r ; rev:form rev:overBudget ; rev:target ?d ; rev:text ?text }
+      ?p a rev:Premise ; rev:ofReview ?r ; rev:form ?form ; rev:target ?d ; rev:text ?text }
     WHERE {
       ?r a rev:Review ; rev:about ?d ; rev:lens ?lens .
       ?lens rev:premise rev:overBudget .
-      ?d ar:totalCost ?total ; ar:budget ?b . FILTER(?total > ?b)
+      ?d ar:totalCost ?total ; ar:budget ?b .
       BIND(IRI(CONCAT(STR(?r), "-budget")) AS ?p)
-      BIND(CONCAT("over budget: the design costs ", STR(?total), " > budget ", STR(?b)) AS ?text)
+      BIND(IF(?total > ?b, rev:overBudget, rev:withinBudget) AS ?form)
+      BIND(IF(?total > ?b,
+               CONCAT("over budget: the design costs ", STR(?total), " > budget ", STR(?b)),
+               CONCAT("within budget: the design costs ", STR(?total), " of ", STR(?b))) AS ?text)
     }""" .
