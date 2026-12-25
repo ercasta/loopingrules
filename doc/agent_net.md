@@ -71,7 +71,7 @@ This is **checkable at load**, and should be a lint (extending `lint_proposers`,
 and `lr:proposes`-owned (a contradiction). The existing but partial message ("nothing proposes
 …") becomes this check.
 
-**The one thing rescoring can never fix.** If no proposer emits the *right binding* of an owned
+**Note** If no proposer emits the *right binding* of an owned
 operation, no rescorer can conjure it. So coverage is a static, authorial responsibility, and the
 lint is the only place it is enforced. This is the honest limit of "rescore only".
 
