@@ -5,7 +5,7 @@
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-# Two independent jobs, one machine (doc/orchestration.md §9, Phase 2). Each job asks to *hold*
+# Two independent jobs, one machine (doc/notes/orchestration.md §9, Phase 2). Each job asks to *hold*
 # the machine, computes its result while holding it, then releases it. The machine answers only
 # while it is free (layers/machine), so the two jobs compete: the question is *which pending
 # request the net serves*, and whether a priority reorders it. This is a probe, not a solution.

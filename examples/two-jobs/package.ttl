@@ -4,6 +4,6 @@
 <urn:lr:package> a lr:Package ;
   dcterms:title "two-jobs" ;
   lr:version "0.1.0" ;
-  dcterms:description "A probe of two independent jobs competing for one machine through the request/answer protocol (doc/orchestration.md §9, Phase 2): does the naive driver serve both, and does a priority reorder the competition?" ;
+  dcterms:description "A probe of two independent jobs competing for one machine through the request/answer protocol (doc/notes/orchestration.md §9, Phase 2): does the naive driver serve both, and does a priority reorder the competition?" ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
   dcterms:license "MIT" .

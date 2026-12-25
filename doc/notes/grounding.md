@@ -1,8 +1,10 @@
 # Grounding: where reasoning bottoms out, and what to share
 
+> **Design note** — discussion, not a decision.
+
 *Design discussion, not a decision (2026-12-06). Nothing here is built. Read with D49–D52 and
 [`agent_net.md`](agent_net.md) §6–§8 and §11.2; the running example is
-[`examples/train-trip`](../examples/train-trip) (`doc/train_planner.md`). The moves it relies on are
+[`examples/train-trip`](../../examples/train-trip) (`train_planner.md`). The moves it relies on are
 named in [`patterns.md`](patterns.md).*
 
 The learning story (D49) imitates a person's choices from traces. Two questions decide whether

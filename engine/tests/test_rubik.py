@@ -1,4 +1,4 @@
-"""examples/rubik: the cube, its turns and its commands (doc/rubik.md, step 1)."""
+"""examples/rubik: the cube, its turns and its commands (doc/guide/rubik.md, step 1)."""
 
 import random
 import shutil
@@ -114,7 +114,7 @@ def test_scramble_must_list_moves(eng):
         eng.post("[] a rk:Scramble ; rk:moves ( mv:R rk:cube ) .")
 
 
-# --- rubik-viewer: the integration pack (doc/rubik.md, step 2) -------------------
+# --- rubik-viewer: the integration pack (doc/guide/rubik.md, step 2) -------------------
 
 VIEWER = EXAMPLE.parent / "rubik-viewer"
 VIZ = Namespace("https://example.org/rubik/viz#")
@@ -181,7 +181,7 @@ def test_ack_wakes_a_listening_autopilot(tmp_path):
         assert session.input_event.is_set()
 
 
-# --- rubik-show: the policy pack (doc/rubik.md, step 3) ---------------------------
+# --- rubik-show: the policy pack (doc/guide/rubik.md, step 3) ---------------------------
 
 SHOW = EXAMPLE.parent / "rubik-show"
 
@@ -252,7 +252,7 @@ def test_show_over_stdin(tmp_path):
     assert int(eng.sheet.value(RK.cube, RK.turns)) == 3
 
 
-# --- the solver: examples/rubik-solver, an external proposer (D35; doc/rubik.md, step 4) ---
+# --- the solver: examples/rubik-solver, an external proposer (D35; doc/guide/rubik.md, step 4) ---
 
 SOLVER = EXAMPLE.parent / "rubik-solver"
 

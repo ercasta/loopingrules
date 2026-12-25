@@ -50,7 +50,7 @@ budget?" files a finding when over budget (`rev:overBudget`) and **says so** whe
 
 Because the anchor is `a rev:Premise` (a *constant* read key), no reader ever writes `?p ?o`,
 so **no read set is `ALL`** — the pack is incrementally cheap (D33) even as forms are added
-([`doc/derivations.md`](../../../doc/derivations.md), D54). And because the reader sees only
+([`derivations.md`../../../../doc/notes/derivations.md), D54). And because the reader sees only
 the shape, an observation can move from a *view* to a *pull* (a tool, a person) with no reader
 change — the "declared → sensed" swap.
 
@@ -75,7 +75,7 @@ slot is where a declared load or a tool's measurement (D42) would later be answe
 
 The operations name *reactions*, not questions. The sample grew from five questions to twelve to
 measure what each next question costs; the classification is in
-[`doc/architecture_pack_questions.md`](../../../doc/architecture_pack_questions.md).
+[`architecture_pack_questions.md`../../../../doc/notes/architecture_pack_questions.md).
 
 | rung | questions | what is added | new code |
 |---|---|---|---|

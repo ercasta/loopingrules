@@ -1,4 +1,4 @@
-"""The train trip planner (doc/train_planner.md), played through with its real tool."""
+"""The train trip planner (doc/notes/train_planner.md), played through with its real tool."""
 
 import shutil
 from pathlib import Path

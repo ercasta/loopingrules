@@ -36,7 +36,7 @@ experts being ranked.
 
 Nothing here changes a model without a pool: with no `lr:Pool` the tick is exactly D34/D36.
 
-Design: doc/experts.md (not a committed vocabulary yet).
+Design: doc/notes/experts.md (not a committed vocabulary yet).
 """
 
 from __future__ import annotations

@@ -1,10 +1,12 @@
 # Agents in LoopingRules
 
+> **Design note** — discussion, not a decision. Parts are implemented; see D49–D52.
+
 *Design, not a decision (2026-12-06). Nothing here is built except where it cites an existing
 decision; read it together with D34–D37, D41, D45 and D48. It refines the proposer/controller
 model of D35/D36 into a single picture — **proposers generate, a net of rescorers chooses** —
-and adds a learning story on top. The driving example is [`examples/train-trip`](../examples/train-trip)
-(`doc/train_planner.md`). The named moves it is composed from — patterns and antipatterns, the
+and adds a learning story on top. The driving example is [`examples/train-trip`](../../examples/train-trip)
+(`train_planner.md`). The named moves it is composed from — patterns and antipatterns, the
 recipe language, and the G×S efficiency frame — are collected in [`patterns.md`](patterns.md).*
 
 An **agent** is anything that helps decide, from the sheet, what happens next. Today that is a
@@ -465,7 +467,7 @@ moves are named in [`patterns.md`](patterns.md).*
 
 ## 12. Driving example and first experiment
 
-**Example:** `examples/train-trip` (`doc/train_planner.md`), made **choicier** so the decisions are
+**Example:** `examples/train-trip` (`train_planner.md`), made **choicier** so the decisions are
 real and frequent:
 
 - a search returns several trains that trade off (`price`, `departs`/`arrives`, `changes`, a

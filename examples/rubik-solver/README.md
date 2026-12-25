@@ -1,6 +1,6 @@
 # rubik-solver
 
-A pack for [`examples/rubik`](../rubik): a solver as an **external proposer** (design D35 in [`doc/design.md`](../../doc/design.md)). It's how the cube gets solved. Until D36 a solver written in SPARQL, following the planning pack (D31), did the same job, 6x slower.
+A pack for [`examples/rubik`](../rubik): a solver as an **external proposer** (design D35 in [`decisions.md`](../../doc/adr/decisions.md)). It's how the cube gets solved. Until D36 a solver written in SPARQL, following the planning pack (D31), did the same job, 6x slower.
 
 | File | What |
 |---|---|

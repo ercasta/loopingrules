@@ -1,5 +1,5 @@
 """Design D49/D50: the activity log — one durable decision record per manual choice
-(`doc/agent_net.md` §7), the training data a learned rescorer is fit from."""
+(`doc/notes/agent_net.md` §7), the training data a learned rescorer is fit from."""
 
 import shutil
 
@@ -75,7 +75,7 @@ def test_the_api_records_a_manual_apply(tmp_path):
     assert {c["name"] for c in records[0]["support"]} == {"auto", "look"}
 
 
-# --- reconstruction: the context is rebuildable from the log (doc/agent_net.md §7) ---
+# --- reconstruction: the context is rebuildable from the log (doc/notes/agent_net.md §7) ---
 
 def test_a_record_reconstructs_the_context_from_the_journal(tmp_path):
     eng = make(tmp_path)

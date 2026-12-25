@@ -4,7 +4,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 # The lexicon: surface forms a runtime NL input may be matched by, resolved to a canonical
-# term (`doc/vocabulary_learning.md`). Knowledge, so no rule reads it -- it is outside the
+# term (`doc/notes/vocabulary_learning.md`). Knowledge, so no rule reads it -- it is outside the
 # query graphs (`patterns.md` §3). The converter (`loopingrules/nl.py`) and, later, the
 # completion read it. `rdfs:label` is the primary surface; `skos:altLabel` the synonyms,
 # seeded here and grown from usage by the learner.

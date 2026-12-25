@@ -4,7 +4,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 
-# Experts (doc/experts.md): a hierarchical router over the *owners* of operations. Each
+# Experts (doc/notes/experts.md): a hierarchical router over the *owners* of operations. Each
 # expert owns a set of the base model's operations and raises a hand, by a cheap rule,
 # when it might want to intervene. A pool's controllers rank the members that raised a
 # hand — *who to trust* this tick — and only the winning expert's operations are

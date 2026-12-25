@@ -1,4 +1,4 @@
-"""examples/call-protocol: two models talking through a request (doc/orchestration.md)."""
+"""examples/call-protocol: two models talking through a request (doc/notes/orchestration.md)."""
 
 import shutil
 from pathlib import Path

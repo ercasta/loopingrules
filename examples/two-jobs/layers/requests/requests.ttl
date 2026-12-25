@@ -3,7 +3,7 @@
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-# The request/answer protocol (doc/orchestration.md). Domain-free: a model posts a
+# The request/answer protocol (doc/notes/orchestration.md). Domain-free: a model posts a
 # req:Request, another answers it. No engine change — a shape and one controller.
 
 # The frame. Structure only, and OPEN: a payload carries any SPO (no sh:closed; the value
@@ -16,7 +16,7 @@ req:RequestShape a sh:NodeShape ; sh:targetClass req:Request ;
   sh:property [ sh:path req:answer ] .
 
 # The driver: a pending request is served first. Soft (a score, not a veto) — which pending
-# request, and ties, is the net's job (Phase 2, doc/orchestration.md §1). An interface is
+# request, and ties, is the net's job (Phase 2, doc/notes/orchestration.md §1). An interface is
 # served by the operations that declare  ?interface req:servedBy ?op  (knowledge).
 req:pendingFirst a lr:OperationController ; rdfs:label "serve pending requests first" ;
   lr:query """SELECT (5 AS ?score) WHERE {

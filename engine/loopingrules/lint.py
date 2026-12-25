@@ -7,7 +7,7 @@ Warnings never refuse a model; `lr check`, `lr run` and `lr serve` print them.
   which application wins: it was probably meant as an lr:OperationController.
 - Proposers (D35-D37): a declared proposer that can't run (no implementation, code not
   approved, a missing file); an input that isn't declared; code that declares no lr:reads.
-- Pools (doc/experts.md): a pool controller that names no pool (it scores nobody), or one
+- Pools (doc/notes/experts.md): a pool controller that names no pool (it scores nobody), or one
   whose score can't vary across members (it doesn't read the expert it scores).
 """
 
@@ -84,7 +84,7 @@ def _pool_controller_varies(prefixes: str, query: str) -> bool:
 
 
 def lint_pools(pools, controllers, prefixes: str) -> list[str]:
-    """doc/experts.md: a controller names the pool it scores (lr:pool), and must be able to
+    """doc/notes/experts.md: a controller names the pool it scores (lr:pool), and must be able to
     tell its members apart (D34, one level up)."""
     out = [f"{c.name} names no pool (lr:pool), so it scores nobody"
            for c in controllers.values() if not c.pools]

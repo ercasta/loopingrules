@@ -1,5 +1,7 @@
 # Learning the vocabulary from usage
 
+> **Design note** — partly implemented (the converter and the record ship; the learner is a prototype).
+
 *Design note, 2026-12-12. **Partly built:** the runtime converter (`engine/loopingrules/nl.py`,
 with a pack `lexicon.ttl` and `nl.ttl` input-goal registry), the input record
 (`activity.input_record`), the learner prototype (`engine/benchmarks/learn_vocabulary.py`), and

@@ -5,7 +5,7 @@
 @prefix show: <https://example.org/rubik/show#> .
 @prefix rs:   <https://example.org/rubik/solver#> .
 
-# Pace the plan with the display (design: doc/rubik.md, part 3).
+# Pace the plan with the display (design: doc/guide/rubik.md, part 3).
 # No new state and no engine code: one no-op, one controller, and a query proposer for
 # the solver's moves (at the end of this file).
 #

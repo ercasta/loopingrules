@@ -1,4 +1,4 @@
-"""Experts and pools (doc/experts.md): a hierarchical router over the owners of operations.
+"""Experts and pools (doc/notes/experts.md): a hierarchical router over the owners of operations.
 
 An expert owns a set of operations and raises a hand, by a cheap rule, when it might want
 to intervene; each pool's controllers (summed, D34 one level up) rank the raised members,

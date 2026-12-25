@@ -1,5 +1,7 @@
 # Derivations are a policy, not a default
 
+> **Design note** — decided in D54.
+
 *Design note, 2026-12-12. Not built. Extends D38; decides the direction. Where it lands:
 `engine/loopingrules/derivations.py`, `engine.py` (like D33 did).*
 
@@ -156,7 +158,7 @@ observe   a derivation (a view)        ─┐
 ```
 
 Because the reader sees only the shape, a premise can move **derived ↔ pulled** as a *source
-swap* with no reader change — "declared → sensed" ([`review`](../examples/architect/layers/review/README.md),
+swap* with no reader change — "declared → sensed" ([`review`](../../examples/architect/layers/review/README.md),
 `slm.md` §2), a tool later (D42) writing what a derivation does today.
 
 ## 8. Worked boundary (the review pack)

@@ -1,3 +1,7 @@
+# The review pack's question sample
+
+> **Data** — the questions the review pack answers; not a design note.
+
 this architecture is too complex. How can we simplify it?
 How can we make this architecture more enterprise grade?
 Can you make a simple version for a prototype?
@@ -10,7 +14,7 @@ How can I harden it from a security point of view?
 
 The lines above are the five questions the `review` pack started from. This document grows
 the sample to test the scaling claim in
-[`examples/architect/layers/review/README.md`](../examples/architect/layers/review/README.md):
+[`examples/architect/layers/review/README.md`](../../examples/architect/layers/review/README.md):
 **a new question is a line of knowledge, not a new rule.**
 
 A question is a `rev:Review` in the sheet naming a `rev:Lens`. The **lens is the content** —

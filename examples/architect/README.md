@@ -44,7 +44,7 @@ lr check examples/architect     # exits 1: the findings below
    **not** silently relax licensing: a second, separate waiver is needed (the interaction a
    single flag could not express).
 5. **Clarify.** A project with no `ar:hosting` is defaulted to `ar:Any`, and told
-   (`specified → default → ask → stop`, [`patterns.md`](../../doc/patterns.md) §4).
+   (`specified → default → ask → stop`, [`patterns.md`](../../doc/notes/patterns.md) §4).
 
 ## No truth maintenance — and the sanity check
 
@@ -70,7 +70,7 @@ To add a requirement you add a line to `sheet.ttl` (`ar:capability ar:NewThing`)
 satisfiable you add a component to `knowledge.ttl`. Neither touches the operations, the controllers
 or the shapes — contrast a hand-written designer, where "support another hosting policy" edits every
 decision that names one. That difference is the M+N bet
-([`doc/expert_cooperation.md`](../../doc/expert_cooperation.md) §8).
+([`expert_cooperation.md`](../../doc/notes/expert_cooperation.md) §8).
 
 ## Next
 
@@ -95,7 +95,7 @@ The sample the pack is measured against grew from five questions to **twelve**, 
 each next question costs: four reuse a form (a lens line, no code), a new risk *kind* of a
 known shape is a knowledge line, a new *shape* is one derivation, and a genuinely new *form*
 is one derivation and one `rev:reaction` line — and no operation. See the classification in
-[`doc/architecture_pack_questions.md`](../../doc/architecture_pack_questions.md),
+[`architecture_pack_questions.md`](../../doc/notes/architecture_pack_questions.md),
 [`layers/review/README.md`](layers/review/README.md), and `engine/tests/test_arch_review.py`.
 
 ## Asking in words
@@ -117,5 +117,5 @@ things the engine writes (`ar:selected`, `ar:waived`).
 
 No model is trained: it is rules and matching (`loopingrules/nl.py`), and the shapes check the
 result. What the converter proposed and what you kept is recorded per user — the raw material
-for learning the vocabulary from usage ([`doc/vocabulary_learning.md`](../../doc/vocabulary_learning.md)).
+for learning the vocabulary from usage ([`vocabulary_learning.md`](../../doc/notes/vocabulary_learning.md)).
 Tests: `engine/tests/test_nl.py`.

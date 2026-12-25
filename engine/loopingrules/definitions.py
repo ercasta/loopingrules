@@ -2,7 +2,7 @@
 
 Definitions are recognised by their type: the manifest (lr:Package), operations
 (lr:Operation), shapes (sh:NodeShape, sh:PropertyShape, or a subject with a SHACL
-target or sh:property / sh:path) and controllers (lr:Controller, lr:OperationController) and proposers (lr:Proposer, D35) and experts (lr:Expert, lr:Pool, lr:PoolController; doc/experts.md). A definition
+target or sh:property / sh:path) and controllers (lr:Controller, lr:OperationController) and proposers (lr:Proposer, D35) and experts (lr:Expert, lr:Pool, lr:PoolController; doc/notes/experts.md). A definition
 includes the blank nodes reachable from it (sh:property [ … ], lr:steps ( … ), …).
 Every other triple is knowledge: read-only facts beside the sheet.
 """

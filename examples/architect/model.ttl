@@ -159,5 +159,5 @@ ar:clearResolved a lr:Operation ; rdfs:label "clear resolved findings" ;
 
 # Over budget is now a *hub* rule, not architect's: layer `hub` reports a thing whose measured
 # cost exceeds its budget (ar:Design binds hub:budget/hub:cost to ar:budget/ar:totalCost in
-# knowledge.ttl). One rule, reused by every domain that binds the roles — doc/hubs.md.
+# knowledge.ttl). One rule, reused by every domain that binds the roles — doc/notes/hubs.md.
 # (The review pack has its own, question-driven over-budget form: rev:deriveBudget.)

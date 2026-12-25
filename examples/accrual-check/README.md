@@ -1,6 +1,6 @@
 # accrual-check
 
-Does the code compute what the business says it should? This example checks Python functions against a business definition, accrued interest (ACT/360), which ordinary tools (types, linters) can't do (`doc/code_manipulation.md`, step 3).
+Does the code compute what the business says it should? This example checks Python functions against a business definition, accrued interest (ACT/360), which ordinary tools (types, linters) can't do (`code_manipulation.md`, step 3).
 
 - `knowledge.ttl`: **the definition**, as read-only facts: `math:formula "principal * rate * days / 360"`, and its variables (`math:uses`), named by `rdfs:label`. `chk:codeName` says what the code calls a variable when the name differs (`annual_rate`).
 - `code/loans.py`: **the code under check**, written for the example. `Loan.accrued_interest` has a deliberate bug: its helper `_daily_rate` divides by 365. `accrual_360` is correct.

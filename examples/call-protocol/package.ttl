@@ -4,6 +4,6 @@
 <urn:lr:package> a lr:Package ;
   dcterms:title "call-protocol" ;
   lr:version "0.1.0" ;
-  dcterms:description "Two models talking through a request (doc/orchestration.md): the caller posts a req:Request, the adder pack answers it, the caller resumes. A naive fair driver serves pending requests first." ;
+  dcterms:description "Two models talking through a request (doc/notes/orchestration.md): the caller posts a req:Request, the adder pack answers it, the caller resumes. A naive fair driver serves pending requests first." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
   dcterms:license "MIT" .

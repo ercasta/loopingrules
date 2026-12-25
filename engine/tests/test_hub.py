@@ -1,4 +1,4 @@
-"""examples/hub: a domain-free vocabulary other packs bind to (doc/hubs.md).
+"""examples/hub: a domain-free vocabulary other packs bind to (doc/notes/hubs.md).
 
 A hub is a library pack of *roles*; a rule names a role, a domain supplies the words with a
 binding (`?class hub:budget <its predicate>`). So one rule — named only after the hub's roles —

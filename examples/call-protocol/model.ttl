@@ -6,7 +6,7 @@
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 
 # The caller model. It *wants* a sum (cli:Sum) and never says how — another model answers.
-# The protocol is layers/requests (doc/orchestration.md).
+# The protocol is layers/requests (doc/notes/orchestration.md).
 
 cli:JobShape a sh:NodeShape ; sh:targetClass cli:Job ;
   sh:property [ sh:path cli:x ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;

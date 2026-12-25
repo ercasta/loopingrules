@@ -1,7 +1,9 @@
 # Intent as data: wants, a base scorer, and a net over wants
 
+> **Design note** — discussion, not a decision.
+
 *Design, not a decision (2026-12-09). Written after the `two-jobs` probe
-([`examples/two-jobs`](../examples/two-jobs)) made concrete that the engine "has no notion of
+([`examples/two-jobs`](../../examples/two-jobs)) made concrete that the engine "has no notion of
 intention". Read it with [`agent_net.md`](agent_net.md) (rescorers, the net, learning),
 [`patterns.md`](patterns.md) §2/§5, [`orchestration.md`](orchestration.md) §5, and
 [`grounding.md`](grounding.md) §5.*
@@ -41,7 +43,7 @@ Two strategies, to compare:
 
 ## 3. Why B fits learning
 
-The learner ([`learn_recovery`](../engine/benchmarks/learn_recovery.py), [`agent_net.md`](agent_net.md)
+The learner ([`learn_recovery`](../../engine/benchmarks/learn_recovery.py), [`agent_net.md`](agent_net.md)
 §7) already assumes the good case — *named SPARQL features + a linear score* — and has to build the
 feature vector by hand and emit controllers.
 

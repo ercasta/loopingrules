@@ -195,7 +195,7 @@ def listen(eng: Engine, stdin, stdout, log: Console, max_ticks: int | None = Non
         if result.status == "awaiting-approval":
             return 1
         if acked and result.status == "stopped":
-            continue  # a policy may have been waiting for these acks (doc/rubik.md)
+            continue  # a policy may have been waiting for these acks (doc/guide/rubik.md)
         text = read_block(stdin)
         if text is None:
             return 0

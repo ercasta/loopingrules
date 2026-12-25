@@ -1,4 +1,4 @@
-"""The activity log: one durable record per decision (designs D49/D50, `doc/agent_net.md` §7).
+"""The activity log: one durable record per decision (designs D49/D50, `doc/notes/agent_net.md` §7).
 
 The training data a learned rescorer is fit from. Kept **beside the trust file** — by default
 `~/.loopingrules/activity.jsonl`, overridable with `LR_ACTIVITY` (trust is `LR_TRUST`, D10) —
@@ -99,7 +99,7 @@ def record(project, app, support, source: str) -> dict:
 
 
 def input_record(project, sentence, focus, proposed, kept, correction=None) -> dict:
-    """One **runtime-input** record (`doc/vocabulary_learning.md`): the utterance a user typed,
+    """One **runtime-input** record (`doc/notes/vocabulary_learning.md`): the utterance a user typed,
     what the NL converter proposed (`[{"span", "term"}]`), the terms the user kept, and any
     correction (`[{"span", "from", "to"}]`). Beside the decision record, with the same context
     fields, so a vocabulary proposal can be traced to a model version and a state. The learner
@@ -147,7 +147,7 @@ def read(path, project=None, limit: int | None = None) -> list[dict]:
 def reconstruct(project, record: dict, check_model: bool = True) -> Graph:
     """Rebuild the sheet graph at a decision's journal position and verify it against the
     record's `state` fingerprint -- so a durable record is enough to recreate the context the
-    learner needs (`doc/agent_net.md` §7). Rebuilds from the seed/snapshot + journal, never
+    learner needs (`doc/notes/agent_net.md` §7). Rebuilds from the seed/snapshot + journal, never
     the live sheet, so it works for any past decision.
 
     `check_model` also requires the model version to match, since features are computed

@@ -1,4 +1,4 @@
-"""The synthetic recovery test (`doc/agent_net.md` §13): can a first learner recover a
+"""The synthetic recovery test (`doc/notes/agent_net.md` §13): can a first learner recover a
 policy whose answer is known, from decisions captured the way the activity log captures
 them -- while a random and a hidden-context policy are *not* recovered?
 

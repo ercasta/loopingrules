@@ -4,14 +4,14 @@
 @prefix req:   <https://loopingrules.org/request#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 
-# A recipe as a PROGRAM (doc/patterns.md §4, doc/orchestration.md). Additive: core.ttl's
+# A recipe as a PROGRAM (doc/notes/patterns.md §4, doc/notes/orchestration.md). Additive: core.ttl's
 # one-shot cr:select stays; this is the interpreter D53 called "the direct generic operation
 # version" — a program the net runs step by step.
 #
 # A program is a chain of instructions:
 #   ?recipe cr:first ?i1 . ?i1 cr:next ?i2 . ?i2 cr:next cr:end .
 # A cr:Run executes it: it points at the current instruction (cr:at) and posts that step as a
-# req:Request — the PC *is* a request (doc/orchestration.md §4). Each interpreter operation
+# req:Request — the PC *is* a request (doc/notes/orchestration.md §4). Each interpreter operation
 # answers one instruction kind (req:servedBy) and advances; the net's pendingFirst driver
 # (layers/requests) hoists it, soft — so the assembly interleaves mid-program.
 
@@ -24,7 +24,7 @@ cr:end a cr:End .
 # in a domain binds each role by a triple whose predicate *is* the role:
 #     ?use rc:option train:Train .        # in this domain the role rc:option is train:Train
 # The interpreter resolves every role through the run's use (a variable-predicate join,
-# ?use ?role ?term), so one recipe serves any domain (doc/patterns.md §4). The use is carried
+# ?use ?role ?term), so one recipe serves any domain (doc/notes/patterns.md §4). The use is carried
 # on the run by cr:begin, and a child run (cr:stepCall) inherits it.
 
 # "Pick the best option of a link, then commit it." If the thing carries the rc:constraint
@@ -129,7 +129,7 @@ cr:stepElse a lr:Operation ; rdfs:label "step: branch (else)" ;
 
 # step: call — invoke another recipe on the same subject. The child run remembers its caller
 # (?child cr:caller ?parent) and starts at the sub-recipe's first instruction; the parent
-# parks at the Call. This is the reentrancy of doc/orchestration.md §9, and it needs no new
+# parks at the Call. This is the reentrancy of doc/notes/orchestration.md §9, and it needs no new
 # substrate: a child run is an ordinary run, so the same step operations serve it.
 cr:stepCall a lr:Operation ; rdfs:label "step: call a recipe" ;
   lr:params "req" ;

@@ -1,7 +1,7 @@
 # two-jobs
 
 A **probe** — an experiment, not a solution — for the open question in
-[`doc/orchestration.md`](../doc/orchestration.md) §9 (Phase 2): given several pending frames and
+[`orchestration.md`](../../doc/notes/orchestration.md) §9 (Phase 2): given several pending frames and
 *independent intentions*, **which is served**, and is the arbitration sane?
 
 Two independent jobs (`job:A`, `job:B`) on one sheet, both wanting **one machine**
@@ -27,7 +27,7 @@ controllers — no negotiation mechanism yet):
 
 ## Findings
 
-Recorded in [`doc/handoff.md`](../doc/handoff.md). The honest read:
+Recorded in [`doc/handoff.md`](../../doc/handoff.md). The honest read:
 
 - The naive driver does **not** weigh intentions — it only knows "something is pending", so which
   of two pending frames is served is the engine's tie-break, not a decision.

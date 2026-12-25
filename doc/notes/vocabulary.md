@@ -1,5 +1,7 @@
 # The vocabulary map — a model analysis
 
+> **Design note** — proposed.
+
 *Design note, 2026-12-12. Not built — a planned step, not a sheet artifact. Related: D54
 ([`derivations.md`](derivations.md)), [`patterns.md`](patterns.md) §2/§3/§6, [`slm.md`](slm.md)
 §2–3, [`orchestration.md`](orchestration.md) §5.*
@@ -57,7 +59,7 @@ These checks are exactly the **acceptance criteria** a generate → check → re
 - **repair** iterates.
 
 So the model graph is the **state the algorithm moves in** and the **gradient it climbs** —
-"review = assess + remediate" is a candidate *pattern binding* (the [`core`](../examples/train-recipes/layers/core)
+"review = assess + remediate" is a candidate *pattern binding* (the [`core`](../../examples/train-recipes/layers/core)
 `cr:RecipeUse` idea, one level up), and `rev:Security` is a criterion set inside it. This is
 the "generated knowledge" idea already used (`gen_geometry.py`, `gen_method.py`), with the
 model graph as the verifier instead of a hand-written check.

@@ -1,5 +1,7 @@
 # Small language models: knowledge acquisition and natural-language input
 
+> **Design note** — discussion, not a decision.
+
 *Design, not a decision (2026-12-07). Nothing here is built. Read with [`agent_net.md`](agent_net.md)
 (the shape of agents and the learning story), [`grounding.md`](grounding.md) (the knowledge-acquisition
 side), [`patterns.md`](patterns.md) (ask-don't-guess, reuse-don't-invent) and [`intent.md`](intent.md)

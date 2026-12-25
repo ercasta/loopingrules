@@ -10,7 +10,7 @@
 @prefix mv:   <https://example.org/rubik/move#> .
 @prefix map:  <https://example.org/rubik/map#> .
 
-# The cube (design: doc/rubik.md).
+# The cube (design: doc/guide/rubik.md).
 # - geometry.ttl (knowledge, generated): positions, slots, turns and moves.
 # - sheet.ttl (state): one colour per position, the plan, a turn counter.
 

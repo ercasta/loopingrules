@@ -34,7 +34,7 @@ from .vocab import BUILTIN_SHAPES, DONE, LR, PENDING
 
 GEN_PREFIX = str(GEN)  # minted names (D8)
 
-# Pool controllers score experts by identity (doc/experts.md): ?score is trust, ?intensity
+# Pool controllers score experts by identity (doc/notes/experts.md): ?score is trust, ?intensity
 # is how strongly the member's hand rises (what a pool passes up to its parent).
 _EXPERT = Variable("expert")
 _SCORE = Variable("score")
@@ -216,7 +216,7 @@ class Engine:
                                    if op.iri not in external and not op.manual_only]
         self.display_operations = sorted(self.builtin_operations + self.manual_operations,
                                          key=lambda op: str(op.iri))
-        # Experts and pools (doc/experts.md): a hierarchical router over the operations' owners.
+        # Experts and pools (doc/notes/experts.md): a hierarchical router over the operations' owners.
         # With no pool, routing is off and every tick is exactly D34/D36.
         self.experts = {e.iri: e for e in experts}
         self.pools = {p.iri: p for p in pools}
@@ -235,7 +235,7 @@ class Engine:
             for p in c.pools:
                 self._pool_controllers_for.setdefault(p, []).append(c)
         self._intensity_cache: dict = {}  # a node's resolved hand intensity, per tick
-        # Router inertia (doc/experts.md): each node's decaying momentum. On an applied tick
+        # Router inertia (doc/notes/experts.md): each node's decaying momentum. On an applied tick
         # every node on the winning path gains 1, and every node decays by `momentum_decay`.
         self._parents: dict = {}
         for p in self.pools.values():
@@ -328,7 +328,7 @@ class Engine:
     # (D33); tests turn it off to compare.
     reuse = True
 
-    # Router inertia (doc/experts.md): a node's momentum decays by this each applied tick,
+    # Router inertia (doc/notes/experts.md): a node's momentum decays by this each applied tick,
     # and +1 is added to the winning path — so an incumbent's edge fades (γ = 0: no memory).
     momentum_decay = 0.5
 
@@ -601,7 +601,7 @@ class Engine:
                 tick.score(app)
         return apps
 
-    # --- experts and pools (doc/experts.md) -------------------------------
+    # --- experts and pools (doc/notes/experts.md) -------------------------------
     def _check_pools(self) -> None:
         """A pool may not be reached through a cycle (or walking it never ends)."""
         if self.root_pool is None:
@@ -756,7 +756,7 @@ class Engine:
         return groups
 
     def _ranked_operations(self, tick: "_Tick") -> list:
-        """Autopilot's operation order: routed by the experts (doc/experts.md) when a pool
+        """Autopilot's operation order: routed by the experts (doc/notes/experts.md) when a pool
         exists, else D34's flat ranking. Within a group, the operation controllers order."""
         def key(op):
             return (-sum(tick.op_scores(op).values()), op.noop)
@@ -780,7 +780,7 @@ class Engine:
 
     def _pick(self) -> Application | None:
         tick = _Tick(self)
-        # The experts route the operations (doc/experts.md); with no pool, D34's flat ranking.
+        # The experts route the operations (doc/notes/experts.md); with no pool, D34's flat ranking.
         for op in self._ranked_operations(tick):  # sorted is stable: among equals, operation IRI order
             apps = [a for a in self._candidates(op) if a.valid]
             if not apps:
@@ -1034,7 +1034,7 @@ class Engine:
     # --- the activity log (D49/D50) ---------------------------------------
     def record_decision(self, app: Application, support: list[Application],
                         source: str = "manual") -> dict | None:
-        """Append one decision to the durable activity log (`doc/agent_net.md` §7): the
+        """Append one decision to the durable activity log (`doc/notes/agent_net.md` §7): the
         choice, the full support, the model version, and the context's reference. Nothing
         when the project isn't persistent (D29: `lr check` writes nothing)."""
         if not self.project.persist:
@@ -1045,7 +1045,7 @@ class Engine:
 
     def record_input(self, sentence: str, focus, proposed: list[dict],
                      kept: list | None = None, correction: list[dict] | None = None) -> dict | None:
-        """Append one runtime-input record (`doc/vocabulary_learning.md`): the utterance, the
+        """Append one runtime-input record (`doc/notes/vocabulary_learning.md`): the utterance, the
         spans the converter proposed, the terms the user kept. The learner
         (`benchmarks/learn_vocabulary.py`) reads these. Nothing when the project isn't
         persistent."""

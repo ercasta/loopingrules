@@ -1,8 +1,10 @@
 # Experts: a hierarchical router over the owners of operations
 
+> **Design note** — partly implemented (the router ships in the engine).
+
 *Design, not a decision (2026-12-12). Built as an experiment: the engine support
 (`experts.py`, the router in `engine.py`), a demonstration layer
-([`examples/architect/layers/experts`](../examples/architect/layers/experts)) and
+([`examples/architect/layers/experts`](../../examples/architect/layers/experts)) and
 `engine/tests/test_experts.py`. Read it with D34 (two-step scoring), D35–D36 (proposers,
 triggers, the net), [`agent_net.md`](agent_net.md), [`patterns.md`](patterns.md) §5–6 and
 [`expert_cooperation.md`](expert_cooperation.md). The names are descriptive, not a

@@ -1,4 +1,4 @@
-"""Runtime NL input (`doc/slm.md` §2, `doc/vocabulary_learning.md`): a sentence -> triples
+"""Runtime NL input (`doc/notes/slm.md` §2, `doc/notes/vocabulary_learning.md`): a sentence -> triples
 about a focus, from the model's **shapes**, its **lexicon** (labels + altLabels) and a small
 **input-goal registry**. No pretrained model: rules + matching, verified afterwards by the
 shapes.

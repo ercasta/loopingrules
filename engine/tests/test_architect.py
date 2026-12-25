@@ -146,7 +146,7 @@ def test_unresolvable_needs_stay_as_findings(tmp_path):
     g = eng.sheet
     fs = findings(eng)
     assert any((f, AR.unmet, AR.Secrets) in g for f in fs)      # nothing provides secrets
-    assert any((f, HUB.overBudgetOf, AR.proj) in g for f in fs)  # 5 > 3, by the hub rule (doc/hubs.md)
+    assert any((f, HUB.overBudgetOf, AR.proj) in g for f in fs)  # 5 > 3, by the hub rule (doc/notes/hubs.md)
 
 
 def test_adding_a_requirement_is_a_line(tmp_path):

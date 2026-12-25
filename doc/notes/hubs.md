@@ -1,5 +1,7 @@
 # Hubs: shared vocabulary packs, and the highways through them
 
+> **Design note** — partly implemented (D56).
+
 *Design note, 2026-12-12. The first slice is **built** (`examples/hub`, installed as
 `examples/architect/layers/hub`, `engine/tests/test_hub.py`). Read it with
 [`patterns.md`](patterns.md) §1/§2/§5/§6, [`grounding.md`](grounding.md) §2/§5,
@@ -57,7 +59,7 @@ ar:Design  hub:budget ar:budget   ; hub:cost ar:totalCost .   # architect
 buy:Request hub:budget buy:budget ; hub:cost buy:total .       # purchase
 ```
 
-This is `cr:RecipeUse` ([`layers/core`](../examples/train-recipes/layers/core)) — a **role** is a
+This is `cr:RecipeUse` ([`layers/core`](../../examples/train-recipes/layers/core)) — a **role** is a
 predicate whose object is the domain's term (`?use rc:option train:Train`) — one level *down*: a
 single rule rather than a recipe, and shared **attributes** as well as verbs. `travel-reasons` is
 another hub, of *values* (a shared reason taxonomy other domains point at).

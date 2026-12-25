@@ -1,5 +1,7 @@
 # Train trip planner: a draft, written from the author's side
 
+> **Design note** — discussion (a draft).
+
 *Draft of 2026-12-05, for discussion. Nothing here is built. Names (`ask:`, `look:`, `pick:`) are placeholders.*
 
 The aim is a real application that uses a tool, driven entirely through the sheet, and to learn from it what authors need so they rarely write SPARQL or SHACL.

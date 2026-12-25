@@ -80,7 +80,7 @@ ar:Prometheus a ar:Component ; rdfs:label "Prometheus" ;
   ar:provides ar:Observability ; ar:hosting ar:OnPrem ; ar:license ar:OpenSource ;
   ar:licenseCost 0 ; ar:maturity 3 .
 
-# --- the hub: bind the shared roles to *this* domain's words (doc/hubs.md). ----------------
+# --- the hub: bind the shared roles to *this* domain's words (doc/notes/hubs.md). ----------------
 # One line per role. The hub pack's generic rule (layer `hub`) then runs over architect with no
 # change — and the same rule serves any other domain that binds the roles to its own predicates.
 ar:Design hub:budget ar:budget ; hub:cost ar:totalCost .

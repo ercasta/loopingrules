@@ -1,36 +1,32 @@
-# LoopingRules — Design notes
+# Decision records (ADR)
 
-Living document: decisions taken so far, and questions still open. See `info.md` for the original vision.
+Decisions taken so far, each with a **status**. Reasoning lives in [`../notes/`](../notes/);
+the index is in [`README.md`](README.md).
 
-## Purpose
+*Status legend:* **proposed** (a design note, not agreed) · **confirmed** (agreed, not built) ·
+**implemented** (built and tested) · **partly implemented** (a first slice) · **superseded**
+(no longer current; see the successor) · **deferred** (considered, not now).
 
-A utility for "scripting / computing" through data-driven computation that keeps its semantics. Instead of writing one workflow per task, you describe:
-- the **state**: an RDF graph,
-- what a **valid state** is: SHACL,
-- the **moves** that are possible: operations,
-- the **preferences** used to pick a move: controllers.
+## D1. Architecture: Python core + TypeScript UI
 
-The engine then drives the computation, either step by step with a human choosing (manual) or automatically (autopilot).
+**Status:** implemented
 
-Prior art this resembles, useful for borrowing ideas:
-- production systems (OPS5, CLIPS) and their conflict resolution,
-- STRIPS-style planning (preconditions → effects),
-- graph rewriting,
-- greedy best-first search, where the controllers act as the heuristic.
-
-## Decisions
-
-### D1. Architecture: Python core + TypeScript UI
 - The **Python engine** holds the store, matches operations, validates, scores, executes ticks and runs tools such as shell commands.
 - The **TypeScript UI** is the spreadsheet-like grid, the application picker and the autopilot controls. It talks to the engine over HTTP and WebSocket.
 - Reason: a browser alone can't interact with the environment.
 
-### D2. Data: triples first, quads later
+## D2. Data: triples first, quads later
+
+**Status:** implemented
+
 - v0 works with plain SPO triples.
 - G (named graphs) arrives later, with standard RDF quad meaning.
 - **Considered in D24 and deferred:** the planned features don't need named graphs.
 
-### D3. Operations: SPARQL-Update shaped, stored as RDF
+## D3. Operations: SPARQL-Update shaped, stored as RDF
+
+**Status:** implemented
+
 An operation is an RDF resource whose parts are SPARQL fragments:
 
 ```turtle
@@ -62,21 +58,27 @@ An operation is an RDF resource whose parts are SPARQL fragments:
 > scoring. SHACL keeps its correct role as the validity guard (D4), and its rules' only plausible
 > niche — *derived* triples — is already D38's, done with plain `CONSTRUCT`. **The improvement axis is
 > sugar over SPARQL, not a new engine:** if raw fragments get painful, the answer is the recipe
-> vocabulary ([`patterns.md`](patterns.md) §4), which raises the abstraction while SPARQL stays the
+> vocabulary ([`patterns.md`](../notes/patterns.md) §4), which raises the abstraction while SPARQL stays the
 > target semantics.
 >
 > The *recipe* language is a different question, and is **not a rule language at all**: a vocabulary +
 > shapes + an interpreter pack, **interpreted on the tick loop, not lowered to SPARQL**
-> ([`patterns.md`](patterns.md) §4). SWRL and SHACL rules are the wrong category there because they
+> ([`patterns.md`](../notes/patterns.md) §4). SWRL and SHACL rules are the wrong category there because they
 > have no program counter to pull on — no instruction that is itself a decision, no place for the net
 > to steer, no ask.
 
-### D4. SHACL acts as a guard on results
+## D4. SHACL acts as a guard on results
+
+**Status:** implemented
+
 - For each application, the engine computes the potential next state and validates it against the model's shapes.
 - An application whose result is invalid is **not offered**: it is either hidden or shown greyed out with the violations.
 - This is how the model "filters" which operations are allowed, on top of the `WHERE` pattern.
 
-### D5. Controllers score resulting states, and their scores are summed
+## D5. Controllers score resulting states, and their scores are summed
+
+**Status:** implemented
+
 - A controller is a scoring function over a **resulting state**, i.e. the current state with the delta applied.
 - Each tick runs the same steps:
   1. enumerate applications;
@@ -88,27 +90,42 @@ An operation is an RDF resource whose parts are SPARQL fragments:
 - The new state may enable new applications, which is where the "looping" comes from.
 - v0 controllers are hand-written, probably as SPARQL `SELECT` queries returning a number (see Q2).
 
-### D6. Learning is out of scope for now
+## D6. Learning is out of scope for now
+
+**Status:** superseded (by D49–D52)
+
 - Manual driving and hand-crafted controllers only.
 
-### D7. Tools: shell first
+## D7. Tools: shell first
+
+**Status:** implemented
+
 - A tool call is a set of triples that follows a tool-calling vocabulary, for example `lr:ShellCall` with `lr:command`, `lr:status`, `lr:stdout`, `lr:stderr` and `lr:exitCode`.
 - Tool calls run **between ticks**:
   - **synchronous by default**: the call completes and its result triples are added before the next tick;
   - **asynchronous tools** have their status polled between ticks, and the result arrives when it is ready.
 
-### D8. Autopilot stops only when nothing is applicable, or when the user stops it
+## D8. Autopilot stops only when nothing is applicable, or when the user stops it
+
+**Status:** implemented
+
 - There is no local-optimum stop: autopilot always runs the best application, even when its resulting score is lower than the current state's.
 - Consequence: a model can loop forever, for example between two operations that undo each other. The user stopping it is the safety net. We may add loop *detection* later as an indicator, not as a stop condition.
 - **Amended by D21:** a model can also let controllers choose to stop, by authoring a no-op operation. Models without one keep the behaviour above.
 
-### D9. Models and controllers are pure data, with no user code
+## D9. Models and controllers are pure data, with no user code
+
+**Status:** implemented
+
 - The goal is that models and controllers can be shared without the risks of sharing code.
 - Operations, SHACL shapes and controllers are declarative: RDF + SPARQL + SHACL only.
 - Controllers in v0 are SPARQL `SELECT` queries returning a single numeric `?score`. Each runs against the resulting state of an application. We may need something more sophisticated later.
 - The only way to affect the environment is through tools, and tools are gated by approval (D10).
 
-### D10. Tool calls need approval
+## D10. Tool calls need approval
+
+**Status:** implemented
+
 - Before the engine runs a tool call, such as a shell command, the call must be approved.
 - v0 approval is per call.
 - **Allowlist (implemented):** command *templates* approve matching calls automatically, e.g. `wc -l < '{}'`.
@@ -118,26 +135,41 @@ An operation is an RDF resource whose parts are SPARQL fragments:
 - "Always allow…" proposes a template by replacing each quoted argument of the command with `'{}'`.
 - In autopilot, a call waiting for approval pauses the loop until it is approved or rejected.
 
-### D11. User input is through the sheet
+## D11. User input is through the sheet
+
+**Status:** implemented
+
 - Operations take no free parameters: every variable is bound from the sheet.
 - To provide input, the user creates or edits SPOs directly, then selects an operation that applies to them.
 
-### D12. The applications list can be filtered
+## D12. The applications list can be filtered
+
+**Status:** implemented
+
 - In the UI, the user can filter the applications list by criteria, for example "the resulting state contains SPOs matching pattern P", the operation name, or the bound variables.
 
-### D13. Direct edits can make the sheet invalid
+## D13. Direct edits can make the sheet invalid
+
+**Status:** implemented
+
 - Direct edits are allowed even when the sheet stops satisfying SHACL; the violations are shown.
 - This lets the user build up a valid state step by step.
 - **Amended by D25:** a model can turn direct edits off (app mode).
 - The SHACL guard (D4) still applies to applications.
 
-### D14. Shell output is structured
+## D14. Shell output is structured
+
+**Status:** implemented
+
 - SPARQL cannot split a string into several rows.
 - So the shell tool writes stdout one line per resource:
   `?call lr:stdoutLine [ lr:index 0 ; lr:text "a.txt" ]`.
 - Operations can then match the lines one by one.
 
-### D15. SHACL-driven autocomplete for editing (implemented)
+## D15. SHACL-driven autocomplete for editing
+
+**Status:** implemented
+
 The loaded shapes guide the user's editing:
 - **Subject.** Suggest existing subjects. For a new subject, suggest `rdf:type` values taken from the shapes' `sh:targetClass`.
 - **Predicate.** For a subject of type C, suggest the `sh:path` of the property shapes that target C.
@@ -160,7 +192,10 @@ Implemented in `engine/loopingrules/suggest.py` and `GET /api/suggest?field=s|p|
   - `sh:targetSubjectsOf` / `sh:targetObjectsOf`;
   - `sh:or` / `sh:and` / `sh:node`.
 
-### D16. Goals are a modeling pattern, not an engine feature
+## D16. Goals are a modeling pattern, not an engine feature
+
+**Status:** implemented
+
 Goal-driven computation needs **no engine support**. A goal is:
 - **a typed resource in the sheet** (`ex:g1 a ex:CountLinesGoal ; ex:folder ex:target`), with its parameters as properties. The user creates it like any other SPO, guided by the goal's SHACL shape (D15);
 - **an authored "reached" operation** per goal type. Its `WHERE` is the concrete achievement pattern, and it inserts `?goal lr:reached true`;
@@ -175,7 +210,10 @@ Lessons from `examples/folder-scan-goal`:
 - **Greedy plateaus remain the author's problem.** Steps that don't raise any controller's score need subgoals with their own controllers.
 - **Minted IRIs must be unique per context.** File IRIs now include the folder; without that, a second goal on another folder was blocked by SHACL.
 
-### D17. Persistence: seed + journal + snapshot
+## D17. Persistence: seed + journal + snapshot
+
+**Status:** implemented
+
 - **Authored files are never rewritten by the engine.** This covers `sheet.ttl`, `model.ttl`, `controllers.ttl` and `package.ttl`. `sheet.ttl` is the seed state.
 - **Runtime state lives in `.lr/`:**
   - `history.rdfp` is an append-only journal in RDF Patch style. Each transaction is a `TX` … `TC` block with `H` headers (kind, label, bindings, time) and `A`/`D` lines. There is one transaction per tick, edit, tool call result or undo, written immediately, so saving is automatic.
@@ -184,7 +222,10 @@ Lessons from `examples/folder-scan-goal`:
 - **Undo** appends the inverse of the latest change that hasn't already been undone (header `undoes`), so the journal stays append-only.
 - **No blank nodes at runtime.** Fresh nodes from INSERT templates and tool results are minted as `urn:lr:gen:<8 hex>` (prefix `gen:`). Blank nodes in the seed are minted on load, and `_:x` typed in the UI becomes `gen:u_x`. Without this, journal entries could not refer to a node across reloads.
 
-### D18. Sharing: `.lr.zip` exports
+## D18. Sharing: `.lr.zip` exports
+
+**Status:** implemented
+
 - **An export is a zip with a fixed set of files:** `package.ttl` (manifest), `model.ttl`, optional `controllers.ttl`, optional `sheet.ttl` (the seed, the current state, or none), optional `README.md`. The journal and trusted templates are never included.
 - **The manifest declares `lr:mayRun` command templates.** Import shows them, and nothing is trusted unless the user asks (`--trust-declared`). A call that matches no declared template still goes through normal approval, but the banner flags it as undeclared.
 - **Import is defensive:**
@@ -197,7 +238,10 @@ Lessons from `examples/folder-scan-goal`:
 - Exports were chosen over git repos as the sharing channel; a registry can come later.
 - **Security (D9 addendum):** rdflib executes `SERVICE` and may dereference `FROM` graphs. Both are refused in operations, controllers and UI filters, and `SPARQL_LOAD_GRAPHS` is disabled. Still to do: query time limits.
 
-### D19. Controller packs (layered controllers)
+## D19. Controller packs (layered controllers)
+
+**Status:** superseded (by D28)
+
 *Superseded by D28: packs now carry everything (operations, shapes, controllers, knowledge), as plain triples.*
 
 - **A controller pack is an export with `lr:extends "<base package title>"`** that contains only `package.ttl`, `controllers.ttl` and an optional `README.md`. A model or sheet inside it is refused.
@@ -207,7 +251,10 @@ Lessons from `examples/folder-scan-goal`:
 - **Observation:** a pack's condition is evaluated on what the sheet knows at each tick, so a decision can flip as knowledge grows. With `big-folders`, the batch wins as soon as the 5th file is registered, even before all files are known. That's fine here, because the batch counts every `*.txt` in the folder anyway.
 - **Not yet:** pinning the version of the base package (`lr:extends` matches the title only), packs that extend other packs, and freezing a layer's controllers versus editing them.
 
-### D20. Controllers score actions, not only resulting states
+## D20. Controllers score actions, not only resulting states
+
+**Status:** superseded (by D34, D36)
+
 Goal: be able to say "from this situation, this change looks better than that one", which is a score of Q(before, action), not just V(after). That is what learned controllers need.
 
 Each controller query runs against a dataset that describes one application:
@@ -233,7 +280,10 @@ SELECT (COUNT(?f) AS ?score) WHERE { GRAPH lr:inserted { ?f ex:lineCount ?n } }
 - Controllers must be `SELECT` queries; anything else is refused at load.
 - **Learning:** the features are the action, the delta, and the neighbourhood of the bound nodes in `lr:before`. Ranking within a tick only depends on differences, so the user's choices give pairwise preferences: chosen vs. not chosen, stop included (D21).
 
-### D21. Stopping is an authored no-op operation
+## D21. Stopping is an authored no-op operation
+
+**Status:** implemented
+
 - **A no-op operation** is an operation with no effects: no `lr:delete`, `lr:insert` or `lr:steps`. Its `WHERE` says when it is available; an empty `WHERE` means always.
 - Its applications are kept even though their delta is empty. An operation that *has* effects but produces an empty effective delta for some binding is still dropped (as before).
 - Controllers score no-op applications like any other, mostly through `GRAPH lr:action` (D20).
@@ -251,7 +301,10 @@ SELECT (COUNT(?f) AS ?score) WHERE { GRAPH lr:inserted { ?f ex:lineCount ?n } }
   - In the UI, no-ops carry a "■ stop" badge and their button reads "Stop".
 - **rdflib quirk (fixed in step 1):** rdflib drops solutions that bind no variable. An empty or ground `WHERE` therefore never applied, though SPARQL gives it one empty solution. The engine now appends a marker `BIND` to every `WHERE`.
 
-### D22. Operations: parameters, guards, steps
+## D22. Operations: parameters, guards, steps
+
+**Status:** implemented
+
 All three additions are optional and backward compatible.
 
 - **`lr:params`** lists the variables that identify an action.
@@ -291,7 +344,10 @@ ex:forgetFolder a lr:Operation ;
   ) .
 ```
 
-### D23. Operation patterns use a subset of SPARQL; controllers are weighted
+## D23. Operation patterns use a subset of SPARQL; controllers are weighted
+
+**Status:** implemented
+
 - **No new language.** Structure is RDF (params, guards, steps); expressions stay SPARQL.
 - **Operation patterns use a subset.** This applies to `lr:where`, `lr:ask` and step `lr:where`; the subset is checked at load.
   - **Allowed:** triple patterns, `FILTER` (with `EXISTS`/`NOT EXISTS`), `BIND`, `OPTIONAL`, `UNION`, `VALUES`, and the expression functions.
@@ -304,8 +360,11 @@ ex:forgetFolder a lr:Operation ;
   - Learning can tune weights over existing controllers before growing new ones.
   - `lr:active false` still means "not evaluated". A weight of 0 still evaluates the controller (useful to show its score).
 
-### D24. Named graphs: deferred
-*Status: **deferred** (2026-11-28). The sheet stays triples-only (D2). The analysis below is kept for when a real need appears.*
+## D24. Named graphs: deferred
+
+**Status:** deferred
+
+*Deferred** (2026-11-28). The sheet stays triples-only (D2). The analysis below is kept for when a real need appears.*
 
 **Why deferred:**
 - Named graphs don't scope names. IRIs are global, and namespaces already prevent clashes. A graph only groups *statements*, so that a set of statements can be referred to as a whole. That serves provenance, handling a batch as one unit, keeping views that disagree, and access control.
@@ -399,8 +458,11 @@ ex:forgetFolder a lr:Operation ;
 - **Loaded knowledge needs deterministic IRIs for its blank nodes.**
 - **A knowledge graph's prefixes must not enter the query prologue.**
 
-### D25. Input and output channels are a convention
-*Status: built (2026-11-28). The `in:` and `out:` of `doc/hmi_improv.md` are the resources `lr:in` and `lr:out`. Example: `examples/hello-channels`.*
+## D25. Input and output channels are a convention
+
+**Status:** implemented
+
+*Built (2026-11-28). The `in:` and `out:` of `doc/hmi_improv.md` are the resources `lr:in` and `lr:out`. Example: `examples/hello-channels`.*
 
 **Goal:** humans and tools send commands to a running model, and the model answers, all as SPOs. This is the base for the tutorial, the MCP server and tool integration.
 
@@ -484,8 +546,11 @@ gen:m2 lr:channel lr:out ; a lr:Say ; lr:text "Added." ; lr:replyTo gen:m1 .    
 
 **Not in this decision:** the tutorial (it builds on this), the MCP server, and any routing beyond the two channels. More channels would just be more resources than `lr:in`/`lr:out`; nothing in the engine assumes there are only two.
 
-### D26. The tutorial is a model
-*Status: built (2026-11-28): `examples/tutorial`, `lr tutorial`, `engine/tests/test_tutorial.py`.*
+## D26. The tutorial is a model
+
+**Status:** implemented
+
+*Built (2026-11-28): `examples/tutorial`, `lr tutorial`, `engine/tests/test_tutorial.py`.*
 
 **Goal:** get used to thinking in SPOs, by doing. The tutorial is an ordinary project, `examples/tutorial`, built only from data, operations, shapes and controllers. The only code added is the `lr tutorial` command.
 
@@ -542,8 +607,11 @@ Operations in the learner's world score 0. So *wait* beats *introduce*, and the 
 - A test plays the whole tutorial with scripted edits, posts, a manual application and a controller switch. That keeps lesson changes from breaking the flow, and documents the intended solutions.
 - **Small API change:** a manual application, an undo and a controller switch now wake a listening autopilot, like posts and edits do.
 
-### D27. A graph view of the sheet
-*Status: built (2026-11-28).*
+## D27. A graph view of the sheet
+
+**Status:** implemented
+
+*Built (2026-11-28).*
 
 A **Graph** tab next to the Sheet shows the same triples as a graph, built with Cytoscape.js. It's UI only: no API or engine changes.
 
@@ -571,8 +639,11 @@ A **Graph** tab next to the Sheet shows the same triples as a graph, built with 
   - Existing nodes keep their positions when the sheet changes. New nodes are placed next to a neighbour, and "re-layout" runs the full layout again.
 - **Loading:** the graph code is loaded only when the tab is opened, so the sheet view doesn't pay for Cytoscape.
 
-### D28. Everything is SPO: packs carry complete features, and knowledge
-*Status: built (2026-11-28). Supersedes the controller-only packs of D19.*
+## D28. Everything is SPO: packs carry complete features, and knowledge
+
+**Status:** implemented
+
+*Built (2026-11-28). Supersedes the controller-only packs of D19.*
 
 **Goal:** share complete, usable features. A pack can add operations, shapes, controllers and facts, not just steer.
 
@@ -618,8 +689,11 @@ A **Graph** tab next to the Sheet shows the same triples as a graph, built with 
 - version constraints on `lr:extends`;
 - definitions inside the sheet itself, which would let operations rewrite operations. That's a separate, bigger decision.
 
-### D29. `lr check`: run to rest, report, exit code
-*Status: built (2026-11-28). Example: `examples/arch-check` checks this repository's layering.*
+## D29. `lr check`: run to rest, report, exit code
+
+**Status:** implemented
+
+*Built (2026-11-28). Example: `examples/arch-check` checks this repository's layering.*
 
 **Goal:** use a model as a check in CI, pre-commit, and coding-agent hooks. For example: "the code respects the architecture", with the architecture written as knowledge (D28).
 
@@ -652,8 +726,11 @@ A **Graph** tab next to the Sheet shows the same triples as a graph, built with 
   - a module with no layer.
 - **Limitation:** imports are found with a regular expression on `from .x import` lines, so other forms of import are missed.
 
-### D30. Matching on a pyoxigraph mirror; applications in a fixed order
-*Status: built (2026-11-28). Code: `engine/loopingrules/mirror.py`; tests: `test_mirror.py`.*
+## D30. Matching on a pyoxigraph mirror; applications in a fixed order
+
+**Status:** implemented
+
+*Built (2026-11-28). Code: `engine/loopingrules/mirror.py`; tests: `test_mirror.py`.*
 
 **Why:** after lazy validation and overlays, matching operation patterns was most of a tick (74% on the Rubik solver). rdflib evaluates SPARQL in pure Python, and nested `FILTER NOT EXISTS` over knowledge is its slowest case. pyoxigraph (Oxigraph, in Rust) gave identical results on every operation pattern, 8–15× faster.
 
@@ -685,10 +762,13 @@ A **Graph** tab next to the Sheet shows the same triples as a graph, built with 
 
 Validating in place (pySHACL no longer copies the data graph) gave ~20% before this.
 
-*Update (same day, Rubik stage 2):* with steps on the mirror and a cheap `__bool__` on `Overlay`/`Union` (pySHACL's `if graph:` was counting every knowledge triple), a Rubik tick averages ~36 ms (turns ~27 ms, planning ~65 ms) over two stages and 46 cases. See `doc/rubik.md`.
+*Update (same day, Rubik stage 2):* with steps on the mirror and a cheap `__bool__` on `Overlay`/`Union` (pySHACL's `if graph:` was counting every knowledge triple), a Rubik tick averages ~36 ms (turns ~27 ms, planning ~65 ms) over two stages and 46 cases. See `rubik.md`.
 
-### D31. A planning pack: methods, stages, cases and procedures; modules talk through requests and answers
-*Status: built (2026-11-28). Code: `examples/planning` (a library pack); tests: `test_d31.py` (a counter domain). Until D36, `test_rubik.py` solved the cube through the pack; since D36 the cube is solved by a proposer, and the pack has no example. It's still tested, and waits for a non-cube example. Input: the Rubik solver (`doc/rubik.md`, "What the procedure needed"), and two points from the user: algorithms should be written as named procedures, and modules should talk by depositing requests and answers in the graph.*
+## D31. A planning pack: methods, stages, cases and procedures; modules talk through requests and answers
+
+**Status:** implemented
+
+*Built (2026-11-28). Code: `examples/planning` (a library pack); tests: `test_d31.py` (a counter domain). Until D36, `test_rubik.py` solved the cube through the pack; since D36 the cube is solved by a proposer, and the pack has no example. It's still tested, and waits for a non-cube example. Input: the Rubik solver (`rubik.md`, "What the procedure needed"), and two points from the user: algorithms should be written as named procedures, and modules should talk by depositing requests and answers in the graph.*
 
 **Goal:** a general pack for following a *method*: reach a series of subgoals, each by recognising the situation and carrying out a known procedure. It's procedural knowledge, written as data, as in a textbook. It's not search.
 
@@ -759,8 +839,11 @@ A possible engine improvement: rewrite patterns to follow these guidelines, or e
 
 **Bug found by the tests:** a run and a case both use `pl:stage`. A pattern that said `?case pl:stage ?stage` without `?case a pl:Case` matched the run itself, so "stuck" never fired. Patterns over cases now say `a pl:Case`.
 
-### D32. Incremental SHACL: validate only where a change can matter
-*Status: built (2026-11-28). Code: `validation.py` (`split_shapes`, `affected_nodes`, `validate_change`); tests: `test_incremental_shacl.py`. This is step 3 of the performance plan in `doc/handoff.md` §5.*
+## D32. Incremental SHACL: validate only where a change can matter
+
+**Status:** implemented
+
+*Built (2026-11-28). Code: `validation.py` (`split_shapes`, `affected_nodes`, `validate_change`); tests: `test_incremental_shacl.py`. This is step 3 of the performance plan in `doc/handoff.md` §5.*
 
 **Rule kept:** an application is invalid only if it *adds* violations (D13). New violations can only appear where the change can alter a result, so only those places need validating. The baseline (the sheet's own violations) is still computed in full, once per tick and only when needed.
 
@@ -785,8 +868,11 @@ A possible engine improvement: rewrite patterns to follow these guidelines, or e
 - **A first version was slower on big changes:** asking the overlay for `(?, ?, n)`, one step back, scans its added triples on every call. Lookups now go to the base by predicate and object, plus one scan of the added triples.
 - **What's left is pySHACL's own per-call cost:** building the shapes graph, enumerating each shape's targets, and Python-level evaluation. A possible next step is checking the local subset ourselves, compiled to queries on the mirror, with pySHACL only for the rest.
 
-### D33. Keep candidates and scores across ticks; record changes instead of diffing
-*Status: built (2026-11-28). Code: `store.RecordingStore`, `readsets.py`, `Engine._enumerate`, `_Tick.score`; tests: `test_reuse.py`. Input: `benchmarks/bench_scaling.py` (handoff §5, "Scaling, measured").*
+## D33. Keep candidates and scores across ticks; record changes instead of diffing
+
+**Status:** implemented
+
+*Built (2026-11-28). Code: `store.RecordingStore`, `readsets.py`, `Engine._enumerate`, `_Tick.score`; tests: `test_reuse.py`. Input: `benchmarks/bench_scaling.py` (handoff §5, "Scaling, measured").*
 
 **Problem:** every tick redoes everything for everything:
 - every operation is matched again, even those the last change can't affect (linear in the number of operations);
@@ -856,8 +942,11 @@ A changed triple `(s, p, o)` touches key `p`, and `(rdf:type, o)` when `p` is `r
 
 **What still grows:** the per-candidate work of a re-matched operation (its candidates' effects, then copying candidates), ~34 ms at 400 files. Removing it needs matching at the level of single candidates: incremental matching proper (Rete, DBSP).
 
-### D34. Two-step scoring: rank the operations, then the winner's applications
-*Status: built (2026-11-28, sixth session). Amends D20, D21 and D23. Code: `controllers.py` (`lr:OperationController`, `operation_view`), `Engine._begin`/`_candidates`/`pick`, `engine.choose`, `readsets.py` (levels), `lint.py`; tests: `test_d34.py`, and `test_reuse.py` now picks first. Input: `engine/benchmarks/survey_controllers.py`.*
+## D34. Two-step scoring: rank the operations, then the winner's applications
+
+**Status:** implemented
+
+*Built (2026-11-28, sixth session). Amends D20, D21 and D23. Code: `controllers.py` (`lr:OperationController`, `operation_view`), `Engine._begin`/`_candidates`/`pick`, `engine.choose`, `readsets.py` (levels), `lint.py`; tests: `test_d34.py`, and `test_reuse.py` now picks first. Input: `engine/benchmarks/survey_controllers.py`.*
 
 **Problem:** controllers score every candidate of every operation. Every candidate is built (matched, effects computed, resulting state), and every controller runs on it. The cost grows with the number of operations loaded *and* the number of candidates, even though most controllers can't tell most candidates apart.
 
@@ -959,10 +1048,13 @@ Rubik gains through lazy matching alone: its operations rank by IRI, and the one
 - **Inferring the kind from what a controller reads.** A stray read of the resulting state would silently move a controller to step 2 and change the run. Declaring it costs one triple, and a mistake becomes a load error or a lint warning.
 - **Tiers or bounds over summed scores.** The survey found no example where a cheap first round tells candidates apart, and in folder-scan-goal tiers changed the winner in 70 of 92 ticks. The two-step split gets the pruning from the structure instead.
 
-### D35. Proposers: a proposal phase between ticks, triggered by the change
-*Status: built, as an experiment (2026-11-29, seventh session): the engine, not yet the CLI, API or UI. Generalizes D20 and D34; keeps D4, D9, D30 and D33. Code: `proposers.py`, `Engine.decide`, `operations.application_for`, `lint.lint_proposers`; the pack `examples/rubik-solver`; tests: `test_d35.py`. Benchmarks: `bench_gil.py`, `bench_rubik_proposer.py` (since D36, `bench_rubik_solve.py`).*
+## D35. Proposers: a proposal phase between ticks, triggered by the change
 
-*Amended by D49: a combiner/router is a **rescorer** — it may reweight or gate, never add or amend a proposal — so the net is a DAG of score functions, and support is over **agent-eligible** operations (some are manual-only). See [`doc/agent_net.md`](agent_net.md).*
+**Status:** implemented
+
+*built, as an experiment (2026-11-29, seventh session): the engine, not yet the CLI, API or UI. Generalizes D20 and D34; keeps D4, D9, D30 and D33. Code: `proposers.py`, `Engine.decide`, `operations.application_for`, `lint.lint_proposers`; the pack `examples/rubik-solver`; tests: `test_d35.py`. Benchmarks: `bench_gil.py`, `bench_rubik_proposer.py` (since D36, `bench_rubik_solve.py`).*
+
+*Amended by D49: a combiner/router is a **rescorer** — it may reweight or gate, never add or amend a proposal — so the net is a DAG of score functions, and support is over **agent-eligible** operations (some are manual-only). See [`agent_net.md`](../notes/agent_net.md).*
 
 **Problem:** controllers score candidates the engine has already found by matching every `lr:where`. Some choices are better made by something that *proposes* directly:
 - a solver that knows the next Rubik move;
@@ -1081,10 +1173,13 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 - **"Bypass SPARQL" holds for proposing, not for checking.** What's left of a tick is the engine's own SPARQL and SHACL: `lr:where` and the effects' steps, then the guard. Effects that need no query (a known permutation of colours) and the SHACL work are the next costs, as in the handoff's §5.
 - **Not done:** `lr run`/`lr serve` can't register proposer code yet (a trusted `--proposer IRI=module:name`, scoped like `LR_TRUST`), and the UI doesn't show proposals.
 
-### D36. Choosing reads only the current state; effects only for the winner; a net of proposers
-*Status: built (2026-11-29, seventh session). Amends D20, D31 (its only example is gone), D34 and D35; retires D20's change and result graphs for scoring. Code: `operations.match`/`build`, `Engine._candidates`/`_build`/`decide`/`_builtin_all`/`_run_query`, `proposers.Net`, `readsets.controller_problems`; `examples/rubik-show` (`show:pace`), `examples/rubik-solver`; tests: `test_d36.py`, `test_d20.py` (rewritten). Input: D35's measurements.*
+## D36. Choosing reads only the current state; effects only for the winner; a net of proposers
 
-*Amended by D49: the "net" is of **rescorers**, not proposers-with-inputs; `show:pace` becomes a rescorer. See [`doc/agent_net.md`](agent_net.md).*
+**Status:** implemented
+
+*Built (2026-11-29, seventh session). Amends D20, D31 (its only example is gone), D34 and D35; retires D20's change and result graphs for scoring. Code: `operations.match`/`build`, `Engine._candidates`/`_build`/`decide`/`_builtin_all`/`_run_query`, `proposers.Net`, `readsets.controller_problems`; `examples/rubik-show` (`show:pace`), `examples/rubik-solver`; tests: `test_d36.py`, `test_d20.py` (rewritten). Input: D35's measurements.*
+
+*Amended by D49: the "net" is of **rescorers**, not proposers-with-inputs; `show:pace` becomes a rescorer. See [`agent_net.md`](../notes/agent_net.md).*
 
 **Problem:**
 - **Work that isn't needed.** To choose one application, the engine computes the effects of every candidate of the operations it matches, and sometimes a resulting state for each, only for controllers to read them. Folder-scan builds 36 candidates per tick to apply one.
@@ -1130,7 +1225,7 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
    - From `examples/rubik`, remove `solver.ttl`, `method.ttl`, `layers/planning` and `rk:Solve`. Keep `gen_method.py` as the method's source for `simulate.py` and the proposer.
    - Solving is `examples/rubik-solver`; `rubik-show` becomes a gate over it.
    - The planning pack (D31) stays as a generic pack, without an example, until a non-cube example uses it.
-   - Tests, benchmarks (`bench_rubik_solve.py`, `survey_controllers.py`) and `doc/rubik.md` follow.
+   - Tests, benchmarks (`bench_rubik_solve.py`, `survey_controllers.py`) and `rubik.md` follow.
 
 **Expected:**
 - folder-scan builds one candidate's effects per tick instead of 36.
@@ -1178,9 +1273,11 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 - `lr run`/`lr serve` registering proposer code (D37);
 - a solver tick's cost is now the engine's own work: the SHACL guard (~6.5 ms) and the move's lookup and effects (~5.5 ms).
 
-### D37. Proposer code: declared reads, approved per project, shown in the UI
+## D37. Proposer code: declared reads, approved per project, shown in the UI
 
-*Status: built (2026-11-29).* Until now only a Python caller could give a proposer its code (`Engine(project, proposers={iri: code})`), so `lr run`, `lr serve` and the UI couldn't use the solver. D37 lets a project name its proposer code, runs it only once the user has approved it, and gives the code only what it declares it reads, so that a sandbox can come later without changing any proposer.
+**Status:** implemented
+
+*Built (2026-11-29).* Until now only a Python caller could give a proposer its code (`Engine(project, proposers={iri: code})`), so `lr run`, `lr serve` and the UI couldn't use the solver. D37 lets a project name its proposer code, runs it only once the user has approved it, and gives the code only what it declares it reads, so that a sandbox can come later without changing any proposer.*
 
 **Declared reads.** A code proposer lists the triples it reads as patterns, like triggers (constants; any of subject, predicate, object may be left out):
 
@@ -1208,9 +1305,11 @@ rs:solver a lr:Proposer ;
 
 **Later: a WASM tier.** A pack's code compiled to WASM (C, Rust) could run without approval: no file, network or clock access unless granted, and fuel (counted instructions) gives deadlines that fail at the same point on every machine. With declared reads, the interface is already the one a module needs. Python compiled to WASM (Pyodide) is possible but slow to start.
 
-### D38. Derivations: derived triples, kept up to date by the engine
+## D38. Derivations: derived triples, kept up to date by the engine
 
-*Status: built (2026-11-29).* The spreadsheet's other half. Operations change the world one tick at a time; nothing kept a value computed *from* the world up to date. Operation patterns can't aggregate (D23), and nothing retracted a derived value when what it was computed from changed. So "this folder has 12 `.txt` files" couldn't be said, or went stale.
+**Status:** implemented
+
+*Built (2026-11-29).* The spreadsheet's other half. Operations change the world one tick at a time; nothing kept a value computed *from* the world up to date. Operation patterns can't aggregate (D23), and nothing retracted a derived value when what it was computed from changed. So "this folder has 12 `.txt` files" couldn't be said, or went stale.*
 
 ```turtle
 ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
@@ -1242,9 +1341,11 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 
 **Measured** (`survey_controllers.py folder`, 100 files): 7.6 ms/tick without derivations; with the two: 19.3 ms at first, then 10.6 ms (one validation for all; validate only what a shape can see; the `sh:class` fix; queries on the mirror). The remaining cost is the two aggregates over all files on each tick that changes a file, and validating the folder's totals. Per-group incremental maintenance is a later step if a workload needs it.
 
-### D39. Live authoring: build the model where the data is
+## D39. Live authoring: build the model where the data is
 
-*Status: built (2026-11-29). The user agreed to 1 and 2, and decided that **packs are read-only** (6).* Operations, controllers, proposers, derivations and shapes are triples, but today they can only be changed in the `.ttl` files, and `lr serve` must be restarted to see the change. A spreadsheet's power is the tight loop: write a formula, see its value. Here: write an operation, see what it matches.
+**Status:** implemented
+
+*Built (2026-11-29). The user agreed to 1 and 2, and decided that **packs are read-only** (6).* Operations, controllers, proposers, derivations and shapes are triples, but today they can only be changed in the `.ttl` files, and `lr serve` must be restarted to see the change. A spreadsheet's power is the tight loop: write a formula, see its value. Here: write an operation, see what it matches.*
 
 **1. Where you edit: in the sheet, as triples (recommended).**
 - A **model** toggle (like *known*) shows the definitions' triples in the sheet, grouped by subject, marked with their file (`model.ttl`, or the pack). They're added, edited and deleted like any triple, with autocomplete from a built-in shape of the `lr:` vocabulary (an operation has `lr:where`, `lr:insert`...).
@@ -1280,9 +1381,11 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 - UI: the sheet's **model** toggle; a definition's literal opens the editor with the live preview; undo of the last model edit in the model view (the sheet's Undo stays for the sheet).
 - **Then, in D40:** autocomplete from shapes of the `lr:` vocabulary, and previews of a controller's scores and a shape's violations.
 
-### D40. The query box and Turtle paste; the model view's vocabulary and previews
+## D40. The query box and Turtle paste; the model view's vocabulary and previews
 
-*Status: built (2026-11-29).* The third of the agreed steps after D38 and D39: exploring and entering triples in bulk, in SPO terms.
+**Status:** implemented
+
+*Built (2026-11-29).* The third of the agreed steps after D38 and D39: exploring and entering triples in bulk, in SPO terms.*
 
 **The query box** (a third view, next to Sheet and Graph):
 - Read-only SPARQL on the view: the sheet, the knowledge and the derived triples (D38), with the model's and the sheet's prefixes already declared. `SELECT` gives rows of terms (an IRI shows in the sheet on click), `CONSTRUCT`/`DESCRIBE` give triples, `ASK` gives true or false. The first 500 rows or triples are shown.
@@ -1298,9 +1401,11 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 - The model view's autocomplete comes from shapes of the `lr:` vocabulary (`LR_VOCAB_SHAPES`): an operation suggests `lr:where`, `lr:insert`, `lr:params`...; `lr:proposes` suggests operations. These shapes are never used to validate a model: loading checks definitions itself, with better messages.
 - Previews: a controller's score on each current candidate (an operation controller: on each operation); a shape's violations in the current sheet. Editing a literal under a blank node (a guard's `lr:ask`, a shape's property) previews the whole definition it belongs to.
 
-### D41. Validation can be switched off; the shapes are then checked on request
+## D41. Validation can be switched off; the shapes are then checked on request
 
-*Status: built (2026-11-29).* The SHACL guard (D4) is on by default, but a model or a user may not want it on every step: the shapes may only describe data quality, or a run may need to pass through invalid states.
+**Status:** implemented
+
+*Built (2026-11-29).* The SHACL guard (D4) is on by default, but a model or a user may not want it on every step: the shapes may only describe data quality, or a run may need to pass through invalid states.*
 
 **The switch:**
 - **The model's default:** `lr:validate false` on the package (`package.ttl`), next to `lr:directEdits` (D25). Exports keep it.
@@ -1319,9 +1424,11 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 
 **Measured** (`survey_controllers.py folder rubik`, the guard switched off): folder-scan, 100 files, 8.6 → 5.0 ms per tick; the Rubik solve 15.1 → 8.8 ms. Both runs take the same number of ticks as with validation on: in these examples the guard never refuses the chosen candidate.
 
-### D42. A tool's output as Turtle
+## D42. A tool's output as Turtle
 
-*Status: built (2026-11-29).* D14 splits a tool's stdout into `lr:stdoutLine`s. That's right for one fact per line (arch-check), and painful for anything richer, such as the code facts and temporary ASTs of `doc/code_manipulation.md`.
+**Status:** implemented
+
+*Built (2026-11-29).* D14 splits a tool's stdout into `lr:stdoutLine`s. That's right for one fact per line (arch-check), and painful for anything richer, such as the code facts and temporary ASTs of `code_manipulation.md`.*
 
 **The convention:** a call declares `?call lr:stdoutFormat lr:Turtle` (the default is `lr:Lines`). On exit code 0, the shell tool parses stdout as Turtle and adds its triples to the sheet, with `?call lr:produced n`: the number of triples that were new, so operations can tell an empty answer from an unanswered call. stderr is still written as lines. With a non-zero exit code, nothing is parsed and stdout is kept as lines, for diagnosis.
 
@@ -1339,9 +1446,11 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 
 The call, its status and the added triples are one journaled `tool` transaction, which undo reverts. `PendingCall` carries the format (`format`, and `"format"` in `as_dict()`); the approval banner doesn't show it yet.
 
-### D43. pyast: a Python function as triples, its body scoped to a task
+## D43. pyast: a Python function as triples, its body scoped to a task
 
-*Status: built (2026-11-29).* Step 2 of `doc/code_manipulation.md`. `python -m loopingrules.tools.pyast <file> <qualname> --scope <task IRI> [--module <name>]` prints Turtle for a call with `lr:stdoutFormat lr:Turtle` (D42). It uses only the standard library's `ast`.
+**Status:** implemented
+
+*Built (2026-11-29).* Step 2 of `code_manipulation.md`. `python -m loopingrules.tools.pyast <file> <qualname> --scope <task IRI> [--module <name>]` prints Turtle for a call with `lr:stdoutFormat lr:Turtle` (D42). It uses only the standard library's `ast`.*
 
 **Two layers, two lifetimes:**
 - **The code entity, not scoped.** `<urn:py:{module}.{qualname}>` is a `py:Function` with `py:module`, `py:qualname`, `py:name`, `py:inFile`, `py:line`, `py:inClass` (a `py:Class` with the same naming), and `py:param <...#name>` (a `py:Param` with `py:name`, `py:index`, and `py:kind` for `vararg`, `keywordOnly` and `kwarg`). The IRI is fixed by the code's own names, so every load lands on the same entity, and links to it (mappings, findings) stay valid across loads. The module defaults to the file's stem.
@@ -1357,9 +1466,11 @@ The call, its status and the added triples are one journaled `tool` transaction,
 
 **D42 adjusted:** a tool may refer to a minted (`gen:`) name that is already in the sheet, because a task's IRI, used as the scope, is usually minted. It still may not make up minted names.
 
-### D44. accrual-check: code checked against a business definition
+## D44. accrual-check: code checked against a business definition
 
-*Status: built (2026-11-29).* Step 3 of `doc/code_manipulation.md`: `examples/accrual-check`, `tests/test_accrual_check.py`.
+**Status:** implemented
+
+*Built (2026-11-29).* Step 3 of `code_manipulation.md`: `examples/accrual-check`, `tests/test_accrual_check.py`.*
 
 **Definitions are formulas, not trees (the user's choice).** Knowledge may not contain blank nodes (D28), so the plan's `[ math:op … ]` tree in `knowledge.ttl` wouldn't load. Instead:
 
@@ -1391,32 +1502,24 @@ Variables are named in the formula by their `rdfs:label`. Business people can re
 
 **Known limits:** recursion between helpers isn't detected (the tick limit stops it); a run that stops with nothing applicable and no result (a construct none of the operations handles and `pyast` doesn't mark) ends silently. The tests cover the cases known so far.
 
-## Open questions
-
-- **Q3. Ties and no-ops.** Partly settled by D21: empty deltas are excluded except for no-op operations, and a tie between a no-op and an application with effects goes to continuing. Other ties: the first application, in a fixed order (operation IRI, then parameter values: D30).
-- **Q4. Cost.** Scoring every resulting state is expensive. Options:
-  - score against an overlay view (base + inserts − deletes) instead of copying the store;
-  - for SHACL, validate only the shapes affected by the delta, or accept full validation in v0.
-  - Default: accept full validation in v0.
-- **Q5. Store.**
-  - rdflib: slow, but pySHACL works with it natively.
-  - pyoxigraph: fast and supports quads, but needs a bridge to SHACL.
-  - Default: put the store behind an interface and start with rdflib.
-  - Update (D30): rdflib stays the store; operation patterns match on an optional pyoxigraph mirror.
-- **Q8. UI stack.** Default: React + Vite + a grid component (TanStack Table).
-- **Q9. Persistence.** Default: save the sheet, model and controllers as Turtle files in a project folder.
 
 ## D45. A package may start listening (2026-12-05)
 
+**Status:** implemented
+
 `lr:listen true` on the package: `lr serve` starts autopilot with *listen* on, so an application reacts to the user's edits without being told to. Stop still stops it. Tool calls need the same approval or trusted template as ever, but a command that matches a trusted template now runs on opening, with no click. `lr run` is unaffected (it has `--listen`).
 
-With it, a convention for applications: **occasions**. Something happens because there is an occasion for it, and happening uses it up, so no operation is without a prerequisite (an always-applicable one is a candidate every controller must account for). The user creates an occasion by adding a triple: an empty subject in the add row is a new thing, and class suggestions show the shape's `sh:description`. See `doc/train_planner.md`.
+With it, a convention for applications: **occasions**. Something happens because there is an occasion for it, and happening uses it up, so no operation is without a prerequisite (an always-applicable one is a candidate every controller must account for). The user creates an occasion by adding a triple: an empty subject in the add row is a new thing, and class suggestions show the shape's `sh:description`. See `train_planner.md`.
 
 ## D46. Commands know their project: `LR_PROJECT` (2026-12-05)
+
+**Status:** implemented
 
 Every shell command has `LR_PROJECT` set to the project's folder, so a project can ship a tool and call it as `python "$LR_PROJECT/trains.py"`. The folder commands run in is unchanged (where the engine was started), since `folder-scan` lists it. Exports still carry only `.ttl` files and the README, so such a tool doesn't travel yet.
 
 ## D47. An operation can ask the sheet to move to a thing: `lr:Focus` (2026-12-06)
+
+**Status:** implemented
 
 An operation inserts `?f a lr:Focus ; lr:focus ?thing ; lr:status lr:Pending` (and optionally `lr:text "why"`), for example to lead the user to the thing that needs an answer or more data. It is a convention, like a tool call, and **the UI is a tool for it**: the sheet selects `?thing` as if the user had moved there, scrolls to it, shows the reason, and reports back (`POST /api/focus`). The engine then sets the status to `lr:Done`, journaled as a `tool` entry (`Engine.focus_done`), not as a user edit. There is no acknowledgement step: the request is consumed by being carried out. It stays in the sheet as the record, as a finished tool call does; operations clear the done ones.
 
@@ -1427,13 +1530,17 @@ An operation inserts `?f a lr:Focus ; lr:focus ?thing ; lr:status lr:Pending` (a
 
 ## D48. Help is an operation per type (2026-12-06)
 
+**Status:** implemented
+
 There is no generic help feature. A model writes an operation named `help` that keys on one of its types (`?trip a train:Trip`) and says what that type is and what is still open, as `lr:Say` messages. Select a thing, press `/`, and only the `help` of its type is offered. A generic help that reads the shapes was tried and dropped: operations see the sheet and the knowledge, not the definitions (D28), and the model knows its types best. `examples/train-trip` has one for `Trip` and one for `Station`. A `help` has no prerequisite, so it needs the model to rest (a no-op operation, D21) or autopilot would repeat it; models proposing their own rest is still open, with D35/D36.
 
 *Amended by D49: `help` — like `train-trip`'s `list` and `show` — is **manual-only**: offered to the user, never a candidate for an agent. That is what keeps "support completeness" (D49) true over the agent-eligible operations.*
 
 ## D49. Agents: proposers generate, a net of rescorers chooses (2026-12-06)
 
-*Status: design, not built. Amends D35, D36 and D48. The full picture, the learning story and the open questions are in [`doc/agent_net.md`](agent_net.md); the driving example is `examples/train-trip` (`doc/train_planner.md`).*
+**Status:** proposed
+
+*Design, not built. Amends D35, D36 and D48. The full picture, the learning story and the open questions are in [`agent_net.md`](../notes/agent_net.md); the driving example is `examples/train-trip` (`train_planner.md`).*
 
 The proposer/controller model (D34–D37) is fixed into one shape:
 
@@ -1443,15 +1550,17 @@ The proposer/controller model (D34–D37) is fixed into one shape:
 - **The net prunes by ordering, not truncation.** A soft layer may not drop candidates, since the winner could be below the cut; a cheap layer produces a global order the engine walks lazily (generalizing D34). Only **hard filters** drop: D4's SHACL guard is the validity filter, and policy **vetoes** join it as authored hard filters, parallel to the soft scores.
 - **Agents run in the engine**, behind a runtime-agnostic contract (a read-only subgraph and proposals, as triples); WASM or ONNX are adapters, not the core.
 
-Learning the rescorers from user activity traces — **frozen agents, a learned wrapper** — is a separate design in [`doc/agent_net.md`](agent_net.md) §7–§9. Nothing but the shape is built.
+Learning the rescorers from user activity traces — **frozen agents, a learned wrapper** — is a separate design in [`agent_net.md`](../notes/agent_net.md) §7–§9. Nothing but the shape is built.
 
 ## D50. Stepping mode: the net proposes, the human gates (2026-12-06)
 
-*Status: design, not built (the UI has a step button, but not the gate or the log). Related to D10 and D25 — another gate beside tool approval; the mechanism is in [`doc/agent_net.md`](agent_net.md) §9.*
+**Status:** proposed
+
+*Design, not built (the UI has a step button, but not the gate or the log). Related to D10 and D25 — another gate beside tool approval; the mechanism is in [`agent_net.md`](../notes/agent_net.md) §9.*
 
 Autopilot gets a third run mode: the engine computes the step the net proposes (`pick`/`decide`) and **does not apply it**; the user **approves** (the engine applies the net's pick) or **discards**.
 
-- **It is the data-collection mechanism** for the learned rescorer (D49, [`doc/agent_net.md`](agent_net.md) §7): the net drives, so the states are the policy's; the human labels them — the DAgger shape, and better than watching a human drive, which only visits the human's states.
+- **It is the data-collection mechanism** for the learned rescorer (D49, [`agent_net.md`](../notes/agent_net.md) §7): the net drives, so the states are the policy's; the human labels them — the DAgger shape, and better than watching a human drive, which only visits the human's states.
 - **On discard, the user just performs the operation** (the existing UX), and the net resumes at the new state. More practical than picking from a list; the true action is the label.
 - **The discard is classified** against the recorded support: in the support but ranked below #1 → a ranking label; not in the support → a manual-only operation or a coverage gap, *not* a ranking label; several actions or an edit → the first is the label, the edit is a modelling signal. Without this, a discard would train the net on the manual-only operations.
 - **Toggles:** *next-best* (re-propose down the ranking) and *uncertainty-only* (step only when the net is unsure; paired with a random floor, since that biases the data toward hard states). The mode and the uncertainty are recorded per step.
@@ -1460,7 +1569,9 @@ Autopilot gets a third run mode: the engine computes the step the net proposes (
 
 ## D51. The first learner: a synthetic recovery test (2026-12-06)
 
-*Status: built (the mechanism only; nothing shipped in the engine). Code: `engine/benchmarks/learn_recovery.py`. Design: [`doc/agent_net.md`](agent_net.md) 13.*
+**Status:** implemented
+
+*Built (the mechanism only; nothing shipped in the engine). Code: `engine/benchmarks/learn_recovery.py`. Design: [`agent_net.md`](../notes/agent_net.md) 13.*
 
 The learning story of D49/D50 - capture, a first learner, a falsification - is tested before the human sessions, on a policy whose answer is known. `benchmarks/learn_recovery.py`:
 
@@ -1472,7 +1583,9 @@ The learning story of D49/D50 - capture, a first learner, a falsification - is t
 
 ## D52. The context is rebuildable from the log (2026-12-06)
 
-*Status: built. Code: `Project.sheet_at`, `activity.reconstruct`; tests: `test_activity.py`, `test_journal.py`; the dry run is `benchmarks/learn_recovery.py --replay`.*
+**Status:** implemented
+
+*built. Code: `Project.sheet_at`, `activity.reconstruct`; tests: `test_activity.py`, `test_journal.py`; the dry run is `benchmarks/learn_recovery.py --replay`.*
 
 The learning story (D49/D51) claims the context is reconstructable from `(seed + journal + recorded tool results + model version)` because the engine is a deterministic replay. This makes it real:
 
@@ -1485,7 +1598,9 @@ The remaining gap before the human sessions is small: the dry run uses scripted 
 
 ## D53. A common vocabulary as a library pack: a recipe as data (2026-12-07)
 
-*Status: first slice built. `examples/train-recipes` (with its `layers/core` library pack), `tests/test_train_recipes.py`; the example joins the D23 and D34 sweeps. Design: [`doc/patterns.md`](patterns.md) §4, [`doc/slm.md`](slm.md) §3.*
+**Status:** partly implemented (first slice)
+
+*first slice built. `examples/train-recipes` (with its `layers/core` library pack), `tests/test_train_recipes.py`; the example joins the D23 and D34 sweeps. Design: [`patterns.md`](../notes/patterns.md) §4, [`slm.md`](../notes/slm.md) §3.*
 
 The train trip is recast so the reusable moves are **not train's**. A **library pack, `core`** (D31), carries the common vocabulary; the project adds only nouns (`train:Trip`, `train:Train`, `train:Station`, and the timetable tool).
 
@@ -1497,11 +1612,13 @@ The train trip is recast so the reusable moves are **not train's**. A **library 
 
 No engine change (a library pack, D31). The example is lint-free; the recipe chooses the earliest train; a reason elicits a preference; and stale results are discarded.
 
-**A first slice, not the design.** The built `cr:ask`/`close`/`select`/`askElicit`/`answerElicit`/`request`/`stale` are direct generic operations; the fuller design — a recipe as a program interpreted by a fixed request/answer machine ([`patterns.md`](patterns.md) §4) — and the learned consolidation of recipes into rules ([`slm.md`](slm.md) §3) are not built. *(Update 2026-12-09: the program interpreter is built, additively, as [`examples/train-recipes/layers/core/program.ttl`](../examples/train-recipes/layers/core/program.ttl) — the PC is a `req:Request`, with **sequence**, the **subgoal** `cr:Call` (a reentrant child run, [`orchestration.md`](orchestration.md) §8), and **roles** built: the recipe `cr:pickBest` is domain-free over `rc:` roles, a `cr:RecipeUse` binds them (`?use rc:option train:Train`), and the interpreter resolves each through the run's use — a second use drives it over another domain unchanged. **Branch** is built too (`cr:Branch`: a role-bound condition, then/else, tested over a controlled domain); **`repeat`/`until`** (which need the loop-breaker) remain.)* Open: the lookup supports the common command shape only — a project with an unusual one writes its own call; and a re-search re-resolves the recipe but leaves the stale results in the sheet unless **tidy up automatically** is on.
+**A first slice, not the design.** The built `cr:ask`/`close`/`select`/`askElicit`/`answerElicit`/`request`/`stale` are direct generic operations; the fuller design — a recipe as a program interpreted by a fixed request/answer machine ([`patterns.md`](../notes/patterns.md) §4) — and the learned consolidation of recipes into rules ([`slm.md`](../notes/slm.md) §3) are not built. *(Update 2026-12-09: the program interpreter is built, additively, as [`examples/train-recipes/layers/core/program.ttl`](../../examples/train-recipes/layers/core/program.ttl) — the PC is a `req:Request`, with **sequence**, the **subgoal** `cr:Call` (a reentrant child run, [`orchestration.md`](../notes/orchestration.md) §8), and **roles** built: the recipe `cr:pickBest` is domain-free over `rc:` roles, a `cr:RecipeUse` binds them (`?use rc:option train:Train`), and the interpreter resolves each through the run's use — a second use drives it over another domain unchanged. **Branch** is built too (`cr:Branch`: a role-bound condition, then/else, tested over a controlled domain); **`repeat`/`until`** (which need the loop-breaker) remain.)* Open: the lookup supports the common command shape only — a project with an unusual one writes its own call; and a re-search re-resolves the recipe but leaves the stale results in the sheet unless **tidy up automatically** is on.
 
 ## D54. Derivations are a policy, not a default: views vs acquisitions, demand-driven (2026-12-12)
 
-*Status: design, not built (2026-12-12). Design: [`doc/derivations.md`](derivations.md). Extends D38; an engine change like D33 when built.*
+**Status:** proposed
+
+*Design, not built (2026-12-12). Design: [`derivations.md`](../notes/derivations.md). Extends D38; an engine change like D33 when built.*
 
 A pull can replace any derivation — a pull *is* a derivation with the trigger and the retraction written by hand — so the real choice is **automatic vs manual maintenance**, not derive vs materialize. We keep derivations: they are the one mechanism for **current consequences without truth maintenance** (a derived triple is correct by recomputation, so nothing must be retracted), and they are **acyclic by construction**, where a tower of pulls is a workflow that needs the loop-breaker.
 
@@ -1515,34 +1632,40 @@ Applied: the review pack's `rev:missing`/`rev:excess`/`rev:overBudget`/`rev:noRe
 
 ## D55. A hard constraint is a *dimension*: constraints as data, waived per dimension (2026-12-12)
 
-*Status: built (2026-12-12). Design: this entry; applied in [`examples/architect`](../examples/architect) (the base `select`/`waive`/`resolve` and a second dimension, `ar:license`). Related: D28 (knowledge), D33 (read sets), D34 (two-level scoring), D38 (derivations), D54 (views vs acquisitions), [`patterns.md`](patterns.md) §1/§6, [`expert_cooperation.md`](expert_cooperation.md) §8.*
+**Status:** implemented
+
+*Built (2026-12-12). Design: this entry; applied in [`examples/architect`](../../examples/architect) (the base `select`/`waive`/`resolve` and a second dimension, `ar:license`). Related: D28 (knowledge), D33 (read sets), D34 (two-level scoring), D38 (derivations), D54 (views vs acquisitions), [`patterns.md`](../notes/patterns.md) §1/§6, [`expert_cooperation.md`](../notes/expert_cooperation.md) §8.*
 
 A **dimension** is a declared hard constraint a design states a value on and a component declares its own value on the same predicate (`ar:hosting` in OnPrem/Cloud/Any; `ar:license` in OpenSource/Commercial/Any). Compatibility is the **join over every dimension** (`?d ?dim ?wanted . ?dim a ar:Dimension . ?c ?dim ?have . FILTER(mismatch)`), and the operations name no dimension — only `?dim` — so:
 
-- **adding a dimension is knowledge**, not code: one `a ar:Dimension` line, its values, each component's value, and (optionally) one shape clause and one `rev:Lens`. The selection, repair, waive and default operations do not change. A hand-written designer edits every decision that names a dimension (the M+N bet, [`expert_cooperation.md`](expert_cooperation.md) §8).
+- **adding a dimension is knowledge**, not code: one `a ar:Dimension` line, its values, each component's value, and (optionally) one shape clause and one `rev:Lens`. The selection, repair, waive and default operations do not change. A hand-written designer edits every decision that names a dimension (the M+N bet, [`expert_cooperation.md`](../notes/expert_cooperation.md) §8).
 - **a waiver is scoped to the dimension it relaxes.** `ar:waive` writes an `ar:Waiver` naming the capability **and** the dimension (`?d ar:waived ?w ; ?w ar:waives ?cap ; ar:dimension ?dim`), and `select`/`resolve` ignore a dimension only where it is waived for that capability. Relaxing hosting must **not** silently relax licensing — the interaction a single `ar:waived ?cap` flag could not express (two dimensions on one capability take two waivers).
 
 Two honest costs, both kept visible:
 
 - **Genericity costs the read set (D33).** The variable `?dim` makes the selection operations read `ALL`, so they are re-matched every tick rather than pruned when irrelevant. For a small catalog that is free; the alternative — a per-dimension clause — keeps constant predicates but re-introduces the fork (edit every decision). The fix is **D57**: a predicate bounded by a declared class (`?dim a ar:Dimension`) has a *finite* read set, so the generic operations need not read `ALL` (and the "factor it into a derivation" path is blocked regardless — D38 forbids variable predicates in derivations).
-- **A dimension is not entirely free.** It adds a matching dimension ([`patterns.md`](patterns.md) §6 ceiling 2), so its values must be stated or it is silently unconstrained; and a per-dimension *repair* is where the design work lives (the waiver had to become generic and scoped, not one `waive` per dimension).
+- **A dimension is not entirely free.** It adds a matching dimension ([`patterns.md`](../notes/patterns.md) §6 ceiling 2), so its values must be stated or it is silently unconstrained; and a per-dimension *repair* is where the design work lives (the waiver had to become generic and scoped, not one `waive` per dimension).
 
 Applied: `examples/architect` gains `ar:license` (a second dimension) with **no operation, controller or derivation touched** — `select`, `resolve`, `waive` and `defaultDimension` are generic; `defaultHosting` generalized to `defaultDimension`. `test_architect.py` gains four tests (a second dimension is knowledge-only; a waiver relaxes only its own dimension; a licence-only mismatch waives only the licence; the generic filter's read set is `ALL`, the honest cost). 474 tests green.
 
 ## D56. A hub: a shared vocabulary pack other packs bind to (2026-12-12)
 
-*Status: first slice built (`examples/hub`, `examples/architect/layers/hub`, `engine/tests/test_hub.py`). Design: [`doc/hubs.md`](hubs.md). Related: D28 (knowledge/definitions), D31/D53 (library packs; roles via `cr:RecipeUse`), D55 (dimensions), [`patterns.md`](patterns.md) §2/§5/§6, [`grounding.md`](grounding.md) §5, [`agent_net.md`](agent_net.md) §6.*
+**Status:** partly implemented (first slice)
 
-A shared concept — a **budget**, a **cost**, a **deadline** — belongs to no domain; left in each, every rule that uses it is written per domain. A **hub** is a **library pack** of **roles** (`hub:budget a hub:Role`) and **rules** that name only roles; a domain **binds** a role to its own predicate, in knowledge (`ar:Design hub:budget ar:budget ; hub:cost ar:totalCost`), and the same rule runs unchanged. It is `cr:RecipeUse` (D53) one level down — a role is a predicate whose object is the domain's term — for a single rule and shared **attributes**, not a recipe and verbs. A hub is the **shared sub-path** of [`agent_net.md`](agent_net.md) §6 and an articulation point of [`vocabulary.md`](vocabulary.md) §6: a highway.
+*First slice built (`examples/hub`, `examples/architect/layers/hub`, `engine/tests/test_hub.py`). Design: [`hubs.md`](../notes/hubs.md). Related: D28 (knowledge/definitions), D31/D53 (library packs; roles via `cr:RecipeUse`), D55 (dimensions), [`patterns.md`](../notes/patterns.md) §2/§5/§6, [`grounding.md`](../notes/grounding.md) §5, [`agent_net.md`](../notes/agent_net.md) §6.*
+
+A shared concept — a **budget**, a **cost**, a **deadline** — belongs to no domain; left in each, every rule that uses it is written per domain. A **hub** is a **library pack** of **roles** (`hub:budget a hub:Role`) and **rules** that name only roles; a domain **binds** a role to its own predicate, in knowledge (`ar:Design hub:budget ar:budget ; hub:cost ar:totalCost`), and the same rule runs unchanged. It is `cr:RecipeUse` (D53) one level down — a role is a predicate whose object is the domain's term — for a single rule and shared **attributes**, not a recipe and verbs. A hub is the **shared sub-path** of [`agent_net.md`](../notes/agent_net.md) §6 and an articulation point of [`vocabulary.md`](../notes/vocabulary.md) §6: a highway.
 
 - **The rule names no domain word** — the adaptive half. `nl.py` already resolves a surface form against the available lexicon; a rule resolves a **role** against the available **binding**. The same move, two duals: runtime/lexical (input) and load/structural (rules).
-- **The walls.** *Extract, don't invent* (bind a role only when a second domain needs it, [`grounding.md`](grounding.md) §5); *share the word, never the value* ([`grounding.md`](grounding.md) §2/§5); **the road must have the same shape** — a role binds a predicate, but the rule also fixes the **join shape**, so `hub:overBudget` fits architect but not purchase, whose cost is on another node; a class bound twice to one role is a **lint**; and role resolution is a variable-predicate join, so the rule reads `ALL` (D33) — D55's cost again, fixed by **D57** (the role's universe is declared, so the read set is finite and the rule stays generic and pruned).
+- **The walls.** *Extract, don't invent* (bind a role only when a second domain needs it, [`grounding.md`](../notes/grounding.md) §5); *share the word, never the value* ([`grounding.md`](../notes/grounding.md) §2/§5); **the road must have the same shape** — a role binds a predicate, but the rule also fixes the **join shape**, so `hub:overBudget` fits architect but not purchase, whose cost is on another node; a class bound twice to one role is a **lint**; and role resolution is a variable-predicate join, so the rule reads `ALL` (D33) — D55's cost again, fixed by **D57** (the role's universe is declared, so the read set is finite and the rule stays generic and pruned).
 - **Built:** `examples/hub` (`hub:budget`, `hub:cost`, `hub:overBudget`), installed as `examples/architect/layers/hub`; architect's own over-budget operation is removed (the hub provides it, one knowledge line binds the roles). `test_hub.py` drives the byte-identical pack over a **second synthetic domain** with only a binding line changed, and checks the rule text carries no domain word.
 - **Next:** purchase's **bridge** (a derivation putting the chosen quote's total on the request — the shape wall paid), the **role-aware lexicon** (`nl.py` follows the binding, so a hub word surfaces a slot in every domain), and the **`paired_twin`** so "one rule, many domains" is measured.
 
 ## D57. A variable predicate bounded by a declared class has a finite read set (2026-12-12)
 
-*Status: design, not built. Design: [`doc/readsets.md`](readsets.md). Extends D33 (read sets); explains the cost D55/D56 paid. Related: D38 (derivations forbid variable predicates), D23 (the pattern subset and its lint), D3 (sugar over SPARQL), [`patterns.md`](patterns.md) §6/§7, [`vocabulary.md`](vocabulary.md) §6.*
+**Status:** proposed
+
+*Design, not built. Design: [`readsets.md`](../notes/readsets.md). Extends D33 (read sets); explains the cost D55/D56 paid. Related: D38 (derivations forbid variable predicates), D23 (the pattern subset and its lint), D3 (sugar over SPARQL), [`patterns.md`](../notes/patterns.md) §6/§7, [`vocabulary.md`](../notes/vocabulary.md) §6.*
 
 D33's read set returns `ALL` for a **variable predicate**, so a generic rule — `?d ?dim ?wanted` for dimensions (D55), `?x ?role ?value` for hub roles (D56) — is re-matched every tick. The finding: **this is the analysis, not the language.** `?p` is unbounded because **RDF is schemaless**; SPARQL is only where an unbounded name *appears*. Our dynamic names are in fact **bounded**: `?dim a ar:Dimension`, or `?role` the object of an immutable `hub:budget`, with the members in **knowledge** (immutable, D28). So the universe is finite at load, and the read set is a small set of keys:
 

@@ -1,7 +1,7 @@
 # experts — wrap the `architect` operations as a pool
 
 A hierarchical **router over the owners of operations** (design:
-[`doc/experts.md`](../../../../doc/experts.md)). Each **expert** owns a set of the base
+[`experts.md`](../../../../doc/notes/experts.md)). Each **expert** owns a set of the base
 model's operations and **raises a hand**, by a cheap rule, when it might want to intervene.
 The pool's **controllers** rank the experts that raised a hand — *who to trust* this tick —
 and only the winning expert's operations are candidates. The shapes, guards, vetoes and the
@@ -59,13 +59,13 @@ controllers', tick for tick). That is the test — `engine/tests/test_experts.py
 rises. A pool's intensity is its controllers' per-member contribution, else the loudest
 raised member, and a parent reads it as `?expert lr:intensity` in `GRAPH lr:hands`. So
 **trust** (who wins, horizontal) and **intensity** (how loud, from below) are two channels;
-nothing combines them automatically (`doc/experts.md`, *Intensity: trust vs demand*).
+nothing combines them automatically (`experts.md`, *Intensity: trust vs demand*).
 
 **Inertia.** The engine keeps a **decaying momentum** per node (the winning path gains 1
 each applied tick, all decay by `Engine.momentum_decay`) and exposes it as `?expert
 lr:momentum`. `ar:inertia` (off by default) scores it, so the pool prefers the incumbent and
 doesn't swap experts every tick — while a persistent challenger still takes over as the edge
-fades (`doc/experts.md`, *Inertia: damping the swap*).
+fades (`experts.md`, *Inertia: damping the swap*).
 
 **Steering.** `ar:steered` (active, but inert until used) reads a slot in the **sheet**:
 `?expert lr:trust ?score`. So the pool is steerable live — the user adds a triple, or an
@@ -76,5 +76,5 @@ ar:tidyExpert lr:trust 5 .     # in the sheet: trust tidy now (lifts its declare
 ```
 
 No edit to the pool or to any controller — a slot is just a triple a controller reads
-(`doc/experts.md`, *Steerability: the slot*). It only steers among members that **raised a
+(`experts.md`, *Steerability: the slot*). It only steers among members that **raised a
 hand** (a pruned expert isn't a candidate).

@@ -1,7 +1,7 @@
 # call-protocol
 
 Two **models talking through a request** — the minimal proof of the orchestration protocol in
-[`doc/orchestration.md`](../../doc/orchestration.md). The caller posts a frame; a separate pack
+[`orchestration.md`](../../doc/notes/orchestration.md). The caller posts a frame; a separate pack
 answers it; the caller resumes. No engine change: a shape and one controller.
 
 ```bash

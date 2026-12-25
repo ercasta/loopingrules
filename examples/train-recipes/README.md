@@ -5,8 +5,8 @@ The train-trip planner, rebuilt as **recipes over a common vocabulary**. Most of
 moves any domain makes. They live in a **library pack**, [`layers/core`](layers/core), and the project
 adds only the **train nouns** and the one lookup.
 
-See [`doc/patterns.md`](../doc/patterns.md) §4 (recipes as data over roles) and
-[`doc/slm.md`](../doc/slm.md) §3 (recipes first, learned rules later).
+See [`patterns.md`](../../doc/notes/patterns.md) §4 (recipes as data over roles) and
+[`slm.md`](../../doc/notes/slm.md) §3 (recipes first, learned rules later).
 
 ```bash
 lr serve examples/train-recipes     # starts with autopilot listening

@@ -1,0 +1,60 @@
+# Documentation
+
+Three kinds of document, kept apart:
+
+| Kind | Where | What |
+|---|---|---|
+| **Current system** | [`../README.md`](../README.md), [`guide/`](guide/) | What is built today, and how to use it. |
+| **Decisions (ADR)** | [`adr/`](adr/) | What was decided, each with a status. |
+| **Design notes** | [`notes/`](notes/) | Ideas still being worked through — not decisions. |
+| **Working** | [`handoff.md`](handoff.md) | Current tasks and open points only. |
+| **History** | [`history/`](history/) | Superseded plans. |
+
+Rule of thumb: a **design note** may change or be dropped; a **decision record** is settled (or
+explicitly superseded). When a note settles, it becomes an ADR record and the note stays as the
+reasoning it links to.
+
+## Current system — what is built
+
+- [`../README.md`](../README.md) — the front door: what LoopingRules is, how to run and use it, and
+  the UI screenshots.
+- [`guide/system.md`](guide/system.md) — state, how to run, map of the code, performance, gotchas.
+- [`guide/vision.md`](guide/vision.md) — the original vision.
+- [`guide/rubik.md`](guide/rubik.md) — a worked example (the cube).
+- [`guide/assets/`](guide/assets/) — screenshots.
+
+## Decisions (ADR) — what was decided
+
+- [`adr/README.md`](adr/README.md) — the index: every record (`Dn`) with its status.
+- [`adr/decisions.md`](adr/decisions.md) — the records themselves.
+
+Statuses: **proposed** · **confirmed** · **implemented** · **partly implemented** · **superseded** ·
+**deferred**.
+
+## Design notes — what we are still discussing
+
+- [`agent_net.md`](notes/agent_net.md) — agents: proposers generate, a net of rescorers chooses;
+  learning from traces.
+- [`intent.md`](notes/intent.md) — intent as data: wants, a base scorer, a net over wants.
+- [`patterns.md`](notes/patterns.md) — patterns and antipatterns; the recipe language (§4).
+- [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
+- [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
+  the paired twin.
+- [`experts.md`](notes/experts.md) — a hierarchical router over the owners of operations.
+- [`hubs.md`](notes/hubs.md) — shared vocabulary packs, and the highways through them.
+- [`readsets.md`](notes/readsets.md) — read sets, the `ALL`, and the closed universe (D57).
+- [`vocabulary.md`](notes/vocabulary.md) — the vocabulary map as a model analysis.
+- [`vocabulary_learning.md`](notes/vocabulary_learning.md) — learning the vocabulary from usage
+  (the lexicon flywheel).
+- [`slm.md`](notes/slm.md) — small language models: knowledge acquisition and NL input.
+- [`orchestration.md`](notes/orchestration.md) — requests and answers; the recipe program.
+- [`derivations.md`](notes/derivations.md) — derivations as a policy: views vs acquisitions (D54).
+- [`code_manipulation.md`](notes/code_manipulation.md) — the code-manipulation plan (paused, not
+  dropped).
+- [`train_planner.md`](notes/train_planner.md) — the train-trip author-side draft.
+- [`architecture_pack_questions.md`](notes/architecture_pack_questions.md) — the review pack's
+  question sample (data).
+
+## History
+
+- [`history/plan-v0.md`](history/plan-v0.md) — the v0 build plan (done).

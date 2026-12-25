@@ -9,7 +9,7 @@ LoopingRules replaces rows and columns with **RDF triples** and replaces hand-wr
 
 Then you either drive the computation one step at a time, or put it on **autopilot** and watch it loop until there's nothing left to do.
 
-![LoopingRules web UI: the row of operations, the sheet, and the drawer open on the applications with their delta previews and scores](doc/ui.png)
+![LoopingRules web UI: the row of operations, the sheet, and the drawer open on the applications with their delta previews and scores](doc/guide/assets/ui.png)
 
 *Above: the `folder-scan` example in mid-run, the sheet filtered to the folder. The **sheet** has the screen; the folder's totals (`ƒ`) are **derived**, kept up to date by the engine. Under the top bar, one row finds and applies **operations**, and shows what autopilot would do next. The drawer on the right is open on **Operations**: each application with its delta and its scores, autopilot's pick outlined.*
 
@@ -149,7 +149,7 @@ rs:solver a lr:Proposer ; rdfs:label "solver" ;
 - **Proposers form a net.** A proposer can read others' proposals (`lr:input`, including `lr:builtinProposer`, the engine's own matching), and its output replaces theirs. Only proposals nobody reads reach the selection, where the operation controllers still apply.
 - **Example:** `examples/rubik-solver` solves the cube with code that proposes one move per tick. `rubik-show`'s query proposer reads the solver's moves and holds each back until the viewer has shown the last one.
 
-![The Proposers panel: the solver's code, approved, and the last tick's proposal it won with](doc/ui-proposers.png)
+![The Proposers panel: the solver's code, approved, and the last tick's proposal it won with](doc/guide/assets/ui-proposers.png)
 
 *The Rubik cube with the solver pack, mid-solve. The **Proposers** panel shows the solver's code, approved for this project, and the last tick: who was consulted, and each proposal that reached the selection with its probability and fate.*
 
@@ -168,7 +168,7 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 - **They follow the state, nothing else.** A derivation may read another's triples (they run in order), but not its own, even through others.
 - **A derived triple that breaks a shape simply disappears,** with the reason shown, and comes back when it's valid again. It never blocks an operation.
 - **No ownership:** an operation may state a triple a derivation also makes. Deleting it removes the stated copy; the derived one stays while the derivation makes it.
-- **A derivation is for a *view*** — a cheap, pure consequence you want always current. Something *acquired* (a tool's measurement, a person's judgement, an expensive comparison) belongs in an operation on an occasion, materialized on the sheet. See [`doc/derivations.md`](doc/derivations.md) (D54).
+- **A derivation is for a *view*** — a cheap, pure consequence you want always current. Something *acquired* (a tool's measurement, a person's judgement, an expensive comparison) belongs in an operation on an occasion, materialized on the sheet. See [`derivations.md`](doc/notes/derivations.md) (D54).
 
 `examples/folder-scan` derives the number of `.txt` files and the total lines per folder.
 
@@ -176,7 +176,7 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 
 Tick **model** in the sheet and it shows the model's own triples: operations, controllers, proposers, derivations and shapes, each marked with its file. Edit them like any triple. A SPARQL literal (`lr:where`, `lr:query`...) opens an editor that shows, as you type, what the draft would do on the current sheet: the applications an operation would have, the triples a derivation would make.
 
-![Editing an operation's lr:where: the live preview shows the application it has right now](doc/ui-authoring.png)
+![Editing an operation's lr:where: the live preview shows the application it has right now](doc/guide/assets/ui-authoring.png)
 
 - **An edit goes back into the file it came from.** Only that definition's statement is rewritten; the rest of the file, comments included, stays as it was. A model that doesn't load isn't saved, and the last model edit can be undone.
 - **Edits made in your text editor count too:** `lr serve` reloads the model when a file changes.
@@ -186,7 +186,7 @@ Tick **model** in the sheet and it shows the model's own triples: operations, co
 
 The **Query** view runs read-only SPARQL on everything the engine reads: the sheet, the knowledge and the derived triples, with the model's prefixes already declared. `SELECT` gives rows of terms, `CONSTRUCT` gives triples, `ASK` gives true or false.
 
-![The query box: files and lines per extension, counted in SPARQL](doc/ui-query.png)
+![The query box: files and lines per extension, counted in SPARQL](doc/guide/assets/ui-query.png)
 
 **Paste…** (next to the add row) adds Turtle in bulk, checked as you type: in the sheet as one undoable edit, or in the model view as whole definitions. In the model view, typing `ex:new a lr:Operation` opens it with the smallest operation that loads, to start from.
 
@@ -229,7 +229,7 @@ See [`examples/folder-scan-goal`](examples/folder-scan-goal). Add a goal in the 
 
 Models and controllers are **pure data**: RDF, SPARQL and SHACL. Sharing one carries none of the risks of sharing a script. The only way a model can touch the outside world is through tool calls, and **every tool call needs approval**. Autopilot pauses until you decide.
 
-![A shell call awaiting approval, with the "always allow" template](doc/ui-approval.png)
+![A shell call awaiting approval, with the "always allow" template](doc/guide/assets/ui-approval.png)
 
 **Trusted commands** let autopilot run unattended. Click *Always allow…* and LoopingRules proposes a template such as `wc -l < '{}'`:
 - each `'{}'` matches exactly one single-quoted argument;
@@ -245,7 +245,7 @@ The SHACL shapes that guard the state also **guide your editing**:
 - **Objects.** These come from `sh:in`, from existing instances of `sh:class`, or from `sh:datatype`. Your input is checked against the datatype and `sh:pattern` before it's sent.
 - **"Still needs".** A strip lists the properties the subject is still missing. Click one to fill it in.
 
-![SHACL-driven autocomplete: required properties first, with descriptions](doc/ui-autocomplete.png)
+![SHACL-driven autocomplete: required properties first, with descriptions](doc/guide/assets/ui-autocomplete.png)
 
 ## Nothing is lost, everything can be undone
 
@@ -284,11 +284,11 @@ A pack's declared commands are trusted only with `--trust-declared`. To remove a
 
 **The example: steering.** The base model, [`folder-scan`](examples/folder-scan), offers two ways to count lines: one `wc` call per file, or a single batch `wc -l 'folder'/*.txt`. The pack [`big-folders`](examples/big-folders) adds two controllers: *"if a folder has more than N files, batching is worth it"* (an operation controller) and *"batch the big folders first"*. With 7 files, autopilot makes **one** batch call; with 3, nothing changes.
 
-![A pack steering the choice: batch counting wins because of the big-folders controller](doc/ui-layers.png)
+![A pack steering the choice: batch counting wins because of the big-folders controller](doc/guide/assets/ui-layers.png)
 
 Knowledge rows show up in the sheet marked with their source (`⧉ knowledge`, or the pack's name), and can't be edited. An operation that would delete knowledge is invalid. Names are global, so knowledge and state describe the same resources: below, `arch:validation`'s layer comes from `knowledge.ttl`, and its file and imports come from the run.
 
-![arch-check after a run: each module's layer is read-only knowledge, next to the facts the run collected about it](doc/ui-knowledge.png)
+![arch-check after a run: each module's layer is read-only knowledge, next to the facts the run collected about it](doc/guide/assets/ui-knowledge.png)
 
 ## Check your code: `lr check`
 
@@ -348,7 +348,7 @@ lr check examples/accrual-check: ✗ failed (42 ticks)
   note accrual_360 computes accrued interest (ACT/360).
 ```
 
-It needs sympy (`pip install -e "engine[code]"`). See D42–D44 and [`doc/code_manipulation.md`](doc/code_manipulation.md).
+It needs sympy (`pip install -e "engine[code]"`). See D42–D44 and [`code_manipulation.md`](doc/notes/code_manipulation.md).
 
 ## See it as a graph
 
@@ -364,9 +364,9 @@ The **◈ Graph** tab shows the same triples as a graph, live, built with [Cytos
 - **The details panel** lists a node's properties, its links and what points to it, with each link clickable. *Show in sheet* jumps to its rows.
 - **It stays live:** changed nodes glow, and nodes with SHACL violations get a red border.
 
-![The graph view of a folder-scan run: files point to their folder, shell calls to their output lines; the folder's details panel lists what points to it](doc/ui-graph.png)
+![The graph view of a folder-scan run: files point to their folder, shell calls to their output lines; the folder's details panel lists what points to it](doc/guide/assets/ui-graph.png)
 
-![The same graph with links as chips inside expanded cards](doc/ui-graph-chips.png)
+![The same graph with links as chips inside expanded cards](doc/guide/assets/ui-graph-chips.png)
 
 ## Talk to a running model: `lr:in` and `lr:out`
 
@@ -387,7 +387,7 @@ gen:7b7e31e6 lr:channel lr:out ; a lr:Say ;
 - **App mode.** A package can declare `lr:directEdits false`. The sheet becomes read-only, and input goes through the Messages tab. You can still unlock editing for a session.
 - **Validation off.** A package can declare `lr:validate false`, or you can pass `--no-validate` (or untick *validate* in the sheet's header). The shapes then stop guarding each step: operations may break them, and violations are found only when you ask (*check now*, or at the end of `lr run` and `lr check`). Turning it back on is safe: existing violations don't block, only new ones do.
 
-![A model in app mode, listening: answers in the Messages tab, and a malformed command refused by its shape](doc/ui-channels.png)
+![A model in app mode, listening: answers in the Messages tab, and a malformed command refused by its shape](doc/guide/assets/ui-channels.png)
 
 The same works headless, as a pipe: messages in on stdin, answers out on stdout, all as Turtle.
 
@@ -416,7 +416,7 @@ Tick **listen**, press **▶ Autopilot**, and follow the messages. Nine short le
 
 You do the exercises in the sheet, read the tutorial in the Messages tab, and apply **next lesson**, **hint** or **skip the lesson** from the row under the top bar.
 
-![The tutorial at lesson 4: the shape flags ex:grace, who has no name yet, and the tutorial explains why](doc/ui-tutorial.png)
+![The tutorial at lesson 4: the shape flags ex:grace, who has no name yet, and the tutorial explains why](doc/guide/assets/ui-tutorial.png)
 
 **The tutorial is itself a LoopingRules model**, with no special engine support:
 - lessons and your progress are triples in the sheet;
@@ -429,7 +429,7 @@ Read [`examples/tutorial`](examples/tutorial) once you've finished: it's the bes
 
 ## Share models, controllers and examples
 
-![The export menu](doc/ui-export.png)
+![The export menu](doc/guide/assets/ui-export.png)
 
 **Export** from the UI menu, or with `lr export my-project`. You get a single `.lr.zip` containing:
 
@@ -501,7 +501,7 @@ engine/.venv/Scripts/lr apps examples/folder-scan
 engine/.venv/Scripts/lr run examples/folder-scan
 ```
 
-![The headless CLI running autopilot](doc/screenshot-cli.svg)
+![The headless CLI running autopilot](doc/guide/assets/screenshot-cli.svg)
 
 ### Sharing from the command line
 
@@ -563,7 +563,7 @@ my-project/
 - [x] Packs that carry complete features (operations, shapes, controllers, knowledge) as plain triples
 - [x] Performance, step 1: each SPARQL query parsed once (7–10× faster)
 - [x] Performance, step 2: lazy validation and overlays
-- [ ] Performance: incremental matching, incremental SHACL (see [`doc/handoff.md`](doc/handoff.md))
+- [ ] Performance: incremental matching, incremental SHACL (see [`guide/system.md`](doc/guide/system.md#performance-summary-measure-with-a-benchmark))
 - [x] Input/output channels (`lr:in`/`lr:out`), listening autopilot, app mode
 - [x] An interactive tutorial, written as a model (`lr tutorial`)
 - [x] A graph view of the sheet (pan, zoom, filter, expand/compact, edges or chips)
@@ -574,16 +574,19 @@ my-project/
 - [ ] Controllers learned from your manual choices (anti-unification, RIPPER)
 - [x] Proposers: solvers, queries and gates that propose what to do, in a net; the engine checks every proposal (D35, D36)
 - [x] Proposer code declared by the project, given only what it reads, approved per project; proposals in the UI (D37)
-- [x] Experts: a hierarchical router over the *owners* of operations — pools, hand-raise, a pool controller that decides who to trust (see [`doc/experts.md`](doc/experts.md))
+- [x] Experts: a hierarchical router over the *owners* of operations — pools, hand-raise, a pool controller that decides who to trust (see [`experts.md`](doc/notes/experts.md))
 - [ ] A WASM tier for proposer code that runs without approval
 - [x] Derivations: derived triples (aggregates included) kept up to date by the engine (D38)
-- [ ] Derivations, bounded: a *view* stays derived but demand-driven; an *acquisition* is pulled (D54; [`doc/derivations.md`](doc/derivations.md))
+- [ ] Derivations, bounded: a *view* stays derived but demand-driven; an *acquisition* is pulled (D54; [`derivations.md`](doc/notes/derivations.md))
 - [x] Live authoring: the model edited in the sheet, written back to its files, with a live preview (D39)
 - [x] A SPARQL query box and Turtle paste; the `lr:` vocabulary in the model view (D40)
 - [x] Code checked against business definitions: tool output as Turtle, `pyast`, `accrual-check` (D42–D44)
-- [ ] Code manipulation, next: conditionals, call-level architecture checks, concept tracing, change requests (`doc/code_manipulation.md`)
+- [ ] Code manipulation, next: conditionals, call-level architecture checks, concept tracing, change requests (`code_manipulation.md`)
 
-The design notes are in [`doc/design.md`](doc/design.md), the original vision in [`doc/info.md`](doc/info.md), and the current plan in [`doc/plan-v0.md`](doc/plan-v0.md).
+The documentation is mapped in [`doc/README.md`](doc/README.md): the **current system**
+([`guide/`](doc/guide/)), the **decision records** ([`adr/`](doc/adr/)), the **design notes** still
+under discussion ([`notes/`](doc/notes/)), and history. The current tasks and open points are in
+[`handoff.md`](doc/handoff.md).
 
 ## License
 

@@ -5,7 +5,7 @@
 @prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 
-# A trip planner driven through the sheet (doc/train_planner.md). Plain operations,
+# A trip planner driven through the sheet (doc/notes/train_planner.md). Plain operations,
 # written for trips: no packs yet.
 #
 # Occasions: something happens because there is an occasion for it, and uses it up.
@@ -106,7 +106,7 @@ train:stretchBudget a lr:Operation ; rdfs:label "raise the budget by 20" ;
 
 # ------------------------------------------------- why the trip is taken (elicit)
 # The reason implies a preference. The net asks (a subgoal), an answerer replies: the
-# inference is a decision and the ask/answer is the record (doc/agent_net.md, "Eliciting the why").
+# inference is a decision and the ask/answer is the record (doc/notes/agent_net.md, "Eliciting the why").
 
 train:askRisk a lr:Operation ; rdfs:label "ask: does a delay matter?" ;
   lr:where  """?trip a train:Trip ; train:reason pur:Appointment .

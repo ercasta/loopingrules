@@ -1,11 +1,13 @@
 # Patterns and antipatterns
 
+> **Design note** — discussion, not a decision.
+
 *Design, not a decision (2026-12-07; the control and safety rows extended 2026-12-10). Names are
 descriptive, not a committed vocabulary, and nothing here is built beyond what it cites. Read it with
 D34–D52, [`agent_net.md`](agent_net.md) (the shape of agents and the learning story),
 [`intent.md`](intent.md) (wants as data — the slot the scorers read) and [`grounding.md`](grounding.md)
-(where reasoning bottoms out). The running example is [`examples/train-trip`](../examples/train-trip)
-(`doc/train_planner.md`).*
+(where reasoning bottoms out). The running example is [`examples/train-trip`](../../examples/train-trip)
+(`train_planner.md`).*
 
 LoopingRules is a **blackboard**: a shared state (the sheet and the knowledge), local rules
 (operations), and a control layer (proposers, rescorers, controllers) that decides. Its promise is
@@ -184,12 +186,12 @@ stack, `Repeat`/`Until`), and the "make a plan, list of steps, do them, check ea
 `code_manipulation.md`. The generalization is to make the recipe a **named object over roles**. The
 **substrate** a recipe runs on — how its current step is hoisted as a request and answered by a domain
 operation — is the request/answer protocol in [`orchestration.md`](orchestration.md). A first *program* is
-built in [`layers/core/program.ttl`](../examples/train-recipes/layers/core/program.ttl).
+built in [`layers/core/program.ttl`](../../examples/train-recipes/layers/core/program.ttl).
 
-*A first slice is built: [`examples/train-recipes`](../examples/train-recipes) (D53) — a `core` library
+*A first slice is built: [`examples/train-recipes`](../../examples/train-recipes) (D53) — a `core` library
 pack whose `cr:ask` / `cr:close` / `cr:select` are domain-free, with "take the first train by
 departure" as a `cr:Selection` triple. The program interpreter
-([`layers/core/program.ttl`](../examples/train-recipes/layers/core/program.ttl)) is built for
+([`layers/core/program.ttl`](../../examples/train-recipes/layers/core/program.ttl)) is built for
 **sequence** (`cr:first`/`cr:next`), **subgoal** (`cr:Call`: the parent parks, a child run serves
 the sub-recipe, `cr:finishCall` resumes the parent — the reentrant call of
 [`orchestration.md`](orchestration.md) §8), and **roles**: the recipe `cr:pickBest` names only

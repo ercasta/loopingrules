@@ -4,7 +4,7 @@
 @prefix rk:   <https://example.org/rubik#> .
 @prefix viz:  <https://example.org/rubik/viz#> .
 
-# The viewer's side of the cube (design: doc/rubik.md, part 2).
+# The viewer's side of the cube (design: doc/guide/rubik.md, part 2).
 # The viewer only uses channels: it reads lr:out, posts to lr:in, and acknowledges
 # what it has shown. It never edits the sheet.
 

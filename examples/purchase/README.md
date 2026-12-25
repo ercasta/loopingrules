@@ -3,7 +3,7 @@
 A **second app** over the common vocabulary ([`layers/core`](layers/core)) — and the point is
 that `core` is copied here **unchanged** from [`train-recipes`](../train-recipes). Its shape is
 different, so it is the test of whether the vocabulary is genuinely shared or only fits one app
-(the *second-app rule*, [`doc/grounding.md`](../doc/grounding.md) §5).
+(the *second-app rule*, [`grounding.md`](../../doc/notes/grounding.md) §5).
 
 A purchase request: **ask** (item / quantity / needed-by) → a **quote lookup** (a different
 command shape: `suppliers.py`) → **choose** (fastest by lead time, or cheapest by total when a
@@ -39,7 +39,7 @@ that train didn't have: an **approval** — a decision it can't make alone, so i
 
 ## Findings (the probe)
 
-Recorded in [`doc/handoff.md`](../doc/handoff.md); the honest read is on the vocabulary, not this app:
+Recorded in [`doc/handoff.md`](../../doc/handoff.md); the honest read is on the vocabulary, not this app:
 
 - `cr:pickBest` fit unchanged — its branch (`rc:constraint` present → order by `rc:cost`) is
   exactly "a budget changes what *best* means".

@@ -1,5 +1,7 @@
 # Read sets, the `ALL`, and the closed universe
 
+> **Design note** — proposed (D57).
+
 *Design note, 2026-12-12. Not built. Extends D33; diagnoses the cost D55 (dimensions) and D56
 (hubs) both paid, and proposes the fix. Read it with [`patterns.md`](patterns.md) §6/§7,
 [`vocabulary.md`](vocabulary.md) §6, [`derivations.md`](derivations.md) (D54),

@@ -389,7 +389,7 @@ class PasteIn(BaseModel):
     dry_run: bool = False  # parse and check only: what would be added
     force: bool = False
     # when the paste came from a runtime NL draft: record the (sentence, proposed, kept) pair
-    # for the lexicon learner (`doc/vocabulary_learning.md`)
+    # for the lexicon learner (`doc/notes/vocabulary_learning.md`)
     nl: NLIn | None = None
 
 
@@ -730,7 +730,7 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             ids = [m.iri for m in engine.messages("out")]
         n = await session._mutate(lambda: engine.ack(ids))
         if n:
-            session.input_event.set()  # an ack can unblock a policy that waits for readers (doc/rubik.md)
+            session.input_event.set()  # an ack can unblock a policy that waits for readers (doc/guide/rubik.md)
         return {"acked": n, "version": session.version}
 
     @app.get("/api/applications")
@@ -1086,7 +1086,7 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
 
     @app.post("/api/nl")
     async def nl_input(body: NLIn):
-        """Runtime NL input (`loopingrules/nl.py`, `doc/vocabulary_learning.md`): a sentence
+        """Runtime NL input (`loopingrules/nl.py`, `doc/notes/vocabulary_learning.md`): a sentence
         about the focus -> a *draft* (Turtle + the spans it matched). Read-only: the UI shows
         it and applies it through `/api/paste`, so it is one undoable edit, checked by the
         shapes."""

@@ -5,7 +5,7 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
 
-# Does a function compute a business definition? (doc/code_manipulation.md, step 3)
+# Does a function compute a business definition? (doc/notes/code_manipulation.md, step 3)
 #
 # A task: ?task a chk:Conformance ; chk:spec ?definition ; chk:module ?m ; chk:qualname "...".
 # Its function's body is loaded as triples scoped to the task (pyast, D43), the

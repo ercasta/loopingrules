@@ -1,4 +1,4 @@
-"""examples/train-recipes: recipes over the common vocabulary (layers/core, doc/patterns.md §4)."""
+"""examples/train-recipes: recipes over the common vocabulary (layers/core, doc/notes/patterns.md §4)."""
 
 import shutil
 from pathlib import Path
@@ -61,7 +61,7 @@ def test_the_recipe_chooses_the_first_train(tmp_path):
 
 
 def test_a_call_runs_a_sub_recipe_and_resumes_the_parent(tmp_path):
-    """cr:Call (doc/orchestration.md §9): the parent parks, the child runs, the parent resumes.
+    """cr:Call (doc/notes/orchestration.md §9): the parent parks, the child runs, the parent resumes.
 
     The parent's Select chooses the train; the commit is handed to the sub-recipe cr:commitIt;
     the finished child is swept, and no run or frame is left behind."""
@@ -86,7 +86,7 @@ def test_a_call_runs_a_sub_recipe_and_resumes_the_parent(tmp_path):
 def test_the_same_recipe_serves_another_domain(tmp_path):
     """The recipe is domain-free: a second use, over different terms, drives it unchanged.
 
-    This is the second-app rule (doc/grounding.md §5) in miniature: cr:pickBest is not
+    This is the second-app rule (doc/notes/grounding.md §5) in miniature: cr:pickBest is not
     train's — a project binds its roles (rc:link/option/order/commit) to its own vocabulary."""
     eng = _engine(tmp_path)
     task, early, late = mint(), mint(), mint()
@@ -113,7 +113,7 @@ def test_the_same_recipe_serves_another_domain(tmp_path):
 
 @pytest.mark.parametrize("urgent, expected", [(False, "a"), (True, "b")])
 def test_a_branch_picks_a_different_option(tmp_path, urgent, expected):
-    """cr:Branch (doc/patterns.md §4): the constraint's presence switches the order key.
+    """cr:Branch (doc/notes/patterns.md §4): the constraint's presence switches the order key.
 
     The same recipe orders by rc:order (rank) normally, and by rc:cost when the thing carries the
     rc:constraint property (pick:urgent). optA has the least rank and optB the least cost, so a

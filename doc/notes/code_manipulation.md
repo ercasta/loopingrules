@@ -1,5 +1,7 @@
 # Code manipulation
 
+> **Design note** — a paused plan, not a decision.
+
 I work a lot with python software. I'd like to leverage loopingrules to perform analysis and modification tasks in a goal oriented way.
 My idea is to have:
 

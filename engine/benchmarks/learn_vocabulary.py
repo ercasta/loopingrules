@@ -1,4 +1,4 @@
-"""Prototype of the lexicon flywheel (`doc/vocabulary_learning.md`), steps 1 and 2.
+"""Prototype of the lexicon flywheel (`doc/notes/vocabulary_learning.md`), steps 1 and 2.
 
     .venv/Scripts/python benchmarks/learn_vocabulary.py [min_support]
 

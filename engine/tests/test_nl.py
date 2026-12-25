@@ -1,5 +1,5 @@
 """Runtime NL input: a sentence -> triples about a focus (`loopingrules/nl.py`), and the
-runtime-input record the paste writes for the lexicon learner (`doc/vocabulary_learning.md`)."""
+runtime-input record the paste writes for the lexicon learner (`doc/notes/vocabulary_learning.md`)."""
 
 import shutil
 from pathlib import Path

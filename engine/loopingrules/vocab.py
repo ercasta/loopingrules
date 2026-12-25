@@ -16,7 +16,7 @@ LR = Namespace("https://loopingrules.org/ns#")
 #              lr:weight (number, default 1; total = sum of weight * score)
 # Proposers (D35-D37): lr:Proposer with lr:proposes, lr:trigger, lr:input, lr:query
 #              or lr:implementation "file.py#Name" with lr:reads; see proposers.py
-# Experts (doc/experts.md): a lr:Expert owns operations (lr:owns) and raises a hand
+# Experts (doc/notes/experts.md): a lr:Expert owns operations (lr:owns) and raises a hand
 #              (lr:handRaise, a trigger-shaped rule); a lr:Pool has lr:member (experts or
 #              pools). Each pool's controllers name the pool (lr:pool) and their weighted
 #              scores are summed (D34 one level up): a lr:PoolController has lr:query

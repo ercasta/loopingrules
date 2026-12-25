@@ -2,7 +2,7 @@
 
     .venv/Scripts/python benchmarks/bench_nl_input.py [seed]
 
-The runtime-input case (`doc/slm.md` §2): a sentence ("it must run on-prem, budget 3, and
+The runtime-input case (`doc/notes/slm.md` §2): a sentence ("it must run on-prem, budget 3, and
 we need auth plus storage") becomes triples that fit the model. The target is small, closed
 and **checkable**, so the question "do we need a pretrained SLM?" is decided by an ablation,
 not by argument. This benchmark is the ablation, mirroring `learn_recovery.py` (D51): the

@@ -9,7 +9,7 @@
 #                 hub:cost   <its cost predicate> .
 #
 # The rule below names only hub:budget and hub:cost, so the *same* rule serves every domain
-# that binds them: the M+N bet on the vocabulary (doc/hubs.md; doc/patterns.md §2 "Name the
+# that binds them: the M+N bet on the vocabulary (doc/notes/hubs.md; doc/notes/patterns.md §2 "Name the
 # interface"). It is the `cr:RecipeUse` idea (`layers/core`) — a role is a predicate whose
 # object is the domain's term — one level down, for a rule rather than a recipe.
 #
