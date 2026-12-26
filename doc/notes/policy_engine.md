@@ -263,6 +263,159 @@ triple deposited/retracted on entities — so the decision **unfolds over ticks*
   short-term-memory decay); and, when markers sit on *shared* entities, they also become multi-agent
   **coordination** (stigmergy) — good, but reopens negotiation/trust (`expert_cooperation.md`).
 
+### 1.10 What hierarchical RL teaches (a marker is an option)
+*A marker is the **soft, state-explicit** form of an **option** (Sutton–Precup–Singh). The field's
+failure modes transfer almost directly; they are the valuable part.*
+
+| Option (HRL) | Marker (here) |
+|---|---|
+| initiation set **I** | the marker's presence / its readers' gates |
+| sub-policy **π** | the considerations **scoped** under the marker |
+| termination **β** | the **unmark** op — the marker's lifetime (Open 11) |
+| switching / deliberation cost | **inertia** (already: `experts.md` momentum) |
+| option library / composition | markers as a **pack**; composition = grow |
+| reward **features φ** vs **weights w** | **share the language (φ), not the values (w)** |
+
+- **Discovery is the unsolved core** — HRL's defining struggle. Markers will **not** discover
+  themselves → author-first (Open 12). Heuristic to borrow: **bottleneck / betweenness** subgoal
+  discovery (Şimşek–Barto) — grow where good paths *pass through*, not where a count is high (Open 13).
+- **Termination collapses or degenerates** — free, options either never end or end instantly; the
+  **option-critic** fixes it with a **deliberation cost** on each termination. → mark/unmark needs a
+  **toggle cost** (reuse inertia), or markers thrash (Open 11).
+- **Two learned levels are non-stationary** → **two-timescale / alternating** updates, or freeze one
+  level while fitting the other (Open 12).
+- **Abstraction can be myopic** → a marker must be a **sufficient statistic** for its sub-decision —
+  exactly the *re-derivability* test (§1.9).
+- **Hierarchies are brittle / don't transfer** → this *is* the two-domain / MDL test; **transfer is the
+  accept criterion**.
+- **Hard commitment loses optimality** (HRL often hurts asymptotically) → our markers are **soft**
+  (scorable), so the flat policy is the fallback — an advantage over canonical HRL.
+- **Latent subgoals drift and are opaque** (FeUdal Networks) → the explainability risk of "opaque"
+  markers, and the reason for the opaque → named graduation.
+- **Shaping must be potential-based** (Ng–Harada–Russell) → **judges** should be potential-based
+  (§1.7), or they silently change the objective.
+- **Distribution mismatch** → train scoped rules on the states *under their marker* (cf. D50).
+
+Two **positive** borrows: **hindsight relabelling (HER)** — relabel the marker actually reached as the
+subgoal, for cheap data (Open 12); and **successor features / the option keyboard** —
+`value = φ(s)·w`, **features transfer, weights personalize**, policies compose without retraining — the
+formalization of *share the language, not the values* (P10) and of growth-by-composition (Open 13).
+
+**Sober take:** hierarchy buys **exploration, transfer, sample efficiency**, can **cost asymptotic
+optimality**, and its **discovery is unsolved** — our exact bet and our exact risk. Markers buy
+**calibration locality + sample efficiency**, may cost optimality (**keep them soft**), and **will not
+discover themselves** (**author-first**).
+
+**Where a marker is *not* an option: the entity binding.** A marker is deposited *on a node*, so it
+binds **(mode, operand)** — not just a mode. This is more than an option: an **option** is a
+temporally-extended **action** (a sub-policy π_o + termination), while a **marker** is
+temporally-extended **context** — state that *induces* a sub-policy via its scoped rules and **carries an
+operand forward**. The operand makes it **(a)** an explicit, *symbolic* subgoal — goal-conditioned HRL
+with a symbolic goal, not FuN's drifting latent (so it keeps the explainability FuN loses) — and **(b)**
+a **committed partial decision**, i.e. the recap's *short-term memory*; its nearest kin are a
+logic-programming **binding**, a **deictic focus**, or a degenerate `orchestration.md` **frame**.
+
+**Why the binding is load-bearing (§1.11).** The per-tick space is ≈ `operations × bindings`, and the
+combinatorics live in the *bindings* (an op over two entities has N² applications). *Mode*-scoping cuts
+the **operation fan-out**; *operand*-scoping cuts the **binding fan-out** (N² → N). So **staging reduces
+the per-tick space only because the interim state carries the operand** — a mode-only marker adds ticks
+without cutting breadth, and the idea collapses. The entity binding is therefore **essential to the
+joint claim**, not a nicety: it is *why* markers live on the blackboard rather than being a global
+"phase" flag.
+
+Consequences: a **cheap operand gate** (§1.8); a **thread** — readable "attended to X, then Y…", so an
+*opaque mode* is still *partially* explainable, which shrinks §1.9's opacity risk; a richer **calibration
+scope** (by entity *type*, personalisable per operand-type); the **coordination** substrate on *shared*
+entities (stigmergy, §1.9); and it **pre-commits D34's second level** ("which operation on the marked
+operand").
+
+Refinements / risk: "entity" generalises to **referent** — a relation, pair or set (decisions are often
+*between* entities: ordering, matching) — so a marker must attach to any node, reified relations
+included; **marker identity now includes the operand** (Open 1 — same mode, different entity is a
+different state); and the operand must be **releasable** or focus is over-committed (Open 11).
+
+**Markers may be full SPOs — marking a *relationship*.** A unary mark (`entity, mode, payload`) binds one
+operand; but decisions *between* entities (order A before B, match A to B, move A into B) need a
+**pairwise referent**, which a unary mark cannot carry. So a marker may be a full **SPO** — the triple
+*is* the marking relationship. The clean reading: **the marker's *predicate* names the mode; its
+*subject* and *object* name the operand(s)** — a unary mark is the special case where the object is a
+payload, a binary mark where the object is a second operand.
+
+- **It strengthens the binding argument:** a unary marker cuts the fan-out `N² → N`; a **pairwise**
+  marker fixes *both* operands → **`N² → O(1)`** — and it is what makes the **contention** cases
+  expressible at all (`two-jobs`: two intentions over one resource is a relational decision).
+- **Recognition lives in the predicate, not the arity.** What makes a triple a marker is that its
+  **predicate is a marker-kind** — a reserved **marker vocabulary** (a pack, cf. P7) — kept distinct from
+  domain facts and from shape violations (open-world, D4).
+- **Beyond a pair: reify or repeat.** A *set* / *n-ary* referent is not a triple → **reify** a node for
+  the relation (binary trees over lists, `code_manipulation.md`) or use several marks. The top of the
+  ladder is a marker whose referent is a **matched binding set** — a pattern's bindings — carrying a whole
+  matched context forward: **node → edge → binding-set**.
+- **Identity is now (S, P, O)** (sharpens Open 1), and a pair-marker's lifetime ends when the pair's
+  decision is made (Open 11).
+
+### 1.11 Why markers earn their place — a joint claim
+*Staging and calibration are the same mechanism seen from two sides; the marker's links are causal.*
+
+**The chain.** A large operation-application space makes a *flat* scorer both **intractable** and
+**hard to calibrate** → **staging** decomposes the choice over ticks → the **intermediate states of the
+staged trajectory *are* the calibration scopes** (and, binding an operand, they cut the *binding*
+fan-out — §1.10) → because a space that big can't be scoped by hand,
+those scopes must be **discovered** → discovered scopes are **learned markers** (= option / subgoal
+discovery).
+
+- **Staging manufactures the scopes.** The mark's interim state *is* the partitioning key, so you do
+  not stage for tractability *and separately* scope for calibration. One line: **a marker = scope
+  discovery, motivated by calibration, implemented as staged state.**
+- **Learning markers is the price of scale.** If the space were small you would scope it by hand (an
+  authored gate, or the pool tree — `experts.md` §3); learning is the only way to scope when the
+  scopes can't be enumerated up front.
+- **The aspects it must *jointly* satisfy** (any single axis is under-powered): **(1)** tractability
+  (§1.8, Open 10); **(2)** calibration locality (P10, Open 13); **(3)** learnability / discovery
+  (Open 12); **(4)** transfer — the scopes recur across tasks/domains, else memorisation (§1.10);
+  **(5)** explainability — opaque → named (§1.9); **(6)** personalization — scopes are the units of
+  value-override (P10).
+- **The condition:** the space must have **discoverable scope structure**. A genuinely flat space
+  yields no recurring marker — the same two-domain wall. This *is* the domain-selection criterion.
+- **Evaluation = an ablation ladder (D51 discipline), judged jointly:**
+  `flat → authored-gate scoping → authored markers → learned markers`, with `P_random` / `P_hidden`
+  controls. Each rung isolates one link (if authored-gate scoping already wins, staging is unneeded; if
+  learned ≪ authored markers, discovery failed), but the **bundle** is what earns its place: the top
+  rung must beat flat on **tractability *and* calibration**, and learned ≈ authored markers.
+  *(Why the *imitation* rung is so cheap — the amortization argument — is in
+  [`imitation_sample_efficiency.md`](imitation_sample_efficiency.md).)*
+
+### 1.12 The action space includes *sensing* (don't mirror)
+*Keeping the heavy materialization — the source, the world — **outside** the sheet is not only a
+performance choice. It is what makes **sensing** a first-class move.*
+
+- **Why.** If the sheet mirrored the source, the action space would be *manipulation only* and the agent
+  would be **closed-world**. Keeping the world outside makes the agent **go look**, so the action space is
+  four kinds of move: **sense** (a tool / FS / language server / test run → projects facts, a request →
+  answer, *pull then push*); **reason** (mark/unmark); **mutate** (propose a change-request over the
+  projection, applied in the tool — §1.8/mvp §9); **commit** (write out — the effectful boundary, D10).
+- **It *tames* the tool/sensing boundary** — the coupling `patterns.md` §3.1 says "does not factor away".
+  You do not factor it; you **schedule** it: sense on demand (pull), never eager mirror (push). The M×N
+  sensing cost becomes an on-demand, policy-governed decision instead of a structural tax.
+- **Consequences.** **Cost is first-class** (D33) — *whether it is worth looking* is scorable, which is
+  `agent_net.md` §6's *active feature acquisition* pointed at tools. **A judge is a sensing action** —
+  "run the tests" observes the world and projects a verdict — so *when to check* is a policy decision.
+  **Provenance / replay / trust** are already there: a sensed fact is an *observation* (recorded inputs,
+  D42), **recorded for replay** (D52, deterministic mode), and untrusted until approved (D37).
+- **Freshness is a *failure mode*, not an invariant** (optimistic concurrency). Our change-log versions
+  **our** edits; the **world** changes independently and **cannot be watched** — nobody, frontier agents
+  included, knows a file moved until they touch it and it doesn't match. So *do not try to prevent it.*
+  Every effectful step carries a **precondition** — the pre-image / recorded inputs its decision depended
+  on (`orchestration.md` §3's idiom) — checked at **apply** (CAS). On mismatch the step is **refused**, the
+  fact goes `lr:Stale`, and the recovery ladder (`specified → default → ask → stop`, D21) runs: the agent
+  **re-senses and re-plans** (recovery is a move, §1.12). Because effects are gated, a stale belief yields
+  a **refused step** (recoverable, a wasted tick), never a **wrong write** — which is why it is *not*
+  load-bearing. Proactive re-sensing is a **policy option** (a sensing move), taken when the cost of being
+  wrong is high — not an obligation. **Listed limitation, not an open problem** (cf. `experts.md`'s
+  session-only router memory).
+- **The rule:** **don't mirror; make the agent look.** The opposite of a context-window design — and what
+  keeps the action space an *agent's*, not a function's.
+
 ---
 
 ## 2. Rationales
@@ -374,3 +527,21 @@ triple deposited/retracted on entities — so the decision **unfolds over ticks*
     `fit + λ·|tree| + μ·interference`. How is *interference* measured (parameter covariance? how often
     a change under one marker shifts a decision under another)? And when a consideration is genuinely
     global, does scoping still beat sharing it?
+14. **The marker MVP — domain and shape (§1.9).** The MVP must falsify *calibration locality*, so it
+    needs: **(1)** a large symbolic action space, **(2)** a natural multi-tick backbone, **(3)** ≥2
+    scopes needing *different* preferences, **(4)** one *unowned global invariant* (so scoping can't
+    over-claim), **(5)** dense *deterministic* judges (learning + replay), and **(6)** a known-good
+    policy as a control (D51). Candidates — **Python/AST editing** (recommended first: half the
+    substrate exists — `pyast`, `accrual-check`, `arch-check`, the funnel; judges = tests / lints /
+    `sympy_eq`; scopes = file-role / symbol-kind / module; on-ramp = `accrual-check`'s 365→360 change,
+    `code_manipulation.md` step 8); **slides/deck** (`expert_cooperation.md` §6 — the *judgement/ask*
+    half; no infra, non-deterministic signals); **data cleaning** (sharpest scopes — per column-type —
+    and a free control, but less multi-tick); **TDD bug-fix** (tests as judge, no new substrate);
+    **ops/incident** (SLO judges; hard sandbox). Build **one narrow but deep** — two scopes, one global
+    invariant, a control — *not* a product. **Success criteria: §1.11's ablation ladder, judged on the
+    bundle (tractability *and* calibration *and* transfer), not on one axis.** *(Coding chosen; the probe
+    is specced in [`mvp_code_markers.md`](mvp_code_markers.md).)*
+15. **The marker vocabulary — arity and recognition (§1.10).** With SPO markers, define the reserved
+    *marker vocabulary* (a pack): which predicates are markers, unary vs pairwise, how *n-ary* / set
+    referents are reified, how a marker stays distinct from a domain fact and from shape violations, and
+    how the marker-kind is versioned/pinned like any vocabulary (D49).
