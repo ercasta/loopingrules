@@ -6,7 +6,8 @@
 [`agent_net.md`](agent_net.md) (proposers/rescorers, wants, the learning story),
 [`experts.md`](experts.md) (the router), [`patterns.md`](patterns.md) (rescoring, the M+N bet, MDL,
 *one slot two tiers*), [`intent.md`](intent.md), [`grounding.md`](grounding.md),
-[`orchestration.md`](orchestration.md) and [`vocabulary_learning.md`](vocabulary_learning.md).*
+[`orchestration.md`](orchestration.md) and [`vocabulary_learning.md`](vocabulary_learning.md), and the
+marker note [`multi_tick_utility_via_opaque_markers.md`](multi_tick_utility_via_opaque_markers.md).*
 
 **How we use it.** We add to **Considerations** as we talk; whatever settles moves to **Decisions**
 (kept provisional until ratified); whatever stays unresolved lives under **Open points**. Rationale
@@ -224,6 +225,44 @@ affordable.
 (`expert_cooperation.md` §5; the stress ladder and the paired twin) — decide whether two-level + lazy
 + bound suffices, or RETE/DBSP is needed from the start, from a measurement rather than a guess.
 
+### 1.9 Multi-tick reasoning via markers
+*From [`multi_tick_utility_via_opaque_markers.md`](multi_tick_utility_via_opaque_markers.md): instead
+of choosing among all applications each tick, the policy may walk a **marker** — a learned, opaque
+triple deposited/retracted on entities — so the decision **unfolds over ticks**.*
+
+- **It answers the recap's own question** — "how can the policy deposit markers to drive multi-tick
+  behaviour while staying Markov?" A marker is a triple, so the state stays the whole context; there
+  is no hidden state (P7, no engine magic — cf. *time as a pack*).
+- **Markers are options / temporal abstraction.** Trading per-tick *breadth* for multi-tick *depth* is
+  hierarchical RL's options; one hard flat choice becomes a hierarchy of simpler ones.
+- **They prune by activation.** A consideration/operation that reads marker M is eligible only while M
+  is present → cheap activation gates (the hand-raise idea, `experts.md`); mark/unmark is a *delta*
+  RETE can exploit (§1.8).
+- **They factor the decision (M+N).** A shared marker is the *learned* analogue of `agent_net.md` §6's
+  shared intermediate (the reason/preference): `context → choice` splits into `context → marker` plus
+  `marker + candidates → choice`.
+- **Opaque is a stage, not a nature.** A marker is born opaque and should **graduate to a named,
+  defined leaf** when it recurs (lift-to-name, §1.3). Test: a marker is trustworthy iff an authored
+  pattern can *re-derive* it; if nothing predicts it, it is memorisation, not abstraction.
+- **Grow for calibration locality — not for cost, not for reuse.** The driver for a new marker is to
+  carve a **nameable region of the trajectory whose considerations can be calibrated (and personalised)
+  in isolation**. A flat scorer makes every consideration compete with every other — the pairwise
+  cross-product, `experts.md` §3's *why tuning shrinks*; a marker **bounds the co-calibrated set**, so
+  tuning under one marker cannot perturb another, and a shared pack's *values* can be overridden per
+  scope (*share the language, not the values*, `patterns.md` §2). Cost/pruning and temporal staging
+  (§1.8, options) are **byproducts**, not the driver.
+- **The guardrail is recurrence, not compression.** Because the driver is locality, a marker may *add*
+  description length to *buy* conditioning — so the objective is `fit + λ·|tree| + μ·interference`, and
+  the anti-overfit rule is recurrence: delete markers that don't recur or don't predict (a "unique"
+  marker is rote memorisation).
+- **The trade, named.** The flat decision is *relocated, not removed* (mark ops are themselves an
+  action space, bounded by few markers and declared classes, D33/D57); and because a mark's value is
+  realised *later*, learning becomes **temporal** (delayed credit) — which is why **judges** and the
+  **dream** (§1.7) stop being optional.
+- **Open:** marker **lifecycle** (marks as occasions, D45; the loop-breaker, `orchestration.md` §5; a
+  short-term-memory decay); and, when markers sit on *shared* entities, they also become multi-agent
+  **coordination** (stigmergy) — good, but reopens negotiation/trust (`expert_cooperation.md`).
+
 ---
 
 ## 2. Rationales
@@ -239,10 +278,18 @@ affordable.
 - **MDL, not types, as the bound.** ILP's central disease is an unbounded composition space; the
   only bound we trust is compression (recurrence + description-length saving), which is also what
   justifies an abstraction (DreamCoder's reuse). This keeps *no silver bullet* honest: the signal
-  varies, the target does not.
+  varies, the target does not. (This bounds the *structure* search; **calibration locality** is a
+  separate, sometimes-competing axis for **markers** — §1.9, Open point 13.)
 - **Growth = explanation.** Making lift-to-name the single growth move means the refactor and the
   trace are the same object — a derivation tree — so explainability is not a separate feature we
   bolt on.
+- **Markers are calibration scopes.** The point of a marker is to make a region of the trajectory
+  *separately calibratable and separately personalisable*: it bounds the considerations that must be
+  co-tuned (killing the pairwise cross-product) and gives a pack's user a place to override *values*
+  without retuning the whole net. This is `experts.md` §3's *why tuning shrinks* applied at the
+  **consideration** level, and *learned* rather than authored. The discipline it implies: **scope the
+  considerations you want to calibrate independently; share only those that are genuinely
+  context-free** — a shared, scope-coupled consideration re-couples the scopes.
 - **Time as a pack.** Keeping time/order out of the engine keeps the engine thin and the semantics
   uniform: a temporal pattern is just a pattern over vocabulary someone authored and packs can
   share (like a hub, D56). "No engine magic" is the same rule as *conditions are operations* — we
@@ -280,6 +327,9 @@ affordable.
 - **P9.** **Rules-as-triples is a nice-to-have, not load-bearing.** The requirement is *declared,
   shareable, pinnable, replayable* rules (the qualities of §1.1/P1); an RDF encoding is a convenience
   kept only where it doesn't compromise another quality.
+- **P10.** **A marker's purpose is calibration locality.** Grow one to carve a region of the trajectory
+  that is separately *calibratable* and *personalisable* — not to save compute and not for reuse. Cost,
+  pruning and temporal staging are **byproducts**; recurrence is only the anti-overfit guardrail.
 
 ---
 
@@ -312,3 +362,15 @@ affordable.
 10. **Where the computational cost actually lands (§1.8).** Enumeration, scoring, or validation — which
     dominates in a real model? Does two-level + lazy + bound suffice, or is RETE/DBSP required from the
     start? Settle it by measuring support size and tick time as N grows, not by argument.
+11. **The marker lifecycle and termination (§1.9).** When is a marker retracted — the recap's
+    *what-to-forget*? Do mark/unmark become occasions (D45) and does the loop-breaker
+    (`orchestration.md` §5) hold? Is there a short-term-memory decay, and who owns it?
+12. **Learning the marker policy (§1.9).** It is temporal (delayed credit), so a one-step fit won't do.
+    Stage it: **author markers first** (a "short-term memory" pack), validate multi-tick + pruning +
+    trace, *then* learn mark/unmark with **judges + dream**. And when markers sit on *shared* entities,
+    they become multi-agent coordination — what does that reopen (`expert_cooperation.md`)?
+13. **The objective with calibration (§1.9).** Grow-for-locality means a marker may *increase*
+    description length to *decrease* interference — so the learner's objective is more than MDL:
+    `fit + λ·|tree| + μ·interference`. How is *interference* measured (parameter covariance? how often
+    a change under one marker shifts a decision under another)? And when a consideration is genuinely
+    global, does scoping still beat sharing it?
