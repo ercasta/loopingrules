@@ -17,8 +17,32 @@ the docs map in [`README.md`](README.md).*
   `rev:Lens` + a `cr:RecipeUse`-like role binding, so a review both *reports* and can *apply* one.
 - **the rule-aware lexicon** — `nl.py` follows the hub binding, so a hub word surfaces a slot in
   every domain; plus a double-binding lint.
+- **the marker MVP, next step** — the ladder is **built and green**
+  (`bench_flat_coding.py` → `bench_scoped_coding.py` → `bench_staged_coding.py` →
+  `bench_learned_markers.py`, each with `--check`). Next: run **rung 4 against the real engine's
+  candidates** (rungs 1–3 drive the engine; rung 4's episodes are synthetic), then build the
+  **inventing-new-markers** experiment. ([`mvp_code_markers.md`](notes/mvp_code_markers.md) §11–14)
 
 ## Open points
+
+**Policy engine / markers ([`policy_engine.md`](notes/policy_engine.md), [`mvp_code_markers.md`](notes/mvp_code_markers.md))**
+- **The design hub is [`policy_engine.md`](notes/policy_engine.md)** (§1.1–1.12, P1–P10, Open 1–15):
+  leaves & combiners, growth by lift-to-name, *time as a pack*, the Utility AI companion (§1.7), the
+  marker sections (§1.9–1.11), HRL lesson (§1.10), sensing (§1.12). The **marker MVP**
+  ([`mvp_code_markers.md`](notes/mvp_code_markers.md)) is **built through all four rungs** (§11–14):
+  *scoping* buys **calibration**, *staging* buys **tractability**, *mining contrasts* learns the operand
+  from ~2 decisions; conclusion + caveats in §14. `P1`–`P10` are still *provisional*.
+- **the marker MVP, next:** rung 4 against the **real** candidates; then **marker invention**.
+- **inventing new markers** (growth, `policy_engine.md` §1.3) — designed, not built: **mine the
+  residual** (the contrasts the current scopes can't explain), **classify its shape** (a *step* ⇒ a
+  marker/gate; a *smooth* ⇒ a consideration/curve), emit the **bundle** (predicate + readers +
+  termination), price the **rent**, grow or retire. Heuristics: residual-compression (MDL),
+  bottleneck/betweenness (subgoals). Keep the falsifier: no spurious invention.
+- **outcome-driven discovery** — deferred: the HRL "unsolved core" (`policy_engine.md` §1.10).
+- **the engine's open points:** soft-algebra operators (Open 4), canonical form (Open 1), the marker
+  vocabulary/arity (Open 15), the objective with calibration (Open 13), the search (Open 5), mapping to
+  today's mechanisms (Open 6).
+- **why imitation is cheap** — the amortization argument, [`imitation_sample_efficiency.md`](notes/imitation_sample_efficiency.md).
 
 **Language / orchestration**
 - **repeat/until + the loop-breaker** (a state recurrence, not op-repeat;
