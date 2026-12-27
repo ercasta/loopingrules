@@ -7,3 +7,4 @@ dist/
 .lr/
 lr-tutorial/
 scripts/dev/edgeprof/
+book/site/

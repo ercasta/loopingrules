@@ -1,0 +1,62 @@
+site_name: LoopingRules — how it works, and why
+site_description: >-
+  An explanation of the design — the forces it tames — and a review of the implementation:
+  what is hardcoded, what works, what scales, what cannot yet.
+site_url: https://ercasta.github.io/loopingrules/
+repo_url: https://github.com/ercasta/loopingrules
+repo_name: ercasta/loopingrules
+edit_uri: edit/main/book/docs/
+
+theme:
+  name: material
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  icon:
+    repo: fontawesome/brands/github
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - attr_list
+  - md_in_html
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - The forces: forces.md
+  - "F1 — reasoning with no hidden state": f1-markov.md
+  - "F2 — decisions are scored, not allowed": f2-scored-decisions.md
+  - "F3 — the combinatorics of op × bindings": pilot-binding-combinatorics.md
+  - State of the machine: state-of-the-machine.md
