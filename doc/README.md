@@ -8,6 +8,7 @@ Three kinds of document, kept apart:
 | **Decisions (ADR)** | [`adr/`](adr/) | What was decided, each with a status. |
 | **Design notes** | [`notes/`](notes/) | Ideas still being worked through — not decisions. |
 | **Working** | [`handoff.md`](handoff.md) | Current tasks and open points only. |
+| **The book** | [`../book/`](../book/) | The guided tour: how it works and why. Published to Pages. |
 | **History** | [`history/`](history/) | Superseded plans. |
 
 Rule of thumb: a **design note** may change or be dropped; a **decision record** is settled (or
@@ -58,6 +59,8 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   tools over the graph, and when a WASM substrate earns its place.
 - [`effects_scaling.md`](notes/effects_scaling.md) — scaling the effects map: the wide-deep probe,
   and what its outcome decides.
+- [`vocabulary_delta.md`](notes/vocabulary_delta.md) — does knowledge-as-data scale? the
+  vocabulary-delta experiment (a second goal / a second domain), and the `k + m` slope.
 
 ## History
 

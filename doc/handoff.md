@@ -28,16 +28,27 @@ the docs map in [`README.md`](README.md).*
   bounded, does the inverse (synthesis) hold — and let its outcome pick the next track
   (**more library**, the **engine** (D57/RETE), or an **algorithm tool**).
   ([`effects_scaling.md`](notes/effects_scaling.md), [`algorithm_tools.md`](notes/algorithm_tools.md))
+- **the roles → a scope primitive (§1.15, Open 17)** — a marker's gate is duplicated into every
+  operation it activates (rung 3 gates all four). Declare a **scope** once (the marker, its operand
+  class, the operations it activates) and let the support gate *and* the scorer **reference** it. The
+  lint: *the same gate repeated in N operations ⇒ declare a scope*.
+- **the vocabulary delta** — does "knowledge as data" scale? Measure the **new vs reused** atoms when
+  adding a **second goal** over `accrual-check`'s code (the call-level architecture goal,
+  `code_manipulation.md` step 1), then a **second domain** (`purchase`). Report the delta and the
+  `k + m` slope. ([`vocabulary_delta.md`](notes/vocabulary_delta.md))
 
 ## Open points
 
 **Policy engine / markers ([`policy_engine.md`](notes/policy_engine.md), [`mvp_code_markers.md`](notes/mvp_code_markers.md))**
-- **The design hub is [`policy_engine.md`](notes/policy_engine.md)** (§1.1–1.12, P1–P10, Open 1–15):
+- **The design hub is [`policy_engine.md`](notes/policy_engine.md)** (§1.1–1.16, P1–P12, Open 1–18):
   leaves & combiners, growth by lift-to-name, *time as a pack*, the Utility AI companion (§1.7), the
-  marker sections (§1.9–1.11), HRL lesson (§1.10), sensing (§1.12). The **marker MVP**
+  marker sections (§1.9–1.11), HRL lesson (§1.10), sensing (§1.12), the **effects** layer (§1.13), a
+  marker as a partial application (§1.14), the **roles of a decision** (§1.15) and the **language
+  boundary** (§1.16). The **marker MVP**
   ([`mvp_code_markers.md`](notes/mvp_code_markers.md)) is **built through all four rungs** (§11–14):
   *scoping* buys **calibration**, *staging* buys **tractability**, *mining contrasts* learns the operand
-  from ~2 decisions; conclusion + caveats in §14. `P1`–`P10` are still *provisional*.
+  from ~2 decisions; conclusion + caveats in §14. `P1`–`P12` are still *provisional* (P1 now says the
+  policy **scores and stages**).
 - **the marker MVP, next:** rung 4 against the **real** candidates; then **marker invention**.
 - **inventing new markers** (growth, `policy_engine.md` §1.3) — designed, not built: **mine the
   residual** (the contrasts the current scopes can't explain), **classify its shape** (a *step* ⇒ a
@@ -101,6 +112,9 @@ the docs map in [`README.md`](README.md).*
   lessons that write a model; export chosen definitions as a pack; `.lr.zip` doesn't carry scripts
   and trust should pin a project tool's hash before it does; `lr serve .` shows a blank project name;
   retake `guide/assets/ui.png` and the README screenshots.
+- the **book** (`book/`) — the guided tour (mkdocs Material): the matrix, F1–F3, and a *how a decision
+  is made* chapter; **publish** with a push + Pages (`.github/workflows/book.yml`); regenerate the
+  audit with `python book/generate.py`.
 
 **Engine / misc**
 - the **MCP server** (D25): tools post to `lr:in`, read `lr:out`, run; direct edits per project still
