@@ -7,7 +7,8 @@
 [`experts.md`](experts.md) (the router), [`patterns.md`](patterns.md) (rescoring, the M+N bet, MDL,
 *one slot two tiers*), [`intent.md`](intent.md), [`grounding.md`](grounding.md),
 [`orchestration.md`](orchestration.md) and [`vocabulary_learning.md`](vocabulary_learning.md), and the
-marker note [`multi_tick_utility_via_opaque_markers.md`](multi_tick_utility_via_opaque_markers.md).*
+marker notes [`multi_tick_utility_via_opaque_markers.md`](multi_tick_utility_via_opaque_markers.md) and
+[`markers_operations_cause_effect_maps.md`](markers_operations_cause_effect_maps.md).*
 
 **How we use it.** We add to **Considerations** as we talk; whatever settles moves to **Decisions**
 (kept provisional until ratified); whatever stays unresolved lives under **Open points**. Rationale
@@ -416,6 +417,69 @@ performance choice. It is what makes **sensing** a first-class move.*
 - **The rule:** **don't mirror; make the agent look.** The opposite of a context-window design — and what
   keeps the action space an *agent's*, not a function's.
 
+### 1.13 Effects, dimensions and interference — the authored semantics
+*From [`markers_operations_cause_effect_maps.md`](markers_operations_cause_effect_maps.md): markers need
+not be arbitrary. An **effect** is an authored term; composing effects is how a span gets a high-level
+name ("this computes the accrual"), and effects that share a **dimension** interact — the telecom
+**feature-interaction problem** (Zave–Jackson's *Distributed Feature Composition*: independent features,
+composed; a feature absorbs a signal or passes it on).*
+
+- **The vocabulary is one authored family.** Effects are tied to the **operations** vocabulary (an
+  operation declares the effects it causes), plus **composite** terms that bundle several dimensions —
+  `dwarf = man ∧ short`, where making a "man" "short" yields a "short man" that **may** be named a
+  "dwarf". That is P3/P4 (a named composite leaf), authored, not searched. Terms are authored (P8); how a
+  *surface form* maps to a term is the lexicon, a separate concern
+  ([`vocabulary_learning.md`](vocabulary_learning.md)).
+- **Composition joins on dimensions; interference is dominance.** The **dimension** *is* the port (P6):
+  an effect is a feature — a value/distribution on a dimension — and two effects on one dimension
+  **interfere**. Constructive → they compose (`sort ∘ reverse = "reverse sort"`); destructive → one
+  **absorbs** the other (`∘ randomize = "randomized"`, all three acting on *ordering*). So composition is
+  the existing structural join and interference is a **declared dominance order** (a small lattice meet)
+  — data over the fixed algebra, no new law (P5). The word is the same as §1.9's **calibration**
+  interference (Open 13); whether they are the *same quantity* is a live question (Open 13).
+- **The map is a pack, and the general form of the waist.** Effects ↔ their causing statements/patterns,
+  computed by **flow analysis** (the effect of a sequence), authored — **"effects as a pack"** (P7), the
+  same move as *time as a pack* (§1.4) and hubs (D56); and the **general hourglass waist**
+  ([`code_manipulation.md`](code_manipulation.md)) — `accrual-check` is one effect ("computes the accrual
+  definition"); the map is a *library* of them. Effects are therefore also **semantic scopes** (authored,
+  rungs 2/3 of §1.11), and a marker over an effect is a *named* scope.
+- **Markers name effects (Open 15).** Because the marker's **predicate** is what makes a triple a marker
+  (§1.10), the effects vocabulary *is* the marker vocabulary: a marker's predicate is an **effect-kind**,
+  an "opaque" marker is an **effect not yet named**, and opaque→named graduation (§1.9) is an effect that
+  **pays rent** (`patterns.md` §2) entering the pack.
+- **Program = plan.** A program is a plan with contingencies: sequence is the **frame chain**
+  (`orchestration.md` §2) and `if`/`else` is `gate(P,S)` / `cr:Branch` (P2) — the *same* composition. The
+  honest difference is **effect semantics**: a program's effects are *total* on a machine, a plan's are
+  *partial* on a world, so a plan also needs sensing, the refused step and the recovery ladder (§1.12).
+- **"No intelligence" — bounded, not retired.** Given the authored effect vocabulary **and** the wanted
+  effect, analysis (code → effect) is a **forward, mechanical** map and synthesis is **the inverse plus a
+  choice**: `effect → causing statements` is a *set*, and *which* effect is wanted is a goal/elicitation
+  decision. The residual — **preference** and a **genuinely new dimension** — is exactly P8 and the bias
+  floor (§1.3). So this *localizes* the engine (its scoring is for the residual); it does not replace it.
+  No lowering to data manipulation is needed because the waist **is** the semantics
+  ([`code_manipulation.md`](code_manipulation.md), the hourglass).
+
+### 1.14 A marker as a partially-built application (the frame)
+*A second reading of the same marker: not a token but a **partial application** — build the operation
+over several ticks, slot by slot, then apply it.*
+
+- **The stack is the frame chain.** Instead of one flat `(operation × bindings)` choice, a tick may
+  resolve one thing — the operation, then a **param** — and resolving a param may itself need
+  sub-operations, giving a **stack of unbuilt operations**. That stack is `orchestration.md` §2/§4's
+  **frame chain**, made reentrant there by `cr:Call` (§8): the caller is now a *partially-applied
+  operation*, and `lr:wants` is a **slot's declared type** (P6, D33/D57).
+- **The engine applies it like a tool call.** When the last slot lands, the operation's ordinary
+  `lr:where` fires and the completed application is applied behind approval (D10) — the "reified in the
+  sheet, then applied" shape, and the same *plan in the sheet, execution follows* as D31.
+- **A marker is the degenerate frame.** §1.10 already calls a marker "a degenerate frame"; the note
+  makes the **frame** general and the marker its **durable state** on an entity. This generalises the
+  (mode, operand) binding: the operand binding is one slot, and a slot-at-a-time build cuts the
+  **per-tick** space further (N² → N → the winner's slots).
+- **The tractability is per-tick, not total.** Peak breadth drops, but tick count rises and the total
+  work may not shrink (§1.10's warning); the win is **peak + locality**, and it wants the **toggle/step
+  cost** (Open 11) and a **depth bound** (the request budget / loop-breaker, `orchestration.md` §5) so a
+  one-slot-per-tick build is not pathological.
+
 ---
 
 ## 2. Rationales
@@ -443,6 +507,19 @@ performance choice. It is what makes **sensing** a first-class move.*
   **consideration** level, and *learned* rather than authored. The discipline it implies: **scope the
   considerations you want to calibrate independently; share only those that are genuinely
   context-free** — a shared, scope-coupled consideration re-couples the scopes.
+- **Effects are declared; interference is dominance.** The high-level semantics of a span ("computes the
+  accrual") are authored data, recovered by *keeping a semantic waist*, not by lowering to data
+  manipulation. Making the **dimension** the join port (P6) and interference a declared dominance keeps
+  composition in the fixed algebra (P5) while letting an effect **bundle** several dimensions under one
+  name (§1.13). The telecom feature-interaction problem (Zave–Jackson's *DFC*) is the cautionary case:
+  features that override the same service interact, reconciled by a precedence order — here, a dominance
+  order on the shared dimension. Testable hypothesis: effect-interference and the **calibration**
+  interference of §1.9 (Open 13) are the same shape — a dimension is the coupling channel, and it is
+  *why* scopes exist.
+- **The frame is general; a marker is its state.** Writing the partial application as the frame chain
+  (§1.14) makes "gradually building an operation" and "a marker carrying an operand" one mechanism, and
+  the engine already applies a completed application like a tool call — so the marker is the *degenerate*
+  frame, not a separate primitive (§1.10).
 - **Time as a pack.** Keeping time/order out of the engine keeps the engine thin and the semantics
   uniform: a temporal pattern is just a pattern over vocabulary someone authored and packs can
   share (like a hub, D56). "No engine magic" is the same rule as *conditions are operations* — we
@@ -483,6 +560,16 @@ performance choice. It is what makes **sensing** a first-class move.*
 - **P10.** **A marker's purpose is calibration locality.** Grow one to carve a region of the trajectory
   that is separately *calibratable* and *personalisable* — not to save compute and not for reuse. Cost,
   pruning and temporal staging are **byproducts**; recurrence is only the anti-overfit guardrail.
+- **P11.** **Effects are declared terms.** Every operation declares the effects it causes; the vocabulary
+  ties effects to operations, plus **composite** terms that bundle several dimensions (a "short man" may
+  be named a "dwarf") — a recurring composite gets its authored canonical name. Composition joins on
+  **dimensions**; two effects on one dimension **interfere** — constructive (compose) or destructive (a
+  declared **dominance**), data over the fixed algebra (P5). Terms are authored (P8); the effects map is
+  a **pack** (P7).
+- **P12.** **A marker is a partially-applied operation.** A tick may build the next operation one slot at
+  a time (the operation, then its params — the slots are its declared signature); the unbuilt stack is a
+  **reentrant frame chain** (`orchestration.md`), and the completed application is applied like a tool
+  call (D10). The **frame** is the general case and a marker is its durable state (refines §1.9–1.10).
 
 ---
 
@@ -491,7 +578,9 @@ performance choice. It is what makes **sensing** a first-class move.*
 1. **Canonical form for pattern equivalence.** Two logically-equal compositions (join is
    associative; variable renaming) must be recognised as one, or MDL reuse never fires. Query
    containment is undecidable in general, so a canonical form is needed — the **same foundation the
-   marker / state-equality problem needs**. Build once? Where?
+   marker / state-equality problem needs**. Build once? Where? *(When the equivalence is *authored* — the
+   same composite named "dwarf", §1.13 — P11's canonical lexicalization sidesteps the undecidable case
+   for recurring composites; the general canonical form is still open.)*
 2. **The v1 structural operator set.** Which of join / union / difference / projection / aggregation
    ship first, and what is the minimal closed set?
 3. **The signature and typing system.** How ports are declared and typed (declared classes, D33/D57),
@@ -526,7 +615,9 @@ performance choice. It is what makes **sensing** a first-class move.*
     description length to *decrease* interference — so the learner's objective is more than MDL:
     `fit + λ·|tree| + μ·interference`. How is *interference* measured (parameter covariance? how often
     a change under one marker shifts a decision under another)? And when a consideration is genuinely
-    global, does scoping still beat sharing it?
+    global, does scoping still beat sharing it? *(Is this the *same* interference as the effect
+    interference of §1.13 — one quantity — or two? If a dimension is the coupling channel, they are the
+    same shape.)*
 14. **The marker MVP — domain and shape (§1.9).** The MVP must falsify *calibration locality*, so it
     needs: **(1)** a large symbolic action space, **(2)** a natural multi-tick backbone, **(3)** ≥2
     scopes needing *different* preferences, **(4)** one *unowned global invariant* (so scoping can't
@@ -544,4 +635,11 @@ performance choice. It is what makes **sensing** a first-class move.*
 15. **The marker vocabulary — arity and recognition (§1.10).** With SPO markers, define the reserved
     *marker vocabulary* (a pack): which predicates are markers, unary vs pairwise, how *n-ary* / set
     referents are reified, how a marker stays distinct from a domain fact and from shape violations, and
-    how the marker-kind is versioned/pinned like any vocabulary (D49).
+    how the marker-kind is versioned/pinned like any vocabulary (D49). *(§1.13 answers the content: the
+    marker vocabulary is the **effects** vocabulary, tied to operations, plus composites.)*
+16. **The effects pack — shape and first slice (§1.13).** The effects vocabulary tied to operations, the
+    dimension set, the flow analysis ("the effect of a span") as a leaf, and the dominance rules. First
+    slice, authored, no learning: the `accrual-check` substrate, one dimension and one interference pair
+    (e.g. scale ∘ round, or a day-count change that *absorbs*), reusing the rungs 2/3 ladder with
+    **effect-scopes** in place of the file-role stand-in. Rent (recurrence, `patterns.md` §2) gates every
+    effect term.
