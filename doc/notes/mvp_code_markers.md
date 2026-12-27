@@ -182,14 +182,15 @@ semantic test).
 ## 12. Rung 2 — measured (built)
 
 *`engine/benchmarks/bench_scoped_coding.py` (`--check` is a regression target). Same rung-1
-candidates; the scope key is the module's `code:role` — **authored**. Stand-in preference: **test code
-uses short names, source code uses descriptive names**, so the *direction* of the `name length`
+candidates; the scope key is the module's **effect** (`effx:purpose`: `Verifies` / `Provides`, from the
+effects map, §1.13) — **authored**. Stand-in preference: **`Verifies` code uses short names,
+`Provides` code uses descriptive names**, so the *direction* of the `name length`
 consideration flips by scope.*
 
 | policy | agreement |
 |---|---|
 | flat (one weight on length) | **0.50** |
-| scoped (weight by authored role) | **1.00** |
+| scoped (weight by the effect) | **1.00** |
 | *(chance)* | 0.17 |
 
 **Verdict: scoping recovers *calibration* — and only calibration.**
@@ -216,21 +217,22 @@ exactly 0.50. A real corpus has partial interference, and flat lands between cha
 ## 13. Rung 3 — measured (built)
 
 *`engine/benchmarks/bench_staged_coding.py` (`--check` is a regression target). Same rung-1 code;
-adds a marker, `edit:Focused`, on a module, and gates every editing operation on it (`?m a
-edit:Focused`). The goal names one module, so the focus tick is a single decision.*
+adds an **effect-marker** on a module — `edit:focus` deposits `?m effx:forEffect ?e`, whose object is
+the module's *effect* (§1.13) — and gates every editing operation on it (`?m effx:forEffect ?e`). The
+goal names one module, so the focus tick is a single decision.*
 
 | | candidates |
 |---|---|
 | flat (rung 1, one tick over everything) | 2 688 |
-| staged tick 1 — focus a module | 8 (one per module) |
-| staged tick 2 — edit inside the focused module | 336 |
+| staged tick 1 — mark a module's effect | 8 (one per module) |
+| staged tick 2 — edit inside the marked module | 336 |
 | **per-tick staged** | **343** (7.8× smaller) |
 
 **Verdict: the marker recovers *tractability* — and keeps rung 2's calibration.** The marker **binds
 an operand**, so each tick sees only that operand's candidates, not the whole space. The flat space is
 exactly **#scopes × the per-tick space** (2 688 = 8 × 336): staging **divides by the number of scopes**.
-And because the marked module carries its own `code:role`, the score keys on it, so the calibration rung
-2 achieved is *kept*.
+And because the marker's *object* is the module's effect (`effx:forEffect`), the score keys on it, so
+the calibration rung 2 achieved is *kept* — the marker vocabulary is the effects vocabulary.
 
 **Caveat (the honest one):** the pruning here is by *construction* — the gate restricts to the marked
 module, and the *goal* names it, so the focus decision is O(1). If the operand had to be *searched*,

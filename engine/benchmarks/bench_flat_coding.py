@@ -51,6 +51,7 @@ PFX = """@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix lr:   <https://loopingrules.org/ns#> .
 @prefix code: <https://example.org/code#> .
 @prefix edit: <https://example.org/edit#> .
+@prefix effx: <https://example.org/effx#> .
 """
 
 VALUES = [360, 365, 366, 100, 30, 12, 1]                      # candidate replacement constants
@@ -104,7 +105,8 @@ def gen_sheet(modules: int, funcs: int, consts: int = 4, names: int = 4, calls: 
     for mi in range(modules):
         m = f"code:m{mi}"
         role = "test" if mi % 2 else "src"
-        out.append(f'{m} a code:Module ; code:role "{role}" .\n')
+        purpose = "Verifies" if role == "test" else "Provides"   # the effect the module causes
+        out.append(f'{m} a code:Module ; code:role "{role}" ; effx:purpose effx:{purpose} .\n')
         for fi in range(funcs):
             f = f"code:m{mi}_f{fi}"
             out.append(f"{f} a code:Function , code:Symbol ; code:inModule {m} .\n")

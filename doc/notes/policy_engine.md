@@ -174,6 +174,12 @@ sample-efficient and explainable:
 Signal: **traces** (ranking labels), **judges** (dense reward — "too high / too low" *is* a curve's
 local gradient), **dream** (cheap trajectories + controls). Loop: wake → sleep (fit) → dream.
 
+- **Judges can be per-feature.** A judge need not score a whole *trajectory*: it can judge an
+  **individual feature** — is this leaf well-defined, is this dimension's value right — which
+  *attributes* credit and **factorizes** the structure/weight search (§1.5). One end-to-end signal
+  couples every leaf; per-feature judges decouple them, which is *why* dense judges are load-bearing
+  (Open 7).
+
 **Not provided (our additions).** Inputs derived from the KG; multi-tick **options** → markers;
 multi-expert composition → router + per-agent weight + vetoes; global **totality** (a veto is a
 *filter*, not one more consideration); and **cost** — it scores *all* candidates fully, so it runs
@@ -447,6 +453,12 @@ composed; a feature absorbs a signal or passes it on).*
   (§1.10), the effects vocabulary *is* the marker vocabulary: a marker's predicate is an **effect-kind**,
   an "opaque" marker is an **effect not yet named**, and opaque→named graduation (§1.9) is an effect that
   **pays rent** (`patterns.md` §2) entering the pack.
+- **An effect is not a marker.** An **effect** is a declared term (a value on a dimension); a **marker**
+  is *an effect reified as state* on a referent — with an **operand** (the binding that cuts the fan-out,
+  §1.10) and a **lifetime** (§1.9, Open 11). Effects exist *without* markers (derived by flow —
+  `bench_effects_accrual.py` derives them with none deposited); markers *add* the operand and the
+  termination. So "effects" is the **vocabulary**, "markers" the **state** that uses it: do not collapse
+  them ("the scope is an effect" is true of the *key*; the *pruning* came from the gate/binding).
 - **Program = plan.** A program is a plan with contingencies: sequence is the **frame chain**
   (`orchestration.md` §2) and `if`/`else` is `gate(P,S)` / `cr:Branch` (P2) — the *same* composition. The
   honest difference is **effect semantics**: a program's effects are *total* on a machine, a plan's are
@@ -595,7 +607,8 @@ over several ticks, slot by slot, then apply it.*
    controllers (D34), proposers/rescorers (`agent_net.md`) and the pool router (`experts.md` §3's
    *authored vs derived* partition).
 7. **Judges and the dream loop.** The local-reward idea from the recap and dream-generated
-   trajectories — a separate thread, pending.
+   trajectories — a separate thread, pending. *(A judge may judge a *feature*, not a trajectory —
+   local credit that factorizes the search; §1.7.)*
 8. **Runtime ordering.** How cost is attached to a leaf and how the engine orders/lazily evaluates
    with the router pruning.
 9. **A starting point, if any.** Is the honest position "borrow shapes, build our own", or is one
@@ -642,4 +655,11 @@ over several ticks, slot by slot, then apply it.*
     slice, authored, no learning: the `accrual-check` substrate, one dimension and one interference pair
     (e.g. scale ∘ round, or a day-count change that *absorbs*), reusing the rungs 2/3 ladder with
     **effect-scopes** in place of the file-role stand-in. Rent (recurrence, `patterns.md` §2) gates every
-    effect term.
+    effect term. *(Built: `bench_effects_coding.py` — the synthetic algebra + flow; rung 2
+    (`bench_scoped_coding.py`) is now scoped by a module's **effect** (`effx:purpose`); and
+    `bench_effects_accrual.py` — the **basis** and **rounding** dimensions on the real `loans.py` via
+    `pyast`, derived by the **real engine**, the target read from the definition and a real edit
+    *priced* by its effect (§1.7); with `bench_effects_scope.py` doing the scope on the real substrate
+    (calibration 0.50 → 1.00; an effect-gate prunes 12 → 2); and rung 3 (`bench_staged_coding.py`)
+    now carries an **effect-marker** (`?m effx:forEffect ?e`), so the marker vocabulary is the effects
+    vocabulary end to end. Next: grow the vocabulary (`scale`).)*
