@@ -40,6 +40,13 @@ the docs map in [`README.md`](README.md).*
   **shape** as the shared unit
   (a hub role *and* its join shape, [`hubs.md`](notes/hubs.md) §7) and the **engine** (C's `ALL`).
   ([`vocabulary_delta.md`](notes/vocabulary_delta.md) §10)
+- **the shape-transfer probe (decisive for the shape surface)** — extend `bench_effects_wide.py`
+  axis D to **shape adaptation**: the unit is a **shape** (roles + arrangement); measure `k + m`
+  vs `k · m` when a **shape-bound** rule (with a `link` role) serves domains whose topology *differs*,
+  counting the **adapter** where it must. It tests the hypothesis of the deferred **shape surface**
+  ([`shape_surface.md`](notes/shape_surface.md)) **before** any implementation: if even shape-bound
+  rules are `k · m`, the surface is not worth building. Pair it with **D57 in the loop** (axis C's
+  per-tick cost under declared universes).
 
 ## Open points
 
@@ -75,6 +82,11 @@ the docs map in [`README.md`](README.md).*
   weight and cross-operation arbitration. `intent.md` (below) is the answer in progress.
 - **a recipe tie-break** for a select that ties (D36 merges tied solutions; `train:chosen maxCount 1`
   then fails at Adopt).
+- **the shape surface** — designed, **deferred** ([`shape_surface.md`](notes/shape_surface.md)): a
+  shapes-first authoring surface (shape + rule + binding) that unifies the **hub roles**, the
+  `cr:RecipeUse`, and the **NL slot** layer (`nl.py`) into one *resolve-late, bound-the-universe*
+  move, and makes **D57 intrinsic**. Build only if **the shape-transfer probe** (above) holds. Paths
+  are sugar over roles; finite paths must enter D57's read set.
 
 **Intent as data ([`intent.md`](notes/intent.md) §8, freshest direction)**
 - First slice: `lp:Want` + one per-source scorer + the floor controller; re-express

@@ -43,6 +43,8 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   the paired twin.
 - [`experts.md`](notes/experts.md) — a hierarchical router over the owners of operations.
 - [`hubs.md`](notes/hubs.md) — shared vocabulary packs, and the highways through them.
+- [`shape_surface.md`](notes/shape_surface.md) — a shapes-first authoring surface over RDF (designed,
+  deferred): NL, roles and paths as one "resolve-late, bound-the-universe" move; what decides it.
 - [`readsets.md`](notes/readsets.md) — read sets, the `ALL`, and the closed universe (D57).
 - [`vocabulary.md`](notes/vocabulary.md) — the vocabulary map as a model analysis.
 - [`vocabulary_learning.md`](notes/vocabulary_learning.md) — learning the vocabulary from usage
