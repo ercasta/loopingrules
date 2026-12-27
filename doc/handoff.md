@@ -58,6 +58,15 @@ the docs map in [`README.md`](README.md).*
   Build it on a `pyfacts` tool (not yet written, [`code_manipulation.md`](notes/code_manipulation.md)
   step 1) and see whether the **shape** — how a repo names its layers — is shareable: the `k+m` vs
   `k·m` wall, on real repos. ([`expert_cooperation.md`](notes/expert_cooperation.md) §8)
+- **define/discover the waists** — the next point the shape work reached: the waist is a **lattice of
+  partial domains ("facets")** both business and code project onto. Method: **define the facets,
+  discover the candidates** (P8; the corpus offers candidates). Two steps, cheapest first:
+  **(1) inventory** the facets we already have (`math:` ops, the `effx:` dimensions, the hub/recipe
+  roles) with *denotation / universe (D57) / algebra*, per goal — showing the **holes** (piecewise,
+  fold, table, time); **(2) the business-shape corpus** over the same two funnels, reading off the
+  needed facets and **additive-vs-fork**. The number of waists is the **MDL/rent optimum, per goal**
+  — not arbitrary: *many **shared** facets ≈ M+N; many **unshared** ≈ M·N*.
+  ([`waists.md`](notes/waists.md))
 
 ## Open points
 
