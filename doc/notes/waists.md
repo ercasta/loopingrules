@@ -50,7 +50,56 @@ universe** of a signature's ports. And **one channel, two readouts**: the **hard
 That is Open 13 (§1.9) answered by design: the effect interference and the calibration interference
 are the *same channel*, two readouts.
 
-## 4. What *defining* a facet means (the checklist)
+## 4. Facet vs shape; why a lattice
+
+**A facet is a *port* — vocabulary + algebra; a shape is an *arrangement* of ports.**
+
+| a facet carries | a shape is |
+|---|---|
+| a **name** (an IRI) | which ports are **free** |
+| a **universe** (its values; D57) | their **declared types** |
+| an **algebra** (the meet) | how they **join** (§1.2's signature; a mismatched join is a lint) |
+
+A **composite facet is both**: a named bundle of facets — a shape **lifted to a name**
+(`rev-sorted = sorted ∧ reversed` → "reverse sort"; `dwarf = man ∧ short`, §1.13). So "facet" and
+"shape" are **levels of one thing**, not two things.
+
+**Why a lattice** — because composition must be **determinate and finite**:
+
+- **idempotent** (`round ∘ round = round`) — a value composed with itself is itself, so *"does this
+  span round?"* has **one** answer;
+- **absorbing** (`randomized`; a basis's *last-wins*) — some value swallows the rest, so the state
+  space **closes**.
+
+Together: a determinate result for a *set* of effects, and a **finite** reachable set — exactly what
+the probe measured (dominance closes at 30 states, [`effects_scaling.md`](effects_scaling.md) axis B).
+A **group** fails both (`scale` = multiply: neither idempotent nor absorbing) → **infinite** → the
+name space explodes (axis E). So the requirement is *lattice-like*; §1.13's "a small lattice meet" is
+the clean idealisation. *(Nuance: the **flow** is a fold over the sequence — `sort→reverse ≠
+reverse→sort` — so a facet's algebra is a **monoid with absorbing elements**, order-sensitive except
+where it absorbs.)*
+
+**Three lattices, not one:** the **value** lattice of a facet (the meet); the **generality** lattice
+*over* facets (a facet generalises/specialises -- a super-facet is a role; composites are joins;
+**lift-to-name** collapses a level); and the **product** (a state is a tuple of facet values;
+interference is two things sharing a coordinate, P6).
+
+**Examples**
+
+| facet | values (universe) | algebra | shape? |
+|---|---|---|---|
+| `basis` (day-count) | `{360, 365, 366}` | last-wins (absorb) | no — a scalar port |
+| `ordering` | `{sorted, reversed, rev-sorted, randomized}` | randomize absorbs (top); `sort∘reverse = rev-sorted` | no |
+| `rounding` | `{rounded}` | idempotent | no — a flag |
+| `scale` | ℝ | multiply — **a group** | no — and it **explodes** |
+| `reverse sort` | `ordering = rev-sorted` | — | **yes** — a composed name |
+| hub `budget`/`cost` | a domain's predicates | a role binding | **yes** — "both off one node" (the shape that failed, axis D2) |
+| the accrual formula | `principal, rate, days` | a `math:` tree | **yes** — plus `chk:codeName` binding a leaf |
+
+Read the last column: **primitive facets have no shape; the last three are shapes** — two as named
+bundles, one as an arrangement.
+
+## 5. What *defining* a facet means (the checklist)
 
 1. **name** — pays rent (a second consumer; [`patterns.md`](patterns.md) §6, *extract, don't invent*).
 2. **denotation** — what it *preserves and loses* (`math:div` = exact; a `basis` = which day-count).
@@ -59,7 +108,7 @@ are the *same channel*, two readouts.
 5. **additivity** — slots in without amending others (D55/D56, [`patterns.md`](patterns.md) §5).
 6. *(soft)* a **response curve** (§1.7).
 
-## 5. The number of waists is **not arbitrary**
+## 6. The number of waists is **not arbitrary**
 
 Two levers, and the question usually conflates them:
 
@@ -88,7 +137,7 @@ vocabulary — **Θ(M+N)** — and do, *iff shared*:
 Two escapes from "few vs many": **naming** (lift a recurring sub-structure to a name — §1.3, MDL —
 gives fine distinctions *and* coarse sharing) and **value types** (richer universes).
 
-## 6. Defining or discovering?
+## 7. Defining or discovering?
 
 **Define the facets; discover the candidates.** Terms are authored (P8); the corpus offers
 *candidates* ([`vocabulary_delta.md`](vocabulary_delta.md) §2). Sources: the **corpus** (what
@@ -97,7 +146,7 @@ recurs), the **residual** (the contrasts the current facets can't explain — "m
 invent*, [`grounding.md`](grounding.md) §5). **The probe's prior:** the *word* transfers, the
 *shape* doesn't — so a candidate facet needs a **recurring signature**, not just a recurring word.
 
-## 7. Next (the experiment this names)
+## 8. Next (the experiment this names)
 
 1. **Inventory the facets we already have** — the `math:` ops, the `effx:` dimensions (basis,
    ordering, rounding, scale), the hub / recipe roles — each with *denotation / universe / algebra*
@@ -108,7 +157,7 @@ invent*, [`grounding.md`](grounding.md) §5). **The probe's prior:** the *word* 
    two funnels**, and read off **which facets each shape needs** (the residual) and whether each is
    **additive or a fork** — *"how far does the lattice stretch before it forks?"*
 
-## 8. Open
+## 9. Open
 
 - **the structure of the lattice** — are facets hierarchical (sub-facets)? Is *lift-to-name* its
   collapse operator?
