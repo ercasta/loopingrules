@@ -85,6 +85,20 @@ def test_one_rule_serves_a_second_domain(tmp_path):
     assert PICK.widget in over_budget(eng)      # 9 > 5, the same rule
 
 
+def test_the_hub_rule_reads_a_finite_universe(tmp_path):
+    """D57: the hub's role join (`?x ?role ?value`) reads the *declared* role universe — the
+    binding's predicates in knowledge — not `ALL`. So the generic rule is pruned as well as
+    generic: it is re-matched only when a role value or a binding changes."""
+    from rdflib import RDF
+    from loopingrules.readsets import ALL
+    proj = tmp_path / "architect"
+    shutil.copytree(EXAMPLES / "architect", proj, ignore=shutil.ignore_patterns(".lr"))
+    eng = Engine(Project.load(proj, persist=False))
+    reads = eng._op_reads[HUB_NS.overBudget]
+    assert ALL not in reads
+    assert {(RDF.type, AR.Design), HUB_NS.budget, HUB_NS.cost, AR.budget, AR.totalCost} <= reads
+
+
 def test_the_installed_hub_is_the_canonical_pack():
     """What architect installed is the one pack every domain installs (the second-app rule)."""
     for name in ("package.ttl", "model.ttl", "knowledge.ttl"):

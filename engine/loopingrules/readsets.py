@@ -16,8 +16,8 @@ before the change still holds.
 
 from __future__ import annotations
 
-from rdflib import RDF, URIRef
-from rdflib.paths import Path
+from rdflib import RDF, URIRef, Variable
+from rdflib.paths import AlternativePath, InvPath, Path, SequencePath
 from rdflib.plugins.sparql.parserutils import CompValue
 
 from .store import prepared
@@ -36,42 +36,159 @@ def _add_triple(out: set, s, p, o) -> None:
         out.add(p)
 
 
-def _walk(node, out: set) -> None:
+def _triples(node, out: list) -> None:
+    """Every triple pattern in an algebra tree, as `(s, p, o)`, skipping application graphs
+    (a controller reading `lr:action` reads the application, not the sheet)."""
     if isinstance(node, CompValue):
         if node.name == "Graph" and node.get("term") in _APPLICATION_GRAPHS:
-            return  # a controller reading the application, not the sheet
+            return
         triples = node.get("triples")
         if isinstance(triples, list):
             for t in triples:
                 if isinstance(t, (list, tuple)) and len(t) == 3:
-                    _add_triple(out, *t)
+                    out.append(tuple(t))
         for v in node.values():
-            _walk(v, out)
+            _triples(v, out)
         # rdflib translates a FILTER (NOT) EXISTS by setting the attribute `graph`, and
         # leaves the dict key `graph` holding the parse tree, which lacks nested filters:
         # evaluation reads the attribute, so the walk must too.
         for k, v in vars(node).items():
             if k != "name":
-                _walk(v, out)
+                _triples(v, out)
     elif isinstance(node, dict):
         for v in node.values():
-            _walk(v, out)
+            _triples(v, out)
     elif isinstance(node, (list, tuple, set, frozenset)):
         for v in node:
-            _walk(v, out)
+            _triples(v, out)
 
 
-def reads(query: str) -> frozenset:
-    """The read set of a SPARQL query (the full text, prefixes included)."""
+def _finite_path(path, out: set) -> bool:
+    """A *finite* property path's read set (its edges): a sequence or an alternative of finite
+    parts reads each edge; an inverse reads its inner path. False when the path is open -- a
+    `*`/`+`/`?` (`MulPath`) or a negated path -- so the caller reads ALL."""
+    if isinstance(path, (SequencePath, AlternativePath)):
+        return all(_finite_path(part, out) for part in path.args)
+    if isinstance(path, InvPath):
+        return _finite_path(path.arg, out)
+    if isinstance(path, URIRef):
+        out.add(path)
+        return True
+    return False
+
+
+def _merge(bounds: dict, var, keys, members) -> bool:
+    """Add a finite bound for a variable; True if anything changed (drives the fixpoint). An
+    empty universe is *no* bound -- a variable predicate over nothing declared still reads ALL."""
+    if not members:
+        return False
+    got_keys, got_members = bounds.get(var, (set(), set()))
+    new_keys = set(keys) - got_keys
+    new_members = set(members) - got_members
+    if not new_keys and not new_members:
+        return False
+    got_keys |= new_keys
+    got_members |= new_members
+    bounds[var] = (got_keys, got_members)
+    return True
+
+
+def _bounds(triples: list, knowledge) -> dict:
+    """The finite universe of each *dynamic name*, as a fixpoint (D57), read off **knowledge**
+    (immutable, D28). A **direct** bound is a class membership (`?var a C` -> the members of C,
+    key `(rdf:type, C)`) or a binding (`?s P ?var` / `?var P ?o` -> objects/subjects of P, key
+    `P`), with P declared in knowledge (a sheet predicate never narrows a name). A **chained**
+    bound comes from a variable predicate whose own name is bounded -- the recipe's
+    `?use ?role ?value`, where `?role` a role from a `cr:of` makes `?value` the role's objects.
+    A name absent from the result reads ALL."""
+    if knowledge is None:
+        return {}
+    bounds: dict = {}
+    changed = True
+    while changed:
+        changed = False
+        for s, p, o in triples:
+            if isinstance(p, URIRef):
+                if p == RDF.type:
+                    if isinstance(o, URIRef) and isinstance(s, Variable):
+                        changed |= _merge(bounds, s, {(RDF.type, o)},
+                                          set(knowledge.subjects(RDF.type, o)))
+                    continue
+                if isinstance(o, Variable):
+                    changed |= _merge(bounds, o, {p}, set(knowledge.objects(None, p)))
+                if isinstance(s, Variable):
+                    changed |= _merge(bounds, s, {p}, set(knowledge.subjects(p, None)))
+            elif isinstance(p, Variable) and p in bounds:
+                for pred in bounds[p][1]:               # the possible predicates (a chained name)
+                    if not isinstance(pred, URIRef):
+                        continue
+                    if isinstance(o, Variable):
+                        changed |= _merge(bounds, o, {pred}, set(knowledge.objects(None, pred)))
+                    if isinstance(s, Variable):
+                        changed |= _merge(bounds, s, {pred}, set(knowledge.subjects(pred, None)))
+    return bounds
+
+
+def _add(out: set, s, p, o, bounds: dict) -> None:
+    """The keys a triple pattern reads. A dynamic name -- a variable predicate, a variable
+    class, a path -- reads its universe's members when D57 can bound it, else ALL (or, for a
+    variable class, the whole `rdf:type` key)."""
+    if isinstance(p, Path):
+        if not _finite_path(p, out):
+            out.add(ALL)
+        return
+    if isinstance(p, URIRef):
+        if p == RDF.type and isinstance(o, Variable):
+            b = bounds.get(o)
+            if b is None:
+                out.add(RDF.type)                       # a variable class, unbounded: the type key
+            else:
+                out |= b[0]                             # the binding keys
+                out |= {(RDF.type, c) for c in b[1]}    # the classes in its universe
+            return
+        out.add((RDF.type, o) if (p == RDF.type and isinstance(o, URIRef)) else p)
+        return
+    b = bounds.get(p)                                   # a variable predicate
+    if b is None:
+        out.add(ALL)
+    else:
+        out |= b[0]                                     # the bounding keys
+        out |= b[1]                                     # the candidate predicates (the universe)
+
+
+def reads(query: str, universe=None) -> frozenset:
+    """The read set of a SPARQL query (the full text, prefixes included). `universe` (the
+    knowledge graph) bounds a dynamic name (D57); without it, a variable predicate reads ALL."""
+    triples: list = []
+    _triples(prepared(query).algebra, triples)
+    bounds = _bounds(triples, universe)
     out: set = set()
-    _walk(prepared(query).algebra, out)
+    for s, p, o in triples:
+        _add(out, s, p, o, bounds)
     return frozenset(out)
 
 
-def pattern_reads(pattern: str, prefixes: str) -> frozenset:
+def pattern_reads(pattern: str, prefixes: str, universe=None) -> frozenset:
     if not pattern.strip():
         return frozenset()
-    return reads(f"{prefixes}SELECT * WHERE {{ {pattern} }}")
+    return reads(f"{prefixes}SELECT * WHERE {{ {pattern} }}", universe)
+
+
+def unbounded_names(pattern: str, prefixes: str = "", universe=None) -> frozenset:
+    """The dynamic names of a pattern that D57 cannot bound -- the lint (a variable predicate
+    not joined to a declared class or an immutable binding, so it reads ALL)."""
+    if not pattern or not pattern.strip():
+        return frozenset()
+    triples: list = []
+    _triples(prepared(f"{prefixes}SELECT * WHERE {{ {pattern} }}").algebra, triples)
+    bounds = _bounds(triples, universe)
+    out: set = set()
+    for _, p, _ in triples:
+        if isinstance(p, Variable) and p not in bounds:
+            out.add(p.n3())
+        elif isinstance(p, Path) and not _finite_path(set(), p):
+            out.add("<path>")
+    return frozenset(out)
 
 
 def touched(changed) -> set:

@@ -61,7 +61,7 @@ reasoning is in [`../notes/`](../notes/).
 | D54 | Derivations are a policy, not a default: views vs acquisitions, demand-driven (2026-12-12) | proposed |
 | D55 | A hard constraint is a *dimension*: constraints as data, waived per dimension (2026-12-12) | implemented |
 | D56 | A hub: a shared vocabulary pack other packs bind to (2026-12-12) | partly implemented (first slice) |
-| D57 | A variable predicate bounded by a declared class has a finite read set (2026-12-12) | proposed |
+| D57 | A variable predicate bounded by a declared class has a finite read set (2026-12-12) | implemented (2026-12-27). |
 
 ## Status legend
 

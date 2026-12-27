@@ -13,10 +13,12 @@ Warnings never refuse a model; `lr check`, `lr run` and `lr serve` print them.
 
 from __future__ import annotations
 
+import re
+
 from rdflib import Variable
 
 from .controllers import APPLICATION
-from .readsets import GATED, OPERATION, _nodes, controller_shape, level
+from .readsets import GATED, OPERATION, _nodes, controller_shape, level, unbounded_names
 from .store import prepared, prologue
 from .vocab import LR
 
@@ -94,9 +96,32 @@ def lint_pools(pools, controllers, prefixes: str) -> list[str]:
     return out
 
 
+def lint_unbounded(operations, prefixes: str, knowledge) -> list[str]:
+    """D57: a variable predicate not bounded by a declared class or an immutable binding reads
+    `ALL`, so the operation is re-matched every tick. A *delete by name* (`?n ?p ?o`) is a
+    legitimately open name -- a note, not an error; this only *names* the ALL."""
+    out = []
+    for op in operations:
+        if op.layer is not None:
+            continue  # a library pack is not the model author's to fix (and a generic
+                      # interpreter has open names when a role is unbound) -- lint your own ops
+        # a delete by name (`?n ?p ?o`) is a legitimately open name: a predicate variable that
+        # appears in the operation's own delete template is not flagged.
+        deleted = set(re.findall(r"\?[A-Za-z_]\w*",
+                                 op.delete + " " + " ".join(st.delete for st in op.steps)))
+        names: set = set()
+        for pattern in (op.where, *(c.ask for c in op.requires), *(st.where for st in op.steps)):
+            names |= unbounded_names(pattern, prefixes, knowledge)
+        for name in sorted(names - deleted):
+            out.append(f"operation {op.name!r} uses a dynamic name {name} with no declared bound "
+                       "(D57), so it reads ALL and is re-matched every tick")
+    return out
+
+
 def lint(engine) -> list[str]:
     prefixes = prologue(engine.model, engine.sheet)
     return (lint_controllers(engine.controllers, engine.operations, prefixes)
             + lint_proposers(engine.proposers, engine._net)
             + lint_operations(engine.operations, engine.proposers)
-            + lint_pools(engine.pools, engine.pool_controllers, prefixes))
+            + lint_pools(engine.pools, engine.pool_controllers, prefixes)
+            + lint_unbounded(engine.operations, prefixes, engine.knowledge))

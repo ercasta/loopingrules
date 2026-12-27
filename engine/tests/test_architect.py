@@ -114,14 +114,17 @@ def test_a_licence_only_mismatch_waives_only_the_licence(tmp_path):
     assert (AR.ossCdn, AR.selected, AR.Cloudflare) in eng.sheet
 
 
-def test_the_generic_dimension_filter_costs_the_read_set(tmp_path):
-    """The honest boundary (D33, D55): naming the dimension only as a variable (`?dim`) makes
-    the selection operations read `ALL`, so they are re-matched every tick instead of pruned.
-    The alternative — one clause per dimension — keeps constant predicates but re-introduces
-    the fork (edit every decision). `check` names its predicates, so it stays narrow."""
+def test_the_generic_dimension_filter_reads_a_finite_universe(tmp_path):
+    """D57: naming the dimension only as a variable (`?dim a ar:Dimension`) reads the *declared
+    universe* — the dimension predicates in knowledge — not `ALL`. So the generic selection stays
+    generic *and* pruned (re-matched only when a relevant key changes), with no per-dimension
+    clause: adding a dimension is knowledge-only. `check` names its predicates, and stays narrow."""
+    from rdflib import RDF
     eng = Engine(Project.load(copy(tmp_path), persist=False))
+    universe = {(RDF.type, AR.Dimension), AR.hosting, AR.license}
     for op in (AR.select, AR.resolve, AR.waive, AR.defaultDimension):
-        assert ALL in eng._op_reads[op], op.name
+        assert ALL not in eng._op_reads[op], op
+        assert universe <= eng._op_reads[op], op
     assert ALL not in eng._op_reads[AR.check]
 
 

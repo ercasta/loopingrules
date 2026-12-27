@@ -9,10 +9,15 @@ the docs map in [`README.md`](README.md).*
 - **purchase's bridge** — a derivation placing the chosen quote's `buy:total` on the request, so
   `hub:budget` gets a second real binder and the hub pays rent (the "road must have the same shape"
   wall).
-- **D57's slice: the domain-aware read set** — `readsets.py` resolves a **bounded universe** at load
-  (`reads(query, universe)`): a dynamic name bounded by a declared class (a dimension, a role) has a
-  finite read set, `ALL` only when the universe is genuinely open. Flip the two `ALL` assertions
-  (D55/D56) and keep the D33 equivalence test green. ([`readsets.md`](notes/readsets.md))
+- **D57 — done.** `readsets.py` resolves the **bounded universe** at load (`reads(query, universe)`,
+  knowledge as the universe): bounds by class membership, binding, **chaining** (a role through a
+  use) and **finite paths**; `ar:select`/`hub:overBudget` and the recipe interpreter read their small
+  sets, the lint names an unbounded dynamic name, `test_reuse` and the suite are green.
+  ([`readsets.md`](notes/readsets.md) §10, D57 **implemented**). Residual: a derivation-written
+  binding is out of scope (the universe is knowledge). Next: the **shape surface** (below) is now
+  unblocked — but keep scaling it in **shape** terms first
+  ([`shape_surface.md`](notes/shape_surface.md)): **the shape-transfer probe** (done) showed the
+  shape is the unit; the library bundle is the next thing to price.
 - **patterns as bundles** — a few architecture patterns (event-driven, hexagonal, …) as a
   `rev:Lens` + a `cr:RecipeUse`-like role binding, so a review both *reports* and can *apply* one.
 - **the rule-aware lexicon** — `nl.py` follows the hub binding, so a hub word surfaces a slot in

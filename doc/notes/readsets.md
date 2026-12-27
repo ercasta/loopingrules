@@ -1,6 +1,6 @@
 # Read sets, the `ALL`, and the closed universe
 
-> **Design note** — proposed (D57).
+> **Design note** — implemented (D57).
 
 *Design note, 2026-12-12. Not built. Extends D33; diagnoses the cost D55 (dimensions) and D56
 (hubs) both paid, and proposes the fix. Read it with [`patterns.md`](patterns.md) §6/§7,
@@ -110,7 +110,7 @@ D55 and D56 both named a "middle path" — factor the coupling into a **derivati
 forbids variable predicates in derivations, so such a derivation would enumerate dimensions by hand.
 The operation-level **domain-aware read set** is strictly better — fully knowledge-only *and* narrow.
 
-## 9. First slice (proposed, not built)
+## 9. First slice
 
 Extend `readsets.py`: when a variable predicate (or class) is joined to `?p a C`, or is the object
 of an immutable `P`, emit `(rdf:type, C)` / `P` **plus** the universe's knowledge members, instead
@@ -122,3 +122,32 @@ computed once per operation and controller. Two checks:
   (today the tests assert the opposite, D55's "honest cost"; they would flip);
 - the D33 equivalence test still holds on every example (`pick()` with reuse chooses exactly what it
   does without it), and `bench_scaling` shows the idle operations stop being re-matched.
+
+## 10. Result (2026-12-27) — the first slice, built
+
+`readsets.py` resolves the universe at load: `reads(query, universe)` and
+`pattern_reads(pattern, prefixes, universe)`, with `universe` the **knowledge** graph, passed by
+the engine in `reload_model`. A dynamic name is bounded, all read off knowledge:
+
+- a **class membership** (`?var a C`) → the members of C (key `(rdf:type, C)`);
+- a **binding** (`?s P ?var`, `?var P ?o`) → the objects/subjects of P (key `P`);
+- **chaining** — a variable predicate whose own name is bounded bounds its partners (the recipe's
+  `?use ?role ?value`: `?role` from a `cr:of` makes `?value` the role's objects);
+- a **finite path** reads its edges (`SequencePath`/`AlternativePath`/`InvPath`); `*`/`+`
+  (`MulPath`) still reads `ALL`.
+
+An **empty** universe is *no* bound — a name over nothing declared reads `ALL`. Measured:
+
+- `ar:select` reads `{ (rdf:type, ar:Dimension), ar:hosting, ar:license, … }` — **not `ALL`** (the
+  D55 test flips, [`test_architect.py`](../../engine/tests/test_architect.py));
+- `hub:overBudget` reads `{ (rdf:type, ar:Design), hub:budget, hub:cost, ar:budget, ar:totalCost, … }`
+  (a new test);
+- the **recipe** interpreter is bounded too (`cr:stepSelect` was `ALL`; now finite) — the chaining;
+- the **D33 equivalence** holds on every example (`test_reuse`), and the whole suite is green.
+
+The **lint** (`unbounded_names`, `lint.lint_unbounded`) names a dynamic name D57 cannot bound; it is
+scoped to the **project's own** operations (a library pack is not the model author's to fix), and
+exempts a **delete by name** (`?n ?p ?o`, which *should* read `ALL`).
+
+**Still open.** The universe is **knowledge** only — a binding or member written by a *derivation*
+at runtime would need the universe recomputed when its key is touched (the residual).

@@ -1663,7 +1663,7 @@ A shared concept — a **budget**, a **cost**, a **deadline** — belongs to no 
 
 ## D57. A variable predicate bounded by a declared class has a finite read set (2026-12-12)
 
-**Status:** proposed
+**Status:** implemented (2026-12-27)
 
 *Design, not built. Design: [`readsets.md`](../notes/readsets.md). Extends D33 (read sets); explains the cost D55/D56 paid. Related: D38 (derivations forbid variable predicates), D23 (the pattern subset and its lint), D3 (sugar over SPARQL), [`patterns.md`](../notes/patterns.md) §6/§7, [`vocabulary.md`](../notes/vocabulary.md) §6.*
 
@@ -1678,3 +1678,4 @@ It is **sound**: a change that adds/removes a member touches `(rdf:type, C)` (in
 - **It corrects D55/D56's "middle path."** Factoring the coupling into a derivation of `ar:compatible` **cannot** be generic: D38 forbids variable predicates in derivations, so the derivation would enumerate dimensions by hand. The operation-level domain-aware read set is strictly better.
 - **The residual, and a lint:** a genuinely open `?s ?p ?o` (a delete-by-name, `cr:close`) still reads `ALL`, correctly. The guidance is not *never a variable predicate* but **bound the universe** — a lint for a variable predicate not bounded by a declared class.
 - **First slice:** `readsets.py` resolves the universe at load (`reads(query, universe)`); the tests that today assert `ALL` for `ar:select`/`hub:overBudget` (D55/D56) flip to the small set; the D33 equivalence test (`pick()` with reuse == without) still holds on every example.
+- **Built (2026-12-27):** `reads(query, universe)` with the universe the **knowledge** graph; bounds by class membership, by binding, by **chaining** (a role resolved through a use) and by a **finite path**; `unbounded_names`/`lint_unbounded` (scoped to the project's own operations; a delete by name is exempt). `ar:select` and `hub:overBudget` now read their small sets, the recipe interpreter is bounded too, `test_reuse` and the whole suite are green. Result + residual: [`readsets.md`](../notes/readsets.md) §10.

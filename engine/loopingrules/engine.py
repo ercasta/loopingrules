@@ -274,14 +274,17 @@ class Engine:
         self.shapes += self.model
         self.shapes.parse(data=BUILTIN_SHAPES, format="turtle")
         self.shape_split = split_shapes(self.shapes)
-        # D33: what each operation and controller reads, and what was kept from the last tick
+        # D33: what each operation and controller reads, and what was kept from the last tick.
+        # D57: `self.knowledge` bounds a dynamic name, so a generic rule (a dimension, a hub
+        # role) reads a finite set, not ALL -- knowledge is immutable, so it is fixed at load.
         prefixes = prologue(self.model, self.sheet)
+        universe = self.knowledge
         self._op_reads = {
-            op.iri: frozenset().union(pattern_reads(op.where, prefixes),
-                                      *(pattern_reads(c.ask, prefixes) for c in op.requires),
-                                      *(pattern_reads(st.where, prefixes) for st in op.steps))
+            op.iri: frozenset().union(pattern_reads(op.where, prefixes, universe),
+                                      *(pattern_reads(c.ask, prefixes, universe) for c in op.requires),
+                                      *(pattern_reads(st.where, prefixes, universe) for st in op.steps))
             for op in self.operations}
-        self._ctl_reads = {c.iri: reads(prefixes + c.query) for c in self.controllers}
+        self._ctl_reads = {c.iri: reads(prefixes + c.query, universe) for c in self.controllers}
         # The operations a controller's required `lr:this lr:operation` allows (None: any):
         # for the others its query has no row, so its score is 0 without running it.
         self._ctl_gate = {c.iri: controller_shape(prefixes + c.query)["gate"] for c in self.controllers}
