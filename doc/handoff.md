@@ -52,6 +52,12 @@ the docs map in [`README.md`](README.md).*
   ([`shape_surface.md`](notes/shape_surface.md) §7) — but it stays **deferred** until **D57 in the
   loop** (the shape-bound rule reads `ALL` today) and the library scaling confirm. Next: **D57's
   slice** (below).
+- **a goal at scale (the paired-twin next slice)** — the funnel's AST-kind coverage is **closed**
+  and generic checks **transfer** (`bench_paired_twin.py`); the open question is a **goal**
+  (architecture / layering) over a real repository set, whose residual needs **per-repo knowledge**.
+  Build it on a `pyfacts` tool (not yet written, [`code_manipulation.md`](notes/code_manipulation.md)
+  step 1) and see whether the **shape** — how a repo names its layers — is shareable: the `k+m` vs
+  `k·m` wall, on real repos. ([`expert_cooperation.md`](notes/expert_cooperation.md) §8)
 
 ## Open points
 
@@ -114,7 +120,11 @@ the docs map in [`README.md`](README.md).*
 - **the lexicon flywheel, step 2** — a learner aligning spans to terms, emitting candidate
   `skos:altLabel` lines + a check report, **unapplied**; per-pack `lexicon.ttl`.
   ([`vocabulary_learning.md`](notes/vocabulary_learning.md))
-- **the paired twin** — price the blackboard (and a hub: `k+m` vs `k·m`); it does not exist yet.
+- **the paired twin** — a **first slice is built** (`bench_paired_twin.py`, `--check`). Over the
+  venv's `site-packages` (**3979 modules, 64 packages**) the twin is **fair** (T1 == T2 on every
+  check), generic checks **transfer** (~24 of 64 packages -- not bespoke), and the funnel's AST-kind
+  coverage is **closed and dense** (101 kinds, residual → 0, a **2-kind** tail). Next: a **goal** at
+  scale (architecture/layering) — expected **bespoke per repo** unless the *shape* is shared.
   ([`expert_cooperation.md`](notes/expert_cooperation.md) §8)
 
 **Experts ([`experts.md`](notes/experts.md) §7)**

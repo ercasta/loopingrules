@@ -253,6 +253,27 @@ The analytic separation is an existence result. To make it empirical:
 Buildable as `engine/benchmarks/paired_twin.py`; it instruments the very numbers §5 names (G, S) plus
 amplification, and it is the empirical companion to the stress ladder (§4).
 
+### Result (2026-12-27) — the twin at scale (a first slice)
+
+`bench_paired_twin.py` runs over any tree of `.py`; run here on the venv's `site-packages` —
+**3979 real modules, 64 packages** (the "large set of Python repositories"):
+
+- **the funnel's coverage is a closed, dense set.** 101 distinct AST kinds cover **100%** of the
+  modules (66 / 82 / 91 kinds clear 50% / 90% / 99%), and only **2 kinds** appear in ≤2 modules — the
+  long tail is negligible. So *"cover more, with an ever-shrinking residual"* **converges**: the
+  code-side vocabulary is enumerable and small ([`vocabulary_delta.md`](vocabulary_delta.md) §2,
+  now measured on 3979 modules).
+- **the twin is fair** — T1 (declarative SPARQL) and T2 (Python) find the **same** modules on every
+  check (the oracle holds).
+- **checks transfer** — a generic check fires in **~24 of 64 packages**; written once, not bespoke.
+- **the unparseable residual is 0** — every module parsed; "doesn't fit" is rare in modern Python.
+
+What it does *not* yet show (the next slice): a **goal** (architecture / layering) needs **per-repo
+knowledge** — *which* module is the repository layer — so *its* residual is expected to be **bespoke**
+unless the *shape* is shared. That is exactly the question
+[`shape_surface.md`](shape_surface.md) asks: **generic checks are `k + m`; a goal's knowledge is the
+rent** (the adapter/hub of §2).
+
 ### What would kill the thesis
 
 - the twin's slopes are **parallel** — no separation;
