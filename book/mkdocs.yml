@@ -55,6 +55,7 @@ markdown_extensions:
 
 nav:
   - Home: index.md
+  - How a decision is made: the-decision.md
   - The forces: forces.md
   - "F1 — reasoning with no hidden state": f1-markov.md
   - "F2 — decisions are scored, not allowed": f2-scored-decisions.md

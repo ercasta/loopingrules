@@ -104,6 +104,8 @@ the whole difference.
 | **Announce before execute** | prefer announcing so the viewer sees every state | *racing ahead* — the `show:wait`/sync deadlock |
 | **Coverage is a lint** | every agent-eligible operation is proposed | *owned operation with no proposer* (`agent_net` §2) |
 | **Bound the universe** | a dynamic name (a role, a dimension) declares the finite set it ranges over, so the analysis is exact | *an open name* — a variable predicate with no declared class reads everything (D33/D57) |
+| **Split support, staging and score** | a candidate is owned by a proposer (*possible*), a **marker** (*the region*), and a scorer (*preferred*); a staging gate is a **named marker**, never a silent filter | *unnamed gating* — the support changes with no inspectable reason (§1.15, D49) |
+| **Capability behind a boundary** | an algorithm over the graph is a **pure tool** with declared reads and triples out | *an algorithm written as operations* — slow, and it hides its reads (`algorithm_tools.md`) |
 
 **Elicitation and learning — the thin residual.**
 

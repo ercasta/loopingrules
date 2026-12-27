@@ -22,6 +22,12 @@ the docs map in [`README.md`](README.md).*
   `bench_learned_markers.py`, each with `--check`). Next: run **rung 4 against the real engine's
   candidates** (rungs 1–3 drive the engine; rung 4's episodes are synthetic), then build the
   **inventing-new-markers** experiment. ([`mvp_code_markers.md`](notes/mvp_code_markers.md) §11–14)
+- **scale the effects map** — the effects layer is built (`bench_effects_coding.py` /
+  `bench_effects_accrual.py` / `bench_effects_scope.py`; `policy_engine.md` §1.13). Next: the
+  **wide-deep probe** `bench_effects_wide.py` — does composition scale, does the name space stay
+  bounded, does the inverse (synthesis) hold — and let its outcome pick the next track
+  (**more library**, the **engine** (D57/RETE), or an **algorithm tool**).
+  ([`effects_scaling.md`](notes/effects_scaling.md), [`algorithm_tools.md`](notes/algorithm_tools.md))
 
 ## Open points
 

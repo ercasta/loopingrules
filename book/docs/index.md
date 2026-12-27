@@ -28,6 +28,15 @@ that tie them together.
 
 <div class="grid cards" markdown>
 
+- :material-cog:{ .lg .middle } **How a decision is made**
+
+    ---
+
+    The anatomy of a tick: the five roles — **support, staging, selection, scoring, projection** —
+    and which language each is written in.
+
+    [:octicons-arrow-right-24: The anatomy](the-decision.md)
+
 - :material-table-large:{ .lg .middle } **The forces — the matrix**
 
     ---
@@ -59,9 +68,9 @@ that tie them together.
 
 ## How to read it
 
-- **Recapping or onboarding:** read **F1 → F3** in [the matrix](forces.md) — what the machine *is* —
-  then F4–F13 for the *why*. The [pilot](pilot-binding-combinatorics.md) shows the full depth one
-  chapter reaches.
+- **Recapping or onboarding:** start with [how a decision is made](the-decision.md) — the anatomy —
+  then **F1 → F3** in [the matrix](forces.md) — what the machine *is* — then F4–F13 for the *why*. The
+  [pilot](pilot-binding-combinatorics.md) shows the full depth one chapter reaches.
 - **Reviewing the implementation:** the *Read the code* column is your reading path; the *audit* is
   the finding, and [state of the machine](state-of-the-machine.md) is the re-runnable half.
 

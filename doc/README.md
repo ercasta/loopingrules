@@ -54,6 +54,10 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
 - [`train_planner.md`](notes/train_planner.md) — the train-trip author-side draft.
 - [`architecture_pack_questions.md`](notes/architecture_pack_questions.md) — the review pack's
   question sample (data).
+- [`algorithm_tools.md`](notes/algorithm_tools.md) — capability behind a boundary: pure algorithm
+  tools over the graph, and when a WASM substrate earns its place.
+- [`effects_scaling.md`](notes/effects_scaling.md) — scaling the effects map: the wide-deep probe,
+  and what its outcome decides.
 
 ## History
 

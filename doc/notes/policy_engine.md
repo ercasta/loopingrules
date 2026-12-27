@@ -492,6 +492,64 @@ over several ticks, slot by slot, then apply it.*
   cost** (Open 11) and a **depth bound** (the request budget / loop-breaker, `orchestration.md` §5) so a
   one-slot-per-tick build is not pathological.
 
+### 1.15 The roles of a decision — support, staging, selection, scoring, projection
+*A decision is not one mechanism. Five things are in play in each tick, and the proposer/scorer split
+(D35/D49) named only two of them. Naming all five is what the markers / Utility-AI / effects work
+forced; it also draws the language boundary (§1.16).*
+
+- **Support — *what is possible*.** The well-formed candidate applications `(operation × binding)`.
+  Owner: **proposers / operations**. Must hold: **completeness** — the winner is *in* it (a lint). The
+  antipattern is *a proposer that encodes preference* (silent truncation). Where: every `lr:where`;
+  `applications()`.
+- **Staging — *what region we are in*.** State that **conditions** the other roles: a **marker** (its
+  archetype), a scope, a phase, the goal-in-the-context. Set by a *decision*, it *binds an operand*, and
+  it **gates** support *and* **scopes** scoring. Owner: the **policy** (as state). Must hold: a gate is
+  a **named marker**, never a silent filter. Where: rung 3's `effx:forEffect`; `lr:Focus` (D47).
+- **Selection — *how to find the argmax cheaply*.** Order, lazy expansion, early stop, the bound. Owner:
+  the **engine**. Must hold: **soundness** (two-level ⇒ exact stop; else an admissible upper bound,
+  §1.8). Where: `pick` / `_pick`, `_ranked_operations`, `choose`.
+- **Scoring — *how good*.** The *preference*: named considerations combined by the fixed **soft
+  algebra**, two-level. Owner: the **policy** (Utility AI is its shape). Must hold: **rescore-only** —
+  never add or drop a candidate by identity. Where: controllers; `_Tick.score`.
+- **Projection — *facts derived from the state*.** *Facts* — not candidates, not preferences: the effect
+  of a span, a reachability, a lint finding, a read set. Owner: a **derivation** (simple) or an
+  **algorithm tool** (algorithmic). Must hold: **pure, deterministic, declared reads**
+  ([`algorithm_tools.md`](algorithm_tools.md)). Where: derivations (D38), `pyast`, lints.
+
+**The pipeline** — `state → projection → staging → support → selection → scoring → commit` — and
+**staging loops**: depositing a marker is a *commit* that reshapes the next tick.
+
+**Do not confuse them.** Projection *describes* (true/false, a value); scoring *prefers* (an order).
+Staging *shapes* which candidates and which preferences; support is the resulting set. Selection
+*finds* the best; scoring *says* what best is.
+
+**Two consequences.** (1) **Staging is the missing home** — a marker must appear in *both* layers (its
+gate in support, its scope in scoring), so today it is threaded into every operation's precondition
+(rung 3 gates all four editing ops) — real, but a duplicated *loose signature*; a **scope** primitive
+(declare once, reference twice) is the fix (Open 17). (2) **Projection is the missing role** — an
+algorithm written as operations (the effects flow as a tick-per-step SPARQL fixpoint) is *slow* and
+hides its reads; it wants the tool boundary (§1.16).
+
+### 1.16 The language boundary — what each role is written in
+*SPARQL is not impeding us; using it for the roles it is bad at is. The map says where each belongs.*
+
+| role | substrate | why |
+|---|---|---|
+| support | **SPARQL** (a safe subset, D23) | declarative matching — in a **bounded universe** (D33/D57) |
+| staging | conditions (**SPARQL**) + a **scope convention** | a marker is a join today; a *scope* primitive is missing |
+| selection | the **engine** (control *around* the queries) | queries are *inside* selection, not it |
+| scoring | the **soft algebra** over **named features** | SPARQL supplies the *features*; composition is not SPARQL |
+| projection (simple) | derivations (**SPARQL**) | declarative facts |
+| projection (algorithmic) | an **algorithm tool** (code over a slice) | SPARQL is not a traversal/iteration language |
+
+- **The smell.** A score written *as a query*, or an algorithm written *as operations*, is the
+  role-separation smell — the sign the roles were unnamed. Keep SPARQL to **matching** and **feature
+  extraction**.
+- **The `ALL` is SPARQL's generality biting** — a variable predicate is an open name (D33/D55/D57).
+  **Bound the universe; do not replace the language.** Where recursion / read sets genuinely strain,
+  **Datalog** is the natural alternative (`readsets.md`) — but the improvement axis is *analysis and
+  sugar*, not the language.
+
 ---
 
 ## 2. Rationales
@@ -548,13 +606,19 @@ over several ticks, slot by slot, then apply it.*
   failed was the *formalist* branch (closed ontologies; a system that must stay globally consistent
   to stay proven), not the *architectural* one — the blackboard itself is academic (Hearsay-II).
   **Rigidity, not formality, is the antipattern.**
+- **The roles of a decision.** Splitting a decision into **support / staging / selection / scoring /
+  projection** (§1.15) is D49's split, made complete: it gives **staging** (markers) the home it lacked
+  — state that conditions *both* support and scoring — and names **projection** so an algorithm stops
+  masquerading as a pile of operations. The **language boundary falls out of the roles** (§1.16):
+  SPARQL matches and extracts features; the algebra prefers; the engine selects; a tool computes.
 
 ---
 
 ## 3. Decisions (provisional — not yet ratified)
 
 - **P1.** A policy is a **scored circuit over named patterns**. The engine owns *support*, *hard
-  filters* and *commit*; policy **only scores** (D49's *rescore-only*, stated positively).
+  filters* and *commit*; the policy **scores and stages** — it reweights or gates candidates, never
+  adds or drops one **by identity**, and every gate it sets is a **named marker** (D49; §1.15).
 - **P2.** **Two composition algebras** — structural (leaf) and soft (combiner) — with a small set of
   **cross-constructors**, the primary one being the **gate**.
 - **P3.** **Leaves are composite; leaf-ness is a role.** A leaf is a named pattern used as a feature,
@@ -663,3 +727,11 @@ over several ticks, slot by slot, then apply it.*
     (calibration 0.50 → 1.00; an effect-gate prunes 12 → 2); and rung 3 (`bench_staged_coding.py`)
     now carries an **effect-marker** (`?m effx:forEffect ?e`), so the marker vocabulary is the effects
     vocabulary end to end. Next: grow the vocabulary (`scale`).)*
+17. **The staging scope convention (§1.15).** A marker's gate is repeated in every operation it
+    activates (rung 3 gates all four editing ops). Declare a **scope** once — the marker, its operand
+    class, and the operations it activates — and let both the support gate and the scorer **reference**
+    it, so the gate is written once. A lint: *the same gate repeated in N operations ⇒ declare a scope*.
+18. **The role → substrate boundary (§1.16).** Where each role is written — SPARQL for matching and
+    features, the algebra for preference, the engine for selection, a tool for algorithms — and when an
+    algorithm tool earns a **WASM** substrate ([`algorithm_tools.md`](algorithm_tools.md)). The seam is
+    the algorithm-tool contract; the trigger is measured (spawn cost, sandboxing, the browser).

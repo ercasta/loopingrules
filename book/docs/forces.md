@@ -25,6 +25,8 @@ The generated audit half is [`state-of-the-machine.md`](state-of-the-machine.md)
 
 ## How to use this
 
+- **Start** with [how a decision is made](the-decision.md) — the five roles; this matrix is written in
+  their language.
 - **To recap or onboard**: read F1→F3 (what the machine *is*), then F4–F13 for the *why*. The pilot
   (F3) shows the full depth a finished chapter has.
 - **To review the implementation**: the *Read the code* column is your reading path; the *Audit* column
