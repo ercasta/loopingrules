@@ -165,3 +165,149 @@ invent*, [`grounding.md`](grounding.md) §5). **The probe's prior:** the *word* 
   algebra?), and whether approximation should be *modelled* (rounding, uncertainty) or *refused*
   (`Unchecked`).
 - **is the coupling channel one quantity?** (§1.9 / §1.13, Open 13) — argued yes here; unproven.
+
+## 10. Result (2026-12-27) — the inventory and the corpus, run
+
+*`engine/benchmarks/bench_waists.py --check`, green. It does §8's two steps: reads the facets off the
+real files, then runs the business-shape corpus through the *same two funnels* the effects work built
+over `loans.py` — the `math:` **conformance** funnel (spec ↔ code, `pyast` + `sympy_eq`) and the
+`effx:` **effects** funnel (the flow derives a dimension). The hub / recipe **roles** are the third
+facet family (the structural one), inventoried but not a *funnel*.*
+
+### Step 1 — the facets we have (name / universe (D57) / algebra / the goal that selects it)
+
+| family | facet | universe | algebra | goal |
+|---|---|---|---|---|
+| `math:` | `add sub mul div pow` | the field ℚ (sympy `Rational`) | a term algebra; `simplify(spec-code)` is the readout | conformance |
+| `math:` | `neg`, `const`, `var` | a leaf's values; the definition's `math:uses` (finite) | a leaf | conformance |
+| `effx:` | `basis` | `{360, 365, 366}` | last-wins (**absorb**) | day-count |
+| `effx:` | `rounding` | `{true, ⊥}` | **idempotent** | effects |
+| `effx:` | `ordering` | `{sorted, reversed, rev-sorted, randomized}` | randomize **absorbs**; `sort∘reverse = rev-sorted` | ordering |
+| `effx:` | `scale` | ℝ\{0} | multiply — **a group**: no bound | scaling |
+| `effx:` | `effect / purpose / convention / forEffect` | authored names | the scope / gate | effects |
+| `hub:` | `budget`, `cost` | the domain's bound predicate | a **role binding** (predicate → role) | architect / purchase |
+| `hub:` | `link`, `spend`, `subject` | the domain's binding | a **shape-bound** role → `k+m+adapters` | the shape-transfer probe |
+| `rc:` | `option link order cost constraint commit lookup` | bound by `cr:RecipeUse` | a role binding (late resolution) | the recipe |
+
+Read the goal column: the **conformance** funnel selects the `math:` facets, the **effects** funnel
+the `effx:` ones, the **recipe / architecture** goals the role facets. The **holes** — a business
+shape with *no* facet — are exactly §8's four: **piecewise** (bracket), **fold** (tiered), **table**
+(lookup), **time** (pro-rata).
+
+### Step 2 — the corpus, over the two funnels
+
+| shape | conformance funnel | effects funnel | needed facet | verdict |
+|---|---|---|---|---|
+| **accrual** `p·rate·days/360` | represents it | `ACT/360` | *(have them all)* | **additive** — the control |
+| **bracket** `a if x<t else b` | **Unchecked** (`IfExp`) | none | a cond/piecewise node + a `Piecewise` compare | facet additive, but the **funnel forks** (write + compare) |
+| **tiered** a `sum` over periods | **Unchecked** (`For`) | none | a fold/sum node over a **collection** | a **FORK** — a new facet *family* |
+| **pro-rata** `amount·days/total` | represents it | none | a **time/interval** facet | additive leaf — **or a gap** |
+| **table** `rates[key]` | **Unchecked** (`Subscript`) | none | a lookup node | additive leaf (a new leaf type) |
+
+### The reading — how far the lattice stretches before it forks
+
+- The **scalar** facets (`mul`/`div`/`const`/`basis`) compose **additively**: a new shape that reuses
+  them slots in with no amendment (the accrual control, and §3's "one channel, two readouts").
+- The **first fork is the fold** (tiered): it reaches for an *iterable*, which the `math:` term
+  algebra has no notion of — a whole new facet **family**, not a term. (Note the asymmetry: the
+  `effx:` **flow** already *is* a fold over a sequence, so the fold exists on the effects side but not
+  as a `math:` **value**.)
+- The **second fork is the piecewise** (bracket): a cond node *and* a different compare (`sympy_eq`
+  would need `sympy.Piecewise`), i.e. the funnel's *stages* change — the facet is additive, but the
+  funnel is not.
+- **table** and **time** are **additive leaf** facets — a new leaf type, a new interval axis — *iff* a
+  second consumer needs them (rent, [`patterns.md`](patterns.md) §6). Neither pays rent on one shape.
+- **The dangerous case is pro-rata.** The conformance funnel *passes* it (the arithmetic is fine) yet
+  neither funnel represents *time*: the two shapes the funnels **refuse** (`py:Unsupported` →
+  `chk:Unchecked`) are the honest ones; pro-rata is the **representability gap that is not raised**
+  (§2's third row) — *"forcing input through gives confident wrong answers."* That is the argument for
+  a facet being *declared* (with its universe), not inferred from what happens to parse.
+
+**What it decides.** The waist is the lattice, and the corpus prices its stretch: the scalar facets
+are `k+m`; the fold is where a *new family* is needed (a candidate for the next slice — `math:sum`
+over a collection, and a `Piecewise` compare); and **time is the facet that must be declared or
+refused**, not silently dropped. Next: the **fold** (`math:sum` — built, §11) and **time** (declare
+or refuse), then re-run the corpus.
+
+## 11. Result (2026-12-27) — the fold slice, built
+
+*The first fork (§10, **tiered**) is closed. `math:sum` is a **funnel extension**, exactly
+[`code_manipulation.md`](code_manipulation.md) step 4's *"simple loops (sums over periods)"* — not a
+new engine mechanism.*
+
+| where | the change |
+|---|---|
+| `tools/pyast.py` | a simple **fold** → one `math:Sum` (`math:index`, `math:from`, `math:to`, `math:term`): `t = 0; for i in range(…): t += term; return t`, or `return sum(term for i in range(…))` |
+| `accrual-check/model.ttl` | `chk:textIndex`, `chk:textSum` — write it as `Sum(term, (index, from, to))` |
+| `tools/sympy_eq.py` | parse `Sum(body, (i, lo, hi))` → `sympy.Sum(body, (i, lo, hi−1))` (**half-open** bounds, like `range`) |
+
+**The reading changed — the fork was the funnel, not the facet.** `bench_waists.py --check` is green
+with **`tiered` "represents it"**: a bounded integer-range fold needs no *collection* facet and no new
+facet *family* — four fields on one node suffice. So the fold is **additive after all**; what had to
+change was the funnel's *writer* (`chk:textSum`) and *compare* (`sympy_eq`), not the lattice. Two
+things make it earn more than representation:
+
+- a sum **compares to its closed form** — sympy folds a constant sum (`Σ_{i<n} body = n·body`), so a
+  loop for `Σ rate·amount` over `periods` **conforms** to the definition `periods · rate · amount`; and
+  an index-dependent sum checks out too (`Σ i·amount = n(n−1)/2 · amount`);
+- a **differing bound differs** (the accumulator over `range(periods + 1)` is reported, not passed).
+
+Covered end to end: `engine/tests/test_pyast.py` (the fold is one `math:Sum`, no `py:Unsupported`) and
+`engine/tests/test_accrual_check.py` (a sum over periods **conforms**; a different bound **differs**).
+
+**What is left.** The **piecewise** (bracket) — *built, §12*; **time** (pro-rata) is the open *facet*
+question — **declare it or refuse it** (the silent gap, §10); **table** is an additive leaf (a lookup
+node) awaiting a second consumer.
+
+## 12. Result (2026-12-27) — the piecewise slice, built
+
+*The second fork (§10, **bracket**) is closed the same way. A conditional is the **funnel extension**
+[`code_manipulation.md`](code_manipulation.md) step 4 called for: `pyast` emits a `math:Cond` (a
+comparison is a `math:op`), the model writes it (`chk:textCond` → `Piecewise((then, cond), (else,
+True))`), and `sympy_eq` compares a `Piecewise`.*
+
+| where | the change |
+|---|---|
+| `tools/pyast.py` | `a if c else b`, or an if/else that returns → one `math:Cond` (`math:cond`, `math:then`, `math:otherwise`); a comparison (`< <= > >= == !=`) → a `math:op` like the arithmetic ones |
+| `accrual-check/model.ttl` | `chk:textBinary` gains the comparisons; `chk:textCond` writes `Piecewise((then, cond), (otherwise, True))` |
+| `tools/sympy_eq.py` | parse `Piecewise((value, cond), …)` and the comparisons; guard a boolean formula in `compare` |
+
+**The reading, now complete.** With both forks closed, the corpus is **additive over every shape but
+`table`** — and `table` is an additive leaf too, just unbuilt (rent: one consumer). So the lattice
+does **not fork over arithmetic + branch + a bounded fold**: the two "forks" §10 named were the
+*funnel's* writer + compare, and each closed with **one node**. `bench_waists.py --check` is green
+with `bracket` and `tiered` "represents it", plus an end-to-end piecewise check; a branch the
+definition does not carry is now **reported** (`chk:Differs`), not hidden behind "can't check".
+
+**What is left: one facet question.** **time** (pro-rata) is the only *facet* hole — the funnels
+*pass* it while silently losing the interval (§2's representability gap). **Declare it or refuse it**:
+with one consumer the discipline (`extract, don't invent`, [`grounding.md`](grounding.md) §5; rent,
+[`patterns.md`](patterns.md) §6) says **refuse** — the funnel should answer `chk:Unchecked` when a
+shape reads a period the code does not carry — which wants typed definition variables (a *duration* vs
+an *interval*). That, and **`table`** (a lookup leaf) when a second consumer appears. *(The refusal is
+built: §13.)*
+
+## 13. Result (2026-12-27) — the time facet, refused
+
+*The last hole (§10, **pro-rata**) is a **facet** question, and the discipline answers it: with one
+consumer, do **not** invent the facet (`extract, don't invent`, [`grounding.md`](grounding.md) §5;
+rent, [`patterns.md`](patterns.md) §6). The honest form of "declare or refuse" is **refuse**.*
+
+- A definition variable may be **typed**: a *duration* (a number of days — representable) or an
+  *interval* (`math:Interval`, a period — **not** representable).
+- `accrual-check/model.ttl` gains `chk:refuseInterval`, and `chk:load` is gated on *"no interval
+  variable"*: a definition that reads a period gets `chk:Unchecked` — *"the definition reads 'period',
+  a period -- a facet the funnel does not represent"* — instead of mapping a plain number to an
+  interval.
+
+`bench_waists.py --check` (green) drives the **real** funnel over an interval definition and checks the
+refusal; `engine/tests/test_accrual_check.py` covers it. The reading: **the funnel refuses a facet it
+does not have, rather than guessing** — §2's representability gap (`chk:Unchecked`) is, at last,
+*raised*.
+
+**Where the lattice stands.** The corpus is **additive over every shape**; the two "forks" were the
+*funnel* (closed, §11–12); **`table`** is an additive leaf awaiting a second consumer; and **time** is
+the one facet the tool does **not** have — *refused*, not invented. So the waist's facet set is *the
+coarsest set that is faithful for the goals at hand* (§6): a goal outside it gets an honest
+`chk:Unchecked`, never a confident wrong answer.
+

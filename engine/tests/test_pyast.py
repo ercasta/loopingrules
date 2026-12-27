@@ -241,3 +241,90 @@ def test_a_helper_loaded_for_a_call_site(loans):
     g = Graph().parse(data=pyast.run(str(loans), "Loan._daily_rate", str(TASK), site=site), format="turtle")
     b, _ = body(g)
     assert g.value(b, PY.site) == URIRef(site)
+
+
+FOLD = textwrap.dedent('''
+    def summed(rate, amount, periods):
+        total = 0
+        for i in range(periods):
+            total += rate * amount
+        return total
+
+    def summed2(rate, amount, start, stop):
+        return sum(rate * amount for i in range(start, stop))
+''')
+
+
+@pytest.fixture
+def fold(tmp_path):
+    f = tmp_path / "m.py"
+    f.write_text(FOLD, encoding="utf-8")
+    return f
+
+
+def test_a_fold_over_a_range_is_a_math_sum(fold):
+    """Code manipulation, step 4: a simple loop for a sum over periods -> one math:Sum."""
+    g = Graph().parse(data=pyast.run(str(fold), "summed", str(TASK)), format="turtle")
+    assert not list(g.subjects(RDF.type, PY.Unsupported))
+    [s] = list(g.subjects(RDF.type, MATH.Sum))
+    assert g.value(s, MATH["index"]) == Literal("i")
+    lo = g.value(s, MATH["from"])
+    assert g.value(lo, MATH.const) == Literal(0) and g.value(lo, PY.stmt) == g.value(s, PY.stmt)
+    assert g.value(g.value(s, MATH["to"]), PY.id) == Literal("periods")
+    term = g.value(s, MATH["term"])
+    assert g.value(term, MATH.op) == MATH.mul and g.value(term, PY.stmt) == g.value(s, PY.stmt)
+    # the body is one Return whose value is the sum
+    _, [ret] = body(g)
+    assert (ret, RDF.type, PY.Return) in g and g.value(ret, PY.value) == s
+
+
+def test_the_sum_builtin_is_the_same_sum(fold):
+    g = Graph().parse(data=pyast.run(str(fold), "summed2", str(TASK)), format="turtle")
+    assert not list(g.subjects(RDF.type, PY.Unsupported))
+    [s] = list(g.subjects(RDF.type, MATH.Sum))
+    assert g.value(g.value(s, MATH["from"]), PY.id) == Literal("start")
+    assert g.value(g.value(s, MATH["to"]), PY.id) == Literal("stop")
+    assert g.value(s, MATH["index"]) == Literal("i")
+
+
+COND = textwrap.dedent('''
+    def ternary(amount, threshold):
+        return amount * 0.1 if amount < threshold else amount * 0.2
+
+    def stmt_form(x, t):
+        if x >= t:
+            return x
+        return t
+''')
+
+
+@pytest.fixture
+def cond(tmp_path):
+    f = tmp_path / "c.py"
+    f.write_text(COND, encoding="utf-8")
+    return f
+
+
+def test_a_conditional_is_one_math_cond(cond):
+    """Code manipulation, step 4: a branch -> one math:Cond, with a comparison math:op."""
+    g = Graph().parse(data=pyast.run(str(cond), "ternary", str(TASK)), format="turtle")
+    assert not list(g.subjects(RDF.type, PY.Unsupported))
+    [c] = list(g.subjects(RDF.type, MATH.Cond))
+    cmp = g.value(c, MATH.cond)
+    assert g.value(cmp, MATH.op) == MATH.lt and g.value(cmp, PY.stmt) == g.value(c, PY.stmt)
+    then, other = g.value(c, MATH.then), g.value(c, MATH.otherwise)
+    assert float(g.value(g.value(then, MATH.right), MATH.const)) == 0.1
+    assert float(g.value(g.value(other, MATH.right), MATH.const)) == 0.2
+    _, [ret] = body(g)
+    assert (ret, RDF.type, PY.Return) in g and g.value(ret, PY.value) == c
+
+
+def test_an_if_else_that_returns_is_a_math_cond(cond):
+    g = Graph().parse(data=pyast.run(str(cond), "stmt_form", str(TASK)), format="turtle")
+    assert not list(g.subjects(RDF.type, PY.Unsupported))
+    [c] = list(g.subjects(RDF.type, MATH.Cond))
+    assert g.value(g.value(c, MATH.cond), MATH.op) == MATH.ge
+    assert g.value(g.value(c, MATH.then), PY.id) == Literal("x")
+    assert g.value(g.value(c, MATH.otherwise), PY.id) == Literal("t")
+
+

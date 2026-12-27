@@ -59,17 +59,23 @@ def test_the_ast_goes_and_the_results_stay(at_root):
     assert (URIRef("urn:py:loans.Loan.accrued_interest"), PY.calls, URIRef("urn:py:loans.Loan._daily_rate")) in g
 
 
-def variant(tmp_path, code: str, qualname: str, extra_sheet: str = "") -> Path:
+def variant(tmp_path, code: str, qualname: str, extra_sheet: str = "",
+            spec: str = "acc:accrual", knowledge: str = "") -> Path:
     """The example, checking one function of another module."""
     d = tmp_path / "accrual-check"
     shutil.copytree(EXAMPLE, d, ignore=shutil.ignore_patterns(".lr", "code"))
     (d / "rates.py").write_text(code, encoding="utf-8")
+    if knowledge:
+        (d / "knowledge.ttl").write_text(
+            (EXAMPLE / "knowledge.ttl").read_text(encoding="utf-8") + knowledge, encoding="utf-8")
     (d / "sheet.ttl").write_text(f'''
 @prefix acc: <https://loopingrules.org/examples/accrual#> .
+@prefix sumx: <https://loopingrules.org/examples/sum#> .
+@prefix prx: <https://loopingrules.org/examples/piece#> .
 @prefix chk: <https://loopingrules.org/chk#> .
 @prefix py:  <https://loopingrules.org/py#> .
 <urn:py:rates> a py:Module ; py:name "rates" ; py:file "{(d / 'rates.py').as_posix()}" .
-chk:t a chk:Conformance ; chk:spec acc:accrual ; chk:module <urn:py:rates> ; chk:qualname "{qualname}" .
+chk:t a chk:Conformance ; chk:spec {spec} ; chk:module <urn:py:rates> ; chk:qualname "{qualname}" .
 {extra_sheet}''', encoding="utf-8")
     return d
 
@@ -88,11 +94,25 @@ def test_names_flow_through_assignments_and_helpers_with_arguments(tmp_path):
 
 
 def test_unsupported_code_is_reported_not_guessed(tmp_path):
-    code = "def accrue(principal, rate, days):\n    if days < 0:\n        return 0\n    return principal * rate * days / 360\n"
+    code = ("def accrue(principal, rate, days):\n"
+            "    while days > 0:\n"
+            "        days = days - 1\n"
+            "    return principal * rate * days / 360\n")
     eng = run(variant(tmp_path, code, "accrue"))
     assert eng.sheet.value(CHK.t, CHK.result) == CHK.Unchecked
-    assert messages(eng) == ["accrue can't be checked yet: line 2 has a If, which the check doesn't handle."]
+    assert messages(eng) == ["accrue can't be checked yet: line 2 has a While, which the check doesn't handle."]
     assert not list(eng.sheet.triples((None, PY.scope, None)))
+
+
+def test_a_guard_branch_is_now_checked_not_unsupported(tmp_path):
+    """Since step 4, an if/else branch is a math:Cond, written as a Piecewise -- so a guard the
+    definition does not carry is *reported as a difference*, not hidden behind 'can't check'."""
+    code = ("def accrue(principal, rate, days):\n"
+            "    if days < 0:\n"
+            "        return 0\n"
+            "    return principal * rate * days / 360\n")
+    eng = run(variant(tmp_path, code, "accrue"))
+    assert eng.sheet.value(CHK.t, CHK.result) == CHK.Differs, messages(eng)
 
 
 def test_calls_outside_the_module_are_reported(tmp_path):
@@ -121,3 +141,98 @@ def test_a_missing_function_is_a_finding(tmp_path):
     assert eng.sheet.value(CHK.t, CHK.result) == CHK.Error
     assert messages(eng) == ["accrue couldn't be checked: pyast: no function accrue in "
                              f"{(tmp_path / 'accrual-check' / 'rates.py').as_posix()}"]
+
+
+SUM_KNOWLEDGE = '''
+@prefix sumx: <https://loopingrules.org/examples/sum#> .
+@prefix math: <https://loopingrules.org/math#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# A fold definition: the accrued interest summed over `periods` (code manipulation, step 4).
+sumx:summed a math:Definition ; rdfs:label "summed accrual" ;
+  math:formula "Sum((rate * amount), (i, 0, periods))" ;
+  math:uses sumx:rate , sumx:amount , sumx:periods .
+sumx:rate     rdfs:label "rate" .
+sumx:amount   rdfs:label "amount" .
+sumx:periods  rdfs:label "periods" .
+'''
+
+
+def test_a_fold_over_periods_is_checked(tmp_path):
+    """A sum over periods is written out and compared -- not reported as Unchecked."""
+    code = ("def accrue(rate, amount, periods):\n"
+            "    total = 0\n"
+            "    for i in range(periods):\n"
+            "        total += rate * amount\n"
+            "    return total\n")
+    eng = run(variant(tmp_path, code, "accrue", spec="sumx:summed", knowledge=SUM_KNOWLEDGE))
+    assert eng.sheet.value(CHK.t, CHK.result) == CHK.Conforms, messages(eng)
+    assert not list(eng.sheet.triples((None, PY.scope, None)))
+
+
+def test_a_fold_with_a_different_bound_differs(tmp_path):
+    code = ("def accrue(rate, amount, periods):\n"
+            "    total = 0\n"
+            "    for i in range(periods + 1):\n"
+            "        total += rate * amount\n"
+            "    return total\n")
+    eng = run(variant(tmp_path, code, "accrue", spec="sumx:summed", knowledge=SUM_KNOWLEDGE))
+    assert eng.sheet.value(CHK.t, CHK.result) == CHK.Differs, messages(eng)
+
+
+PIECE_KNOWLEDGE = '''
+@prefix prx: <https://loopingrules.org/examples/piece#> .
+@prefix math: <https://loopingrules.org/math#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# A branch definition: a marginal rate, 10% below the threshold, 20% at or above it
+# (code manipulation, step 4 -- a day-count convention is usually a branch).
+prx:bracket a math:Definition ; rdfs:label "marginal rate" ;
+  math:formula "Piecewise((amount * 0.1, amount < threshold), (amount * 0.2, True))" ;
+  math:uses prx:amount , prx:threshold .
+prx:amount    rdfs:label "amount" .
+prx:threshold rdfs:label "threshold" .
+'''
+
+
+def test_a_conditional_is_checked(tmp_path):
+    """An if/else branch is written as a Piecewise and compared -- not reported as Unchecked."""
+    code = ("def bracket(amount, threshold):\n"
+            "    return amount * 0.1 if amount < threshold else amount * 0.2\n")
+    eng = run(variant(tmp_path, code, "bracket", spec="prx:bracket", knowledge=PIECE_KNOWLEDGE))
+    assert eng.sheet.value(CHK.t, CHK.result) == CHK.Conforms, messages(eng)
+    assert not list(eng.sheet.triples((None, PY.scope, None)))
+
+
+def test_a_conditional_with_a_different_branch_differs(tmp_path):
+    code = ("def bracket(amount, threshold):\n"
+            "    if amount < threshold:\n"
+            "        return amount * 0.15\n"
+            "    return amount * 0.2\n")
+    eng = run(variant(tmp_path, code, "bracket", spec="prx:bracket", knowledge=PIECE_KNOWLEDGE))
+    assert eng.sheet.value(CHK.t, CHK.result) == CHK.Differs, messages(eng)
+
+
+INTERVAL_KNOWLEDGE = '''
+@prefix prx: <https://loopingrules.org/examples/piece#> .
+@prefix math: <https://loopingrules.org/math#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# A definition whose variable is a *period* (an interval) -- the "time" facet the funnel does not
+# have (waists.md §13). A duration (a number of days) is representable; an interval is refused.
+prx:spread a math:Definition ; rdfs:label "spread" ;
+  math:formula "amount * days / total_days" ;
+  math:uses prx:amount , prx:period .
+prx:amount rdfs:label "amount" .
+prx:period a math:Interval ; rdfs:label "period" .
+'''
+
+
+def test_a_definition_that_reads_a_period_is_refused(tmp_path):
+    """The time facet: a definition that reads an interval is *refused* (chk:Unchecked), not silently
+    mapped to a number -- the pro-rata gap made honest (waists.md §13)."""
+    code = "def spread(amount, days, total_days):\n    return amount * days / total_days\n"
+    eng = run(variant(tmp_path, code, "spread", spec="prx:spread", knowledge=INTERVAL_KNOWLEDGE))
+    assert eng.sheet.value(CHK.t, CHK.result) == CHK.Unchecked
+    assert messages(eng) == ["spread can't be checked: the definition reads 'period', a period -- "
+                             "a facet the funnel does not represent."]

@@ -37,7 +37,7 @@ LoopingRules is a working "semantic spreadsheet".
   time (D39).
 - **Sharing:** `.lr.zip` with manifests, plus controller and library packs.
 
-**479 tests green**; the default suite takes ~2–3 min, `pytest --slow` adds the full Rubik solves
+**511 tests green**; the default suite takes ~2–3 min, `pytest --slow` adds the full Rubik solves
 (~22 s).
 
 ## How to run

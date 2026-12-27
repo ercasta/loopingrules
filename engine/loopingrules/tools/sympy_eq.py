@@ -10,9 +10,11 @@ or
         math:difference "principal*rate*days/26280" ;   # spec - code, simplified
         math:ratio "72/73" .                             # code / spec, when it's a constant
 
-The formulas use + - * / ** and unary minus, numbers and names; nothing else is
-accepted. They are read with Python's `ast` and built into sympy expressions here,
-never evaluated: a formula comes from the sheet. Needs sympy (`loopingrules[code]`).
+The formulas use + - * / ** and unary minus, the comparisons `< <= > >= == !=`, a
+`Piecewise((value, cond), ...)` conditional, a `Sum(body, (i, lo, hi))` fold, `True`/`False`,
+numbers and names; nothing else is accepted. They are read with Python's `ast` and built into
+sympy expressions here, never evaluated: a formula comes from the sheet. Needs sympy
+(`loopingrules[code]`).
 """
 
 from __future__ import annotations
@@ -41,10 +43,32 @@ def to_sympy(text: str):
         if isinstance(e, ast.UnaryOp) and isinstance(e.op, (ast.USub, ast.UAdd)):
             v = walk(e.operand)
             return -v if isinstance(e.op, ast.USub) else v
+        if isinstance(e, ast.Constant) and isinstance(e.value, bool):
+            return sympy.true if e.value else sympy.false
         if isinstance(e, ast.Constant) and type(e.value) in (int, float):
             return sympy.Rational(str(e.value))  # exact: 0.05 is 1/20, 360.0 is 360
         if isinstance(e, ast.Name):
             return symbols.setdefault(e.id, sympy.Symbol(e.id))
+        if isinstance(e, ast.Compare) and len(e.ops) == 1 and len(e.comparators) == 1:
+            rel = {ast.Lt: sympy.Lt, ast.LtE: sympy.Le, ast.Gt: sympy.Gt,
+                   ast.GtE: sympy.Ge, ast.Eq: sympy.Eq, ast.NotEq: sympy.Ne}.get(type(e.ops[0]))
+            if rel is not None:
+                return rel(walk(e.left), walk(e.comparators[0]))
+        if isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and e.func.id == "Piecewise":
+            pairs = []
+            for arg in e.args:
+                if not (isinstance(arg, ast.Tuple) and len(arg.elts) == 2):
+                    raise FormulaError(f"a Piecewise takes (value, condition): {ast.unparse(e)!r}")
+                pairs.append((walk(arg.elts[0]), walk(arg.elts[1])))
+            return sympy.Piecewise(*pairs)
+        if (isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and e.func.id == "Sum"
+                and not e.keywords and len(e.args) == 2 and isinstance(e.args[1], ast.Tuple)
+                and len(e.args[1].elts) == 3 and isinstance(e.args[1].elts[0], ast.Name)):
+            idx = e.args[1].elts[0].id
+            sym = symbols.setdefault(idx, sympy.Symbol(idx))
+            lo = walk(e.args[1].elts[1])
+            hi = walk(e.args[1].elts[2]) - 1     # our bounds are half-open, like Python's range()
+            return sympy.Sum(walk(e.args[0]), (sym, lo, hi))
         raise FormulaError(f"not allowed in a formula: {ast.unparse(e)!r}")
 
     try:
@@ -59,15 +83,25 @@ def compare(subject: str, spec: str, code: str) -> str:
 
     s, c = to_sympy(spec), to_sympy(code)
     lines = [f"@prefix math: <{MATH}> .", f"<{subject}> math:equivalent "]
-    diff = sympy.simplify(s - c)
-    if diff == 0:
+    diff = None
+    if s != c:
+        try:
+            diff = sympy.simplify(s - c)
+        except TypeError:               # a boolean formula (a bare comparison): no difference
+            diff = None
+    if s == c or diff == 0:
         lines[-1] += "true ."
         return "\n".join(lines) + "\n"
-    lines[-1] += f"false ; math:difference {json.dumps(sympy.sstr(diff))}"
-    if s != 0:
-        ratio = sympy.simplify(c / s)
-        if not ratio.free_symbols:
-            lines[-1] += f" ; math:ratio {json.dumps(sympy.sstr(ratio))}"
+    lines[-1] += "false"
+    if diff is not None:
+        lines[-1] += f" ; math:difference {json.dumps(sympy.sstr(diff))}"
+        if s != 0:
+            try:
+                ratio = sympy.simplify(c / s)
+            except TypeError:
+                ratio = None
+            if ratio is not None and not ratio.free_symbols:
+                lines[-1] += f" ; math:ratio {json.dumps(sympy.sstr(ratio))}"
     lines[-1] += " ."
     return "\n".join(lines) + "\n"
 

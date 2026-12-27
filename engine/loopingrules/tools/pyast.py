@@ -21,6 +21,13 @@ Prints, on stdout (a call with `lr:stdoutFormat lr:Turtle`, D42):
       [ a py:Name ; py:id "days" ]
       [ a py:Attribute ; py:attr "annual_rate" ; py:value [ a py:Name ; py:id "self" ] ]
       [ a py:Call ; py:func "self._daily_rate" ; py:arg [ py:index 0 ; py:value e ] ]
+  A simple **fold** over a range is one math:Sum (`total = 0; for i in range(...): total += term;
+  return total`, or `return sum(term for i in range(...))`):
+      [ a math:Sum ; math:index "i" ; math:from e ; math:to e ; math:term e ]
+  A **conditional** is one math:Cond (`a if c else b`, or an if/else that returns); a comparison is a
+  `math:op` like the arithmetic ones (lt le gt ge eq ne):
+      [ a math:Cond ; math:cond e ; math:then e ; math:otherwise e ]
+      [ math:op math:lt ; math:left e ; math:right e ]
   Every node inside a statement has `py:stmt <the statement>`, so operations find the
   statement an expression belongs to without walking up the tree.
 - what names resolve to within the module (parsing facts, so the tool states them):
@@ -225,6 +232,23 @@ def expr(out: Out, e: ast.expr) -> str:
             out.add(arg, "py:keyword", literal(k.arg) if k.arg else literal("**"))
             out.add(arg, "py:value", expr(out, k.value))
         return n
+    if isinstance(e, ast.IfExp):
+        # `a if c else b` -- a conditional expression, the piecewise of code manipulation, step 4
+        n = out.node(line)
+        out.add(n, "a", "math:Cond")
+        out.add(n, "math:cond", expr(out, e.test))
+        out.add(n, "math:then", expr(out, e.body))
+        out.add(n, "math:otherwise", expr(out, e.orelse))
+        return n
+    if isinstance(e, ast.Compare) and len(e.ops) == 1 and len(e.comparators) == 1:
+        cmp = {ast.Lt: "lt", ast.LtE: "le", ast.Gt: "gt", ast.GtE: "ge",
+               ast.Eq: "eq", ast.NotEq: "ne"}.get(type(e.ops[0]))
+        if cmp is not None:
+            n = out.node(line)
+            out.add(n, "math:op", f"math:{cmp}")
+            out.add(n, "math:left", expr(out, e.left))
+            out.add(n, "math:right", expr(out, e.comparators[0]))
+            return n
     return unsupported(out, e)
 
 
@@ -262,6 +286,84 @@ def stmt(out: Out, s: ast.stmt) -> str:
     return n
 
 
+def _const(out: Out, value: int, line=None) -> str:
+    n = out.node(line)
+    out.add(n, "math:const", literal(value))
+    return n
+
+
+def _range_bounds(call) -> tuple | None:
+    """`range(stop)` or `range(start, stop)` -> `(start_or_None, stop)`; None for a step or a
+    non-`range` iterable (a step is out of scope)."""
+    if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+            and call.func.id == "range" and not call.keywords):
+        return None
+    if len(call.args) == 1:
+        return (None, call.args[0])
+    if len(call.args) == 2:
+        return (call.args[0], call.args[1])
+    return None
+
+
+def sum_of(fn) -> tuple | None:
+    """A simple **fold** over a range -> `(index, start_or_None, stop, term)`; None otherwise.
+
+    Two shapes (code manipulation, step 4 -- "simple loops (sums over periods)"):
+
+        total = 0                            return sum(term for i in range(...))
+        for i in range(...):
+            total += term
+        return total
+    """
+    body = statements(fn)
+    if (len(body) == 3 and isinstance(body[0], ast.Assign) and len(body[0].targets) == 1
+            and isinstance(body[0].targets[0], ast.Name)
+            and isinstance(body[0].value, ast.Constant) and body[0].value.value == 0
+            and isinstance(body[1], ast.For) and isinstance(body[1].target, ast.Name)
+            and len(body[1].body) == 1 and isinstance(body[1].body[0], ast.AugAssign)
+            and isinstance(body[1].body[0].op, ast.Add)
+            and isinstance(body[1].body[0].target, ast.Name)
+            and body[1].body[0].target.id == body[0].targets[0].id
+            and isinstance(body[2], ast.Return) and isinstance(body[2].value, ast.Name)
+            and body[2].value.id == body[0].targets[0].id):
+        bounds = _range_bounds(body[1].iter)
+        if bounds is not None:
+            return (body[1].target.id, bounds[0], bounds[1], body[1].body[0].value)
+    head = body[0] if len(body) == 1 else None
+    if (isinstance(head, ast.Return) and isinstance(head.value, ast.Call)
+            and isinstance(head.value.func, ast.Name) and head.value.func.id == "sum"
+            and len(head.value.args) == 1):
+        gen = head.value.args[0]
+        if isinstance(gen, ast.GeneratorExp) and len(gen.generators) == 1:
+            comp = gen.generators[0]
+            if isinstance(comp.target, ast.Name) and not comp.ifs and not comp.is_async:
+                bounds = _range_bounds(comp.iter)
+                if bounds is not None:
+                    return (comp.target.id, bounds[0], bounds[1], gen.elt)
+    return None
+
+
+def cond_of(fn) -> tuple | None:
+    """An **if/else branch that returns** -> `(test, then, otherwise)`; None otherwise. A ternary
+    (`a if c else b`) is handled by `expr`; these are the statement forms:
+
+        if cond:              if cond:
+            return a              return a
+        return b              else:
+                                  return b
+    """
+    body = statements(fn)
+    if (len(body) == 1 and isinstance(body[0], ast.If) and len(body[0].body) == 1
+            and isinstance(body[0].body[0], ast.Return) and len(body[0].orelse) == 1
+            and isinstance(body[0].orelse[0], ast.Return)):
+        return (body[0].test, body[0].body[0].value, body[0].orelse[0].value)
+    if (len(body) == 2 and isinstance(body[0], ast.If) and len(body[0].body) == 1
+            and isinstance(body[0].body[0], ast.Return) and not body[0].orelse
+            and isinstance(body[1], ast.Return)):
+        return (body[0].test, body[0].body[0].value, body[1].value)
+    return None
+
+
 def _iri(value: str, what: str) -> str:
     if not value or any(c in value for c in '<>"{}|\\^` \t\n') or ":" not in value:
         raise LookupError(f"the {what} must be an absolute IRI, not {value!r}")
@@ -291,10 +393,46 @@ def run(file: str, qualname: str, scope: str, module: str | None = None, site: s
     out.add(body, "py:function", iri)
     if site_iri:
         out.add(body, "py:site", site_iri)
-    for i, s in enumerate(statements(fn)):
-        n = stmt(out, s)
-        out.add(body, "py:statement", n)
-        out.add(n, "py:index", literal(i))
+    fold = sum_of(fn)
+    cond = None if fold is not None else cond_of(fn)
+    if fold is not None:
+        index, start, stop, term = fold
+        ret = out.node(fn.lineno)
+        out.add(ret, "a", "py:Return")
+        out.stmt = ret
+        try:
+            s = out.node(fn.lineno)
+            out.add(s, "a", "math:Sum")
+            out.add(s, "math:index", literal(index))
+            out.add(s, "math:from", expr(out, start) if start is not None else _const(out, 0))
+            out.add(s, "math:to", expr(out, stop))
+            out.add(s, "math:term", expr(out, term))
+            out.add(ret, "py:value", s)
+        finally:
+            out.stmt = None
+        out.add(body, "py:statement", ret)
+        out.add(ret, "py:index", literal(0))
+    elif cond is not None:
+        test, then, other = cond
+        ret = out.node(fn.lineno)
+        out.add(ret, "a", "py:Return")
+        out.stmt = ret
+        try:
+            n = out.node(fn.lineno)
+            out.add(n, "a", "math:Cond")
+            out.add(n, "math:cond", expr(out, test))
+            out.add(n, "math:then", expr(out, then))
+            out.add(n, "math:otherwise", expr(out, other))
+            out.add(ret, "py:value", n)
+        finally:
+            out.stmt = None
+        out.add(body, "py:statement", ret)
+        out.add(ret, "py:index", literal(0))
+    else:
+        for i, s in enumerate(statements(fn)):
+            n = stmt(out, s)
+            out.add(body, "py:statement", n)
+            out.add(n, "py:index", literal(i))
     for callee in sorted(out.calls):
         out.add(iri, "py:calls", callee)  # a declaration-level fact: not scoped
     return out.text()

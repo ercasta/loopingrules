@@ -25,15 +25,30 @@ chk:ConformanceShape a sh:NodeShape ; sh:targetClass chk:Conformance ;
 # --- 1. load --------------------------------------------------------------------------
 
 chk:load a lr:Operation ; rdfs:label "load the function" ;
-  lr:where """ ?task a chk:Conformance ; chk:module ?m ; chk:qualname ?q .
+  lr:where """ ?task a chk:Conformance ; chk:spec ?spec ; chk:module ?m ; chk:qualname ?q .
                ?m py:file ?file ; py:name ?mn .
                FILTER NOT EXISTS { ?task chk:function ?any }
+               FILTER NOT EXISTS { ?spec math:uses ?iv . ?iv a math:Interval }
                BIND(IRI(CONCAT("urn:py:", ?mn, ".", ?q)) AS ?f)
                BIND(CONCAT("python -m loopingrules.tools.pyast '", ?file, "' '", ?q, "' --module '", ?mn,
                            "' --scope '", STR(?task), "'") AS ?cmd) """ ;
   lr:insert """ ?task chk:function ?f .
                 [] a lr:ShellCall ; lr:command ?cmd ; lr:status lr:Pending ; lr:stdoutFormat lr:Turtle ;
                    chk:loadFor ?task . """ .
+
+# Does it *fit*? A definition whose variable is a **period** (an interval) reads a facet the funnel
+# does not have (time), so the funnel **refuses** -- chk:Unchecked -- rather than map a plain number
+# to a period (waists.md §13, "declare or refuse"). A *duration* (a number of days) is representable;
+# an interval is not, and its difference is not guessed.
+chk:refuseInterval a lr:Operation ; rdfs:label "refuse a shape that reads a period" ;
+  lr:params "task" ;
+  lr:where """ ?task a chk:Conformance ; chk:spec ?spec ; chk:qualname ?q .
+               ?spec math:uses ?var . ?var a math:Interval ; rdfs:label ?l .
+               FILTER NOT EXISTS { ?task chk:result ?any }
+               BIND(CONCAT(?q, " can't be checked: the definition reads '", ?l,
+                           "', a period -- a facet the funnel does not represent.") AS ?text) """ ;
+  lr:insert """ ?task chk:result chk:Unchecked .
+                [] lr:channel lr:out ; a lr:Say ; lr:text ?text ; chk:about ?task . """ .
 
 # A helper the body calls (pyast resolved it: py:calls), loaded for that one call site,
 # so its parameters can be bound to that call's arguments.
@@ -165,7 +180,9 @@ chk:textBinary a lr:Operation ; rdfs:label "write: an operation" ;
   lr:where """ ?n math:op ?op ; math:left ?l ; math:right ?r ; py:scope ?task .
                FILTER NOT EXISTS { ?n math:text ?any }
                ?l math:text ?lt . ?r math:text ?rt .
-               VALUES (?op ?sym) { (math:add " + ") (math:sub " - ") (math:mul " * ") (math:div " / ") (math:pow " ** ") }
+               VALUES (?op ?sym) { (math:add " + ") (math:sub " - ") (math:mul " * ") (math:div " / ") (math:pow " ** ")
+                                   (math:lt " < ") (math:le " <= ") (math:gt " > ") (math:ge " >= ")
+                                   (math:eq " == ") (math:ne " != ") }
                BIND(CONCAT("(", ?lt, ?sym, ?rt, ")") AS ?t) """ ;
   lr:insert """ ?n math:text ?t . """ .
 
@@ -173,6 +190,33 @@ chk:textNeg a lr:Operation ; rdfs:label "write: a negation" ;
   lr:where """ ?n math:op math:neg ; math:arg ?a ; py:scope ?task . ?a math:text ?at .
                FILTER NOT EXISTS { ?n math:text ?any }
                BIND(CONCAT("(-", ?at, ")") AS ?t) """ ;
+  lr:insert """ ?n math:text ?t . """ .
+
+# A fold over a range (`math:Sum`): the sum's index is a py:Name inside the term, and the sum
+# is written `Sum(term, (index, from, to))` -- the shape sympy_eq reads (code manipulation, step 4).
+chk:textIndex a lr:Operation ; rdfs:label "write: a sum's index" ;
+  lr:where """ ?s a math:Sum ; math:index ?x ; math:term ?t ; py:scope ?task .
+               ?n a py:Name ; py:id ?x ; py:scope ?task .
+               FILTER NOT EXISTS { ?n math:text ?any } """ ;
+  lr:insert """ ?n math:text ?x . """ .
+
+chk:textSum a lr:Operation ; rdfs:label "write: a sum over a range" ;
+  lr:where """ ?s a math:Sum ; math:index ?x ; math:term ?t ; py:scope ?task .
+               ?t math:text ?tt .
+               OPTIONAL { ?s math:from ?f . ?f math:text ?ft }
+               OPTIONAL { ?s math:to ?z . ?z math:text ?zt }
+               FILTER NOT EXISTS { ?s math:text ?any }
+               BIND(CONCAT("Sum(", ?tt, ", (", ?x, ", ", COALESCE(?ft, "0"), ", ",
+                           COALESCE(?zt, "0"), "))") AS ?text) """ ;
+  lr:insert """ ?s math:text ?text . """ .
+
+# A conditional (`math:Cond`): written `Piecewise((then, cond), (otherwise, True))` -- the shape
+# sympy_eq reads (a branch, e.g. a day-count convention; code manipulation, step 4).
+chk:textCond a lr:Operation ; rdfs:label "write: a conditional" ;
+  lr:where """ ?n a math:Cond ; math:cond ?c ; math:then ?a ; math:otherwise ?b ; py:scope ?task .
+               ?c math:text ?ct . ?a math:text ?at . ?b math:text ?bt .
+               FILTER NOT EXISTS { ?n math:text ?any }
+               BIND(CONCAT("Piecewise((", ?at, ", ", ?ct, "), (", ?bt, ", True))") AS ?t) """ ;
   lr:insert """ ?n math:text ?t . """ .
 
 # --- 5. compare -------------------------------------------------------------------------

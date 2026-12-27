@@ -58,15 +58,16 @@ the docs map in [`README.md`](README.md).*
   Build it on a `pyfacts` tool (not yet written, [`code_manipulation.md`](notes/code_manipulation.md)
   step 1) and see whether the **shape** — how a repo names its layers — is shareable: the `k+m` vs
   `k·m` wall, on real repos. ([`expert_cooperation.md`](notes/expert_cooperation.md) §8)
-- **define/discover the waists** — the next point the shape work reached: the waist is a **lattice of
-  partial domains ("facets")** both business and code project onto. Method: **define the facets,
-  discover the candidates** (P8; the corpus offers candidates). Two steps, cheapest first:
-  **(1) inventory** the facets we already have (`math:` ops, the `effx:` dimensions, the hub/recipe
-  roles) with *denotation / universe (D57) / algebra*, per goal — showing the **holes** (piecewise,
-  fold, table, time); **(2) the business-shape corpus** over the same two funnels, reading off the
-  needed facets and **additive-vs-fork**. The number of waists is the **MDL/rent optimum, per goal**
-  — not arbitrary: *many **shared** facets ≈ M+N; many **unshared** ≈ M·N*.
-  ([`waists.md`](notes/waists.md))
+- **define/discover the waists — done.** `bench_waists.py --check` (green) runs §8's two steps: the
+  **inventory** (the `math:` ops, the `effx:` dimensions, the hub/recipe roles — each with
+  *denotation / universe (D57) / algebra* and the goal that selects it) and the **business-shape
+  corpus** (accrual / bracket / tiered / pro-rata / table) over the same two funnels (conformance +
+  effects). Reading: the **scalar facets are additive**; the corpus's two **forks** — the **fold**
+  (`math:sum`) and the **piecewise** (`math:Cond`) — were **funnel** extensions, not facet families,
+  and both are **built** (`pyast` → model → `sympy_eq`, with tests); and **time** is **refused**
+  (`chk:refuseInterval`: a definition reading a *period* gets `chk:Unchecked`) — the honest read, one
+  consumer. So the corpus is additive over every shape; **table** (a lookup leaf) awaits a second
+  consumer. ([`waists.md`](notes/waists.md) §10–13)
 
 ## Open points
 
