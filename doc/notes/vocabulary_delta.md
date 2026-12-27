@@ -100,3 +100,27 @@ declared data. (It extends the **vocabulary map** instrument, `vocabulary.md` §
 - **The stage granularity** — when is a stage "the same" across goals?
 - **The mapping's rent** — a mapping is authored per goal/domain; is *that* the real cost, more than
   the atoms?
+
+## 10. Result (2026-12-27) — the instrument, run
+
+`bench_vocabulary_delta.py --check` — it counts a pack's declared terms (predicates, object IRIs, and
+the `py:`/`math:` names *inside* a rule's query text, which are not triples until it runs) and buckets
+them **code-side / domain-side / shared**. Built because
+[`effects_scaling.md`](effects_scaling.md) §7 axis D came back `k · m` — to price *which* vocabulary
+crosses a boundary.
+
+| axis | `\|V(A)\|` | `\|V(B)\|` | `\|V(A∪B)\|` | sum | reading |
+|---|---|---|---|---|---|
+| **1** second goal, same code (`accrual-check` vs the day-count effects goal) | 93 | 27 | 99 | 120 | **k+m** — reuses 16 code terms, adds 6 (its own `effx:`) |
+| **2** second domain (`accrual-check` vs `purchase`) | 93 | 147 | 218 | 240 | the delta is 52% — 36 bespoke domain terms **+** an 89-term shared framework (`core`) |
+
+So the **hourglass test passes for a second goal** over the same code (the `py:`/`math:` vocabulary
+is *shared*, not re-minted) and the second *domain* is its own vocabulary — expected, since knowledge
+lives in the domain. The sharper number is `effects_scaling.md` axis D: the *words* cross shapes
+(the hub's roles), the **rule does not** — an operation is bound to the join shape it reads. That is
+the same wall [`hubs.md`](hubs.md) §5 named, now measured two ways.
+
+**What the result decides (§7):** a new *goal* over the same code is cheap (k+m); a new *domain*
+shares only what its *shape* shares. Scoping the tool to the domains it earns, and treating the
+shape (not just the word) as the unit that must be shared, is the honest read. (Open 1 bites here:
+"the same IRI" is the wrong unit — a *role* and a *shape* are.)

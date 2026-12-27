@@ -22,20 +22,24 @@ the docs map in [`README.md`](README.md).*
   `bench_learned_markers.py`, each with `--check`). Next: run **rung 4 against the real engine's
   candidates** (rungs 1–3 drive the engine; rung 4's episodes are synthetic), then build the
   **inventing-new-markers** experiment. ([`mvp_code_markers.md`](notes/mvp_code_markers.md) §11–14)
-- **scale the effects map** — the effects layer is built (`bench_effects_coding.py` /
-  `bench_effects_accrual.py` / `bench_effects_scope.py`; `policy_engine.md` §1.13). Next: the
-  **wide-deep probe** `bench_effects_wide.py` — does composition scale, does the name space stay
-  bounded, does the inverse (synthesis) hold — and let its outcome pick the next track
-  (**more library**, the **engine** (D57/RETE), or an **algorithm tool**).
-  ([`effects_scaling.md`](notes/effects_scaling.md), [`algorithm_tools.md`](notes/algorithm_tools.md))
+- **the effects map, after the probe** — the wide-deep probe is **built and green**
+  (`bench_effects_wide.py --check`, six axes). Result: composition is linear (A); the state space
+  closes under interference but not under free composition (B/E); the flow's read set is bounded —
+  *but a role-binding rule reads `ALL`* (C → the **engine** track, D57/RETE); and axis D (the
+  preliminary vocabulary delta) came back **k·m** — the hub's *rule* does not cross shapes. The
+  probe picked the track: **the vocabulary delta** (below), then the engine.
+  ([`effects_scaling.md`](notes/effects_scaling.md) §7, [`algorithm_tools.md`](notes/algorithm_tools.md))
 - **the roles → a scope primitive (§1.15, Open 17)** — a marker's gate is duplicated into every
   operation it activates (rung 3 gates all four). Declare a **scope** once (the marker, its operand
   class, the operations it activates) and let the support gate *and* the scorer **reference** it. The
   lint: *the same gate repeated in N operations ⇒ declare a scope*.
-- **the vocabulary delta** — does "knowledge as data" scale? Measure the **new vs reused** atoms when
-  adding a **second goal** over `accrual-check`'s code (the call-level architecture goal,
-  `code_manipulation.md` step 1), then a **second domain** (`purchase`). Report the delta and the
-  `k + m` slope. ([`vocabulary_delta.md`](notes/vocabulary_delta.md))
+- **the vocabulary delta** — the instrument is **built and green**
+  (`bench_vocabulary_delta.py --check`). Reading: a **second goal** over the same code is **k+m** (the
+  `py:`/`math:` vocabulary is reused); a **second domain** is its own vocabulary (the delta). Combined
+  with the effect probe's axis D (the *rule* does not cross shapes), the next questions are the
+  **shape** as the shared unit
+  (a hub role *and* its join shape, [`hubs.md`](notes/hubs.md) §7) and the **engine** (C's `ALL`).
+  ([`vocabulary_delta.md`](notes/vocabulary_delta.md) §10)
 
 ## Open points
 

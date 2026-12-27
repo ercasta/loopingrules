@@ -84,3 +84,31 @@ So the probe does double duty: it measures the effects layer **and** it tells us
    ([`algorithm_tools.md`](algorithm_tools.md) §8.5)?
 4. **The library's home** (D): a hub of *effects* — the same pack as the marker vocabulary (Open 15),
    versioned/pinned (D49/D56).
+
+## 7. Result (2026-12-27) — the probe, run
+
+`bench_effects_wide.py --check` (six axes, all green):
+
+| axis | reading |
+|---|---|
+| **A** width | compose is **linear in the length, flat in the width** — log-log slope `+1.00` vs `L`, `+0.00` vs `L·D` |
+| **B** depth | the reachable state set **closes** under interference (30 states) and is **unbounded** under free composition (a `scale` ring hits the cap) — a well-founded lattice *only where interference absorbs* |
+| **C** breadth | the flow's read set is a **bounded, declared** key set (19 keys, no `ALL`); a *role-binding* rule (the hub) reads **`ALL`** — the **D57 gap**, named |
+| **D** library | **`k · m`** — see below |
+| **E** names | named composites **converge** under dominance, **explode** under free composition |
+| **F** inverse | a target effect has many causes (12 at `L=4`, 130 at `L=5`) and the count grows — the inverse is a *set*, so synthesis needs a preference over causes |
+
+**Axis D came back `k · m` — the preliminary vocabulary delta.** The hub's *rule* does not transfer
+to the second real domain: `hub:overBudget` needs budget and cost on **one node**; architect's
+`ar:Design` carries both, but purchase's cost (`buy:total`) sits on the *quote* — the rule fires for
+architect, does **not** for purchase, and fires again only once purchase adds its own **bridge**
+(the shape wall, [`hubs.md`](hubs.md) §5). On same-shape domains the pack is `k + m` (k rules once
++ one binding per domain); across *shapes* each domain needs its own rule, so the site count is
+`k · m` (measured: `k=4` hub ops constant, twin ops `4 → 12 → 24`).
+
+Per the scout's contract the outcome **picks the track**: the *transfer* broke before the name space
+or the inverse did, so the move is **the full vocabulary delta**
+([`vocabulary_delta.md`](vocabulary_delta.md) §10, `bench_vocabulary_delta.py`) — price *which*
+vocabulary transfers, before scaling the library. Two side findings still name tracks: **C** names
+the **engine** (the role-binding join reads `ALL` → D57/RETE), and **B/E** name the ceiling that a
+non-absorbing dimension (`scale`) has **no bound** — the MDL optimum holds only for interference.
