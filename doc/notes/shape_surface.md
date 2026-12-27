@@ -166,11 +166,14 @@ These are the patterns the scaling work must respect — and the surface must en
 The surface is a **hypothesis**, and scaling is its **falsifier**. Do *not* build it until the
 measurement holds. The experiments to run, posed in **shape** terms:
 
-- **The shape-transfer probe (decisive).** Extend `bench_effects_wide.py` axis D from "same-shape
-  domains" to **shape adaptation**: the unit is a **shape** (roles + arrangement); measure `k + m`
-  vs `k · m` when a **shape-bound** rule (with a `link` role) serves domains whose topology *differs*,
-  counting the **adapter** where it must. *Falsifier:* if even shape-bound rules are `k · m`, the
-  surface is not worth building.
+- **The shape-transfer probe (decisive).** *Built and green — `bench_effects_wide.py` axis **D2***:
+  the same **shape-bound** rule (a `link` role) fires in **2 of 3** synthetic domains of *differing
+  topology* with a **binding alone**, and in **3 of 3** once the one domain whose graph genuinely
+  differs (a spend reached in **two hops**) adds an **adapter**; the *word-bound* hub fires **0**
+  (it needs a rule per shape). So a shape-bound pack is **`k + m + adapters`**, the word-bound one
+  `k · m` — **the hypothesis holds: the shape is the unit.** *Caveats, both live:* the shape-bound
+  rule reads **`ALL`** today (a role join — **D57** must bound it, and reach *paths*), and the
+  **adapter** is the real rent (count it). Proceed to the experiments below before building.
 - **D57 in the loop (the engine track).** Re-run axis C's per-tick cost with **declared universes**
   (the pruned regime), to price the engine work the surface would make intrinsic.
 - **Scale the library.** More dimensions/effects/domains, measuring the slope *with the shape

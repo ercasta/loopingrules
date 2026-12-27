@@ -316,6 +316,97 @@ def _d_slope_runs(k: int, m: int) -> int:
     return sum(1 for _ in eng.sheet.triples((None, RDF.type, LR.Finding)))
 
 
+# --- D, part 2: shape adaptation -- does a *shape-bound* rule cross topologies? ----------------
+# The decisive question for the (deferred) shape surface (doc/notes/shape_surface.md §7). The old
+# hub binds value *words* only, so it needs budget and cost on one node -- architect fits, purchase
+# does not. A **shape-bound** rule binds the *edge* too (a `link` role), so it should serve domains
+# whose topology differs with only a *binding* -- and need an **adapter** only where the graph's
+# shape genuinely differs (here, a spend reached in two hops). If shape-bound rules are still k*m,
+# the surface is not worth building.
+
+SHAPE_ROLES = '''\
+@prefix hub:  <https://loopingrules.org/hub#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+hub:budget  a hub:Role ; rdfs:label "budget" .
+hub:spend   a hub:Role ; rdfs:label "spend" .
+hub:link    a hub:Role ; rdfs:label "link" .
+hub:subject a hub:Role ; rdfs:label "subject" .
+'''
+
+SHAPE_RULE = '''\
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix hub:  <https://loopingrules.org/hub#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+hub:overBudgetLinked a lr:Operation ; rdfs:label "report over budget (shape-bound)" ;
+  lr:where """ ?thing a ?class .
+                ?class hub:budget ?budgetRole ; hub:spend ?spendRole ;
+                       hub:link ?linkRole ; hub:subject ?subjectClass .
+                ?thing ?budgetRole ?budget .
+                ?thing ?linkRole ?subject . ?subject a ?subjectClass .
+                ?subject ?spendRole ?spend .
+                FILTER(?spend > ?budget)
+                FILTER NOT EXISTS { ?f a lr:Finding ; hub:overBudgetOf ?thing } """ ;
+  lr:insert """ [] lr:channel lr:out ; a lr:Finding ; lr:text "over budget" ; hub:overBudgetOf ?thing . """ .
+'''
+
+
+def _dom_head(i: int) -> str:
+    return (f"@prefix dn{i}: <https://example.org/dn{i}#> .\n"
+            "@prefix hub: <https://loopingrules.org/hub#> .\n")
+
+
+def _dom_model(i: int) -> str:
+    """One line per slot: the *same* binding shape for every domain; only the words differ."""
+    n = f"dn{i}"
+    return (f"{n}:Thing hub:budget {n}:budget ; hub:spend {n}:spend ; "
+            f"hub:link {n}:link ; hub:subject {n}:Spend .\n")
+
+
+def _dom_sheet(i: int, two_hop: bool) -> str:
+    n = f"dn{i}"
+    if two_hop:                                  # spend reached in two hops -> a different shape
+        return (f"{n}:t a {n}:Thing ; {n}:budget 5 .\n"
+                f"{n}:t {n}:link {n}:mid . {n}:mid a {n}:Mid ; {n}:next {n}:s .\n"
+                f"{n}:s a {n}:Spend ; {n}:spend 9 .\n")
+    return (f"{n}:t a {n}:Thing ; {n}:budget 5 .\n"
+            f"{n}:t {n}:link {n}:s . {n}:s a {n}:Spend ; {n}:spend 9 .\n")
+
+
+def _adapter(i: int) -> str:
+    """The rent of a mismatched shape: a per-domain bridge (a two-hop reach collapsed to one)."""
+    n = f"dn{i}"
+    return (f'@prefix lr: <https://loopingrules.org/ns#> .\n'
+            f'@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n'
+            f'{n}:bridge a lr:Operation ; rdfs:label "bridge a two-hop spend" ;\n'
+            f'  lr:where "?t {n}:link ?mid . ?mid {n}:next ?s . '
+            f'FILTER NOT EXISTS {{ ?t {n}:link ?s }}" ;\n'
+            f'  lr:insert "?t {n}:link ?s ." .\n')
+
+
+def _fires(model: str, sheet: str) -> int:
+    eng = _engine(model, sheet)
+    _run(eng)
+    return len(list(eng.sheet.objects(None, HUB_NS.overBudgetOf)))
+
+
+def axis_d_transfer() -> dict:
+    m = 3
+    flags = [False, False, True]                 # dn2 reaches its spend in two hops
+    model = SHAPE_ROLES + SHAPE_RULE + "".join(_dom_head(i) + _dom_model(i) for i in range(m))
+    sheet = "".join(_dom_head(i) + _dom_sheet(i, flags[i]) for i in range(m))
+    without = _fires(model, sheet)                                     # bindings only
+    with_adapter = _fires(model + _dom_head(2) + _adapter(2), sheet)   # + one adapter
+    # the *word-bound* hub (examples/hub) bound for dn0: cost must be on the node -> cannot fire
+    word = (HUB_PACK + _dom_head(0)
+            + "dn0:Thing hub:budget dn0:budget ; hub:cost dn0:spend .\n")
+    word_fired = _fires(word, _dom_head(0) + _dom_sheet(0, False))
+    rs = _read_sets(SHAPE_RULE)
+    return {"m": m, "without": without, "with_adapter": with_adapter,
+            "adapters": sum(flags), "word_fired": word_fired,
+            "reads_all": any(readsets.ALL in r for r in rs.values()),
+            "ok": without == 2 and with_adapter == 3 and word_fired == 0}
+
+
 # --- E. name space -- how many named composites appear as L grows? -------------
 
 def _named(alphabet, lens, trials: int, seed: int) -> list:
@@ -416,6 +507,14 @@ def check() -> int:
               f"   hub terms {s['hub_terms']:>3}  twin terms {s['twin_terms']:>3}"
               f"   fired {fired}")
 
+    t = axis_d_transfer()
+    print(f"D2 transfer a *shape-bound* rule crosses differing topologies -- "
+          f"{'ok' if t['ok'] else 'UNEXPECTED'}")
+    print(f"    {'shape-bound, bindings only':<32} {t['without']}/{t['m']} domains fire")
+    print(f"    {'shape-bound, + 1 adapter':<32} {t['with_adapter']}/{t['m']} domains fire")
+    print(f"    {'word-bound hub (no link role)':<32} {t['word_fired']} fires (needs a rule per shape)")
+    print(f"    {'shape-bound rule reads ALL today':<32} {str(t['reads_all'])}  (D57 bounds it)")
+
     e = axis_e()
     print(f"E names     named composites converge on dominance, explode on free compose -- "
           f"{'ok' if e['ok'] else 'UNEXPECTED'}")
@@ -428,15 +527,20 @@ def check() -> int:
     for label, val, note in _md("F", f)[1]:
         print(f"    {label:<28} {val:>8}  {note}")
 
-    ok = all(x["ok"] for x in (a, b, c, d, e, f))
+    ok = all(x["ok"] for x in (a, b, c, d, t, e, f))
 
     print()
     if d["ok"]:
-        print("axis D verdict: k*m -- the second real domain needs its own rule (the shape wall).")
-        print("  => the vocabulary transfers only on the *same shape*; pivot to the full")
-        print("     vocabulary delta (bench_vocabulary_delta.py) before scaling the library.")
+        print("axis D  verdict: the *word-bound* hub is k*m -- it binds value words, not the edge,")
+        print("  so it needs budget and cost on one node and does not cross shapes.")
     else:
-        print("axis D verdict: k+m -- the same rule set serves the second domain; scale the library.")
+        print("axis D  verdict: k+m -- the same rule set serves the second domain.")
+    if t["ok"]:
+        print("axis D2 verdict: the *shape-bound* rule IS k+m -- it crosses differing topologies with")
+        print(f"  a binding alone, and needs an adapter only where the graph's shape differs")
+        print(f"  ({t['adapters']} here). The shape surface's hypothesis holds: the *shape* is the unit.")
+    else:
+        print("axis D2 verdict: even shape-bound rules are k*m -- do not build the shape surface.")
     if c["flow_all"] or c["hub_all"]:
         print("axis C note: the effects flow reads a bounded set, but a role-binding rule reads ALL")
         print("  (the D57 gap) -- the engine track is named.")

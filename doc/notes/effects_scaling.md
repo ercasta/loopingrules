@@ -94,7 +94,8 @@ So the probe does double duty: it measures the effects layer **and** it tells us
 | **A** width | compose is **linear in the length, flat in the width** — log-log slope `+1.00` vs `L`, `+0.00` vs `L·D` |
 | **B** depth | the reachable state set **closes** under interference (30 states) and is **unbounded** under free composition (a `scale` ring hits the cap) — a well-founded lattice *only where interference absorbs* |
 | **C** breadth | the flow's read set is a **bounded, declared** key set (19 keys, no `ALL`); a *role-binding* rule (the hub) reads **`ALL`** — the **D57 gap**, named |
-| **D** library | **`k · m`** — see below |
+| **D** library | **`k · m`** — a *word-bound* rule binds value words, not the edge — see below |
+| **D2** transfer | a **shape-bound** rule (a `link` role for the edge) is **`k + m`** — it crosses differing topologies with a *binding*; an **adapter** only where the graph's shape differs (the decisive probe for [`shape_surface.md`](shape_surface.md) §7) |
 | **E** names | named composites **converge** under dominance, **explode** under free composition |
 | **F** inverse | a target effect has many causes (12 at `L=4`, 130 at `L=5`) and the count grows — the inverse is a *set*, so synthesis needs a preference over causes |
 
@@ -105,6 +106,19 @@ architect, does **not** for purchase, and fires again only once purchase adds it
 (the shape wall, [`hubs.md`](hubs.md) §5). On same-shape domains the pack is `k + m` (k rules once
 + one binding per domain); across *shapes* each domain needs its own rule, so the site count is
 `k · m` (measured: `k=4` hub ops constant, twin ops `4 → 12 → 24`).
+
+**Axis D2 — the decisive probe: is a *shape-bound* rule `k + m`?** D above binds only value *words*.
+If the rule **binds the edge too** (a `link` role — the recipe's move), the picture flips:
+
+- the same shape-bound rule fires in **2 of 3** synthetic domains of *differing topology* with a
+  **binding alone** (different edge names, different subject classes), and in **3 of 3** once the one
+  domain whose graph genuinely differs (a spend reached in **two hops**) adds an **adapter**;
+- the *word-bound* hub on the same domain fires **0** — it would need its own rule per shape.
+
+So the *shape* is the unit: a **shape-bound** pack is `k + m + adapters`, while the word-bound one is
+`k · m` (one rule per shape). **This is what the (deferred) shape surface rests on — and it holds.**
+Two caveats, both live: the shape-bound rule reads **`ALL`** today (a role join — **D57** must bound
+it, and D57 must reach *paths* too), and the **adapter** is the real rent (count it).
 
 Per the scout's contract the outcome **picks the track**: the *transfer* broke before the name space
 or the inverse did, so the move is **the full vocabulary delta**

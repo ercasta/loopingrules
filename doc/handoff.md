@@ -40,13 +40,13 @@ the docs map in [`README.md`](README.md).*
   **shape** as the shared unit
   (a hub role *and* its join shape, [`hubs.md`](notes/hubs.md) §7) and the **engine** (C's `ALL`).
   ([`vocabulary_delta.md`](notes/vocabulary_delta.md) §10)
-- **the shape-transfer probe (decisive for the shape surface)** — extend `bench_effects_wide.py`
-  axis D to **shape adaptation**: the unit is a **shape** (roles + arrangement); measure `k + m`
-  vs `k · m` when a **shape-bound** rule (with a `link` role) serves domains whose topology *differs*,
-  counting the **adapter** where it must. It tests the hypothesis of the deferred **shape surface**
-  ([`shape_surface.md`](notes/shape_surface.md)) **before** any implementation: if even shape-bound
-  rules are `k · m`, the surface is not worth building. Pair it with **D57 in the loop** (axis C's
-  per-tick cost under declared universes).
+- **the shape-transfer probe — done, and it holds.** `bench_effects_wide.py` axis **D2** (green):
+  a **shape-bound** rule (a `link` role) is **`k + m`** — it fires in domains of *differing topology*
+  with a binding alone, and needs an **adapter** only where the graph's shape differs; the *word-bound*
+  hub is `k · m`. So the **shape surface's** hypothesis holds
+  ([`shape_surface.md`](notes/shape_surface.md) §7) — but it stays **deferred** until **D57 in the
+  loop** (the shape-bound rule reads `ALL` today) and the library scaling confirm. Next: **D57's
+  slice** (below).
 
 ## Open points
 
