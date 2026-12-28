@@ -6,6 +6,20 @@ the docs map in [`README.md`](README.md).*
 
 ## Current tasks (pick one)
 
+- **the map, the judges, and the reuse ledger — designed, not built** ([`reuse.md`](notes/reuse.md)).
+  The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
+  **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and
+  **controllers** (policies over deltas — *separate*: `m + n`, not `m × n`); the **closure rule** keeps
+  it additive (a recurring cross-waist interaction becomes a **coordinate**); **patterns are macros**
+  (cached paths). Contrast: **support, not bridges** — CYC imported microtheories (pairwise); we match
+  rules against the sheet (local, bounded by read sets). **To measure:** the **reuse ledger** (the six
+  joints) and **fork height** on the corpus — and whether today's controllers **embed** their judges
+  (they do: the scoring reads operations, not deltas). **To implement, in order:** (1) a **judge** as a
+  *separate* derivation — a structured **delta** on a waist (split `chk:compare`/`sympy_eq` into a judge
+  that *writes* the delta and a controller that *reads* it); (2) a **controller over deltas** — score
+  operation applications by the delta frames; (3) a **goal as a bundle of judges**; (4) the **closure
+  rule** as a lint (a recurring cross-waist dependency ⇒ a new coordinate). Falsifier: a definition that
+  depends on the *context*, not the waist, or the closure rule not firing — the bet decays to `m × n`.
 - **purchase's bridge** — a derivation placing the chosen quote's `buy:total` on the request, so
   `hub:budget` gets a second real binder and the hub pays rent (the "road must have the same shape"
   wall).

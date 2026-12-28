@@ -48,6 +48,9 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
 - [`waists.md`](notes/waists.md) — the waist as a **facet lattice** between business and code: facets
   = features = ports = signature; the number of waists as an MDL/rent optimum, per goal; the
   define-vs-discover method.
+- [`reuse.md`](notes/reuse.md) — the design that maximizes reuse: the sheet's state space as a **map**,
+  a goal as a **bundle of judges**, **judges vs controllers** (structured deltas), the **reuse ledger**
+  and the **closure rule**; and **support, not bridges** (the CYC contrast). Designed, not built.
 - [`readsets.md`](notes/readsets.md) — read sets, the `ALL`, and the closed universe (D57).
 - [`vocabulary.md`](notes/vocabulary.md) — the vocabulary map as a model analysis.
 - [`vocabulary_learning.md`](notes/vocabulary_learning.md) — learning the vocabulary from usage
