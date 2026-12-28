@@ -81,11 +81,15 @@ the docs map in [`README.md`](README.md).*
   the basis op does **not** carry the rounding finding, so the act-back is **one op per *coordinate***
   (the lens's way back), but keyed on the *coordinate*, not the shape — the one rounding op covers
   plain / nested / scaled shapes, so the highering grows with the coordinates (`k`), not the shapes
-  (`k·m`). **Step 3** — the **goal matrix** (`engine/benchmarks/bench_knowledge_cost.py --check`):
-  a goal *is* a model, so the cost is read off the real files. 5 goals in 2 families; extending a base
-  reuses its operations **unchanged** and adds **+1** op (M+N); a new base costs **+8 / +27**; the two
-  bases share **0** operations — **M×N at the base boundary**, the fork the front-sharing (lens) step
-  would close. ([`waists.md`](notes/waists.md) §14–15)
+  (`k·m`). **Step 3** — the **goal matrix + the corpus** (`engine/benchmarks/bench_knowledge_cost.py
+  --check`): a goal *is* a model, so the cost is read off the real files. 6 goals in 3 families;
+  extending a base reuses its operations **unchanged** and adds **+1** op (M+N); a new base costs
+  **+8 / +6 / +27**; the three bases share **0** operations. The **whole corpus** (`examples/`): 177 op
+  instances, 155 distinct — **18 duplicated** across 11 byte-identical copy groups (the shared layers),
+  with only **5** `lr:extends` — so cross-app reuse is **copy-paste, M×N**. **And it is *contingent*:**
+  a linked layer loads identically, so the copy comes from `add_layer` (install writes bytes) and
+  authoring, not the core. The move is to **reference/pin the shared pack** (with the front-sharing
+  lens step) and re-measure. ([`waists.md`](notes/waists.md) §14–15)
 
 ## Open points
 

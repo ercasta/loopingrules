@@ -486,19 +486,20 @@ the shape**: the one rounding op covers every shape. So the highering count grow
 ## 15. The goal matrix and the fork (2026-12-28) — run
 
 *`bench_knowledge_cost.py --check`, green. The falsifier: a reused operation has a different body in
-two goals (a silent rewrite); an extending goal does not reuse its base; or the shared input is more
-than one tool.*
+two goals (a silent rewrite); an extending goal does not reuse its base; the corpus does not parse; or
+a linked layer does not load like the copied one.*
 
 §14 measured the *kinds*; this makes the **objective** real: over goal **types**, how much authored
 knowledge does each need, and does a new goal reuse the front — `policy_engine.md` §1.17 / Open 20.
 A **goal type** is a question, and in this project a goal **is** a model, so the count is read off the
 **real** model files (operations + triples), not hand-tallied.
 
-**The goal set (what we have actually built).** Five goal types, in two families:
+**The goal set (what we have actually built).** Six goal types, in three families:
 
 | goal | ops | triples | question | reads |
 |---|---|---|---|---|
 | `conformance` | 27 | 127 | does the code match the definition? | conformance |
+| `architecture` | 6 | 24 | is the layering right? | architecture |
 | `effects` | 8 | 32 | what is the effect (basis, rounding)? | basis, rounding |
 | `fix-basis` | 9 | 36 | propose the day-count fix | basis |
 | `fix-rounding` | 9 | 36 | propose removing a stray round | rounding |
@@ -512,13 +513,35 @@ is **one operation**, not a new funnel — the **M+N** shape, measured.
 **The curve.** Steep for a new *base* (`conformance` 27, `effects` 8), then **flat** (`+1` per
 extending goal). The knee is the **base**; the *fork* is where a new base starts.
 
-**The fork (the honest headline).** The two independently-built bases — `conformance` and `effects` —
-share **zero operations**. So today the system is **M+N inside a family and M×N across families**: a
-shared **input** (one `pyast` parse + the `math:`/`py:` alphabet, the same for every goal) but **no
-shared funnel** — each base rewrites `load → parse → resolve → write` for itself. That is the CYC
-failure mode *at the base boundary*, and it is exactly the front the **shape surface / lens** idea
-(§14, Open 21) would share. The finding is a *rate*, and it says: cheap within a base, forked across
-bases.
+**The fork (the honest headline).** The three independently-built bases — `conformance`, `architecture`
+and `effects` — share **zero operations** pairwise. The two code-analysis ones don't even share the
+*input*: `conformance` reads the AST (`pyast`), `architecture` reads file lists and imports (`ls`/`grep`).
+So today the system is **M+N inside a family and M×N across families**: a shared **input** where it
+applies (the one `pyast` parse for the effect goals) but **no shared funnel** — each base rewrites
+`load → parse → resolve → write` for itself. That is the CYC failure mode *at the base boundary*, and it
+is exactly the front the **shape surface / lens** idea (§14, Open 21) would share. The finding is a
+*rate*: cheap within a base, forked across bases.
+
+### The whole example corpus — reuse by copy or by reference
+
+**The corpus (`examples/`).** 109 `.ttl` files, **177 operation instances**, only **155 distinct** (by
+name + body): **18 duplicated operations** across **11 byte-identical copy groups**. The duplications are
+the "shared vocabulary" — the layers `layers/requests` (4 copies: call-protocol, purchase, train-recipes,
+two-jobs), `layers/core` (2: purchase, train-recipes), `travel-reasons` (3) and `hub` (2). The
+**mechanism** for reuse — `lr:extends` — is used only **5 times** (the rubik chain, folder-scan, the
+architect layers). So **cross-app reuse is by copy-paste, not by reference** — M×N, and it will drift:
+one edit per copy.
+
+### Intrinsic, or how we built it? (the question that decides the fix)
+
+The copy is **not forced by the engine**. `add_layer` writes byte copies into `layers/<title>/` and
+`reload_layers` reads only the local `layers/` (`package.py`, `project.py`) — but the *loader* happily
+**shares*: point a project's `layers/requests` at another project's copy with a filesystem **link** and it
+loads **identically** (same 23 operations, one physical file). So the duplication is **contingent**: it
+comes from the *install step* and from authoring, not from the core. The fix is packaging — a **reference
+or pin** of a shared pack — with no change to the engine. That is exactly the gap the handoff names
+("*installing/disabling a layer is the real gap*"). The lens/waist step and the pack-reference step are
+the same move: **stop copying the shared part.**
 
 **The control.** A bespoke script per question is ~9 lines and **shares nothing** with the next one
 (it re-parses and re-walks); our 8-op `effects` base serves 4 goals and a new goal adds 1 op. We are
@@ -526,7 +549,9 @@ not fewer lines on day one — we are **flatter** as goals grow, and the crossov
 goals.
 
 **Reading.** The objective is now a measured number, not a claim: **+1 operation** to extend a base,
-**+8 / +27** to start one, **0** shared across the two bases today. The next experiment the meter
-names is the one that would move the fork: **share the front** (the load/resolve/write funnel) across
-bases — the lens/waist step — and re-measure whether `conformance` and `effects` can stop forking.
+**+8 / +6 / +27** to start one, **0** shared across the three bases, and **18 of 177** corpus
+operations are duplications of a copied layer. Crucially the copy is **contingent** (a link loads
+identically), so the fork is a *packaging* gap, not a wall in the core — the meter has located the cost,
+and the next experiment is the move that removes it: **reference/pin the shared pack** (and share the
+funnel across bases — the lens/waist step), then re-measure whether the copies and the base forks shrink.
 

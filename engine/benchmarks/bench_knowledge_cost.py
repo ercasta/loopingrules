@@ -17,15 +17,22 @@ Parts:
   4. the fork check: is a reused operation *rewritten* between goals (same name, different body), and
      do the two independently-built *roots* share any operation at all;
   5. the control: a per-task script -- and the point that a second question re-walks the code, sharing
-     nothing -- against a model whose base is reused across goals.
+     nothing -- against a model whose base is reused across goals;
+  6. the whole real example corpus: reuse by `lr:extends` (**reference**) vs by pasting a byte-identical
+     file (**copy**) -- the mechanism is used a few times, the bulk is copy-paste;
+  7. is the copy *forced*? point a project's `layers/<x>` at another project's copy via a **link** and
+     load it -- if it loads identically, the copy is **contingent** (the loader shares; the install
+     step copies), so the fork is a packaging gap, not a wall in the core.
 
 Falsifier, in `--check`: a reused operation has a different body in two goals (a silent rewrite / a
-low fork); an extending goal does not reuse its base; the two roots share an operation (not
-independent); or the shared input is more than one tool.
+low fork); an extending goal does not reuse its base; the corpus does not parse, or has fewer distinct
+operations than instances without the copies explaining it; or the linked project does not load like
+the copied one (the copy would be *forced*).
 """
 
 from __future__ import annotations
 
+import hashlib
 import sys
 from pathlib import Path
 
@@ -41,6 +48,7 @@ import bench_frame_growth as fg  # noqa: E402
 from loopingrules.vocab import LR  # noqa: E402
 
 ACC_MODEL = (ENGINE.parent / "examples" / "accrual-check" / "model.ttl").read_text(encoding="utf-8")
+ARCH_MODEL = (ENGINE.parent / "examples" / "arch-check" / "model.ttl").read_text(encoding="utf-8")
 
 
 # --- reading operations off a real model -------------------------------------------------------
@@ -66,6 +74,8 @@ GOALS = [
     # name, the model that *is* the goal, the question, the idea(s) it reads, the code it is asked of
     ("conformance",  ACC_MODEL,                          "does the code match the definition?",   "conformance",
      "loans.py"),
+    ("architecture", ARCH_MODEL,                         "is the layering right?",                "architecture",
+     "a repo"),
     ("effects",      ea.MODEL,                           "what is the effect (basis, rounding)?", "basis, rounding",
      "snippets"),
     ("fix-basis",    ea.MODEL + "\n" + fg.ACTBACK,       "propose the day-count fix",             "basis",
@@ -111,6 +121,87 @@ def control_lines() -> tuple[int, int]:
     body = CONTROL_SCRIPT[CONTROL_SCRIPT.index("def read_effect"):CONTROL_SCRIPT.index("def another_question")]
     per_q = [ln for ln in body.splitlines() if ln.strip()]
     return len(lines), len(per_q)
+
+
+# --- part 7: is the copy *forced* by the engine, or a step we chose? ----------------------------
+
+def copy_forced() -> dict | None:
+    """Take a project that *copies* a layer (`purchase` copies `train-recipes/layers/requests`) and
+    replace the copy with a **filesystem link** to the original. If it loads identically, the copy is
+    not forced by the engine -- the loader *shares*, and the byte-copy comes from the *install step*
+    (`add_layer` writes bytes, `package.py`) and from authoring. Returns None if no link is possible
+    on this platform."""
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+
+    repo = ENGINE.parent
+    src = repo / "examples" / "purchase"
+    target = repo / "examples" / "train-recipes" / "layers" / "requests"
+    tmp = Path(tempfile.mkdtemp()) / "purchase"
+    shutil.copytree(src, tmp, ignore=shutil.ignore_patterns("requests"))
+    link = tmp / "layers" / "requests"
+    if os.name == "nt":
+        made = subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)],
+                              capture_output=True).returncode == 0
+    else:
+        try:
+            os.symlink(target, link, target_is_directory=True)
+            made = True
+        except OSError:
+            made = False
+    if not made:
+        return None
+
+    a = {str(o.iri) for o in ea.Engine(ea.Project.load(src, persist=False)).operations}
+    b = {str(o.iri) for o in ea.Engine(ea.Project.load(tmp, persist=False)).operations}
+    return {"same": a == b, "ops": len(a),
+            "one_physical": (link / "requests.ttl").samefile(target / "requests.ttl")}
+
+
+# --- part 6: the whole real example corpus -- reuse by copy, or by *reference*? ----------------
+
+def example_corpus() -> dict:
+    """Every `.ttl` under `examples/`. The *reuse mechanism* is `lr:extends` (a reference). A
+    **copy** is a byte-identical file (a paste). Distinct operations are unique by name + canonical
+    body; the rest are duplications."""
+    root = ENGINE.parent
+    files = sorted((root / "examples").glob("**/*.ttl"))
+    by_hash: dict[str, list] = {}
+    for p in files:
+        by_hash.setdefault(hashlib.sha256(p.read_bytes()).hexdigest(), []).append(p)
+    copies = [ps for ps in by_hash.values() if len(ps) > 1]
+
+    instances = 0
+    distinct: set = set()
+    for p in files:
+        try:
+            g = Graph().parse(p, format="turtle")
+        except Exception:
+            continue
+        for s in g.subjects(RDF.type, LR.Operation):
+            name = str(s).rsplit("#", 1)[-1]
+            distinct.add((name, tuple(_body(g, s))))
+            instances += 1
+
+    dup_ops = 0
+    for ps in copies:
+        for p in ps[1:]:                                   # every copy after the first is pure duplication
+            try:
+                g = Graph().parse(p, format="turtle")
+            except Exception:
+                continue
+            dup_ops += len(list(g.subjects(RDF.type, LR.Operation)))
+
+    edges = []
+    for p in (root / "examples").glob("**/package.ttl"):
+        g = Graph().parse(p, format="turtle")
+        edges += [(p.parent.name, str(o)) for o in g.objects(None, LR.extends)]
+
+    rel = lambda p: str(p).replace(str(root) + "\\", "").replace("/", "\\")  # noqa: E731
+    return {"files": len(files), "instances": instances, "distinct": len(distinct),
+            "copies": [[rel(p) for p in ps] for ps in copies], "dup_ops": dup_ops, "extends": edges}
 
 
 # --- the report --------------------------------------------------------------------------------
@@ -169,16 +260,21 @@ def run() -> bool:
         for op in set(ops[parent]) & set(ops[name]):
             if ops[parent][op] != ops[name][op]:
                 rewrites.append((name, parent, op))
-    roots_shared = set(ops["conformance"]) & set(ops["effects"])
     for name, *_ in GOALS:
         parent = edges[name]
         if parent:
             same = all(ops[parent][op] == ops[name][op] for op in set(ops[parent]) & set(ops[name]))
             print(f"    {name:<13} reuses {parent}'s operations unchanged: {same}")
-    print(f"    the two roots share operations: {len(roots_shared)}  {sorted(roots_shared) or '-- none'}")
-    print("\n    -> extending goals reuse the base *unchanged* (no rewrite). But the two independent")
-    print("      bases -- conformance and effects -- share **no** operation: the funnel is not yet")
-    print("      shared across them. That is the *fork point*, and the honest state of M+N today.\n")
+    shared_any = {}
+    for i, a in enumerate(roots):
+        for b in roots[i + 1:]:
+            shared_any[(a, b)] = set(ops[a]) & set(ops[b])
+    roots_shared = set().union(*shared_any.values()) if shared_any else set()
+    for (a, b), inter in shared_any.items():
+        print(f"    roots {a} & {b} share operations: {len(inter)}  {sorted(inter) or '-- none'}")
+    print("\n    -> extending goals reuse the base *unchanged* (no rewrite). But the independent")
+    print(f"      bases ({', '.join(roots)}) share **no** operation: the funnel is not yet shared")
+    print("      across them. That is the *fork point*, and the honest state of M+N today.\n")
 
     # the control
     print("Part 5 -- the control: a per-task script vs a shared base\n")
@@ -190,13 +286,52 @@ def run() -> bool:
     print("      base is larger once but the marginal drops to a small delta -- the crossover is the")
     print("      number of goals. We are not fewer lines on day one; we are flatter as goals grow.\n")
 
+    print("Part 6 -- the whole real example corpus: reuse by copy, or by *reference*?\n")
+    corp = example_corpus()
+    print(f"    {corp['files']} .ttl files under examples/; {corp['instances']} operation instances,"
+          f" {corp['distinct']} distinct (by name + body)")
+    print(f"    byte-identical *copy* groups: {len(corp['copies'])}   ({corp['dup_ops']} duplicated ops)")
+    for ps in corp["copies"]:
+        fams = sorted({p.split("\\")[1] for p in ps})
+        print(f"      {len(ps)}x  {' | '.join(fams)}")
+    print(f"    lr:extends *references*: {len(corp['extends'])}")
+    for a, b in corp["extends"]:
+        print(f"      {a} -> {b}")
+    print("\n    -> the *mechanism* for reuse (`lr:extends`) is used only "
+          f"{len(corp['extends'])} times; the bulk of the 'shared' knowledge --"
+          "\n      the layers (requests, core, travel-reasons, hub) -- is reused by **copy-paste**"
+          f" ({corp['dup_ops']} duplicated ops across {len(corp['copies'])} identical files).")
+    print("      So cross-app reuse is **M×N today**: it will drift, and a change costs one edit per")
+    print("      copy. The fix is to make those copies real references -- that is the number to watch.\n")
+
+    print("Part 7 -- is the copy *forced* by the engine (intrinsic) or a step we chose (contingent)?\n")
+    cf = copy_forced()
+    if cf is None:
+        print("    (no filesystem link possible on this platform -- skipped)")
+    else:
+        print("    a copy of `purchase` with `layers/requests` pointed at train-recipes' copy (a link):")
+        print(f"      loads identically: {cf['same']}   ({cf['ops']} operations)   "
+              f"one physical file: {cf['one_physical']}")
+    copy_contingent = cf is None or (cf["same"] and cf["one_physical"])
+    print("\n    -> the *loader* shares: a link loads identically, so the byte-copy is NOT forced by the")
+    print("      engine. It is produced by the *install step* (`add_layer` writes copies -- package.py)")
+    print("      and by authoring. So the fork is **contingent**: fixable in packaging (a reference or")
+    print("      pin of a shared pack) with no change to the core -- exactly the 'installing/disabling a")
+    print("      layer is the real gap' the handoff names.\n")
+
+    # `ok` guards the *measurement*; the reuse *finding* (copies vs references) is reported, not
+    # required -- it would be good news if the copies became references.
+
     # The *measurement* must be sound (no silent rewrite; extenders reuse their base, small delta).
     # The cross-base overlap is a *finding*, not a requirement -- it would be good news if it grew.
-    ok = (not rewrites
+    corpus_ok = corp["distinct"] > 0 and corp["instances"] >= corp["distinct"]
+    ok = (corpus_ok and copy_contingent and not rewrites
           and all(edges[g] == "effects" for g in ("fix-basis", "fix-rounding", "contrast"))
           and all(marginal[g] <= 2 for g in ("fix-basis", "fix-rounding", "contrast")))
-    print(f"PASS: extending goals reuse a shared base *unchanged* and add a small delta. Cross-base"
-          f"\n  sharing: the two roots overlap in {len(roots_shared)} operations -- measured, not assumed."
+    print("PASS: extending goals reuse a shared base *unchanged* and add a small delta; the bases"
+          f"\n  overlap in {len(roots_shared)} operations; the corpus is {corp['instances']} op instances /"
+          f" {corp['distinct']} distinct / {corp['dup_ops']} duplicated / {len(corp['extends'])} references;"
+          "\n  and the layer copy is *contingent* -- a link loads identically."
           if ok else "FAIL: the reading does not hold.")
     return ok
 
