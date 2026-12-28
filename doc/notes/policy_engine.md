@@ -471,10 +471,14 @@ composed; a feature absorbs a signal or passes it on).*
   No lowering to data manipulation is needed because the waist **is** the semantics
   ([`code_manipulation.md`](code_manipulation.md), the hourglass).
 
-### 1.14 A marker as a partially-built application (the frame)
-*A second reading of the same marker: not a token but a **partial application** — build the operation
-over several ticks, slot by slot, then apply it.*
+### 1.14 A marker as a partially-built *decision* (the frame)
+*A reading of the same marker: not a token but a **committed partial decision**, built over several
+ticks. It comes in two **species** that share one invariant — **the operand carried forward**. Only the
+operand's *source* differs, and that difference is exactly the support/projection split (§1.15).*
 
+- **Species 1 — a partial application.** The operand is an operation's **declared slot**: build the
+  operation slot by slot, then apply it. *(This was the earlier reading, stated as if it were the whole
+  of the mechanism; it is the special case where the carried operand is a support-slot.)*
 - **The stack is the frame chain.** Instead of one flat `(operation × bindings)` choice, a tick may
   resolve one thing — the operation, then a **param** — and resolving a param may itself need
   sub-operations, giving a **stack of unbuilt operations**. That stack is `orchestration.md` §2/§4's
@@ -483,9 +487,26 @@ over several ticks, slot by slot, then apply it.*
 - **The engine applies it like a tool call.** When the last slot lands, the operation's ordinary
   `lr:where` fires and the completed application is applied behind approval (D10) — the "reified in the
   sheet, then applied" shape, and the same *plan in the sheet, execution follows* as D31.
+- **Species 2 — a focus (the operand is a carried *belief*).** The operand does **not** come from an
+  operation's signature; it comes from **sensing / projection** — a fact derived about the world. The
+  archetype is **bug localisation**: you cannot fill `fixBug`'s slot `target = ?` until you know *where*
+  the bug is, and finding it is a projection ("the suspect is here"), not the construction of the fix.
+  So a tick moves a **deictic focus** (§1.10) file → symbol → line — a mark whose operand is a sensed
+  belief — and the edit operation's slot *reads* it when the operation finally fires. Diagnosis and
+  mutation are thus the **same mechanism with different operand sources**: focus (projection in),
+  application (support in), the operand carried either way. This is `code_manipulation.md`'s
+  **pull-then-push** (the goal raises a request, sub-requests descend to a tool), and it is why
+  *keeping the world outside the sheet* (§1.12) makes diagnosis an *agent's* move, not a function's.
+- **A marker is not a euphemism for an operation.** Because species 2 stages a *projection*, "the
+  authors gave only editing operations" is **not** a marker shortfall — it is an empty **projection /
+  sensing** layer (§1.15–1.16), and the fix is an authored tool or derivation
+  ([`algorithm_tools.md`](algorithm_tools.md)), *not* more operations. "Where is the bug" is a **new
+  atom** — vocabulary, P8 — that the engine will not invent; it supplies only the move (sense) and the
+  state (the focus). Open 19 names the lint that turns "we are out of luck" into a warning.
 - **A marker is the degenerate frame.** §1.10 already calls a marker "a degenerate frame"; the note
-  makes the **frame** general and the marker its **durable state** on an entity. This generalises the
-  (mode, operand) binding: the operand binding is one slot, and a slot-at-a-time build cuts the
+  makes the **frame** general and the marker its **durable state** on a referent. This generalises the
+  (mode, operand) binding: the operand is one slot — whether that slot belongs to an operation
+  (species 1) or to an open *question* (species 2) — and resolving it one step per tick cuts the
   **per-tick** space further (N² → N → the winner's slots).
 - **The tractability is per-tick, not total.** Peak breadth drops, but tick count rises and the total
   work may not shrink (§1.10's warning); the win is **peak + locality**, and it wants the **toggle/step
@@ -550,6 +571,118 @@ hides its reads; it wants the tool boundary (§1.16).
   **Datalog** is the natural alternative (`readsets.md`) — but the improvement axis is *analysis and
   sugar*, not the language.
 
+### 1.17 The knowledge-cost objective — volume, difficulty, and the waist graph
+*The historical bottleneck is knowledge **acquisition**, not engine construction (the CYC lesson).
+Everything else in this note is in service of one claim: the engine and its patterns lower the cost of
+feeding knowledge. That claim has **two axes and a graph shape**, and it must be stated in a form that
+can die.*
+
+- **The challenge, stated honestly.** "Less knowledge than CYC" is the wrong form — a *domain* mismatch
+  (open-domain commonsense vs narrow, tool-checkable domains) and a *size* where the bottleneck is a
+  *rate*. The defensible pair: **(a) volume** — marginal **authored** knowledge per capability is small
+  and reuses; **(b) difficulty** — adding knowledge is cheap for a **domain author** (local, low-tier,
+  fast feedback). The project's target is customizability by domain authors, so (b) is the load-bearing
+  one; (a) supports it.
+- **Volume — two curves, one slogan each.**
+  - **Curve A (new goal *types*).** `K_total(N) = K_engine + K_waists(W) + Σ k(goal_i)`, where
+    `k(goal_i) ≈ ε` **iff the goal's waist already exists** — the mapping is a *proposer* and the judge
+    is *shared sensing* (§1.12). The curve is a **staircase**: cheap steps within a waist, a jump per
+    new waist. A **plateau** is a *shape* — decided by *few* points (~3 goals/waist × 3–4 waists).
+    10,000 types is neither needed nor believable.
+  - **Curve B (fixed knowledge, scaled *instances*).** One waist over 10,000 functions: knowledge added
+    **= 0 by construction**; you scale *difficulty*, not count (the Rubik / `big-folders` argument).
+  - **The rescue of the slogan:** "10,000 goals" is Curve B if they share a type, Curve A if not — and
+    Curve A is answered at ~a dozen. Do not pad the count; select for **diversity** (and the hard cases),
+    because the bet is cheap to **falsify**.
+- **Difficulty — the axis that answers the target.** Three pre-registered sub-metrics:
+  1. **Tier** — *what* must be authored: a **value** (override a weight in a shared pack — end user) →
+     a **goal/judge** on an existing waist (domain expert) → a **waist/stage** (engine expert). This is
+     the ladder `specified → default → ask → stop`, and *share the language, not the values* (§1.9/P10).
+  2. **Feedback latency & iterations** — how fast the author learns the addition is wrong. The engine's
+     deliberate strength: **shapes are autocomplete *and* checker** (D15), the `lr:where` editor
+     **previews applications live** (D39), and `lr check` runs the model to rest and reports (D29).
+  3. **Blast radius** — does adding X perturb Y? This is `experts.md` §3's *why tuning shrinks*, and it
+     links the whole marker line to the target: **a scope is a customizability feature** — locality is
+     what lets a **non-expert** author safely (§1.9, P10, Open 17).
+  - **The headline number: the tier distribution of capability additions** — the fraction that stay at
+    **goal/value** level (a domain author can do it) vs require a **new waist** (expert knowledge
+    engineering ≈ CYC). That ratio *is* the customizability claim.
+  - **Objective proxy — what the author had to touch:** only a `.ttl` goal (easy) vs a stage/tool/engine
+    change (hard). Loggable, and unfakeable.
+- **The accounting boundary (credibility).** The claim is only as credible as the line between
+  **knowledge we fed** and **engine**, fixed **in advance** and held **fixed across baselines**. If
+  waists, tools and effect packs are not counted, "low knowledge" is knowledge *smuggled into the
+  engine* — the first thing a knowledge-engineering veteran checks. Count authored triples **and**
+  authored code, with the engine core shared by every baseline, or "less" is trivial.
+- **The waist graph — nodes vs edges.** Adding *waists* is **not** the blocker: a waist is a
+  **composition of shared stages**, and waists are *found, not designed* (`code_manipulation.md`). The
+  cost is the **edges** — the **projection into** a waist and the **judge on** it — and its *shape*
+  decides everything:
+  - **M×N (the CYC failure):** a new waist needs projections from **every context**, so the (W+1)-th
+    waist costs O(#contexts); knowledge grows **pairwise** and does not compose (the microtheory-bridge
+    problem).
+  - **M+N (the design's claim):** the hourglass **recurs**, so a waist is entered through the **shared
+    funnel prefix** — the **low waists** (load → parse → resolve) — and diverges only **high**, at the
+    mapping. The marginal edges of a new waist = (its divergence from a shared low waist) + (a judge) —
+    **O(depth)**.
+  - **Two valves keep it M+N:** the **mapping is a proposer** — the brittle code-name ↔ business-term
+    step is *elicited/learned* (`code_manipulation.md`), out of the authored budget; and **judges are
+    shared sensing per waist** (§1.12), reused across goals, the per-goal residual being a cheap
+    *instantiation*.
+  - **The honest caveat:** the coupling "does not factor away — you do not factor it; you **schedule**
+    it" (§1.12). The claim is "**shared and confined**", never "free".
+  - **The real metric: fork height / fork rate.** A new waist that reuses the low waists **unchanged** is
+    M+N (cheap); one that **forks low** (its own parser/resolver) is M×N (CYC). This *is*
+    `code_manipulation.md`'s "reuse unchanged ⇒ the decomposition is right; fork ⇒ learn the boundary".
+
+### 1.18 Lowering and expansion back — the policy lives in the action-expansion
+*The forward direction has no choice; the backward one does. Preference can only live where there is a
+choice — so the whole policy (authored, elicited, learned) attaches to the **expansion**, and "agency"
+is nothing more than choosing an expansion.*
+
+- **The two directions are not symmetric.** **Lowering** (concrete → abstract; the funnel, §1.16) is a
+  **quotient**: many spellings collapse to one meaning, deterministically. It may be *many-valued* (a
+  `git commit` is both a "checkpoint" and a "publish") but it never **chooses**. **Expansion**
+  (abstract → concrete) is the **inverse**, and it is *one-to-many*: "checkpoint the state" does not
+  determine a command — `git commit`, `git stash`, a tag — so it must **choose a representative**. A
+  choice is exactly what a preference ranks, and the forward direction has none: **preference cannot
+  live in the lowering; it must live in the expansion.** (§1.13 already said it — *"synthesis is the
+  inverse plus a choice."*)
+- **Refined: the *action* expansion, not the fact one.** The backward direction splits (the waist
+  graph, §1.17): **fact expansion** (abstract → concrete *description*) is deterministic — γ, exact
+  via the provenance link — so it carries **no** agency. **Action expansion** (abstract *intent* →
+  concrete *action to commit*) is where the inverse becomes a choice. **Agency = the choice in the
+  action-expansion** — which is *literally* the engine's "scored decision over candidates (operation ×
+  binding)": a candidate **is** an action-expansion. So the design already put agency in the right
+  place; this says *why*.
+- **Where learning belongs, and where it must not.** A learned/elicited weight belongs on the
+  **candidate** (the action-expansion) — where the engine already scores (§1.7). The **forward** must
+  stay **deterministic and unlearned**: a *learned derivation* would be unsound. The division of
+  labour is clean — **lowerings are authored (deterministic, sound, choice-free); expansions are
+  scored (elicited/learned preference); agency *is* choosing expansions.**
+- **It makes §1.13's "no intelligence" precise.** The forward (analysis, abstraction) is **mechanical**
+  — which is why code analysis needs no intelligence. Intelligence is needed only for the *inverse*
+  (synthesis): which realization to commit. The engine's scoring is exactly that residual.
+- **It unifies with markers / options (§1.9–1.10).** Expanding to an *abstract* representative **is**
+  choosing an option: the abstract choice drives the concrete one. A **marker** — which scopes the
+  choice — is therefore *by construction* a device for **calibrating agency** (P10's "locality",
+  named at last). The **tower** of levels (§1.17) is then a **hierarchical policy**: each level's
+  expansion is a choice, and the choices compose downward.
+- **A waist is a quotient lens that refuses.** The *representable* part is a **lens** (`get` down,
+  `put` back, `put` needing a **least-change** policy because the inverse is non-unique — hence
+  **provenance**); the **unrepresentable** part **refuses** (`chk:Unchecked`), the soundness
+  discipline that is *why* this beats a one-way lowering-to-opcodes. So the way back is **provenance
+  (facts)** or a **search (actions)**, and the levels are a **tower of lenses**.
+- **The cautions.** (1) **Multi-valued ≠ preference** — the forward may produce several abstractions;
+  that is not a choice and must not be learned. (2) **The choice must stay soft and refusal-guarded** —
+  a wrong expansion is refused at apply (§1.12's precondition / `lr:Stale`), or the agent commits an
+  action the world rejects: agency without the refusal is the confident-wrong answer, one level up.
+- **A lens is authored, and the tool consequence.** A general, well-behaved bidirectional transform
+  **cannot be inferred** (undecidable — the wall of Open 1), so a lens is **authored per pack**
+  (P8/P9). A pack's signature (§1.17) therefore has **two sides**: the coordinate it **provides** (the
+  lowering) *and* the **representatives it expands to** (the way back) — which makes *"can this pack
+  round-trip?"* a lint (Open 21).
+
 ---
 
 ## 2. Rationales
@@ -586,10 +719,12 @@ hides its reads; it wants the tool boundary (§1.16).
   order on the shared dimension. Testable hypothesis: effect-interference and the **calibration**
   interference of §1.9 (Open 13) are the same shape — a dimension is the coupling channel, and it is
   *why* scopes exist.
-- **The frame is general; a marker is its state.** Writing the partial application as the frame chain
-  (§1.14) makes "gradually building an operation" and "a marker carrying an operand" one mechanism, and
-  the engine already applies a completed application like a tool call — so the marker is the *degenerate*
-  frame, not a separate primitive (§1.10).
+- **The frame is general; a marker is its state.** Writing the partial decision as the frame chain
+  (§1.14) makes "gradually building an operation" and "a marker carrying an operand" one mechanism —
+  whether that operand is a support-slot or a sensed belief (§1.14's two species) — and the engine
+  already applies a completed application like a tool call, so the marker is the *degenerate* frame,
+  not a separate primitive (§1.10). Keeping the two species named also stops "marker" from silently
+  meaning "operation" (the projection role would go missing).
 - **Time as a pack.** Keeping time/order out of the engine keeps the engine thin and the semantics
   uniform: a temporal pattern is just a pattern over vocabulary someone authored and packs can
   share (like a hub, D56). "No engine magic" is the same rule as *conditions are operations* — we
@@ -611,6 +746,18 @@ hides its reads; it wants the tool boundary (§1.16).
   — state that conditions *both* support and scoring — and names **projection** so an algorithm stops
   masquerading as a pile of operations. The **language boundary falls out of the roles** (§1.16):
   SPARQL matches and extracts features; the algebra prefers; the engine selects; a tool computes.
+- **The knowledge-cost objective is two axes and a graph.** "Less knowledge" is a *size* claim against a
+  *different* domain (CYC) and loses on contact; the honest claim is a **rate** (marginal authored
+  knowledge per capability) plus the **tier** at which an author can add one — and what decides both is
+  the **shape of the waist graph**, not the count of waists (§1.17). This is why the markers/scopes line
+  (§1.9, Open 17) is not a research bet but the engine feature the target depends on: **locality is what
+  makes a domain author's change safe.**
+- **Choice lives in the inverse.** Splitting a computation into *lowering* (deterministic) and
+  *expansion* (a choice) is what tells us **where the policy belongs** — and it is not a coincidence
+  that the engine already scores *candidates* and leaves *derivations* alone. The forward is
+  mechanical and must stay so (a learned lowering is unsound); the inverse is where preference, and so
+  learning and "agency", go. It also names what a **marker** is *for*: a marker scopes a choice, so it
+  is a calibration device for exactly the place preference lives (§1.18).
 
 ---
 
@@ -642,10 +789,26 @@ hides its reads; it wants the tool boundary (§1.16).
   **dimensions**; two effects on one dimension **interfere** — constructive (compose) or destructive (a
   declared **dominance**), data over the fixed algebra (P5). Terms are authored (P8); the effects map is
   a **pack** (P7).
-- **P12.** **A marker is a partially-applied operation.** A tick may build the next operation one slot at
-  a time (the operation, then its params — the slots are its declared signature); the unbuilt stack is a
-  **reentrant frame chain** (`orchestration.md`), and the completed application is applied like a tool
-  call (D10). The **frame** is the general case and a marker is its durable state (refines §1.9–1.10).
+- **P12.** **A marker is a partially-built decision.** A tick may resolve one thing at a time — the
+  operation, then a **param** (the slots are its declared signature), giving a **reentrant frame
+  chain** (`orchestration.md`) whose completed application is applied like a tool call (D10); *or* it
+  may resolve a **focus** — a carried operand that came from **sensing/projection**, not from a slot
+  (bug localisation is the archetype). Both species share the invariant (an operand carried forward)
+  and differ only in the operand's source (support vs projection, §1.15). The **frame** is the general
+  case and a marker is its durable state (refines §1.9–1.10; §1.14).
+- **P13.** **The objective is knowledge cost — volume *and* customizability — under a fixed accounting
+  boundary.** Rules are data (§1.1/P9) authored by **domain authors**, not knowledge engineers; so the
+  system is judged on **(a)** marginal *authored* knowledge per capability (a **staircase**: `≈ε` within
+  a waist, a jump per new waist) and **(b)** the **tier** at which a capability can be added (value →
+  goal → waist), with **blast radius** bounded by scopes (§1.9, Open 17). The engine/knowledge boundary
+  is fixed in advance and shared across baselines (§1.17). The **tier distribution** of capability
+  additions is the headline number; a waist's **fork height** is the graph's health.
+- **P14.** **The policy lives in the action-expansion.** Lowering (the funnel) is deterministic — a
+  *quotient*, no choice. The inverse is a *choice*, and its **action** half is the only place a
+  preference can live — so authored/elicited/learned policy attaches to the **candidate** (the
+  action-expansion), the forward stays **unlearned**, and "agency" *is* choosing an expansion. A waist
+  is a **quotient lens** (`get`/`put`, least-change, provenance) that **refuses** the unrepresentable
+  (`chk:Unchecked`); the levels are a **tower of lenses**, hence a **hierarchical policy** (§1.18).
 
 ---
 
@@ -735,3 +898,42 @@ hides its reads; it wants the tool boundary (§1.16).
     features, the algebra for preference, the engine for selection, a tool for algorithms — and when an
     algorithm tool earns a **WASM** substrate ([`algorithm_tools.md`](algorithm_tools.md)). The seam is
     the algorithm-tool contract; the trigger is measured (spawn cost, sandboxing, the browser).
+19. **Diagnostic completeness — the goal → facts lint (§1.14, species 2).** "The authors gave only
+    editing operations" must **not** mean "out of luck". §1.8 already treats *"the winner is in the
+    support"* as an authorial duty **and a lint**; the dual is: *is there any declared **sensing /
+    projection** that can answer the goal's request?* If a goal can only be reached through facts no
+    tool or derivation ever produces — or a marker's operand can only be a slot when the goal needs a
+    *belief* — that is a **model defect the engine can detect statically** (a `lr check`-shaped
+    finding), not a silent dead end where a projection-blind model is proposed edits forever. This is
+    the concrete form of the §1.14 proviso: the engine owes a **warning**, not a new mechanism (sensing
+    is already a move, §1.12; projection already has a home, §1.16). Related: Open 17 (a focus is a
+    *scope* too — declare the carried operand once, not in every operation). *(Should this live in
+    `lr check`, or as a model-authoring lint alongside the free-floating-operation one?)*
+20. **The knowledge-cost experiment (§1.17).** Measure the objective cheaply and falsifiably, on the
+    Python substrate (`code_manipulation.md`'s goal ladder):
+    - **Matrix, not a list:** waists (conformance — built; call-level architecture; data-flow/type
+      rules; a fourth) × 3–4 goals each ≈ **12–20 goal *types***. Select for diversity and the hard
+      cases, not count.
+    - **Curve A** = authored-K per type (objective units: triples + Turtle/code lines + predicates +
+      tools), plus the **leave-one-out reuse** fraction. **Curve B** = one waist, fixed knowledge, a
+      corpus of 10 → 10,000 **instances**, knowledge-added **= 0**.
+    - **Difficulty** = a small **cold authoring study**: 2–3 authors, a dozen tasks spanning the presumed
+      tiers, logged for time-to-first-valid, iterations, regressions, and *what they touched*; report
+      the **tier distribution**.
+    - **Waist graph:** edge-growth rate and **fork rate** as waists 1 → 4 (does the 2nd waist reuse the
+      1st's low waists **unchanged**?).
+    - **Controls:** per-task script; per-task hand-ontology ("CYC in miniature") — same engine core,
+      same accounting boundary.
+    - **Pre-registered falsifiers:** `k` does not fall within a waist; `W ≈ #types` (each type spawns a
+      waist); a new waist **forks low**; most additions need the **waist** tier; adding X regresses Y.
+    - **Sizing:** Curve A and the tier distribution are decided at ~a dozen types; only Curve B scales
+      to thousands.
+    - **Per level, not only in total:** count coordinates **per waist** (§1.18's tower) — an aggregate
+      staircase can hide one level growing linearly. And mark each coordinate **unary vs relational**
+      (the first pass, `bench_frame_growth.py`, found the vocabulary all-unary and the corpus reusing
+      it or refusing).
+21. **The round-trip lint (§1.18).** A pack's signature has two sides — the coordinate it **provides**
+    (the lowering) and the **representatives it expands to** (the way back). Lint: a provided
+    coordinate no lens expands from (a value with no way back), or an expansion naming a representative
+    no lens produces. Related: Open 17 (the scope), Open 20 (the meter). *(Does a lens get its own
+    definition kind, or is it just a derivation one way and an operation the other?)*

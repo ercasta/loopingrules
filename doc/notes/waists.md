@@ -311,3 +311,110 @@ the one facet the tool does **not** have — *refused*, not invented. So the wai
 coarsest set that is faithful for the goals at hand* (§6): a goal outside it gets an honest
 `chk:Unchecked`, never a confident wrong answer.
 
+## 14. The frame model — sparse records over waists, and a pack's signature
+
+*Added 2026-12-28, out of the knowledge-cost discussion ([`policy_engine.md`](policy_engine.md)
+§1.17). A model, not a decision; not built.*
+
+### A frame is a sparse record, and the coordinates are authored
+
+A conformance run produces, for the function `Loan.accrued_interest`: it is a function with
+parameters `self` and `days`; its body is `(principal * rate * days) / 365`; its day-count is 365.
+And for the business definition `accrual`: it is a definition; its formula is
+`(principal * rate * days) / 360`; its day-count is 360.
+
+Each of those is a **frame**. Neither is a row in a fixed table: each fills a few **coordinates**
+and leaves the rest empty. The coordinates are the waists — `formula`, `day-count`, `entity-kind`,
+… — and the value on one is not a bare number but a small structure: `formula` holds a tree,
+`day-count` one of `{360, 365, 366}`. So **a frame is a sparse point over the waists**, and each
+value is an instance of that waist's little model.
+
+This is why a coordinate is **authored** and not "found": its name, the values it ranges over, and
+the rule for combining two of its values are all written by hand. What is *discovered* is only the
+**need** — a goal reaches for something no coordinate holds, and the author then writes it. (The
+note's "waists are found, not designed" is misleading shorthand; read it as *"the need is
+discovered, the waist is authored"*, cf. §7 "define the facets; discover the candidates".)
+
+### The reuse is the point
+
+The judge `sympy_eq` reads only the `formula` coordinate of each frame; it doesn't care that one
+frame is code and the other a spec. So a stage — a judge, an operation, a controller — is written
+**once**, against a coordinate, and works on every frame that fills it. You author the coordinates
+once, and the next goal is mostly a new **reader** plus a note about which coordinates it reads.
+
+Think of it as an embedding, with three twists: the "space" is the waist lattice, the coordinates
+carry **structured** values rather than scalars, and a frame is **sparse**. And — the part an
+embedding would hide — each coordinate carries a **merge law** (two day-counts compose to one by
+last-wins, not a sum), which is what keeps a merge determinate and the reachable set finite (§4).
+
+### Relational waists — the edges
+
+Some coordinates hold a value that relates **two frames**. In the loans run, `Loan.accrued_interest`
+**calls** `_daily_rate`; the task **is-checked-against** the definition; the two formulas
+**are-compared**. Each is a coordinate whose value is a *pair* of frames — a relation — and its kind
+gives its nature: temporal (before/after), structural (part-of), causal (calls, derived-from). So
+the sheet is a graph: nodes are sparse records, edges are typed coordinates.
+
+That is exactly a compiler's IR — statements related by def-use (an operand's definition) and by
+control flow (what runs before what) — which is why the comparison is apt. Two differences matter.
+A compiler's IR is a **contract** (every front end is rewritten to it, so sharing is guaranteed);
+ours is a **library** a goal may extend, so sharing has to be *maintained* and *measured*. And a
+compiler's IR is **total** (every construct lowers or errors); ours **refuses** (`chk:Unchecked`)
+what it cannot represent — the honest move in an open world.
+
+### A goal is an input too
+
+A goal arrives in many forms, like code, and gets the same treatment — **projected, not converted**.
+Already in the vocabulary (`chk:Conformance ; chk:spec acc:accrual`): a native frame. As a sentence
+("charge ACT/360"): the lexicon reshapes it to a native frame, **proposed** for confirmation. As
+something no coordinate holds ("compliant with regulation X"): give it a coordinate if it recurs, or
+**refuse**. In every case the sheet holds the native frame **next to** the goal, linked back, with
+the goal kept — the code is kept for the same reasons: to act on it, explain it, and replay it.
+
+### What a pack must declare (its signature)
+
+A pack that introduces a coordinate therefore carries three things: the **coordinate and its model**
+(name, values, law); the **projection** into it (a derivation or an algorithm tool — *not* an
+operation, §1.16); and the operations/judges that read it. Put together, that is the pack's **signature**:
+the coordinates it **provides** and the coordinates it **requires**. The shared funnel provides the
+low coordinates (`entity`, `formula`); a conformance goal pack requires `formula` and provides
+`conformance-result`; a tax pack provides `tax-bracket` and requires `formula`.
+
+With a signature, "does this pack fit?" becomes a **lint**: a required coordinate nobody provides (an
+unanswerable request), a provided coordinate nobody requires (no rent — the ontology trap). The trap
+to avoid: if **every** pack carried "how to project itself", the share would become M·N (§6). So the
+generic stages stay shared, and a pack contributes only the **thin join** between its own words and
+the shared coordinates — the mapping, *proposed* rather than baked in when it is uncertain. And a
+pack declares only its **delta**: it extends what is already there.
+
+### Result (2026-12-28) — the first pass, run
+
+*`engine/benchmarks/bench_frame_growth.py --check`, green. `--check` is the falsifier.*
+
+- **The inventory.** Ten **unary** coordinates — six `math:` value ops and four `effx:` dimensions
+  (each with a merge law) — and **zero** semantic relational ones. The only relations are the source's
+  own structural edges (`py:calls`, `py:ref`, `py:body`, …): the *input form*, not a coordinate a goal
+  reads.
+- **The corpus.** Every shape so far **reuses** a unary coordinate or is **refused**: accrual reuses
+  `div/const/basis`; bracket and tiered add one new *leaf* (`math:Cond`, `math:Sum`); table waits on a
+  consumer; pro-rata is refused. **No shape has forced a relational kind** — the unary vocabulary plus
+  the refusal carries the whole corpus.
+- **The pressure case.** `round(x/360)` and `round(round(x/360))` are read **identically** by the
+  unary vocabulary (`effx:rounding` is idempotent: both `ACT/360 rounded`), but a *relation* tells them
+  apart (one round, not nested; two rounds, nested). "Rounded **once, at the end**" needs the relation
+  — *pressure*, not yet a forced fork (a finer *value*, a depth, would also separate them).
+- **Cross-frame.** `accrual_360` divides by 360 on its own frame; `accrual_via_helper` does not — the
+  division is one call away, carried by the `py:calls` edge. A fact *between two frames* needs a
+  relation, and the relation is **already the source's own structural edge** — so the relational "kind"
+  is *reused from the source graph*, not forced as a new *semantic* coordinate.
+- **The curve.** Over 10 → 1 000 instances the coordinate set is **flat** (the same four dimensions):
+  instances do not grow the vocabulary, only goal *types* can.
+
+**Reading.** The pass is honest about its own limit: the relational prediction is **not yet confirmed
+by a new coordinate**, and the reason matters — the shapes tried either *reuse* the unary vocabulary
+(plus refusal) or read the source graph's *own* edges. So the open question is whether the source's
+structural edges count as **coordinates** a goal reads, or whether a *semantic* relational coordinate
+must be **derived** from them (the real fork). The next slice is a shape whose relation is **not
+already in the source form** — a *semantic* order across two *separately-loaded* frames, or a temporal
+goal between two runs — to try to force the relational kind for real.
+
