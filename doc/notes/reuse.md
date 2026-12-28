@@ -126,11 +126,19 @@ CYC optimized **coverage**; this optimizes **marginal cost per capability** (`m 
 
 **Built:** the sheet; the rules; refusal; bounded read sets ([`readsets.md`](readsets.md), D57); the
 effects / interference; the **act-back** (which *is* a controller reading a structured delta); judges
-in passing (`sympy_eq`, `chk:compare` → `chk:Differs`).
+in passing (`sympy_eq`, `chk:compare` → `chk:Differs`). **And the first slice** (2026-12-28,
+`bench_judge.py --check`, on the real substrate): a **judge** as a separate **derivation** writing a
+structured delta (`on` / `target` / `got`); a **reader** over the delta, with **no comparison in it**;
+a **goal as a bundle of judges** (conforms iff the bundle is empty); and a **controller over deltas**
+(an `lr:OperationController` that scores an operation addressing an open delta). Reading: a **bundle**
+reader is byte-identical as the judge set grows; an **enumerating** reader costs +1 per coordinate —
+`m+n` vs `m×n`; and a new judge composes with the controller, untouched (+1 judge + a join). It also
+confirmed that **derivations over derivations** (a stack, "hidden layers") are the DAG case of D38.
 
-**Missing:** judges as **separate** artifacts; controllers defined **over deltas** (not over operations
-directly); the **goal as a bundle of judges**; the **closure rule** as a lint; the **meter** for the
-ledger.
+**Missing:** the **closure rule** as a lint; the **meter** for the ledger; and — a gap the slice found —
+a controller (and a derivation) **cannot read the model's triples about an operation** (a fact whose
+subject is `a lr:Operation` folds into the model), so the pack's **thin join** has no home a controller
+can read: key it on the *coordinate*, or expose the model.
 
 **Risks — what would falsify the bet:** a definition that depends on the **context**, not the waist; the
 closure rule **not firing**; the **search cost** outrunning the saving. Our own corpus is currently on

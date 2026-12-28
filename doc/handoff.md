@@ -6,7 +6,7 @@ the docs map in [`README.md`](README.md).*
 
 ## Current tasks (pick one)
 
-- **the map, the judges, and the reuse ledger — designed, not built** ([`reuse.md`](notes/reuse.md)).
+- **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
   **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and
   **controllers** (policies over deltas — *separate*: `m + n`, not `m × n`); the **closure rule** keeps
@@ -14,12 +14,38 @@ the docs map in [`README.md`](README.md).*
   (cached paths). Contrast: **support, not bridges** — CYC imported microtheories (pairwise); we match
   rules against the sheet (local, bounded by read sets). **To measure:** the **reuse ledger** (the six
   joints) and **fork height** on the corpus — and whether today's controllers **embed** their judges
-  (they do: the scoring reads operations, not deltas). **To implement, in order:** (1) a **judge** as a
-  *separate* derivation — a structured **delta** on a waist (split `chk:compare`/`sympy_eq` into a judge
-  that *writes* the delta and a controller that *reads* it); (2) a **controller over deltas** — score
-  operation applications by the delta frames; (3) a **goal as a bundle of judges**; (4) the **closure
-  rule** as a lint (a recurring cross-waist dependency ⇒ a new coordinate). Falsifier: a definition that
-  depends on the *context*, not the waist, or the closure rule not firing — the bet decays to `m × n`.
+  (they do: the scoring reads operations, not deltas). **Built, in order:** (1) a **judge** as a
+  *separate* derivation — a structured **delta** on a waist; (2) a **controller over deltas** — score
+  operation applications by the delta frames; (3) a **goal as a bundle of judges** — all three, green
+  (see the result below); (4) the **closure rule** as a lint (a recurring cross-waist dependency ⇒ a new
+  coordinate) — **next**. Falsifier: a definition that depends on the *context*, not the waist, or the
+  closure rule not firing — the bet decays to `m × n`.
+
+  **Result (2026-12-28) — steps 1–3, green.** `engine/benchmarks/bench_judge.py --check`, on the **real**
+  substrate (`bench_effects_accrual`: real `loans.py` via `pyast`, the real definition). Reading:
+  - **a judge is a `lr:Derivation`** (not an operation — a controller can't confuse a judgement with a
+    move), writing a **structured delta**: `?f effx:delta ?d . ?d effx:on effx:basis ; effx:target 360 ;
+    effx:got 365`;
+  - **a reader reads the delta with no comparison in it** — today's fix (`bench_frame_growth`'s ACTBACK)
+    still carries `FILTER(?e != ?e2)`; the delta reader does not;
+  - **the delta *is* the action's parameters** (365 → 360; the rounding delta → an unwrap);
+  - **the ledger, on the reader:** grow the judge set (a 3rd coordinate) — a **bundle** reader
+    (`?d effx:on ?coord`) is **byte-identical**; an **enumerating** reader is **+1 per coordinate** — the
+    `m+n` vs `m×n` mechanism, measured;
+  - **a goal is a bundle of judges**: conforms iff the delta bundle is empty;
+  - **a controller over the deltas** (`effx:preferAddressingTheDelta`, an `lr:OperationController`) reads
+    the bundle and scores a fix that *addresses* an open delta 1, a report 0 — and **composes with a new
+    judge untouched** (+1 judge + a join; the enumerating controller is edited);
+  - **derivations over derivations are already the DAG case of D38** (a *stack*, or "hidden layers"): a
+    summary over the delta layer runs in order; a *cycle* is refused (no fixpoint). The *projection* could
+    be a derivation too — then the stack is facts → coordinate → delta.
+
+  **Open (out of this slice):** a controller — and a derivation — **cannot read the model's own triples
+  about an operation**: a fact whose subject is `a lr:Operation` is folded into the *model*, not the view.
+  So the pack's **thin join** (`waists.md` §14: the operation↔coordinate mapping) has no home a controller
+  can read, unless it is keyed on the *coordinate* (`effx:basis effx:addressedBy effx:fixBasis`, which
+  stays knowledge) or the engine exposes the model to controllers. Also: the **meter** (the six joints on
+  the corpus); the real `accrual-check` split (make `chk:compare` a judge/delta, its reporter a controller).
 - **purchase's bridge** — a derivation placing the chosen quote's `buy:total` on the request, so
   `hub:budget` gets a second real binder and the hub pays rent (the "road must have the same shape"
   wall).
@@ -222,7 +248,9 @@ the docs map in [`README.md`](README.md).*
 - query time limits for shared models (D18); `lr:extends` **version pinning** (D28 lets packs extend
   packs; installing/disabling a layer is the real gap); loop detection as a warning (D8); the D36
   temperature of operation preferences at the selection; forbidding variable predicates in
-  `lr:where`/guards; a non-cube example; named graphs (full SPOG) and learned controllers — later.
+  `lr:where`/guards; a non-cube example; **rubik**: re-map the cube onto a **3d-geometry waist** (a
+  geometric coordinate) rather than the facelet encoding (noted 2026-12-28); named graphs (full SPOG)
+  and learned controllers — later.
 - the CLI isn't covered by tests.
 
 ## Working agreements with the user
