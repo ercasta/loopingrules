@@ -252,6 +252,12 @@ FOLD = textwrap.dedent('''
 
     def summed2(rate, amount, start, stop):
         return sum(rate * amount for i in range(start, stop))
+
+    def summed_over(rate, amount, periods):
+        total = 0
+        for i in range(periods):
+            total += rate * amount
+        return total / 360
 ''')
 
 
@@ -273,9 +279,20 @@ def test_a_fold_over_a_range_is_a_math_sum(fold):
     assert g.value(g.value(s, MATH["to"]), PY.id) == Literal("periods")
     term = g.value(s, MATH["term"])
     assert g.value(term, MATH.op) == MATH.mul and g.value(term, PY.stmt) == g.value(s, PY.stmt)
-    # the body is one Return whose value is the sum
-    _, [ret] = body(g)
-    assert (ret, RDF.type, PY.Return) in g and g.value(ret, PY.value) == s
+    # the fold is one *statement* (`total = Σ …`); whatever uses `total` is a separate statement, so
+    # it *composes* -- a return here, a division or a condition elsewhere
+    _, [assign, ret] = body(g)
+    assert (assign, RDF.type, PY.Assign) in g and g.value(assign, PY.value) == s
+    assert g.value(assign, PY.target) == Literal("total")
+    assert (ret, RDF.type, PY.Return) in g
+    assert g.value(g.value(ret, PY.value), PY.id) == Literal("total")
+
+
+def test_a_fold_composes_with_what_uses_it(fold):
+    """The fold is a statement, so `return total / 360` composes -- no py:Unsupported."""
+    g = Graph().parse(data=pyast.run(str(fold), "summed_over", str(TASK)), format="turtle")
+    assert not list(g.subjects(RDF.type, PY.Unsupported))
+    assert len(list(g.subjects(RDF.type, MATH.Sum))) == 1
 
 
 def test_the_sum_builtin_is_the_same_sum(fold):

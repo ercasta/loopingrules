@@ -21,8 +21,10 @@ Prints, on stdout (a call with `lr:stdoutFormat lr:Turtle`, D42):
       [ a py:Name ; py:id "days" ]
       [ a py:Attribute ; py:attr "annual_rate" ; py:value [ a py:Name ; py:id "self" ] ]
       [ a py:Call ; py:func "self._daily_rate" ; py:arg [ py:index 0 ; py:value e ] ]
-  A simple **fold** over a range is one math:Sum (`total = 0; for i in range(...): total += term;
-  return total`, or `return sum(term for i in range(...))`):
+  A simple **fold** over a range is one math:Sum, emitted as a **statement** `total = Σ term(i)` so it
+  *composes* with whatever uses `total` (`total = 0; for i in range(...): total += term; ... total ...`
+  -- returned, divided, tested): the model's name-resolution binds the uses to the Sum. The
+  `return sum(term for i in range(...))` form is its own Return:
       [ a math:Sum ; math:index "i" ; math:from e ; math:to e ; math:term e ]
   A **conditional** is one math:Cond (`a if c else b`, or an if/else that returns); a comparison is a
   `math:op` like the arithmetic ones (lt le gt ge eq ne):
@@ -36,8 +38,8 @@ Prints, on stdout (a call with `lr:stdoutFormat lr:Turtle`, D42):
       `self.x` in a method, when x isn't a method: the node `py:field <urn:py:loans.Loan.x>`,
           a py:Field entity (py:name, py:inClass): mappings to business terms stay on it.
 - with `--site <call node>` (a helper loaded for one call), the body has `py:site <it>`.
-  Anything not handled yet (if, loops, comparisons, ...) is a py:Unsupported node with
-  py:kind (the ast class name) and py:line, so operations can say "can't check this yet".
+  Anything not handled yet (a non-fold loop, if/else, an unsupported expression) is a py:Unsupported
+  node with py:kind (the ast class name) and py:line, so operations can say "can't check this yet".
 
 Every body node has py:line. Only the standard library is used.
 """
@@ -305,35 +307,39 @@ def _range_bounds(call) -> tuple | None:
     return None
 
 
-def sum_of(fn) -> tuple | None:
-    """A simple **fold** over a range -> `(index, start_or_None, stop, term)`; None otherwise.
+def fold_prefix(stmts: list) -> tuple | None:
+    """A simple **fold** at the head of a body -> `(target, index, start_or_None, stop, term)`; None
+    otherwise (code manipulation, step 4 -- "simple loops (sums over periods)"). It is emitted as
+    *one assignment*, `target = Σ term(i)`, so it **composes**: whatever uses `target` afterwards
+    (a `return target`, a `return target / 360`, a `target if c else …`) is handled by the model's
+    ordinary name-resolution, not by a new kind.
 
-    Two shapes (code manipulation, step 4 -- "simple loops (sums over periods)"):
-
-        total = 0                            return sum(term for i in range(...))
+        total = 0
         for i in range(...):
             total += term
-        return total
+        ... total ...            # returned, divided, tested -- it composes
     """
-    body = statements(fn)
-    if (len(body) == 3 and isinstance(body[0], ast.Assign) and len(body[0].targets) == 1
-            and isinstance(body[0].targets[0], ast.Name)
-            and isinstance(body[0].value, ast.Constant) and body[0].value.value == 0
-            and isinstance(body[1], ast.For) and isinstance(body[1].target, ast.Name)
-            and len(body[1].body) == 1 and isinstance(body[1].body[0], ast.AugAssign)
-            and isinstance(body[1].body[0].op, ast.Add)
-            and isinstance(body[1].body[0].target, ast.Name)
-            and body[1].body[0].target.id == body[0].targets[0].id
-            and isinstance(body[2], ast.Return) and isinstance(body[2].value, ast.Name)
-            and body[2].value.id == body[0].targets[0].id):
-        bounds = _range_bounds(body[1].iter)
+    if (len(stmts) >= 2 and isinstance(stmts[0], ast.Assign) and len(stmts[0].targets) == 1
+            and isinstance(stmts[0].targets[0], ast.Name)
+            and isinstance(stmts[0].value, ast.Constant) and stmts[0].value.value == 0
+            and isinstance(stmts[1], ast.For) and isinstance(stmts[1].target, ast.Name)
+            and len(stmts[1].body) == 1 and isinstance(stmts[1].body[0], ast.AugAssign)
+            and isinstance(stmts[1].body[0].op, ast.Add)
+            and isinstance(stmts[1].body[0].target, ast.Name)
+            and stmts[1].body[0].target.id == stmts[0].targets[0].id):
+        bounds = _range_bounds(stmts[1].iter)
         if bounds is not None:
-            return (body[1].target.id, bounds[0], bounds[1], body[1].body[0].value)
-    head = body[0] if len(body) == 1 else None
-    if (isinstance(head, ast.Return) and isinstance(head.value, ast.Call)
-            and isinstance(head.value.func, ast.Name) and head.value.func.id == "sum"
-            and len(head.value.args) == 1):
-        gen = head.value.args[0]
+            return (stmts[0].targets[0].id, stmts[1].target.id, bounds[0], bounds[1],
+                    stmts[1].body[0].value)
+    return None
+
+
+def gen_sum(stmts: list) -> tuple | None:
+    """`return sum(term for i in range(...))` -> `(index, start_or_None, stop, term)`; None otherwise."""
+    if (len(stmts) == 1 and isinstance(stmts[0], ast.Return) and isinstance(stmts[0].value, ast.Call)
+            and isinstance(stmts[0].value.func, ast.Name) and stmts[0].value.func.id == "sum"
+            and len(stmts[0].value.args) == 1):
+        gen = stmts[0].value.args[0]
         if isinstance(gen, ast.GeneratorExp) and len(gen.generators) == 1:
             comp = gen.generators[0]
             if isinstance(comp.target, ast.Name) and not comp.ifs and not comp.is_async:
@@ -393,10 +399,36 @@ def run(file: str, qualname: str, scope: str, module: str | None = None, site: s
     out.add(body, "py:function", iri)
     if site_iri:
         out.add(body, "py:site", site_iri)
-    fold = sum_of(fn)
-    cond = None if fold is not None else cond_of(fn)
+    stmts = statements(fn)
+    fold = fold_prefix(stmts)
+    gen = gen_sum(stmts) if fold is None else None
+    cond = cond_of(fn) if fold is None and gen is None else None
     if fold is not None:
-        index, start, stop, term = fold
+        # `total = 0; for i in range(...): total += term` -> one statement `total = Σ term`, so the
+        # loop composes with whatever uses `total` afterwards (the model resolves the uses to it).
+        target, index, start, stop, term = fold
+        n0 = out.node(fn.lineno)
+        out.add(n0, "a", "py:Assign")
+        out.add(n0, "py:target", literal(target))
+        out.stmt = n0
+        try:
+            s = out.node(fn.lineno)
+            out.add(s, "a", "math:Sum")
+            out.add(s, "math:index", literal(index))
+            out.add(s, "math:from", expr(out, start) if start is not None else _const(out, 0))
+            out.add(s, "math:to", expr(out, stop))
+            out.add(s, "math:term", expr(out, term))
+            out.add(n0, "py:value", s)
+        finally:
+            out.stmt = None
+        out.add(body, "py:statement", n0)
+        out.add(n0, "py:index", literal(0))
+        for i, rest in enumerate(stmts[2:], start=1):
+            m = stmt(out, rest)
+            out.add(body, "py:statement", m)
+            out.add(m, "py:index", literal(i))
+    elif gen is not None:
+        index, start, stop, term = gen
         ret = out.node(fn.lineno)
         out.add(ret, "a", "py:Return")
         out.stmt = ret
@@ -429,7 +461,7 @@ def run(file: str, qualname: str, scope: str, module: str | None = None, site: s
         out.add(body, "py:statement", ret)
         out.add(ret, "py:index", literal(0))
     else:
-        for i, s in enumerate(statements(fn)):
+        for i, s in enumerate(stmts):
             n = stmt(out, s)
             out.add(body, "py:statement", n)
             out.add(n, "py:index", literal(i))

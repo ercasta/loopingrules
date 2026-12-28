@@ -68,19 +68,33 @@ the docs map in [`README.md`](README.md).*
   (`chk:refuseInterval`: a definition reading a *period* gets `chk:Unchecked`) — the honest read, one
   consumer. So the corpus is additive over every shape; **table** (a lookup leaf) awaits a second
   consumer. ([`waists.md`](notes/waists.md) §10–13)
+- **the knowledge-cost / frame-growth experiment — step 1 built, green.** `engine/benchmarks/bench_frame_growth.py
+  --check` measures the objective of [`policy_engine.md`](notes/policy_engine.md) §1.17. Findings: the
+  **fixed ledger** (coordinates *and* the value-language writers + funnel stages + act-back ops) shows
+  the corpus grew the **funnel / value-language**, not the coordinates; the **growth curve** is
+  **steep over the base *kinds*, then flat** — every *composition* reuses, *including* a **nested
+  fold** once `pyast` emits a fold as a **statement** (`total = Σ term`, so the model's name-resolution
+  composes it; a tool fix, no new kind); and a **semantic contrast** (two frames disagreeing) forces a
+  *relational* coordinate (`effx:differs`), *derived* — chosen for the backward direction. The
+  **act-back (highering)** is now measured: one op turns a finding into a `py:ReplaceConstant`
+  change-request (node + line + the definition's target), and applying it closes the loop.
+  ([`waists.md`](notes/waists.md) §14)
 
 ## Open points
 
 **Policy engine / markers ([`policy_engine.md`](notes/policy_engine.md), [`mvp_code_markers.md`](notes/mvp_code_markers.md))**
-- **The design hub is [`policy_engine.md`](notes/policy_engine.md)** (§1.1–1.16, P1–P12, Open 1–18):
+- **The design hub is [`policy_engine.md`](notes/policy_engine.md)** (§1.1–1.18, P1–P14, Open 1–22):
   leaves & combiners, growth by lift-to-name, *time as a pack*, the Utility AI companion (§1.7), the
   marker sections (§1.9–1.11), HRL lesson (§1.10), sensing (§1.12), the **effects** layer (§1.13), a
-  marker as a partial application (§1.14), the **roles of a decision** (§1.15) and the **language
-  boundary** (§1.16). The **marker MVP**
+  marker as a partial *decision* (§1.14), the **roles of a decision** (§1.15), the **language
+  boundary** (§1.16), the **knowledge-cost objective** (§1.17: volume vs difficulty, the waist graph,
+  fork height) and **where the policy lives** (§1.18: on the *lossy* steps, either direction — agency
+  is *not* backward-only; a forward classification is a choice too). Open 19–22: the
+  diagnostic-completeness lint, the knowledge-cost experiment, the round-trip lint and the
+  **subshape-fit** feature (graded matching = *scoring, not gating*). The **marker MVP**
   ([`mvp_code_markers.md`](notes/mvp_code_markers.md)) is **built through all four rungs** (§11–14):
   *scoping* buys **calibration**, *staging* buys **tractability**, *mining contrasts* learns the operand
-  from ~2 decisions; conclusion + caveats in §14. `P1`–`P12` are still *provisional* (P1 now says the
-  policy **scores and stages**).
+  from ~2 decisions; conclusion + caveats in §14. `P1`–`P14` are still *provisional*.
 - **the marker MVP, next:** rung 4 against the **real** candidates; then **marker invention**.
 - **inventing new markers** (growth, `policy_engine.md` §1.3) — designed, not built: **mine the
   residual** (the contrasts the current scopes can't explain), **classify its shape** (a *step* ⇒ a

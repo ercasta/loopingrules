@@ -635,48 +635,57 @@ can die.*
     M+N (cheap); one that **forks low** (its own parser/resolver) is M×N (CYC). This *is*
     `code_manipulation.md`'s "reuse unchanged ⇒ the decomposition is right; fork ⇒ learn the boundary".
 
-### 1.18 Lowering and expansion back — the policy lives in the action-expansion
-*The forward direction has no choice; the backward one does. Preference can only live where there is a
-choice — so the whole policy (authored, elicited, learned) attaches to the **expansion**, and "agency"
-is nothing more than choosing an expansion.*
+### 1.18 Lowering and expansion back — the policy lives where a step is *lossy*
+*Preference can only live where there is a **choice**, and a choice appears wherever a step is
+**underdetermined** — in **either** direction. The forward's *exact* part (a normal form) has none; its
+**coarse** part — an abstraction that must **classify** ("high / medium / low") — does, just as the
+backward's realization does. So agency is **not backward-only**: it is on the **lossy steps, either
+way** — the **abstraction** (forward) and the **realization** (backward).*
 
-- **The two directions are not symmetric.** **Lowering** (concrete → abstract; the funnel, §1.16) is a
-  **quotient**: many spellings collapse to one meaning, deterministically. It may be *many-valued* (a
-  `git commit` is both a "checkpoint" and a "publish") but it never **chooses**. **Expansion**
-  (abstract → concrete) is the **inverse**, and it is *one-to-many*: "checkpoint the state" does not
-  determine a command — `git commit`, `git stash`, a tag — so it must **choose a representative**. A
-  choice is exactly what a preference ranks, and the forward direction has none: **preference cannot
-  live in the lowering; it must live in the expansion.** (§1.13 already said it — *"synthesis is the
-  inverse plus a choice."*)
-- **Refined: the *action* expansion, not the fact one.** The backward direction splits (the waist
-  graph, §1.17): **fact expansion** (abstract → concrete *description*) is deterministic — γ, exact
-  via the provenance link — so it carries **no** agency. **Action expansion** (abstract *intent* →
-  concrete *action to commit*) is where the inverse becomes a choice. **Agency = the choice in the
-  action-expansion** — which is *literally* the engine's "scored decision over candidates (operation ×
-  binding)": a candidate **is** an action-expansion. So the design already put agency in the right
-  place; this says *why*.
-- **Where learning belongs, and where it must not.** A learned/elicited weight belongs on the
-  **candidate** (the action-expansion) — where the engine already scores (§1.7). The **forward** must
-  stay **deterministic and unlearned**: a *learned derivation* would be unsound. The division of
-  labour is clean — **lowerings are authored (deterministic, sound, choice-free); expansions are
-  scored (elicited/learned preference); agency *is* choosing expansions.**
-- **It makes §1.13's "no intelligence" precise.** The forward (analysis, abstraction) is **mechanical**
-  — which is why code analysis needs no intelligence. Intelligence is needed only for the *inverse*
-  (synthesis): which realization to commit. The engine's scoring is exactly that residual.
-- **It unifies with markers / options (§1.9–1.10).** Expanding to an *abstract* representative **is**
-  choosing an option: the abstract choice drives the concrete one. A **marker** — which scopes the
-  choice — is therefore *by construction* a device for **calibrating agency** (P10's "locality",
-  named at last). The **tower** of levels (§1.17) is then a **hierarchical policy**: each level's
-  expansion is a choice, and the choices compose downward.
+- **Lowering is choice-free only where it is *exact*.** A **normalizer** (many spellings → one meaning)
+  is deterministic: it may be *many-valued* (a `git commit` is both a "checkpoint" and a "publish") but
+  it does not **choose**. A **coarse** abstraction is different: mapping code to a **risk level**
+  `{high, medium, low}` admits *several* levels for the same code, so it must **choose one** — a
+  **forward** choice, where the abstraction's *judgement* ("how risky?") lives. So the forward is
+  choice-free iff it is exact. **Expansion** (abstract → concrete) is one-to-many for the same reason —
+  "checkpoint the state" does not determine a command, so it **chooses a representative**. Both are
+  choices, and a choice is what a preference ranks. (§1.13 said the synthesis half — *"the inverse plus
+  a choice"*; the abstraction half is its mirror.)
+- **Refined: two choice *sites*, not one direction.** The lossy steps come in two kinds. **Fact
+  abstraction/expansion** (a *description*: which coarse value describes this / which concrete does this
+  value name) is *exact* when the quotient is determined — deterministic, provenance-linked, **no
+  agency** — and *judgemental* when it is coarse (a classification). **Action expansion** (abstract
+  *intent* → concrete *action to commit*) is always a choice. So **agency = the choice on the *lossy*
+  steps — the coarse abstraction (forward) and the realization (backward)** — which is *literally* the
+  engine's "scored decision over candidates": a candidate **is** a choice, whether reached by
+  classifying or by realizing.
+- **Where learning belongs, and where it must not.** A learned/elicited weight belongs wherever a step
+  is **lossy** — on the **candidate** (the realization, §1.7) *and* on the **coarse abstraction** (the
+  mapping that classifies: code names ↔ business terms, a risk level, a hub role — *"the brittle step"*
+  of `code_manipulation.md`, where "authored knowledge, and later learned or LLM proposals, belong").
+  What must stay **unlearned** is the **exact** part: a normalizer or a derivation is deterministic — a
+  *learned* one would be unsound. So the division is **exact steps are authored and sound; lossy steps
+  are scored (elicited/learned preference)** — in either direction.
+- **It sharpens §1.13's "no intelligence".** The forward's *exact* part (parsing, normalizing,
+  deriving) is **mechanical** — that is why code analysis needs no intelligence. Intelligence is needed
+  where a step is **lossy**: the **classification** (forward) *and* the **realization** (backward). The
+  engine's scoring is exactly that residual — on both sides.
+- **It unifies with markers / options (§1.9–1.10).** Choosing an *abstract* representative — a coarse
+  classification or a realization — **is** choosing an option. A **marker** — which scopes the choice —
+  is therefore *by construction* a device for **calibrating agency** (P10's "locality"). The **tower**
+  of levels (§1.17) is then a **hierarchical policy**: each lossy step is a choice, and the choices
+  compose.
 - **A waist is a quotient lens that refuses.** The *representable* part is a **lens** (`get` down,
   `put` back, `put` needing a **least-change** policy because the inverse is non-unique — hence
-  **provenance**); the **unrepresentable** part **refuses** (`chk:Unchecked`), the soundness
-  discipline that is *why* this beats a one-way lowering-to-opcodes. So the way back is **provenance
-  (facts)** or a **search (actions)**, and the levels are a **tower of lenses**.
-- **The cautions.** (1) **Multi-valued ≠ preference** — the forward may produce several abstractions;
-  that is not a choice and must not be learned. (2) **The choice must stay soft and refusal-guarded** —
-  a wrong expansion is refused at apply (§1.12's precondition / `lr:Stale`), or the agent commits an
-  action the world rejects: agency without the refusal is the confident-wrong answer, one level up.
+  **provenance**); the **unrepresentable** part **refuses** (`chk:Unchecked`), the soundness discipline
+  that is *why* this beats a one-way lowering-to-opcodes. The way back is **provenance (facts)** or a
+  **search (actions)**, and the levels are a **tower of lenses**.
+- **The cautions.** (1) **Many-valued ≠ a choice** — an *exact* forward may produce several abstractions
+  (a commit is a checkpoint *and* a publish); that is not a choice and must not be learned. A *coarse*
+  forward **is** a choice and may. (2) **A choice must stay soft and refusal-guarded** — a wrong
+  abstraction or realization is refused at apply (§1.12's precondition / `lr:Stale`), or the agent
+  asserts a classification the domain rejects / commits an action the world rejects: agency without the
+  refusal is the confident-wrong answer.
 - **A lens is authored, and the tool consequence.** A general, well-behaved bidirectional transform
   **cannot be inferred** (undecidable — the wall of Open 1), so a lens is **authored per pack**
   (P8/P9). A pack's signature (§1.17) therefore has **two sides**: the coordinate it **provides** (the
@@ -752,12 +761,13 @@ is nothing more than choosing an expansion.*
   the **shape of the waist graph**, not the count of waists (§1.17). This is why the markers/scopes line
   (§1.9, Open 17) is not a research bet but the engine feature the target depends on: **locality is what
   makes a domain author's change safe.**
-- **Choice lives in the inverse.** Splitting a computation into *lowering* (deterministic) and
-  *expansion* (a choice) is what tells us **where the policy belongs** — and it is not a coincidence
-  that the engine already scores *candidates* and leaves *derivations* alone. The forward is
-  mechanical and must stay so (a learned lowering is unsound); the inverse is where preference, and so
-  learning and "agency", go. It also names what a **marker** is *for*: a marker scopes a choice, so it
-  is a calibration device for exactly the place preference lives (§1.18).
+- **Choice lives in the *lossy* steps.** Splitting a computation into *exact* (deterministic) and
+  *lossy* (a choice) steps is what tells us **where the policy belongs** — and it is not a coincidence
+  that the engine already scores *candidates* and leaves *derivations* alone: a candidate is a choice, a
+  derivation is not. The *exact* steps (normalizers, derivations) must stay **unlearned** (a learned
+  derivation is unsound); the *lossy* steps carry preference, **in either direction** — the **coarse
+  mapping** (forward) and the **realization** (backward). It also names what a **marker** is *for*: a
+  marker scopes a choice, so it is a calibration device for exactly where preference lives (§1.18).
 
 ---
 
@@ -803,12 +813,14 @@ is nothing more than choosing an expansion.*
   goal → waist), with **blast radius** bounded by scopes (§1.9, Open 17). The engine/knowledge boundary
   is fixed in advance and shared across baselines (§1.17). The **tier distribution** of capability
   additions is the headline number; a waist's **fork height** is the graph's health.
-- **P14.** **The policy lives in the action-expansion.** Lowering (the funnel) is deterministic — a
-  *quotient*, no choice. The inverse is a *choice*, and its **action** half is the only place a
-  preference can live — so authored/elicited/learned policy attaches to the **candidate** (the
-  action-expansion), the forward stays **unlearned**, and "agency" *is* choosing an expansion. A waist
-  is a **quotient lens** (`get`/`put`, least-change, provenance) that **refuses** the unrepresentable
-  (`chk:Unchecked`); the levels are a **tower of lenses**, hence a **hierarchical policy** (§1.18).
+- **P14.** **The policy lives where a step is *lossy* — in either direction.** Preference needs a
+  **choice**, and a choice appears wherever a step is **underdetermined**: the **coarse abstraction**
+  (forward — a classification: "high/medium/low", a name ↔ term mapping) *and* the **realization**
+  (backward — which concrete to commit). The **exact** steps (normalizers, derivations, provenance
+  expansion) are deterministic and stay **unlearned**. So authored/elicited/learned policy attaches to
+  *both* the coarse mapping and the candidate; a waist is a **quotient lens** (`get`/`put`,
+  least-change) that **refuses** the unrepresentable (`chk:Unchecked`); the levels are a **tower of
+  lenses**, hence a **hierarchical policy** (§1.18).
 
 ---
 
@@ -937,3 +949,11 @@ is nothing more than choosing an expansion.*
     coordinate no lens expands from (a value with no way back), or an expansion naming a representative
     no lens produces. Related: Open 17 (the scope), Open 20 (the meter). *(Does a lens get its own
     definition kind, or is it just a derivation one way and an operation the other?)*
+22. **The subshape-fit feature (graded matching) — for future steps (§1.15, §1.18).** An operation as
+    *a bag of subpatterns* that "applies if its `where` matches *more* than others": read it as
+    **scoring, not gating**. Keep **support boolean** — a partial match must **not** *fire* a transform
+    (that is the confident-wrong answer) — and let a **controller score *fit*** (how many declared
+    subpatterns matched). That is the **graded / judgment** mechanism for the *lossy* steps (§1.18's
+    forward-agency: a coarse classification *is* a choice), made sound. Open: does an operation
+    *declare* its subpatterns, and is "fit" a **named leaf** (§1.7)? *(Do **not** make `where` partial;
+    the exact steps stay boolean — `pyast`'s fold, once emitted, composes by structure, not by score.)*

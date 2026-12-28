@@ -399,6 +399,12 @@ pack declares only its **delta**: it extends what is already there.
   `div/const/basis`; bracket and tiered add one new *leaf* (`math:Cond`, `math:Sum`); table waits on a
   consumer; pro-rata is refused. **No shape has forced a relational kind** — the unary vocabulary plus
   the refusal carries the whole corpus.
+- **The fixed ledger (the metric was wrong).** Counting **all** authored knowledge, not just
+  coordinates: **4** coordinates (with 4 laws), but the conformance funnel is **~26 operations** — 11
+  *writers* (the value language), 4 resolve, 2 map, 1 compare, 5 report, 1 refuse, 1 clean. `bracket`
+  and `tiered` grew the **value language** and the **funnel**, not the coordinates. So "reuse" was true
+  of *one column*: the M·N risk lives in the **value-kind / funnel** column, and the curve to measure
+  is **new lower/higher ops per shape**, not new coordinates.
 - **The pressure case.** `round(x/360)` and `round(round(x/360))` are read **identically** by the
   unary vocabulary (`effx:rounding` is idempotent: both `ACT/360 rounded`), but a *relation* tells them
   apart (one round, not nested; two rounds, nested). "Rounded **once, at the end**" needs the relation
@@ -407,14 +413,45 @@ pack declares only its **delta**: it extends what is already there.
   division is one call away, carried by the `py:calls` edge. A fact *between two frames* needs a
   relation, and the relation is **already the source's own structural edge** — so the relational "kind"
   is *reused from the source graph*, not forced as a new *semantic* coordinate.
+- **Semantic contrast (the fork, found).** Two independent frames that disagree on the day-count
+  (`a_360` vs `b_365`) are related by a *comparison* the source does not spell: joining them on the
+  `basis` coordinate and comparing emits `effx:differs` — a **new relational coordinate**, not a `py:`
+  edge. But the *forward* could **flatten** it to a unary summary ("this file has 2 day-counts"); the
+  relation is what lets a step act on the **specific** pair. So the relation is **chosen for the
+  backward direction** (§1.18), and it is *derived*, not read off the source.
 - **The curve.** Over 10 → 1 000 instances the coordinate set is **flat** (the same four dimensions):
   instances do not grow the vocabulary, only goal *types* can.
+- **The growth curve (steep, then flat — once the tool stops dropping).** Over an ordered sequence:
+  the base *kinds* cost steeply — each a new value kind = a writer + a parse + a compare (Cond 3, Sum
+  5, refuse 1, lookup 3) — then **every composition reuses** (`scaled_round`, `cond_of_divides`,
+  `negated_div`, `sum_then_div`, `cond_of_sums` add 0). The fold compositions were the one gap:
+  `sum_then_div` / `cond_of_sums` emitted `py:Unsupported For`, because `pyast` recognized a fold only
+  as a *whole-function* `return total`. **Closed:** `pyast` now emits the fold as a *statement*
+  (`total = Σ term`), so the model's name-resolution composes it (`return total / 360`,
+  `total if c else …`) — a tool fix, no new kind. The knee is the base-kind set.
+- **The act-back (highering), measured.** A finding (`daily_rate differs`) becomes a
+  `py:ReplaceConstant` change-request naming the **node**, its **line** (provenance), and the **target
+  from the definition** (365 → 360) — one reusable op, keyed on *differs*, not on a shape. Applied and
+  re-extracted, the code **conforms**: the loop closes. So the **highering** half is no longer zero —
+  and it is *verified*: the abstract finding realizes back to a concrete source edit.
 
-**Reading.** The pass is honest about its own limit: the relational prediction is **not yet confirmed
-by a new coordinate**, and the reason matters — the shapes tried either *reuse* the unary vocabulary
-(plus refusal) or read the source graph's *own* edges. So the open question is whether the source's
-structural edges count as **coordinates** a goal reads, or whether a *semantic* relational coordinate
-must be **derived** from them (the real fork). The next slice is a shape whose relation is **not
-already in the source form** — a *semantic* order across two *separately-loaded* frames, or a temporal
-goal between two runs — to try to force the relational kind for real.
+**Reading.** The pass sorts the two directions cleanly. The **forward** never *needs* a relation: it
+either *reuses* the unary vocabulary (plus refusal) or *flattens* a relation to a unary summary. The
+**backward** does: to act on a *specific* pair — fix *this* frame's day-count, not "some frame's" —
+you need the **relational coordinate** (`effx:differs`), and it is *derived* (a comparison across
+frames), not read off the source's own edges. So the relational kind is **real and forceable — in the
+backward direction**, which is exactly §1.18's claim made a measurement. The relational half of the
+model is now **confirmed** (a new coordinate kind appears), with the caveat the corpus makes plain: the
+*forward* can always hide a relation behind a unary summary, so whether a relation is *needed* is a
+question about the **backward** (agency/provenance), not the forward.
+
+**Growth.** And on the *knowledge* curve: **steep over the base kinds, then flat** — a shape built from
+existing kinds (even a *nested fold*) reuses. The one gap the first pass found — a fold that `pyast`
+*dropped* (`py:Unsupported For`) — is closed by emitting the fold as a **statement**, so it composes; a
+*tool* fix, not a new kind. So the prediction "steep growth before reuse, then a plateau" is
+**observed** — and now so is the **highering** half: one act-back op realizes the finding back to a
+concrete, provenance-bearing edit, and applying it closes the loop. **Both halves of the curve**
+(lowering and highering) are thus measured. The next question is whether the act-back stays **one** op
+as goals multiply (it is keyed on *differs*, so it should — verify with a second, structurally
+different finding).
 
