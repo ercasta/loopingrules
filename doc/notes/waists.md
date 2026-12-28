@@ -555,3 +555,84 @@ identically), so the fork is a *packaging* gap, not a wall in the core — the m
 and the next experiment is the move that removes it: **reference/pin the shared pack** (and share the
 funnel across bases — the lens/waist step), then re-measure whether the copies and the base forks shrink.
 
+## 16. The circles, the bootstrap, and the shortcuts (design discussion — not decided)
+
+*A design conversation (2026-12-28), recorded, not settled. It implies two probes: `bench_bootstrap.py`
+(the circles and axes from WordNet) and `bench_rule_shapes.py` (do the rules route, or jump?).*
+
+**The picture — circles, waists, packs.** Knowledge is organized in **circles** (levels; inner =
+general/shared, outer = concrete):
+
+- a **circle** is a *level*;
+- a **waist** is a *concept at a level* (a coordinate);
+- a **pack** is a bundle of concepts + rules living *between* circles — its **signature** says which
+  levels it **requires** (inner) and **provides** (outer). "A pack's sweet spot" = *which circle it sits
+  in*.
+
+**The rules.** Per circle we author rules that (a) work *within* it; (b) **lower** to an inner circle;
+(c) **build upwards** by combining inner waists with outer ones (a join on ports, P6; a composite term,
+P11). And **direction is not the discipline**: a lowering is **exact** when the quotient is determined
+(a normalizer, never learned) and **judgemental** when coarse (a classification / an *arbitrary
+preference* — a choice, so **learnable**). Agency is on the *lossy step*, in either direction (§1.18).
+
+**Waists are structures, not numbers.** A waist is a little model — a **name**, the **values** it ranges
+over (structured, not scalars), a **merge law** (last-wins, not a sum), an **algebra**, and a **refusal**
+for the unrepresentable. The merge law keeps a merge determinate and the reachable set **finite** (§4).
+So **embeddings/lexicons can only *propose*** an axis and placements; the waist is **authored as a
+structure** (a lens is authored per pack; a general bidirectional transform cannot be inferred,
+§1.18/Open 1).
+
+**The bootstrap.** Seed the circles from outside — ConceptNet (`IsA`, `HasProperty`), WordNet (the is-a
+pyramid, antonym axes, *senses* against polysemy), embeddings (graded placements). But the bootstrap is a
+**proposer**, not an oracle: every imported circle must earn its place — **rent** (recurrence),
+**transfer** (a second corpus), **no low fork** — or it is the CYC trap. And it hands you *hints*, not
+structures: lifting a hint into a waist (values + merge law) is itself a judgement.
+
+**Contextual lowering — and why *not* to classify it.** A lowering can be **contextual**: X (waist A)
+with context Y (waist B) lowers to L in C, while X with Z (waist D) lowers to E in C. Unfactored this is
+combinatorial (`A×B×D…`). The four *mechanisms* — **factor/join** (orthogonal), **dominance** (colliding),
+**learn** (a judgement), **author-or-refuse** (exact + contextual + neither) — are real, but **we cannot
+reliably classify a rule in advance**, and the world will not fit. So: **do not classify — observe.** The
+categories become **lints suggested from traces** (recurrence, shared waists, measured interference), and
+the engine stays uniform. **The framework is universal; the rules are specific** — a *library*, not a
+contract (§14). The honest cost: if the rules don't factor, the win shrinks to the shared *input* + the
+uniform *engine* — a thing to **measure**, not assume.
+
+**Shortcuts vs shared paths.** An expert infers B from A directly (a **shortcut** — learned,
+consolidated, specific), but the same result may be reachable by a **shared path** A → C → D → B through
+inner waists. The shortcut is (often) a **cache** over the path: the *knowledge* is the path, the shortcut
+an optimization. The engine already caches in-run (derived facts kept while their inputs hold, D33); a
+learned shortcut is the **cross-run** cache. So: **author the paths; learn the shortcuts; verify** a
+shortcut against the path (a disagreement means one is wrong — the most useful signal). An **exact**
+shortcut may be learned *only if checked*; a **choiceful** one may be learned freely. "Move rules inward"
+= *expand a shortcut into a path*; "not too inner" = stop where the path loses the specific meaning. And
+— the correction — **a sweet spot can still carry contextual rules**: the radius fixes *where* a concept
+sits, not that its rules are context-free.
+
+**What it changes.** The map is a **computed layout** (by signature + measured reach), not a declared
+taxonomy. And the number to watch is the **routing**: do the rules form a chain through a shared *middle*
+(a **path**), or does each jump **direct** to an answer (a **shortcut**)? That is the probe below.
+
+### Result (2026-12-28) — the bootstrap and the routing, run
+
+**The bootstrap — `bench_bootstrap.py --check`** (green; needs `nltk` + the WordNet data):
+
+- **The circles.** WordNet's is-a hierarchy — **82 115** noun concepts. Categories **peak at depth 7**
+  (18 936), not at the root (1) or the leaves: that peak is the **basic level**, the sweet band depth
+  **6–9**. **Reach** (subtree size) is *monotone* — the root reaches **74 373** (everything) — so reach
+  alone picks the root and is useless. The **sweet spot is the category-density peak, not the deepest
+  reach.**
+- **The axes.** **1 834** adjective **antonym** pairs (`big`/`small`, `hot`/`cold`, `fast`/`slow`, …) —
+  the waists, for free.
+- **The gap.** WordNet gives **circles + axes**, but **not placements**: there is no edge from `truck` to
+  `big`. A *noun* on a *quality* axis needs **embeddings/ConceptNet** — a second resource, and the honest
+  limit of the bootstrap.
+
+So the picture holds with one correction: **the sweet spot is where *categories* proliferate, not where
+reach is highest** — and the two are *opposite* (reach peaks at the root, categories in the middle).
+
+**The routing — `bench_rule_shapes.py --check`** (green): every goal's rules form a **chain** with a
+populated **middle** — concepts *written by one rule and read by another* (conformance 8 intermediates,
+depth 9; architecture 10, depth 8; effects 4, depth 2). So the rules we have are **paths, not shortcuts**
+— a shortcut *could* be expanded into a path, and the chain depth is how far.
+

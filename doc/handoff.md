@@ -90,6 +90,16 @@ the docs map in [`README.md`](README.md).*
   a linked layer loads identically, so the copy comes from `add_layer` (install writes bytes) and
   authoring, not the core. The move is to **reference/pin the shared pack** (with the front-sharing
   lens step) and re-measure. ([`waists.md`](notes/waists.md) §14–15)
+- **the circles, the bootstrap, and the shortcuts** — design discussion recorded, first probes green
+  ([`waists.md`](notes/waists.md) §16). `bench_bootstrap.py --check` (needs `nltk` + WordNet data, the
+  new `bootstrap` extra): an existing library bootstraps the **circles** (the is-a hierarchy — 82 115
+  nouns; **categories peak at depth 7** = the *basic level*, sweet band 6–9) and the **axes** (1 834
+  antonym pairs) — but **not placements** (`truck`→`big` needs embeddings/ConceptNet). Correction the
+  probe makes: the **sweet spot is where *categories* proliferate, not where reach is highest** (reach is
+  monotone — the root reaches everything). `bench_rule_shapes.py --check`: the real rules form a **chain
+  with a populated middle** (paths, not shortcuts; conformance depth 9). Next: the **placement** half
+  (embeddings/ConceptNet), the **structure** of a bootstrapped waist (values + merge law), and the
+  **expandable ratio** (which shortcuts expand into paths).
 
 ## Open points
 
