@@ -68,7 +68,7 @@ the docs map in [`README.md`](README.md).*
   (`chk:refuseInterval`: a definition reading a *period* gets `chk:Unchecked`) — the honest read, one
   consumer. So the corpus is additive over every shape; **table** (a lookup leaf) awaits a second
   consumer. ([`waists.md`](notes/waists.md) §10–13)
-- **the knowledge-cost / frame-growth experiment — steps 1–2 built, green.** `engine/benchmarks/bench_frame_growth.py
+- **the knowledge-cost / frame-growth experiment — steps 1–3 built, green.** `engine/benchmarks/bench_frame_growth.py
   --check` measures the objective of [`policy_engine.md`](notes/policy_engine.md) §1.17. Findings: the
   **fixed ledger** (coordinates *and* the value-language writers + funnel stages + act-back ops) shows
   the corpus grew the **funnel / value-language**, not the coordinates; the **growth curve** is
@@ -81,7 +81,11 @@ the docs map in [`README.md`](README.md).*
   the basis op does **not** carry the rounding finding, so the act-back is **one op per *coordinate***
   (the lens's way back), but keyed on the *coordinate*, not the shape — the one rounding op covers
   plain / nested / scaled shapes, so the highering grows with the coordinates (`k`), not the shapes
-  (`k·m`). ([`waists.md`](notes/waists.md) §14)
+  (`k·m`). **Step 3** — the **goal matrix** (`engine/benchmarks/bench_knowledge_cost.py --check`):
+  a goal *is* a model, so the cost is read off the real files. 5 goals in 2 families; extending a base
+  reuses its operations **unchanged** and adds **+1** op (M+N); a new base costs **+8 / +27**; the two
+  bases share **0** operations — **M×N at the base boundary**, the fork the front-sharing (lens) step
+  would close. ([`waists.md`](notes/waists.md) §14–15)
 
 ## Open points
 

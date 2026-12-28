@@ -483,3 +483,50 @@ the shape**: the one rounding op covers every shape. So the highering count grow
 **backward** (agency) side. The note's "it should stay one op" is the **strong** form, and it is
 **falsified**: what stays cheap is the *shape-independence*, not the literal count of one.
 
+## 15. The goal matrix and the fork (2026-12-28) — run
+
+*`bench_knowledge_cost.py --check`, green. The falsifier: a reused operation has a different body in
+two goals (a silent rewrite); an extending goal does not reuse its base; or the shared input is more
+than one tool.*
+
+§14 measured the *kinds*; this makes the **objective** real: over goal **types**, how much authored
+knowledge does each need, and does a new goal reuse the front — `policy_engine.md` §1.17 / Open 20.
+A **goal type** is a question, and in this project a goal **is** a model, so the count is read off the
+**real** model files (operations + triples), not hand-tallied.
+
+**The goal set (what we have actually built).** Five goal types, in two families:
+
+| goal | ops | triples | question | reads |
+|---|---|---|---|---|
+| `conformance` | 27 | 127 | does the code match the definition? | conformance |
+| `effects` | 8 | 32 | what is the effect (basis, rounding)? | basis, rounding |
+| `fix-basis` | 9 | 36 | propose the day-count fix | basis |
+| `fix-rounding` | 9 | 36 | propose removing a stray round | rounding |
+| `contrast` | 9 | 36 | do two frames disagree? | basis |
+
+**The reuse (extends).** A goal *extends* a base when its op-set is a superset. `fix-basis`,
+`fix-rounding` and `contrast` each **extend `effects`**: they **reuse its 8 operations unchanged**
+(checked body-for-body — no rewrite) and add **+1** op each. So the marginal cost on an existing base
+is **one operation**, not a new funnel — the **M+N** shape, measured.
+
+**The curve.** Steep for a new *base* (`conformance` 27, `effects` 8), then **flat** (`+1` per
+extending goal). The knee is the **base**; the *fork* is where a new base starts.
+
+**The fork (the honest headline).** The two independently-built bases — `conformance` and `effects` —
+share **zero operations**. So today the system is **M+N inside a family and M×N across families**: a
+shared **input** (one `pyast` parse + the `math:`/`py:` alphabet, the same for every goal) but **no
+shared funnel** — each base rewrites `load → parse → resolve → write` for itself. That is the CYC
+failure mode *at the base boundary*, and it is exactly the front the **shape surface / lens** idea
+(§14, Open 21) would share. The finding is a *rate*, and it says: cheap within a base, forked across
+bases.
+
+**The control.** A bespoke script per question is ~9 lines and **shares nothing** with the next one
+(it re-parses and re-walks); our 8-op `effects` base serves 4 goals and a new goal adds 1 op. We are
+not fewer lines on day one — we are **flatter** as goals grow, and the crossover is the number of
+goals.
+
+**Reading.** The objective is now a measured number, not a claim: **+1 operation** to extend a base,
+**+8 / +27** to start one, **0** shared across the two bases today. The next experiment the meter
+names is the one that would move the fork: **share the front** (the load/resolve/write funnel) across
+bases — the lens/waist step — and re-measure whether `conformance` and `effects` can stop forking.
+

@@ -944,6 +944,13 @@ way** — the **abstraction** (forward) and the **realization** (backward).*
       staircase can hide one level growing linearly. And mark each coordinate **unary vs relational**
       (the first pass, `bench_frame_growth.py`, found the vocabulary all-unary and the corpus reusing
       it or refusing).
+    - **First pass, run — the goal matrix (`bench_knowledge_cost.py`).** A goal type *is* a model, so
+      the cost is read off the real files. Today's set: 5 goals in 2 families. An extending goal
+      reuses its base **unchanged** and adds **+1** op (M+N); a new base costs **+8 / +27**; the two
+      bases share **0** operations (**M×N at the base boundary** — the shared input is the one `pyast`
+      parse, not the funnel). So the fork to fix is the *front*, and the meter names the next
+      experiment: **share the funnel across bases** (the lens/waist step) and re-measure.
+      (`waists.md` §15.)
 21. **The round-trip lint (§1.18).** A pack's signature has two sides — the coordinate it **provides**
     (the lowering) and the **representatives it expands to** (the way back). Lint: a provided
     coordinate no lens expands from (a value with no way back), or an expansion naming a representative
