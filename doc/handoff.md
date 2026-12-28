@@ -100,6 +100,14 @@ the docs map in [`README.md`](README.md).*
   with a populated middle** (paths, not shortcuts; conformance depth 9). Next: the **placement** half
   (embeddings/ConceptNet), the **structure** of a bootstrapped waist (values + merge law), and the
   **expandable ratio** (which shortcuts expand into paths).
+- **the bootstrap seed + the first domain pack** — `bootstrap/circles.ttl` is the base (`make.py` is a
+  one-time bridge from the UK national curriculum, OGL; `--keep` picks the seed): **29 nodes** —
+  Computing, Mathematics, and the two Design and technology *doing* strands (problem framing;
+  evaluative and critiquing). The **first domain pack is bugfixing** (`bench_bugfix.py --check`, green),
+  not code smells (which linters already do): the pack **localizes against a specification, decides a
+  fix by *meaning*, applies it, and verifies** — **+2 ops** on the shared base, hung on the circles
+  ([`waists.md`](notes/waists.md) §16). Next: make it a real **layer** (`examples/…/layers/bugfix/`,
+  the packaging step), and author the next domain pack.
 
 ## Open points
 

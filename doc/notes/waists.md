@@ -636,3 +636,22 @@ populated **middle** — concepts *written by one rule and read by another* (con
 depth 9; architecture 10, depth 8; effects 4, depth 2). So the rules we have are **paths, not shortcuts**
 — a shortcut *could* be expanded into a path, and the chain depth is how far.
 
+### The first domain pack — bugfixing (2026-12-28) — run
+
+*`bench_bugfix.py --check`, green. The bootstrap (`bootstrap/circles.ttl`) is the base; a domain pack
+hangs on it.*
+
+Why **bugfixing** and not code smells: linters and tests **report** — they do not **localize against a
+specification**, **choose a fix by meaning**, **apply it**, and **verify it**. That whole loop is the
+pack. It adds **2** operations on the shared base (the effects model, 8 ops): `proposeFix` (a day-count)
+and `proposeUnround` (a stray round) — each keyed on the **coordinate** (meaning), not the shape, so it
+transfers. It hangs on seams of the bootstrap:
+
+- *Computing / Data analysis and AI* — read the coordinate;
+- *Design and technology / Approaches to design decisions, problem framing and impact* — localize
+  (where, and the target from the spec);
+- *Design and technology / Evaluative and critiquing processes* — verify.
+
+The loop closes: localize → decide → apply → re-run the funnel → **conforms**. A capability for the
+price of 2 ops on a shared base — the M+N shape, on a real goal, and one a reporting tool does not have.
+
