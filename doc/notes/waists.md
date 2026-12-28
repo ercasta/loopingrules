@@ -451,7 +451,35 @@ existing kinds (even a *nested fold*) reuses. The one gap the first pass found �
 *tool* fix, not a new kind. So the prediction "steep growth before reuse, then a plateau" is
 **observed** — and now so is the **highering** half: one act-back op realizes the finding back to a
 concrete, provenance-bearing edit, and applying it closes the loop. **Both halves of the curve**
-(lowering and highering) are thus measured. The next question is whether the act-back stays **one** op
-as goals multiply (it is keyed on *differs*, so it should — verify with a second, structurally
-different finding).
+(lowering and highering) are thus measured.
+
+### The act-back across coordinates (2026-12-28) — run
+
+*`bench_frame_growth.py` part 7, green. The falsifier: a second finding carried by the first op, the
+second op not firing, or one op not covering the shapes.*
+
+The open question was whether the act-back stays **one** op as findings multiply (it is keyed on
+`differs`, so it *should*). The test is a **second, structurally different finding**: finding A is the
+**basis** — a wrong *constant* on a division, repaired by `py:ReplaceConstant`; finding B is the
+**rounding** — the code rounds (`round(x / 360)`) where the definition does not, the *same trigger*
+(`differs`) but a different **coordinate** whose way back is a different **edit kind** (unwrap the
+call, not swap a constant).
+
+- The **basis op, run on finding B, fires 0 times** — it keys on `math:div` + `math:const`, not on
+  `differs` alone. So a single `differs`-keyed op does **not** carry it.
+- A **second op** (the rounding lens) fires: it emits a `py:UnwrapCall` naming the **node** and its
+  **line**; applied (unwrap at the named line) and re-extracted, the code **conforms** (rounding gone,
+  basis kept). The loop closes again.
+- The **same rounding op** fires on three differently-*shaped* programs (a plain round, a **nested**
+  round, a round around a **scaled** division) — one op, three shapes.
+
+**Reading — the repair is per coordinate, not per shape.** The act-back is **one op per
+coordinate** — the coordinate's own **way back** (the lens's `put`, `policy_engine.md` §1.18 /
+Open 21: *"is a lens just a derivation one way and an operation the other?"* — the first measurement
+says the operation side is real and coordinate-specific) — but it is **keyed on the coordinate, not on
+the shape**: the one rounding op covers every shape. So the highering count grows with the
+**coordinate set** (`k`: `basis`, `rounding`, …), **not** with the shapes (`k·m`) — the same
+`k`-not-`k·m` reading the vocabulary delta found on the lowering side, now confirmed on the
+**backward** (agency) side. The note's "it should stay one op" is the **strong** form, and it is
+**falsified**: what stays cheap is the *shape-independence*, not the literal count of one.
 

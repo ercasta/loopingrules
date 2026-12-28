@@ -948,7 +948,12 @@ way** — the **abstraction** (forward) and the **realization** (backward).*
     (the lowering) and the **representatives it expands to** (the way back). Lint: a provided
     coordinate no lens expands from (a value with no way back), or an expansion naming a representative
     no lens produces. Related: Open 17 (the scope), Open 20 (the meter). *(Does a lens get its own
-    definition kind, or is it just a derivation one way and an operation the other?)*
+    definition kind, or is it just a derivation one way and an operation the other? **Measured on the
+    meter's act-back** — `waists.md` §14, `bench_frame_growth.py` part 7: the way back is **one op per
+    coordinate**, keyed on the *coordinate* (a `basis` fix swaps a constant; a `rounding` fix unwraps a
+    call) and reused across *shapes*. So the operation side of a lens is real and coordinate-specific;
+    the open question is only whether one *name* lets both directions — derivation and way back —
+    reference it once, instead of writing the coordinate into each.)*
 22. **The subshape-fit feature (graded matching) — for future steps (§1.15, §1.18).** An operation as
     *a bag of subpatterns* that "applies if its `where` matches *more* than others": read it as
     **scoring, not gating**. Keep **support boolean** — a partial match must **not** *fire* a transform

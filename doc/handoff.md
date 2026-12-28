@@ -68,7 +68,7 @@ the docs map in [`README.md`](README.md).*
   (`chk:refuseInterval`: a definition reading a *period* gets `chk:Unchecked`) — the honest read, one
   consumer. So the corpus is additive over every shape; **table** (a lookup leaf) awaits a second
   consumer. ([`waists.md`](notes/waists.md) §10–13)
-- **the knowledge-cost / frame-growth experiment — step 1 built, green.** `engine/benchmarks/bench_frame_growth.py
+- **the knowledge-cost / frame-growth experiment — steps 1–2 built, green.** `engine/benchmarks/bench_frame_growth.py
   --check` measures the objective of [`policy_engine.md`](notes/policy_engine.md) §1.17. Findings: the
   **fixed ledger** (coordinates *and* the value-language writers + funnel stages + act-back ops) shows
   the corpus grew the **funnel / value-language**, not the coordinates; the **growth curve** is
@@ -76,9 +76,12 @@ the docs map in [`README.md`](README.md).*
   fold** once `pyast` emits a fold as a **statement** (`total = Σ term`, so the model's name-resolution
   composes it; a tool fix, no new kind); and a **semantic contrast** (two frames disagreeing) forces a
   *relational* coordinate (`effx:differs`), *derived* — chosen for the backward direction. The
-  **act-back (highering)** is now measured: one op turns a finding into a `py:ReplaceConstant`
-  change-request (node + line + the definition's target), and applying it closes the loop.
-  ([`waists.md`](notes/waists.md) §14)
+  **act-back (highering)** is measured: an op turns a finding into a change-request (node + line), and
+  applying it closes the loop. **Step 2** (a second, structurally different finding — a stray `round`):
+  the basis op does **not** carry the rounding finding, so the act-back is **one op per *coordinate***
+  (the lens's way back), but keyed on the *coordinate*, not the shape — the one rounding op covers
+  plain / nested / scaled shapes, so the highering grows with the coordinates (`k`), not the shapes
+  (`k·m`). ([`waists.md`](notes/waists.md) §14)
 
 ## Open points
 

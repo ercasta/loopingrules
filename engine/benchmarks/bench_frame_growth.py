@@ -18,10 +18,18 @@ Parts:
      source's own `py:calls` edge;
   3c. a semantic relation the source does not spell: two frames that *disagree* on a coordinate -- a
      comparison, derived by joining them, that is a *new* relational coordinate;
-  4. the growth curve: the coordinate *set* is flat as *instances* grow (Curve B).
+  4. the growth curve: the coordinate *set* is flat as *instances* grow (Curve B);
+  5. the growth curve: new lower/higher ops per shape (the knee);
+  6. the act-back (highering): one finding realized back to a concrete, provenance-bearing edit;
+  7. the act-back across *coordinates*: a second, structurally different finding (a stray `round`),
+     to test whether the act-back stays **one** op -- and whether the repair is keyed on the
+     coordinate or on the shape (it is per-*coordinate*: the lens's way back, `policy_engine.md`
+     §1.18 / Open 21; reused across shapes, so the highering grows with coordinates, `k`, not `k·m`).
 
 Falsifier, in `--check`: the vocabulary is not all unary; the two round programs do not share a unary
-effect, the relational readout does not tell them apart, or N instances grow the coordinate set.
+effect, the relational readout does not tell them apart; a second finding is carried by the *first*
+coordinate's op, the second coordinate's op does not fire, or one op does not cover the shapes; or N
+instances grow the coordinate set.
 """
 
 from __future__ import annotations
@@ -69,7 +77,8 @@ def ledger_report() -> dict:
     coords = sorted(ec.COMBINE)                                   # the waists (effx dimensions)
     laws = sorted(getattr(f, "__name__", "law") for f in ec.COMBINE.values())
     g = Graph().parse(ACC_MODEL, format="turtle")
-    g.parse(data=ACTBACK, format="turtle")                        # the act-back op (this bench)
+    g.parse(data=ACTBACK, format="turtle")                        # the act-back ops (this bench)
+    g.parse(data=ACTBACK_ROUND, format="turtle")                  # (one per coordinate)
     names = sorted(str(s).rsplit("#", 1)[-1] for s in g.subjects(RDF.type, LR.Operation))
     stages = {
         "load": [n for n in names if n.startswith("load")],
@@ -238,7 +247,8 @@ effx:proposeFix a lr:Operation ; rdfs:label "act back: propose the day-count fix
                 ?def effx:basis ?target .
                 ?div math:op math:div ; math:right ?n ; py:scope ?t . ?n math:const ?c .
                 FILTER(?c != ?target)
-                ?n py:line ?line """ ;
+                ?n py:line ?line
+                FILTER NOT EXISTS { [] a py:ReplaceConstant ; py:at ?n } """ ;
   lr:insert """ [] a py:ReplaceConstant ; py:at ?n ; py:line ?line ;
                    py:from ?c ; py:to ?target ; lr:status lr:Proposed . """ .
 '''
@@ -277,6 +287,102 @@ def actback() -> dict:
             "named": cr is not None and eng.sheet.value(cr, PY.at) is not None,
             "line": str(eng.sheet.value(cr, PY.line)) if cr is not None else "-",
             "from": str(cur), "to": str(tgt), "fixed": fixed}
+
+
+# --- part 7: the act-back across *coordinates* -- does it stay one op? -----------------------
+
+# A *second, structurally different* finding. Finding A (above) is the **basis**: a *constant* wrong
+# on a division, repaired by `py:ReplaceConstant`. Finding B is the **rounding**: the code rounds
+# where the definition does not -- the same *trigger* (`differs`), but a *different coordinate* whose
+# way back is a *different edit kind* (unwrap a call, not swap a constant). If the act-back were one
+# op keyed only on `differs`, op A would carry finding B. It does not -- so the repair is the
+# coordinate's own **lens / way back** (policy_engine.md §1.18, Open 21): one op *per coordinate*.
+ACTBACK_ROUND = '''@prefix lr: <https://loopingrules.org/ns#> .
+@prefix effx: <https://example.org/effx#> .
+@prefix py: <https://loopingrules.org/py#> .
+@prefix math: <https://loopingrules.org/math#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+effx:proposeUnround a lr:Operation ; rdfs:label "act back: propose removing a stray round" ;
+  lr:where """ ?f a py:Function ; effx:rounding ?r .
+                ?def a math:Definition . FILTER NOT EXISTS { ?def effx:rounding ?any }
+                ?n a py:Call ; py:func "round" ; py:line ?line .
+                FILTER NOT EXISTS { [] a py:UnwrapCall ; py:at ?n } """ ;
+  lr:insert """ [] a py:UnwrapCall ; py:at ?n ; py:line ?line ; lr:status lr:Proposed . """ .
+'''
+
+ROUND_SNIPPET = '''def daily_rate(x):
+    return round(x / 360)
+'''
+
+
+def unwrap_line(text: str, line: int) -> str:
+    """Remove the outermost `round(...)` on `line` (1-based) -- the *application* of the change: the
+    request named the *node* and its *line*, and unwrapping there realizes it (the basis fix swapped
+    a constant by its from/to; a structural edit is realized by the node's site)."""
+    lines = text.split("\n")
+    s = lines[line - 1]
+    j = s.find("round(")
+    depth, end = 0, None
+    for k in range(j + len("round"), len(s)):
+        if s[k] == "(":
+            depth += 1
+        elif s[k] == ")":
+            depth -= 1
+            if depth == 0:
+                end = k
+                break
+    lines[line - 1] = s[:j] + s[j + len("round("):end] + s[end + 1:]
+    return "\n".join(lines)
+
+
+def actback_round() -> dict:
+    """The rounding finding: the *basis* op (A) must NOT fire (it keys on `math:div` + `const`); the
+    rounding op (B) fires, naming the node + line; applied (unwrap) and re-extracted, the code
+    conforms -- so the act-back is one op *per coordinate*, not one for all."""
+    from rdflib import RDF
+
+    eng_a = _build(ea.MODEL + ACTBACK, ROUND_SNIPPET, "daily_rate")
+    basis_on_round = len(list(eng_a.sheet.subjects(RDF.type, PY.ReplaceConstant)))
+
+    eng = _build(ea.MODEL + ACTBACK + ACTBACK_ROUND, ROUND_SNIPPET, "daily_rate")
+    cr = next(iter(eng.sheet.subjects(RDF.type, PY.UnwrapCall)), None)
+    line = str(eng.sheet.value(cr, PY.line)) if cr is not None else "-"
+    named = cr is not None and eng.sheet.value(cr, PY.at) is not None
+    fixed = False
+    if cr is not None:
+        eng2 = _build(ea.MODEL, unwrap_line(ROUND_SNIPPET, int(line)), "daily_rate")
+        basis, rounded = ea.func_effect(eng2, "daily_rate")
+        fixed = basis == "ACT/360" and not rounded
+    return {"basis_on_round": basis_on_round, "emitted": cr is not None,
+            "named": named, "line": line, "fixed": fixed}
+
+
+# The *same* rounding op, over differently-*shaped* programs: a plain round, a nested round, and a
+# round around a scaled division. If the op were keyed on the *shape* it would need one per shape;
+# it fires on all three as the one op -- keyed on the *coordinate*.
+ROUND_SHAPES = '''def r_simple(x):
+    return round(x / 360)
+
+
+def r_nested(x):
+    return round(round(x / 360))
+
+
+def r_scaled(x):
+    return round((x / 360) * 2)
+'''
+
+
+def round_reuse() -> list[tuple]:
+    """Per shape: how many `py:UnwrapCall` the *one* rounding op emits (>=1 = it fires)."""
+    from rdflib import RDF
+
+    out = []
+    for q in ("r_simple", "r_nested", "r_scaled"):
+        eng = _build(ea.MODEL + ACTBACK + ACTBACK_ROUND, ROUND_SHAPES, q)
+        out.append((q, len(list(eng.sheet.subjects(RDF.type, PY.UnwrapCall)))))
+    return out
 
 
 # --- part 4: the growth curve (Curve B -- instances, not types) -----------------------------
@@ -332,10 +438,11 @@ def cond_of_sums(x, t, n):
 
 # The shapes that *forced a new value kind* and the lowering ops each cost (`waists.md` §10-13):
 # the model ops (`chk:text*`) + a `pyast` emit + a `compare` in the tool. `+higher` is the act-back
-# half -- still ~0, because no shape has needed to *act* on the code yet (`code_manipulation.md`
-# step 8).
+# half -- one per *coordinate* (the basis fix, then the rounding fix), reused across shapes
+# (`code_manipulation.md` step 8; part 7).
 KIND_STEPS = [("accrual (base)", 0, 0), ("bracket (+Cond)", 3, 0), ("tiered (+Sum)", 5, 0),
-              ("pro_rata (refuse)", 1, 0), ("table (+lookup)", 3, 0), ("fix (act-back)", 0, 1)]
+              ("pro_rata (refuse)", 1, 0), ("table (+lookup)", 3, 0), ("fix (basis)", 0, 1),
+              ("fix (rounding)", 0, 1)]
 
 
 def reuses(snip: Path, q: str) -> bool:
@@ -457,7 +564,8 @@ def run() -> bool:
     print(f"      every composition reuses ({comp_reuses}) -- *including* the fold ones now that `pyast`")
     print("      emits the fold as a *statement* (`total = Sum`), so the model's name-resolution")
     print("      composes it (`return total / 360`, `total if c else ...`). The knee is the base-kind")
-    print("      set. The one *higher* step is the act-back op (the `fix` row), measured next.\n")
+    print("      set. The *higher* side is one op per *coordinate* (the two `fix` rows) -- reused")
+    print("      across shapes -- measured next.\n")
 
     print("Part 6 -- the act-back (highering): the way back to the code\n")
     ab = actback()
@@ -470,15 +578,38 @@ def run() -> bool:
     act_back = (ab["emitted"] and ab["named"] and ab["fixed"]
                 and str(ab["to"]) == "360" and str(ab["from"]) == "365")
     print("\n    -> a *highering* op maps the abstract finding back to a concrete, provenance-bearing")
-    print("      edit, keyed on 'differs' -- reusable for any shape. The curve gains a +higher step.\n")
+    print("      edit. The curve gains a +higher step.\n")
+
+    print("Part 7 -- the act-back across *coordinates*: does it stay one op?\n")
+    abr = actback_round()
+    print("    finding A (part 6) is the *basis*: a wrong constant on a division, repaired by")
+    print("    `py:ReplaceConstant`. Finding B is the *rounding*: the code rounds, the definition")
+    print("    does not -- a *different coordinate*, and a *different edit kind* (unwrap a call).")
+    print(f"    the *basis* op, run on finding B, emits: {abr['basis_on_round']} change-request(s)")
+    print(f"    the *rounding* op emits a py:UnwrapCall, naming the node ({abr['named']}) + line "
+          f"{abr['line']}")
+    print(f"    applied (unwrap) and re-extracted, the code conforms: {abr['fixed']}  <- the loop closes")
+    rr = round_reuse()
+    print(f"\n    the *same* rounding op over differently-*shaped* programs (>=1 = it fires):")
+    for q, n in rr:
+        print(f"      {q:<10} {n} change-request(s)")
+    one_per_coord = (abr["basis_on_round"] == 0 and abr["emitted"] and abr["named"] and abr["fixed"]
+                     and all(n >= 1 for _, n in rr))
+    print("\n    -> the basis op does *not* carry the rounding finding -- the repair is *not* one")
+    print("      differs-keyed op for all: it is the **coordinate's own way back** (the lens's `put`,")
+    print("      policy_engine.md §1.18 / Open 21), so the act-back is one op *per coordinate*. But it")
+    print(f"      is keyed on the *coordinate*, not the shape: the one rounding op fires on all "
+          f"{len(rr)} shapes.")
+    print("      So the highering grows with the coordinate set (`k`), not the shapes (`k·m`) -- the")
+    print("      same `k`-not-`k·m` reading the vocabulary delta found on the lowering side.\n")
 
     ok = (bool(math_ops) and bool(effx_dims) and ledger_grows and same_unary and diff_shape
           and local_reused and cross_relational and semantic_relational
-          and comp_reuses and act_back and flat)
+          and comp_reuses and act_back and one_per_coord and flat)
     print("PASS: the vocabulary is all unary; the rounds share a unary effect but differ by a")
     print("  relation; a cross-frame fact reuses the source's edge; a *semantic* contrast forces a")
-    print("  new relational coordinate (chosen for the backward direction); and the coordinate set is")
-    print("  flat over instances."
+    print("  new relational coordinate (chosen for the backward direction); the act-back is one op")
+    print("  per coordinate, reused across shapes; and the coordinate set is flat over instances."
           if ok else "FAIL: the reading does not hold.")
     return ok
 
