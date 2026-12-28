@@ -1,26 +1,32 @@
-# Our bootstrap
+# Our bootstrap circles
 
-The seed of **our** circles, derived **once** from an external source. This is a **bridge, not a
-dependency**: nothing here runs at run time, and the source is not required to use the pack.
+The seed of **our** circles: a small base of **themes** derived once from an external source. A
+**bridge, not a dependency** — nothing here runs at run time, and the source is not required to use it.
 
 ## What it is
 
-`pack.ttl` — our vocabulary (RDF), holding the circles and their members:
+`circles.ttl` — the base, picked by hand (**29 nodes**):
+
+- **Computing** — 3 strands, 6 sub-strands
+- **Design and technology** — just two *doing* strands: *Approaches to design decisions, problem framing
+  and impact*; *Evaluative and critiquing processes*
+- **Mathematics** — 3 strands, 12 sub-strands
+
+Each node is a `boot:Node`:
 
 ```
-boot:Node
-    boot:kind          "concept" | "procedure"   (a descriptor that names an action is a *procedure*)
-    boot:level         the circle — depth in the taxonomy (0 = a discipline)
-    boot:parent        the broader node (the inner circle)
-    boot:subject       the holding subject
-    skos:prefLabel     the source's own words (attributed, OGL)
+boot:kind          "concept" | "procedure"   (a descriptor that names an action is a *procedure*)
+boot:level         the circle — depth in the taxonomy (0 = a discipline)
+boot:parent        the broader node (the inner circle)
+boot:subject       the holding subject
+skos:prefLabel     the source's own words (attributed, OGL)
 ```
 
-Counts: **3 843 nodes** (2 985 concepts, 858 procedures), 26 875 triples.
+## This is the base — domain packs extend it
 
-It is a *proposer* (waists.md §16), not the truth: keep only what earns its place (rent, transfer, no
-low fork). The full curriculum is large — importing it wholesale is close to the CYC trap; the honest
-bootstrap is the part we can justify.
+We keep only a few innermost circles as a **reference**. As a domain needs more, we **author** it: a
+domain pack that hangs its own outer nodes on these circles. Bootstrap the inner, author the outer
+(`waists.md` §16). The full curriculum is **not** imported — that would be the CYC trap.
 
 ## Where it comes from, and the licence
 
@@ -40,9 +46,10 @@ One-time, offline (needs the release file, not a package):
 
 ```
 curl -L -O https://github.com/oaknational/national-curriculum-dataset/releases/latest/download/national-curriculum-2028.ttl
-python bootstrap/make.py national-curriculum-2028.ttl bootstrap/pack.ttl
+python bootstrap/make.py national-curriculum-2028.ttl bootstrap/circles.ttl \
+    --kinds discipline,strand,substrand \
+    --keep "Computing;Mathematics;Approaches to design decisions, problem framing and impact;Evaluative and critiquing processes"
 ```
 
-`make.py` maps the curriculum's SKOS taxonomy (discipline → strand → sub-strand → content descriptor →
-sub-content descriptor) onto our nodes. A descriptor that names an action is a **procedure**; the rest
-are **concepts** — the point being that the circles hold **doings** as well as **things**.
+`--keep` takes `;`-separated labels and keeps each with its ancestors and descendants (an intact
+subtree). With no `--keep`, every node of the chosen `--kinds` is emitted (the full taxonomy — large).
