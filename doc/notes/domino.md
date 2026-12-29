@@ -526,6 +526,35 @@ refused** — the change is an *ask*, not a template. *Which* instance is chosen
 scoring decides; the template is only the structure of the move. (First slice, a synthetic corpus; the
 next step is to run it on real edit traces.)
 
+### Result (2026-12-29) — the tick drives the action proposers (built)
+
+*`Engine.step` now chooses with the action proposers (`decide_actions`): activation by judge, the
+bucket/threshold selection. Green: `pytest engine/tests` **500 passed** (9 new in `test_actions.py`),
+and `bench_actions` reads the new tick.*
+
+- **Activation by judge.** A proposer with no `lr:listensTo` is always awake; otherwise it is awake
+  only when a judge it names has a current report (`derived.outputs`). A judge that found nothing
+  wakes nobody — the bench's `awake` and the engine now agree by construction.
+- **Buckets and thresholds.** The highest `lr:Override` / `lr:Normal` bucket that has an applicable
+  action wins, the best score within, above that bucket's floor (`lr:Normal lr:threshold`; a
+  proposer's own `lr:threshold` overrides it). Nothing above the floor is **"done"** — the drive
+  decaying to rest, as above.
+- **The shapes do not gate an action.** Getting to a valid state may mean passing through an invalid
+  one, so an action is checked for its postconditions (`lr:ensures`) but **not** the SHACL shapes; the
+  committed change is journalled `validated false`. The old `pick` / `decide` paths keep their guard
+  exactly.
+- **The operations still run while no action is awake** (the "alongside" slice of the order of work).
+  A model with both action proposers and ordinary operations uses the proposers first, then falls back
+  to the ordinary tick — so nothing is thrown away on day one. (When an operation is assembled by
+  actions, the fallback goes.)
+- **A model with no action proposer is byte-for-byte unchanged:** `step` only enters `decide_actions`
+  when `engine.action_proposers` is non-empty; `test_actions.py` proves it by failing if the path runs.
+
+**Next, in order.** (a) the miner's held-out number as an engine-**replay** check — run the mined
+action proposers through the tick on the held-out waypoints; (b) the change library on real edit
+traces; (c) the representational gap (a consideration needs a *value*); (d) the weight fit; (e) the
+acquisition record.
+
 **What would falsify it.** A proposed rule that does not transfer to a second corpus (memorisation,
 not abstraction); a proposed rule that needs an atom the machine cannot invent and does not ask for;
 and tuned weights that overfit a handful of traces — which is exactly why the rule is proposed and

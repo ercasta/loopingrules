@@ -12,7 +12,7 @@ from typing import Callable, Literal as Lit
 from rdflib import RDF, Graph, Literal, URIRef, Variable
 
 from . import activity
-from .actions import load_action_proposers
+from .actions import (Candidate, bucket_thresholds, load_action_proposers, select as select_action)
 from .channels import Message, PostError, messages, mint_post, parse_post
 from .controllers import APPLICATION, OPERATION, Controller, load_controllers, operation_view, scoring_view
 from .definitions import Source, conflicts, source
@@ -97,12 +97,19 @@ class _Tick:
             self._baseline = {violation_key(v) for v in self.engine.sheet_violations()}
         return self._baseline
 
-    def check(self, app: Application, state: Graph) -> bool:
-        """Set app.valid and app.violations: postconditions, then new SHACL violations."""
+    def check(self, app: Application, state: Graph, shacl: bool = True) -> bool:
+        """Set app.valid and app.violations: postconditions, then new SHACL violations.
+
+        `shacl=False` skips the SHACL gate (the postconditions still run): an action proposer
+        may have to pass through an invalid state to reach a valid one (doc/notes/domino.md),
+        so its change is not blocked by the shapes."""
         failed = [c for c in app.operation.ensures if not holds(state, c, app.bindings, self.op_prefixes)]
         if failed:
             app.valid, app.violations = False, [condition_violation("lr:ensures", c) for c in failed]
             return False
+        if not shacl:  # an action proposer's change is not gated by the shapes (domino.md)
+            app.valid, app.violations = True, []
+            return True
         if app.noop or not self.engine.validation:  # the sheet's state, or the guard is off (D41)
             app.valid, app.violations = True, []
             return True
@@ -201,6 +208,10 @@ class Engine:
                 self.knowledge_source.setdefault(t, "knowledge" if src.layer is None else src.name)
         self.operations.sort(key=lambda o: str(o.iri))
         self.action_proposers.sort(key=lambda p: str(p.iri))
+        # doc/notes/domino.md: each bucket's floor (lr:Normal / lr:Override lr:threshold). The
+        # declaration is knowledge, so read it from the definitions and the knowledge together.
+        buckets = self.model if not len(self.knowledge) else Union(self.model, self.knowledge)
+        self._bucket_thresholds = bucket_thresholds(buckets)
         self.derivations = order(derivations)  # D38: each after those it reads
         self.derived = Derived()
         self._carry = ((set(), set()), (set(), set()))  # (sheet, derived) changes refresh() took early
@@ -806,6 +817,52 @@ class Engine:
                     return app
         return None
 
+    # --- action proposers (doc/notes/domino.md) --------------------------
+    def _awake(self, proposer) -> bool:
+        """A proposer is awake when a judge it names has a current report.
+
+        A proposer that names no judge is always awake; a judge that found nothing wakes
+        nobody, and a proposer is only ever asked about the judges it named (domino.md).
+        """
+        if not proposer.listens_to:
+            return True
+        return any(self.derived.outputs.get(j) for j in proposer.listens_to)
+
+    def decide_actions(self) -> tuple[Application | None, TickReport]:
+        """One tick with action proposers: the highest bucket that has an applicable action
+        wins, the best score within it, above that bucket's threshold (doc/notes/domino.md).
+
+        An action is applicable when it builds and its postconditions hold; the SHACL shapes
+        do **not** gate it, because reaching a valid state may mean passing through an invalid
+        one. Nothing above the floor means the drive has decayed to rest: the run is done.
+        """
+        self._begin()
+        report = TickReport()
+        tick = _Tick(self)
+        prefixes = prologue(self.model, self.sheet)
+        thresholds = self._bucket_thresholds
+        matcher = self._matcher or RdflibMatcher(self.view)
+        candidates: list[Candidate] = []
+        for p in self.action_proposers:
+            if not self._awake(p):
+                continue
+            report.consulted.append(p.name)
+            for app in match(self.view, p.operation, self.model, matcher):
+                build(app, self.view, self.model, matcher)
+                self._protect_knowledge([app])
+                if not app.valid or empty(app):
+                    continue
+                # postconditions hold; the shapes don't gate an action (domino.md)
+                if not tick.check(app, self.resulting_state(app), shacl=False):
+                    continue
+                candidates.append(Candidate(p, app, p.score(self.view, app.bindings, prefixes)))
+        winner = select_action(candidates, thresholds)
+        for c in candidates:
+            report.records.append(Record(c.proposer.name, str(c.application.operation.iri),
+                                         dict(c.application.bindings), c.score, 1.0,
+                                         "chosen" if c is winner else "not checked"))
+        return (winner.application if winner else None), report
+
     def _attach(self, pr: Proposer) -> None:
         """Give a proposer its code (D37): the host's, else its declared file if trusted."""
         pr.impl, pr.status = self._impls.get(pr.iri), "ready"
@@ -1020,7 +1077,8 @@ class Engine:
             return self.view
         return Overlay(self.view, app.deletes, app.inserts)
 
-    def apply(self, app: Application, run_tools: bool = True, kind: str = "tick") -> None:
+    def apply(self, app: Application, run_tools: bool = True, kind: str = "tick",
+              checked: bool | None = None) -> None:
         if app.noop:  # choosing to stop changes nothing, so there's nothing to journal
             return
         apply_delta(self.sheet, app.deletes, app.inserts)
@@ -1031,7 +1089,8 @@ class Engine:
             if kept.id == app.id:
                 kept.built, kept.deletes, kept.inserts = False, set(), set()
         nm = self.sheet.namespace_manager
-        unchecked = {} if self.validation else {"validated": "false"}  # D41: the guard was off
+        # D41: the guard was off, or (an action proposer) the change was not gated by it
+        unchecked = {"validated": "false"} if checked is False or not self.validation else {}
         self.project.record(app.inserts, app.deletes, kind=kind, label=app.operation.name,
                             bindings=" ".join(f"?{k}={v.n3(nm)}" for k, v in sorted(app.bindings.items())),
                             **unchecked)
@@ -1185,15 +1244,22 @@ class Engine:
         if self.pending_calls():
             return StepResult("awaiting-approval")
         report = None
-        if any(pr.active and pr.runnable for pr in self.proposers):
-            best, report = self.decide()
-        else:
-            best = self.pick()
+        checked = None
+        best = None
+        if self.action_proposers:  # the action-proposer model (doc/notes/domino.md)
+            best, report = self.decide_actions()
+            checked = False  # an action's change is not SHACL-checked, so journal it as unchecked
+        if best is None:  # no action above the floor: the ordinary operations still run (coexist)
+            if any(pr.active and pr.runnable for pr in self.proposers):
+                best, report = self.decide()
+            else:
+                best = self.pick()
+            checked = None
         if best is None:
             return StepResult("done", report=report)
         if best.noop:
             return StepResult("stopped", best, report)
-        self.apply(best, run_tools=False)
+        self.apply(best, run_tools=False, checked=checked)
         if self.derivations:
             self.refresh()  # so the view shows this tick's derived values (D38)
         return StepResult("applied", best, report)

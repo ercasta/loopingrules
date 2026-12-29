@@ -1,0 +1,180 @@
+"""The action proposer in the tick (doc/notes/domino.md).
+
+A judge (a derivation) writes a fact; an action proposer that listens to it proposes a small,
+scored change; the tick takes the highest bucket above its threshold, the best score within. The
+SHACL shapes do not gate an action, because reaching a valid state may mean passing through an
+invalid one. A model with no action proposers never enters this path, so it is unchanged.
+"""
+
+from rdflib import Literal, URIRef
+
+from loopingrules.engine import Engine
+from loopingrules.project import Project
+
+PFX = ("@prefix lr: <https://loopingrules.org/ns#> . @prefix ex: <https://example.org/> . "
+       "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . "
+       "@prefix sh: <http://www.w3.org/ns/shacl#> .\n")
+
+ITEM = URIRef("https://example.org/item")
+STATE = URIRef("https://example.org/state")
+FLAG = URIRef("https://example.org/flag")
+JUDGE_OPEN = URIRef("https://example.org/judgeOpen")
+
+# A plain model: one operation, no action proposers. It must take the old path (pick).
+PLAIN = PFX + '''
+ex:pick a lr:Operation ; rdfs:label "pick" ; lr:params "x" ;
+  lr:where '?x a ex:Item . FILTER NOT EXISTS { ?x ex:state "done" }' ;
+  lr:insert '?x ex:state "done"' .
+'''
+PLAIN_SHEET = PFX + "ex:item a ex:Item ."
+
+# A judge writes a fact while an item is still to do; an action proposer listens to it.
+JUDGE = '''
+ex:judgeOpen a lr:Derivation ; rdfs:label "open items" ;
+  lr:query """CONSTRUCT { ex:goal ex:open ?x } WHERE { ?x a ex:Item ; ex:state "todo" }""" .
+'''
+DO_IT = '''
+ex:doIt a lr:ActionProposer ; rdfs:label "do it" ;
+  lr:listensTo ex:judgeOpen ;
+  lr:consideration [ lr:pattern """ex:goal ex:open ?x""" ; lr:weight 1 ; lr:hard true ] ;
+  lr:combine lr:Sum ;
+  lr:params "x" ;
+  lr:where """ex:goal ex:open ?x .
+?x ex:state "todo" .""" ;
+  lr:delete """?x ex:state "todo" """ ;
+  lr:insert """?x ex:state "done" """ .
+'''
+# An override: a low score, so only the bucket can make it win.
+LOOP_BREAK = '''
+ex:loopBreak a lr:ActionProposer ; rdfs:label "loop breaker" ;
+  lr:listensTo ex:judgeOpen ;
+  lr:priority lr:Override ;
+  lr:consideration [ lr:pattern """ex:goal ex:open ?x""" ; lr:weight 0.1 ; lr:hard true ] ;
+  lr:combine lr:Sum ;
+  lr:params "x" ;
+  lr:where """ex:goal ex:open ?x .""" ;
+  lr:insert """?x ex:flag "yes" """ .
+'''
+# A shape the action's change deliberately breaks: "todo" only.
+SHAPE = '''
+ex:ItemShape a sh:NodeShape ; sh:targetClass ex:Item ;
+  sh:property [ sh:path ex:state ; sh:in ( "todo" ) ] .
+'''
+TODO_SHEET = PFX + 'ex:item a ex:Item ; ex:state "todo" .'
+DONE_SHEET = PFX + 'ex:item a ex:Item ; ex:state "done" .'
+
+READY = URIRef("https://example.org/ready")
+FINISHED = URIRef("https://example.org/done")
+
+# A model with *both* an ordinary operation and an action proposer: the operation builds the fact
+# the judge reads, so it must run while no action is awake (they coexist; the action is first).
+BUILD = '''
+ex:mark a lr:Operation ; rdfs:label "mark" ; lr:params "x" ;
+  lr:where """?x a ex:Item .
+FILTER NOT EXISTS { ?x ex:ready true }
+FILTER NOT EXISTS { ?x ex:done true }""" ;
+  lr:insert """?x ex:ready true""" .
+'''
+READY_JUDGE = '''
+ex:judgeReady a lr:Derivation ; rdfs:label "ready items" ;
+  lr:query """CONSTRUCT { ex:goal ex:open ?x } WHERE { ?x a ex:Item ; ex:ready true }""" .
+'''
+FINISH = '''
+ex:finish a lr:ActionProposer ; rdfs:label "finish" ;
+  lr:listensTo ex:judgeReady ;
+  lr:consideration [ lr:pattern """ex:goal ex:open ?x""" ; lr:weight 1 ; lr:hard true ] ;
+  lr:combine lr:Sum ;
+  lr:params "x" ;
+  lr:where """ex:goal ex:open ?x .
+?x ex:ready true .""" ;
+  lr:delete """?x ex:ready true""" ;
+  lr:insert """?x ex:done true""" .
+'''
+
+
+def make(tmp_path, model: str, sheet: str) -> Engine:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "model.ttl").write_text(model)
+    (tmp_path / "sheet.ttl").write_text(sheet)
+    return Engine(Project.load(tmp_path, persist=False))
+
+
+def test_a_model_without_action_proposers_takes_the_old_path(tmp_path, monkeypatch):
+    eng = make(tmp_path, PLAIN, PLAIN_SHEET)
+    assert eng.action_proposers == []
+
+    def boom(self):
+        raise AssertionError("the action-proposer path ran without any action proposer")
+
+    monkeypatch.setattr(Engine, "decide_actions", boom)
+    assert eng.step().application.operation.name == "pick"
+
+
+def test_a_judge_wakes_the_proposer_and_its_change_is_applied(tmp_path):
+    eng = make(tmp_path, PFX + JUDGE + DO_IT, TODO_SHEET)
+    result = eng.step()
+    assert result.status == "applied"
+    assert result.application.operation.name == "do it"
+    assert eng.sheet.value(ITEM, STATE) == Literal("done")
+    assert eng.step().status == "done"  # the judge is satisfied: the drive decays to rest
+
+
+def test_a_silent_judge_wakes_nobody(tmp_path):
+    eng = make(tmp_path, PFX + JUDGE + DO_IT, DONE_SHEET)
+    assert eng.action_proposers and not eng.derived.outputs.get(JUDGE_OPEN)
+    assert eng.step().status == "done"
+
+
+def test_the_bucket_threshold_gates_the_normal_bucket(tmp_path):
+    gated = PFX + JUDGE + DO_IT.replace("lr:weight 1", "lr:weight 0.4") + "\nlr:Normal lr:threshold 0.5 .\n"
+    eng = make(tmp_path / "gated", gated, TODO_SHEET)
+    assert eng.step().status == "done"  # 0.4 is not above the 0.5 floor
+
+    eng2 = make(tmp_path / "open", PFX + JUDGE + DO_IT, TODO_SHEET)
+    assert eng2.step().status == "applied"
+
+
+def test_an_override_preempts_a_higher_scoring_normal(tmp_path):
+    eng = make(tmp_path, PFX + JUDGE + DO_IT + LOOP_BREAK, TODO_SHEET)
+    step = eng.step()
+    assert step.application.operation.name == "loop breaker"
+    assert eng.sheet.value(ITEM, FLAG) == Literal("yes")
+    assert eng.sheet.value(ITEM, STATE) == Literal("todo")  # the higher-scoring normal did not run
+
+
+def test_the_shapes_do_not_block_an_action(tmp_path):
+    eng = make(tmp_path, PFX + JUDGE + DO_IT + SHAPE, TODO_SHEET)
+    assert eng.step().status == "applied"  # allowed through the shapes, on the way to valid
+    assert eng.sheet.value(ITEM, STATE) == Literal("done")
+    assert eng.sheet_violations()  # it did break a shape, and that did not block it
+
+
+def test_lint_names_a_proposer_with_no_considerations(tmp_path):
+    model = PFX + JUDGE + '''
+ex:empty a lr:ActionProposer ; rdfs:label "empty" ;
+  lr:where """ex:goal ex:open ?x""" ; lr:insert """?x ex:seen "yes" """ .
+'''
+    eng = make(tmp_path, model, TODO_SHEET)
+    assert any("no lr:consideration" in w for w in eng.lint)
+
+
+def test_lint_names_a_judge_that_does_not_exist(tmp_path):
+    model = PFX + JUDGE + '''
+ex:lost a lr:ActionProposer ; rdfs:label "lost" ;
+  lr:listensTo ex:judgeMissing ;
+  lr:consideration [ lr:pattern """ex:goal ex:open ?x""" ; lr:weight 1 ] ;
+  lr:where """ex:goal ex:open ?x""" ; lr:insert """?x ex:seen "yes" """ .
+'''
+    eng = make(tmp_path, model, TODO_SHEET)
+    assert any("not a lr:Derivation" in w for w in eng.lint)
+
+
+def test_operations_still_run_while_no_action_is_awake(tmp_path):
+    eng = make(tmp_path, PFX + BUILD + READY_JUDGE + FINISH, PFX + "ex:item a ex:Item .")
+    first = eng.step()
+    assert first.application.operation.name == "mark"  # the operation built the fact, as before
+    assert eng.sheet.value(ITEM, READY) == Literal(True)
+    second = eng.step()
+    assert second.application.operation.name == "finish"  # then the action fired
+    assert eng.sheet.value(ITEM, FINISHED) == Literal(True)
+    assert eng.step().status == "done"

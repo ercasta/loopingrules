@@ -112,8 +112,14 @@ def _fixes(app) -> bool:
 
 
 def run() -> bool:
-    eng = bj.build(ea.MODEL + bj.JUDGE + PROPOSERS, ea.parse(ea.LOANS, "Loan._daily_rate"))
+    # The tick now drives the action proposers (domino.md), so *prepare* the board first: run the
+    # ordinary analysis operations with the action proposers set aside, then read them on the state
+    # that has the facts the judge needs. (Without this the fix would already be applied by the run.)
+    eng = bj.load(ea.MODEL + bj.JUDGE + PROPOSERS, ea.parse(ea.LOANS, "Loan._daily_rate"))
     props = eng.action_proposers  # loaded by the engine, from the project's own model
+    eng.action_proposers = []  # let the ordinary operations build the facts first (they coexist)
+    eng.run()
+    eng.action_proposers = props
     by_name = {p.name: p for p in props}
     prefixes = prologue(eng.model, eng.sheet)
     matcher = RdflibMatcher(eng.view)
