@@ -512,19 +512,26 @@ that would need a value the state does not hold is not a template at all — it 
 don't guess). And, like the conditions, the change templates come from a small library — `add`,
 `remove`, `set`, `retype`, `replace-constant`, `rename` — slot-filled from the vocabulary.
 
-### Result (2026-12-29) — the change miner, first slice (built)
+### Result (2026-12-29) — the change miner, on real edit traces (built)
 
-*`engine/benchmarks/bench_changes.py --check`, green. It anti-unifies observed diffs into a change
-template, and emits it as the `lr:insert` of a draft `lr:ActionProposer` the engine loads.*
+*`engine/benchmarks/bench_changes.py --check`, green. It reads a **real journal**
+(`examples/architect/.lr/history.rdfp`), groups each `edit` transaction by the shape of its change,
+anti-unifies the recurring shape into a template, and emits it as the `lr:insert` of a draft
+`lr:ActionProposer` the engine loads. (The first slice ran on six *synthetic* diffs — a trip's chosen
+train, with the recovered join `?obj forTrip ?sub` — and refused shapeless diffs; the corpus is now
+real.)*
 
-From six observed diffs — each an edit that set a trip's chosen train, about different trips and
-trains — it anti-unified a template: the shared predicate `chosenTrain`; a subject variable typed
-`Trip`; an object variable typed `Train`; and the **join** `?obj forTrip ?sub`, recovered from the
-before states. Every diff uses the mined predicate and the join holds in every before state; the draft
-emits as one `lr:ActionProposer` the engine loads; and a set of diffs with **no shared predicate is
-refused** — the change is an *ask*, not a template. *Which* instance is chosen is the residue the
-scoring decides; the template is only the structure of the move. (First slice, a synthetic corpus; the
-next step is to run it on real edit traces.)
+An edit is a *set* of triples about one node, so the miner groups each transaction by its subject and
+anti-unifies across observations. From three real edits — each creating a review about `ar:proj`, with
+a different lens — it recovered the structure of the move: `?sub a rev:Review ; rev:about ar:proj ;
+rev:lens ?lens`, with `?lens` **typed** `rev:Lens` by the before state (the lens types live in a
+*layer*, so the miner reads the model *and the layers*). The draft loads; every observed edit matches
+the template's shape and constants; the variable's value is of its declared type in every before
+state. The controls hold on real data: the session's **mixed** shapes (a review and a budget) are
+refused, a **single** observation is an example not a rule, and `train-trip`'s two edits share no
+shape, so nothing recurs. Caveat: the template keeps `ar:proj` constant because every observed review
+happened to be about `ar:proj` — a template is only as general as its observations (a second design is
+a second episode).
 
 ### Result (2026-12-29) — the tick drives the action proposers (built)
 

@@ -34,12 +34,18 @@ the docs map in [`README.md`](README.md).*
   the mined `lr:ActionProposer`s — with the contrast carried as the `lr:weight` — are loaded and run
   through `Engine.decide_actions` on the held-out waypoints; the engine's own pick reproduces the
   standalone number (1.00; the shuffled control 0.25 through the engine too).
-  **Next, in order:** (1) the **change library** on real edit traces (the change miner is synthetic
-  for now). (2) close the **representational gap** — the miner's conditions are boolean *patterns*;
-  `learn_recovery.py`'s learner uses numeric *expressions*, so a consideration needs a *value* (or
-  the miner discretises). (3) the **weight fit** (`learn_recovery.Learner` + `emit`). (4) the
-  acquisition **record** — the shared object the tick writes, the miner reads, the replay re-runs.
-  Falsifiers live in the benches and in `domino.md`.
+  **The change library runs on real edit traces** (`bench_changes.py --check`): it reads a real
+  journal (`examples/architect/.lr`), groups each `edit` transaction by the shape of its change, and
+  anti-unifies the recurring one — *creating a review* — into a template (`?sub a rev:Review ;
+  rev:about ar:proj ; rev:lens ?lens`, with `?lens` typed `rev:Lens` by the before state, layers
+  included). The mixed shapes of the session, a single observation, and train-trip's non-recurring
+  edits are all refused. (Caveat: `ar:proj` stays constant because every observed review was about
+  it — a template is only as general as its observations.)
+  **Next, in order:** (1) close the **representational gap** — the miner's conditions are boolean
+  *patterns*; `learn_recovery.py`'s learner uses numeric *expressions*, so a consideration needs a
+  *value* (or the miner discretises). (2) the **weight fit** (`learn_recovery.Learner` + `emit`).
+  (3) the acquisition **record** — the shared object the tick writes, the miner reads, the replay
+  re-runs. Falsifiers live in the benches and in `domino.md`.
 - **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
   **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and
