@@ -33,8 +33,8 @@ sys.path.insert(0, str(ENGINE))
 
 import bench_effects_accrual as ea  # noqa: E402
 import bench_judge as bj  # noqa: E402
-from loopingrules.actions import (Candidate, OVERRIDE, _combine, bucket_thresholds,  # noqa: E402
-                                  select)
+from loopingrules.actions import (Candidate, OVERRIDE, _combine, _squeeze, bucket_thresholds,  # noqa: E402
+                                  load_action_proposers, select)
 from loopingrules.mirror import RdflibMatcher  # noqa: E402
 from loopingrules.operations import build, empty, match  # noqa: E402
 from loopingrules.store import prologue  # noqa: E402
@@ -83,6 +83,21 @@ effx:fixRounding a lr:ActionProposer ; rdfs:label "fix: the rounding (dormant he
                ?n a py:Call ; py:func "round" ; py:line ?line . """ ;
   lr:params "d" ;
   lr:insert """ [] a py:UnwrapCall ; py:at ?n ; py:line ?line ; lr:status lr:Proposed . """ .
+'''
+
+
+# A consideration that carries a *value*: its contribution is `weight * (got - target)`, so the
+# gap's magnitude reaches the score -- the bridge the learner's numeric expressions need (domino.md).
+VALUED = bj.HEADER + '''
+effx:weightByGap a lr:ActionProposer ; rdfs:label "weighted by the gap (valued)" ;
+  lr:listensTo effx:judgeBasis ;
+  lr:consideration [ lr:pattern "?d effx:on effx:basis ; effx:target ?t ; effx:got ?g" ;
+                     lr:value "?g - ?t" ; lr:weight 0.1 ] ;
+  lr:combine lr:Sum ;
+  lr:where """ ?f effx:delta ?d . ?d effx:on effx:basis ; effx:target ?t ; effx:got ?g .
+                FILTER NOT EXISTS { ?d effx:addressed true } """ ;
+  lr:params "d" ;
+  lr:insert """ ?d effx:addressed true """ .
 '''
 
 
@@ -135,17 +150,18 @@ def run() -> bool:
     apart = len(props) == 3 and len(aps) == 3 and not_ops and not_judges
     print(f"    -> the engine loads them as action proposers, not as operations or judges: {apart}\n")
 
-    print("Part 2 -- the score is the combine of the considerations, squeezed to 0..1\n")
+    print("Part 2 -- the score is the combine of the considerations, then the squeeze\n")
     fix = by_name["fix: the day-count (scored)"]
     frames = [a for a in match(eng.view, fix.operation, eng.model, matcher)]
     build(frames[0], eng.view, eng.model, matcher) if frames else None
     contrib = fix.contributions(eng.view, frames[0].bindings, prefixes) if frames else []
     score = fix.score(eng.view, frames[0].bindings, prefixes) if frames else 0.0
     menu = {k: round(_combine(k, [0.6, 0.3]), 3) for k in ("sum", "avg", "product", "min", "max")}
-    print(f"    the day-count fix, on the real frame: contributions {contrib} -> score {score}")
+    print(f"    the day-count fix, on the real frame: contributions {contrib} -> raw 0.9 -> score {score:.4f}")
     print(f"    the combine menu on [0.6, 0.3]: {menu}")
-    print(f"    -> the score is the combine of the considerations (sum 0.9): "
-          f"{contrib == [0.6, 0.3] and abs(score - 0.9) < 1e-9}\n")
+    print(f"    the squeeze 0.9 -> {_squeeze(0.9):.4f} (monotone, 0 at rest)")
+    print(f"    -> the score is the squeeze of the combine of the considerations: "
+          f"{contrib == [0.6, 0.3] and abs(score - _squeeze(0.9)) < 1e-9}\n")
 
     print("Part 3 -- activation: awake only when a judge it listens to fired\n")
     awake_fix = awake(fix, eng)
@@ -177,12 +193,25 @@ def run() -> bool:
                 and scores.get(fix.name, 0) > win2.score)
     print(f"    -> the override bucket wins on priority, not on score: {preempts}\n")
 
-    ok = (apart and contrib == [0.6, 0.3] and abs(score - 0.9) < 1e-9
+    print("Part 6 -- a consideration carries a value (the gap to numeric expressions)\n")
+    valued = load_action_proposers(Graph().parse(data=VALUED, format="turtle"))[0]
+    vf = [a for a in match(eng.view, valued.operation, eng.model, matcher)]
+    build(vf[0], eng.view, eng.model, matcher) if vf else None
+    vcontrib = valued.contributions(eng.view, vf[0].bindings, prefixes) if vf else []
+    vscore = valued.score(eng.view, vf[0].bindings, prefixes) if vf else 0.0
+    gap = 365 - 360
+    print(f"    the delta's gap is {gap} (got 365 - target 360)")
+    print("    a boolean consideration contributes its weight (0.1) whatever the gap")
+    print(f"    the valued one (`?g - ?t`, weight 0.1) contributes {vcontrib} -> score {vscore:.4f}")
+    print(f"    -> the value flows into the score: {vcontrib == [0.1 * gap] and vscore > 0}\n")
+
+    ok = (apart and contrib == [0.6, 0.3] and abs(score - _squeeze(0.9)) < 1e-9
           and awake_fix and not awake_round and win is not None and win.proposer is fix
-          and _fixes(win.application) and preempts)
-    print("PASS: a judge fires and wakes the proposers that listen to it; the score is the combine "
-          "of the considerations;\n  the best normal action wins and proposes the fix; and an "
-          "override loop breaker preempts it on priority."
+          and _fixes(win.application) and preempts
+          and vcontrib == [0.1 * gap])
+    print("PASS: a judge fires and wakes the proposers that listen to it; the score is the squeeze of "
+          "the combine of the\n  considerations; a consideration can carry a *value*; the best normal "
+          "action wins and proposes the fix;\n  and an override loop breaker preempts it on priority."
           if ok else "FAIL: the reading does not hold.")
     return ok
 

@@ -12,21 +12,27 @@ An action proposer is RDF the engine reads — no new language:
       lr:listensTo effx:judgeBasis ;                # the judges it reads, by name
       lr:priority  lr:Normal ;                      # lr:Normal | lr:Override
       lr:consideration [ lr:pattern "?d effx:on effx:basis" ; lr:weight 0.6 ] ;
-      lr:consideration [ lr:pattern "?d effx:target ?t ; effx:got ?g" ; lr:hard true ] ;
+      lr:consideration [ lr:pattern "?d effx:target ?t ; effx:got ?g" ;
+                         lr:value "?g - ?t" ; lr:weight 0.1 ] ;   # a *value*, not just a yes/no
       lr:combine   lr:Sum ;                         # sum | avg | product | min | max
       lr:params    "d" ;
       lr:insert    \"\"\" ?d effx:addressed true \"\"\" .
 
-Each consideration is a small pattern; if it matches (under the action's bindings) it contributes
-its weight, else nothing — so a precondition is just a consideration that must fire. `lr:hard` folds
-a consideration into the anchor (the change is proposed only where it holds).
+Each consideration is a small pattern; if it matches (under the action's bindings) it contributes,
+else nothing — so a precondition is just a consideration that must fire. `lr:hard` folds a
+consideration into the anchor (the change is proposed only where it holds). With no `lr:value` it
+contributes its `weight` (a boolean); with an `lr:value` (a numeric expression over what the pattern
+binds) it contributes `weight * value`, so a feature's *magnitude* reaches the score — the bridge to
+the learner's numeric expressions (`learn_recovery.py`), whose score `sum(w_i * f_i)` is exactly
+`lr:combine lr:Sum` over considerations `[ lr:value "f_i" ; lr:weight w_i ]`.
+
+**The combine** gives the raw score; **the squeeze** (`s / (1 + |s|)`) makes it comparable across
+proposers. The squeeze is monotone and 0 at rest, so a competition keeps the order of the raw scores
+and a negative one never rises above a bucket's floor.
 
 **The anchor** — the pattern that yields the action's candidates — is the explicit `lr:where`, plus
 any `lr:hard` considerations, joined. With neither, it is the join of *all* the considerations; with
 none of those, a single global candidate (a "situation action", scored from the state alone).
-
-This module is the first slice: loading and scoring, alongside the current engine. Wiring it into
-the tick loop is the next slice.
 """
 
 from __future__ import annotations
@@ -36,7 +42,7 @@ from dataclasses import dataclass
 from rdflib import RDF, RDFS, Graph, URIRef
 
 from .operations import Application, Condition, Operation, _check_pattern, _params, holds
-from .store import prologue
+from .store import prepared, prologue
 from .vocab import LR
 
 COMBINE = ("sum", "avg", "product", "min", "max")
@@ -46,12 +52,18 @@ BUCKETS = (OVERRIDE, NORMAL)  # highest first
 
 @dataclass(frozen=True)
 class Consideration:
-    """A small match over the board that contributes to an action's score."""
+    """A small match over the board that contributes to an action's score.
+
+    With no `value` it contributes its `weight` when the pattern holds (a boolean condition). With a
+    `value` -- a numeric expression over what the pattern binds (and the action's own bindings) -- it
+    contributes `weight * value`, so a feature's *magnitude* reaches the score (doc/notes/domino.md:
+    the gap to the learner's numeric expressions)."""
 
     pattern: str
     weight: float = 1.0
     hard: bool = False  # required: folded into the anchor (the action only applies where it holds)
     label: str = ""
+    value: str | None = None  # a SPARQL numeric expression; None: a boolean (its weight, or 0)
 
 
 @dataclass
@@ -69,19 +81,24 @@ class ActionProposer:
     layer: str | None = None
 
     def contributions(self, view: Graph, bindings: dict, prefixes: str) -> list[float]:
-        """Each consideration's weight where it matches, else 0."""
+        """Each consideration's contribution: its weight where a boolean pattern matches, else 0;
+        or `weight * value` where a valued pattern matches (0 where it does not)."""
         out = []
         for c in self.considerations:
-            cond = Condition(c.label or c.pattern, c.pattern)
-            out.append(c.weight if holds(view, cond, bindings, prefixes) else 0.0)
+            if c.value is None:
+                cond = Condition(c.label or c.pattern, c.pattern)
+                out.append(c.weight if holds(view, cond, bindings, prefixes) else 0.0)
+            else:
+                out.append(c.weight * _number(view, c.pattern, c.value, bindings, prefixes))
         return out
 
     def score(self, view: Graph, bindings: dict, prefixes: str) -> float:
-        """The utility of this action: its considerations, combined and squeezed to 0..1."""
-        return _combine(self.combine, self.contributions(view, bindings, prefixes))
+        """The utility of this action: its considerations combined, then squeezed for comparison."""
+        return _squeeze(_combine(self.combine, self.contributions(view, bindings, prefixes)))
 
 
 def _combine(kind: str, values: list[float]) -> float:
+    """The aggregation rule over the contributions (doc/notes/domino.md), before the squeeze."""
     if not values:
         return 0.0
     if kind == "sum":
@@ -98,7 +115,15 @@ def _combine(kind: str, values: list[float]) -> float:
         s = max(values)
     else:  # unreachable: load refuses an unknown lr:combine
         raise ValueError(f"unknown lr:combine: {kind}")
-    return min(1.0, max(0.0, s))
+    return s
+
+
+def _squeeze(s: float) -> float:
+    """The squeeze to a comparable, bounded scale: monotone and 0 at rest, so a competition keeps
+    the order of the combined scores and a negative one never rises above the floor. `s/(1+|s|)` is
+    the choice: it is ~s for small s and saturates at +-1 (so it stays in 0..1 for a non-negative
+    score, the common case)."""
+    return s / (1.0 + abs(s))
 
 
 def _weight(value, name: str) -> float:
@@ -126,6 +151,28 @@ def _ratio(value, name: str) -> float:
         raise ValueError(f"{name}: lr:threshold must be a number, got {value!r}") from e
 
 
+def _check_expression(expr: str, prefixes: str, name: str) -> None:
+    """A consideration's lr:value must parse as a numeric expression (it is evaluated per match)."""
+    try:
+        prepared(f"{prefixes}SELECT (({expr}) AS ?lr_value) WHERE {{ }}")
+    except Exception as e:
+        raise ValueError(f"action proposer {name}: lr:value is not an expression: {e!r}") from e
+
+
+def _number(graph: Graph, pattern: str, expression: str, bindings: dict, prefixes: str) -> float:
+    """The value of a consideration's expression where its pattern matches (0 where it does not)."""
+    query = prepared(f"{prefixes}SELECT (({expression}) AS ?lr_value) WHERE {{ {pattern} }}")
+    for row in graph.query(query, initBindings=bindings):
+        v = row.lr_value
+        if v is None:
+            return 0.0
+        try:
+            return float(v.toPython())
+        except (TypeError, ValueError, AttributeError):
+            return 0.0
+    return 0.0
+
+
 def load_action_proposers(g: Graph, layer: str | None = None) -> list[ActionProposer]:
     """The lr:ActionProposers of a graph. Refuses one that is malformed, like an operation."""
     out = []
@@ -139,11 +186,15 @@ def load_action_proposers(g: Graph, layer: str | None = None) -> list[ActionProp
             if pat is None:
                 raise ValueError(f"action proposer {name}: a consideration has no lr:pattern")
             hard = g.value(node, LR.hard)
+            expr = g.value(node, LR.value)
+            if expr is not None:
+                _check_expression(str(expr), prefixes, name)
             cons.append(Consideration(
                 pattern=str(pat),
                 weight=_weight(g.value(node, LR.weight), name),
                 hard=bool(hard.toPython()) if hard is not None else False,
                 label=str(g.value(node, RDFS.label) or ""),
+                value=str(expr) if expr is not None else None,
             ))
         where = g.value(iri, LR.where)
         parts = ([str(where)] if where is not None else []) + [c.pattern for c in cons if c.hard]

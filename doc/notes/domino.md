@@ -277,6 +277,8 @@ effx:fixDayCount a lr:ActionProposer ;
   lr:priority lr:Normal ;                # normal | override (see "Priority buckets")
   lr:consideration [ lr:pattern "?f effx:delta ?d . ?d effx:on effx:basis" ; lr:weight 0.6 ] ;
   lr:consideration [ lr:pattern "?d effx:target ?t ; effx:got ?g" ; lr:hard true ] ;
+  lr:consideration [ lr:pattern "?d effx:target ?t ; effx:got ?g" ;
+                     lr:value "?g - ?t" ; lr:weight 0.1 ] ;   # a *value*, not only yes/no
   lr:combine lr:Sum ;
   lr:params "d" ;
   lr:insert """ ?d effx:addressed true """ .
@@ -291,7 +293,9 @@ Read it piece by piece:
   intervention that must not be outbid (see "Priority buckets"). Leave it out and you get the normal
   bucket.
 - **each `lr:consideration`** is a small pattern plus a weight; a consideration marked `lr:hard` is a
-  precondition (no match, no action).
+  precondition (no match, no action), and one with an `lr:value` — a numeric expression over what the
+  pattern binds — contributes `weight * value` instead of only its weight (the bridge to the
+  learner's numeric expressions).
 - **`lr:combine`** picks one rule from the small fixed menu (sum, weighted sum, product, minimum,
   maximum).
 - **`lr:params`** and **`lr:insert`** / **`lr:delete`** are the change — the same template language
@@ -474,11 +478,12 @@ not a tautology. The rules emit as RDF the engine loads (three action proposers)
 proposal, not a decision: an author ratifies it before it is used.*
 
 Two things the slice makes concrete. First, the **episode unit works**: *(state at a waypoint → the
-operation taken)* is enough to mine from, with no whole-trajectory navigation. Second, a
-**representational gap to close**: the miner's conditions are boolean **patterns** over the state,
-which map straight onto an action proposer's *considerations*, whereas the existing learner
-(`learn_recovery.py`) uses numeric **expressions** — so a consideration either needs to carry a
-*value*, or the miner must discretise. (Caveat: the operator picks `choose` in ~95% of contexts, so the
+operation taken)* is enough to mine from, with no whole-trajectory navigation. Second, the
+**representational gap is closed** (see the result below): the miner's conditions are boolean
+**patterns**, and the existing learner (`learn_recovery.py`) uses numeric **expressions**, so a
+consideration now carries a **value** (`lr:value`, a small numeric expression over what its pattern
+binds) and contributes `weight * value` — the learner's score `Σ wᵢ·fᵢ` is exactly a `lr:Sum` over
+such considerations. (Caveat: the operator picks `choose` in ~95% of contexts, so the
 held-out margin over the most-common baseline is thin; the load-bearing evidence is the +1.00
 separation and the failed control.)
 
@@ -563,13 +568,32 @@ and `bench_actions` reads the new tick.*
   (The mined conditions are mutually exclusive on this corpus, so the weight is not yet load-bearing;
   it is the hook for overlapping conditions.)
 
-**Next, in order.** (a) the change library on real edit traces; (b) the representational gap (a
-consideration needs a *value*); (c) the weight fit; (d) the acquisition record.
+**Next, in order.** (a) the weight fit (`learn_recovery.Learner` + `emit`); (b) the acquisition
+record.
 
 **What would falsify it.** A proposed rule that does not transfer to a second corpus (memorisation,
 not abstraction); a proposed rule that needs an atom the machine cannot invent and does not ask for;
 and tuned weights that overfit a handful of traces — which is exactly why the rule is proposed and
 *approved* first: the structure is the regulariser, the weights are the deviation.
+
+### Result (2026-12-29) — a consideration carries a value (built)
+
+*The representational gap between the miner's boolean `patterns` and the learner's numeric
+`expressions`. Green: `pytest engine/tests` **503 passed** (3 new in `test_actions.py`), and
+`bench_actions.py --check` Part 6.*
+
+- **`lr:value`.** A consideration may carry a numeric expression over what its pattern binds; it then
+  contributes `weight * value`, while a bare consideration still contributes just its weight. So the
+  learner's score `Σ wᵢ·fᵢ` is exactly `lr:combine lr:Sum` over considerations
+  `[ lr:value "fᵢ" ; lr:weight wᵢ ]` — the fitted weights now have a home.
+- **The squeeze is order-preserving.** It was a hard clamp to 0..1, which flattens any magnitude; it
+  is now `s / (1 + |s|)`: monotone and 0 at rest, so a competition keeps the order of the combined
+  scores and a negative one never rises above a bucket's floor.
+- **The demonstration, on the real substrate** (`bench_actions` Part 6): the accrual delta's gap
+  (365 − 360 = 5) reaches the score — a boolean consideration contributes `0.1` whatever the gap, a
+  valued one (`lr:value "?g - ?t" ; lr:weight 0.1`) contributes `0.5`. And the value *decides*: in
+  `test_actions.py`, two items with gaps 10 and 60 — the boolean version ties and takes the first, the
+  valued version takes the larger gap.
 
 ## The two side-notes from the seed
 

@@ -178,3 +178,44 @@ def test_operations_still_run_while_no_action_is_awake(tmp_path):
     assert second.application.operation.name == "finish"  # then the action fired
     assert eng.sheet.value(ITEM, FINISHED) == Literal(True)
     assert eng.step().status == "done"
+
+
+# The gap: a consideration can carry a *value* (a numeric expression), so a feature's magnitude
+# reaches the score -- what the learner's numeric expressions need (doc/notes/domino.md).
+def gap_model(value: str) -> str:
+    extra = f'lr:value "{value}" ; ' if value else ""
+    return PFX + f'''
+ex:gapScore a lr:ActionProposer ; rdfs:label "gap-scored" ;
+  lr:consideration [ lr:pattern "?x a ex:Item ; ex:price ?p ; ex:budget ?b" ; {extra}lr:weight 0.1 ] ;
+  lr:combine lr:Sum ;
+  lr:where """?x a ex:Item ; ex:price ?p ; ex:budget ?b . FILTER NOT EXISTS {{ ?x ex:scored true }}""" ;
+  lr:params "x" ;
+  lr:insert """?x ex:scored true""" .
+'''
+
+
+# aSmall sorts first by parameter order and its gap is smaller (10); bBig's gap is larger (60).
+GAP_SHEET = PFX + ('ex:aSmall a ex:Item ; ex:price 90 ; ex:budget 100 . '
+                   'ex:bBig a ex:Item ; ex:price 40 ; ex:budget 100 .')
+
+
+def test_a_consideration_carries_a_value(tmp_path):
+    eng = make(tmp_path, gap_model("?b - ?p"), GAP_SHEET)
+    win = eng.decide_actions()[0]
+    assert win is not None
+    assert win.bindings["x"] == URIRef("https://example.org/bBig")  # the bigger gap wins
+    assert (URIRef("https://example.org/bBig"), URIRef("https://example.org/scored"),
+            Literal(True)) in win.inserts
+
+
+def test_a_boolean_consideration_ignores_the_magnitude(tmp_path):
+    eng = make(tmp_path, gap_model(""), GAP_SHEET)  # no lr:value: both candidates score the same
+    win = eng.decide_actions()[0]
+    assert win is not None
+    assert win.bindings["x"] == URIRef("https://example.org/aSmall")  # the tie goes to the first
+
+
+def test_the_squeeze_is_monotone_and_rests_at_zero(tmp_path):
+    from loopingrules.actions import _squeeze
+    assert _squeeze(0.0) == 0.0
+    assert _squeeze(-3.0) < 0.0 < _squeeze(0.5) < _squeeze(3.0) < 1.0
