@@ -107,10 +107,18 @@ the docs map in [`README.md`](README.md).*
   hand-written controller (`job:serveBFirst`), and the explicit stop op (`job:wait`, D21) is redundant
   (the model stops on its own). Nothing in `examples/` changed — the bench is the gate. So all three
   migrations are done; the engine still carries the old path for the rest.
+  **Move (3), part 3 — the proposer net is retired (D35–D37).** Its only users were the `rubik-show`/
+  `rubik-solver` packs (the solver was the engine's one in-process code proposer), so those examples
+  are gone and the net is deleted: `proposers.py`, `proposer_code.py`, `Engine.decide` and the D35/D36
+  wiring, `lr:Proposer`/`lr:ProposerVocab`, `lint_proposers`, the authoring preview, the API/CLI
+  code-trust (`--trust-code`, proposer-code approvals in `trust.py`), and `test_d35/36/37`.
+  `Record`/`TickReport` moved to `reports.py` (the action tick uses them); the shared `Trigger` moved
+  into `experts.py`. The engine's only tool is a `lr:ShellCall` — external code no longer has an
+  in-process role. Suite green (**458 passed**); the UI typechecks. (D35–D37 retired; `adr/README.md`.)
   **Next moves (pick one):** (1) the **ask** — elicit the atom the machine must not invent
   (`grounding.md` §2); (2) **marker invention** (mine the residual, classify its shape, emit a bundle);
-  (3) fold the rest of the old path, example by example. Falsifiers live in the benches and in
-  `domino.md`.
+  (3) fold the rest of the old path (controllers, `lr:steps`, guards), example by example. Falsifiers
+  live in the benches and in `domino.md`.
 - **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
   **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and

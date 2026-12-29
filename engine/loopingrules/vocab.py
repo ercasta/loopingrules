@@ -16,8 +16,6 @@ LR = Namespace("https://loopingrules.org/ns#")
 #              candidate, D36). Both have
 #              lr:query (SPARQL SELECT returning ?score), lr:active (boolean),
 #              lr:weight (number, default 1; total = sum of weight * score)
-# Proposers (D35-D37): lr:Proposer with lr:proposes, lr:trigger, lr:input, lr:query
-#              or lr:implementation "file.py#Name" with lr:reads; see proposers.py
 # Experts (doc/notes/experts.md): a lr:Expert owns operations (lr:owns) and raises a hand
 #              (lr:handRaise, a trigger-shaped rule); a lr:Pool has lr:member (experts or
 #              pools). Each pool's controllers name the pool (lr:pool) and their weighted
@@ -106,18 +104,6 @@ lr:ControllerVocab a sh:NodeShape ; sh:targetClass lr:Controller , lr:OperationC
                 sh:description "SPARQL SELECT ?score" ] ;
   sh:property [ sh:path lr:weight ; sh:maxCount 1 ; sh:description "its score is multiplied by this (default 1)" ] ;
   sh:property [ sh:path lr:active ; sh:maxCount 1 ; sh:datatype xsd:boolean ; sh:description "on by default" ] .
-
-lr:ProposerVocab a sh:NodeShape ; sh:targetClass lr:Proposer ;
-  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
-  sh:property [ sh:path lr:proposes ; sh:class lr:Operation ; sh:description "an operation only proposers propose" ] ;
-  sh:property [ sh:path lr:trigger ; sh:description "[ lr:subject ; lr:predicate ; lr:object ; lr:on lr:change|lr:state ]" ] ;
-  sh:property [ sh:path lr:input ; sh:description "a proposer whose proposals it reads (or lr:builtinProposer)" ] ;
-  sh:property [ sh:path lr:query ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "a CONSTRUCT of lr:Proposals" ] ;
-  sh:property [ sh:path lr:implementation ; sh:maxCount 1 ; sh:datatype xsd:string ;
-                sh:description "file.py#Name, next to its .ttl (D37)" ] ;
-  sh:property [ sh:path lr:reads ; sh:description "a triple pattern its code is given (D37)" ] ;
-  sh:property [ sh:path lr:temperature ; sh:maxCount 1 ; sh:description "softmax temperature (0: argmax)" ] ;
-  sh:property [ sh:path lr:weight ; sh:maxCount 1 ; sh:description "its weight in the mix (default 1)" ] .
 
 lr:JudgeVocab a sh:NodeShape ; sh:targetClass lr:Judge ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;

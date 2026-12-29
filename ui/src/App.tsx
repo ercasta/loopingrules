@@ -325,12 +325,9 @@ export function App() {
               setContains={setContains}
               containsError={containsError}
               onError={onError}
-              hasProposers={(state?.proposers.length ?? 0) > 0}
             />
           }
           controllers={state?.controllers ?? []}
-          proposers={state?.proposers ?? []}
-          report={state?.report ?? null}
           trust={state?.trust ?? []}
           log={state?.log ?? []}
           onError={onError}

@@ -44,11 +44,27 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from rdflib import RDF, RDFS, Graph, URIRef
+from rdflib.term import Node
 
-from .proposers import CHANGE, STATE, Trigger
 from .security import check_query
 from .store import prepared, prologue
 from .vocab import LR
+
+CHANGE = "change"
+STATE = "state"
+
+
+@dataclass(frozen=True)
+class Trigger:
+    """A cheap rule: a triple pattern with constants (lr:subject / lr:predicate / lr:object), fired
+    when the tick's change touched it (lr:change, the default) or while it holds (lr:state)."""
+    s: Node | None
+    p: Node | None
+    o: Node | None
+    on: str = CHANGE
+
+    def matches(self, t) -> bool:
+        return all(x is None or x == y for x, y in zip((self.s, self.p, self.o), t))
 
 
 def fires(trig: Trigger, view: Graph, change) -> bool:

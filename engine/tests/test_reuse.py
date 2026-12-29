@@ -108,14 +108,11 @@ def test_planning_pack_counter_with_an_edit_and_an_undo(tmp_path):
 
 
 def test_rubik_with_posts(tmp_path):
-    from test_rubik import solver_engine
-    eng = solver_engine(tmp_path)
-    rng = random.Random(11)
-    moves = " ".join("mv:" + rng.choice("UDFBRL") + rng.choice(["", "i", "2"]) for _ in range(25))
-    eng.post(f"[] a rk:Scramble ; rk:moves ( {moves} ) .")
-    assert run(eng) >= 4
-    eng.post("[] a rs:Solve .")
-    # the solver's moves come from a proposer (D35): step, checking the built-in each tick
+    from test_rubik import rubik_engine, with_a_long_run
+    eng = rubik_engine(tmp_path)
+    with_a_long_run(eng, 11)
+    assert run(eng, limit=4) == 4
+    # a long run with posts: step, checking the built-in enumeration each tick
     ticks = 0
     while ticks < 25:
         same_as_from_scratch(eng)

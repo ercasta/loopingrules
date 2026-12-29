@@ -1050,6 +1050,9 @@ Rubik gains through lazy matching alone: its operations rank by IRI, and the one
 
 ## D35. Proposers: a proposal phase between ticks, triggered by the change
 
+> **Retired (2026-12-29).** The proposer net (D35–D37) was removed from the engine: an
+> operation's moves are **action proposers** now (doc/notes/domino.md). Kept as history.
+
 **Status:** implemented
 
 *built, as an experiment (2026-11-29, seventh session): the engine, not yet the CLI, API or UI. Generalizes D20 and D34; keeps D4, D9, D30 and D33. Code: `proposers.py`, `Engine.decide`, `operations.application_for`, `lint.lint_proposers`; the pack `examples/rubik-solver`; tests: `test_d35.py`. Benchmarks: `bench_gil.py`, `bench_rubik_proposer.py` (since D36, `bench_rubik_solve.py`).*
@@ -1175,6 +1178,9 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 
 ## D36. Choosing reads only the current state; effects only for the winner; a net of proposers
 
+> **Retired (2026-12-29).** The proposer net (D35–D37) was removed from the engine; see D35.
+> Kept as history.
+
 **Status:** implemented
 
 *Built (2026-11-29, seventh session). Amends D20, D31 (its only example is gone), D34 and D35; retires D20's change and result graphs for scoring. Code: `operations.match`/`build`, `Engine._candidates`/`_build`/`decide`/`_builtin_all`/`_run_query`, `proposers.Net`, `readsets.controller_problems`; `examples/rubik-show` (`show:pace`), `examples/rubik-solver`; tests: `test_d36.py`, `test_d20.py` (rewritten). Input: D35's measurements.*
@@ -1274,6 +1280,9 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 - a solver tick's cost is now the engine's own work: the SHACL guard (~6.5 ms) and the move's lookup and effects (~5.5 ms).
 
 ## D37. Proposer code: declared reads, approved per project, shown in the UI
+
+> **Retired (2026-12-29).** The proposer net (D35–D37) was removed from the engine; see D35.
+> Kept as history.
 
 **Status:** implemented
 

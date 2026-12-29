@@ -789,8 +789,8 @@ that the *choice* layer becomes action proposers, and the *effect* layer stays o
 | guards and postconditions (`lr:requires`, `lr:ensures`) | re-expressed as **hard considerations** / checks | refactor |
 | controllers (separate scorers) | **merged into the action proposer** | throw |
 | two-level scoring (rank operations, then candidates) | its job is now done by activation-by-judge | throw |
-| proposer machinery (triggers, softmax, arbiter, temperature) | replaced by judge-subscription; keep sampling only if we want exploration | mostly throw |
-| the rescorer net | there is no net: a proposer's score is a flat list of considerations and **one** combine rule, and proposers are compared by taking the best | throw |
+| proposer machinery (triggers, softmax, arbiter, temperature) | replaced by judge-subscription; keep sampling only if we want exploration | **thrown** (retired 2026-12-29) |
+| the rescorer net | there is no net: a proposer's score is a flat list of considerations and **one** combine rule, and proposers are compared by taking the best | **thrown** (retired 2026-12-29) |
 | wants / intent as data | folds in: a want is a fact a judge writes, read by a consideration | fold |
 | the hand-raise router | absorbed into read-set activation | fold or throw |
 

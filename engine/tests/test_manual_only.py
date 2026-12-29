@@ -43,17 +43,6 @@ def test_manual_only_must_be_a_boolean(tmp_path):
         make(tmp_path, PFX + 'ex:x a lr:Operation ; lr:manualOnly "yes" ; lr:where "?s ?p ?o" .')
 
 
-def test_a_proposer_may_not_propose_a_manual_only_operation(tmp_path):
-    model = MODEL + '''
-ex:pace a lr:Proposer ; rdfs:label "pace" ;
-  lr:proposes ex:look ;
-  lr:trigger [ lr:predicate rdf:type ; lr:on lr:state ] ;
-  lr:query """CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }""" .
-'''
-    assert make(tmp_path, model).lint == [
-        "operation 'look' is manual-only (D49), so 'pace' can't propose it"]
-
-
 def test_train_trip_human_operations_are_manual_only():
     eng = Engine(Project.load(EXAMPLE, persist=False))
     assert {op.name for op in eng.manual_operations} == {"list trains", "show train", "help"}

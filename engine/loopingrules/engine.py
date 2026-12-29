@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import random
 import shutil
-from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Literal as Lit
@@ -20,9 +18,7 @@ from .judges import Judge, Derived, Dropped, faults, is_derived_fault, load_judg
 from .experts import Pool, fires as hand_fires, load_experts, root_of
 from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
                          load_operations, match)
-from .proposer_code import CodeRef, code_ref, load
-from .proposers import (BUILTIN, Dispatch, Net, Proposal, Proposer, Record, TickReport, load_proposers, mix, read_graph,
-                        normalize, proposals_graph, read_proposals)
+from .reports import Record, TickReport
 from .lint import lint
 from .mirror import RdflibMatcher, make_mirror
 from .project import GEN, Project
@@ -51,7 +47,7 @@ class StepResult:
     # done: nothing is applicable; awaiting-approval: a tool call waits for a decision.
     status: Lit["applied", "stopped", "awaiting-approval", "done"]
     application: Application | None = None
-    report: TickReport | None = None  # the proposal phase, when there are proposers (D35)
+    report: TickReport | None = None  # the tick's selection report (doc/notes/domino.md)
 
 
 def choose(apps: list[Application]) -> Application | None:
@@ -151,19 +147,10 @@ class _Tick:
 
 class Engine:
     def __init__(self, project: Project, shell: ShellTool | None = None, approver: Approver | None = None,
-                 proposers: dict | None = None, code_trust: Callable | None = None,
                  activity_path: str | Path | None = None):
-        """`proposers`: {proposer IRI: implementation} for the lr:Proposers the model
-        declares (D35). The code comes from whoever runs the engine, never from the model.
-        `code_trust(CodeRef) -> bool`: whether to load a proposer's declared
-        lr:implementation (D37); without it, declared code never runs."""
         self.project = project
-        self._impls = {URIRef(str(k)): v for k, v in (proposers or {}).items()}
-        self.code_trust = code_trust
         # D49/D50: the activity log lives beside trust (per user), not in the project
         self.activity_path = Path(activity_path) if activity_path else activity.default_path()
-        self._code_impls: dict = {}  # (file, sha256, name) -> the loaded implementation
-        self.rng = random.Random(0)  # for sampling (D35); reseed for another run
         if not isinstance(project.sheet.store, RecordingStore):  # see every change (D33)
             project.sheet = recording_copy(project.sheet)
         # D46: commands find the project's own tools through $LR_PROJECT
@@ -186,18 +173,15 @@ class Engine:
         self.knowledge_source: dict = {}
         self.operations: list[Operation] = []
         self.controllers: list[Controller] = []
-        self.proposers: list[Proposer] = []
         self.action_proposers: list = []
         judges: list[Judge] = []
         experts, pools, pool_controllers = [], [], []
-        folders = {None: self.project.path, **{layer.name: layer.path for layer in self.project.layers}}
         for src in self.sources:
             for prefix, ns in list(src.definitions.namespaces()) + list(src.knowledge.namespaces()):
                 self.model.bind(prefix, ns, override=False)
             self.model += src.definitions
             self.operations += load_operations(src.definitions, layer=src.layer)
             self.controllers += load_controllers(src.definitions, layer=src.layer)
-            self.proposers += load_proposers(src.definitions, layer=src.layer, folder=folders.get(src.layer))
             self.action_proposers += load_action_proposers(src.definitions, layer=src.layer)
             judges += load_judges(src.definitions, layer=src.layer)
             e, p, pc = load_experts(src.definitions, layer=src.layer)
@@ -217,23 +201,14 @@ class Engine:
         self.judges = order(judges)  # D38: each after those it reads
         self.derived = Derived()
         self._carry = ((set(), set()), (set(), set()))  # (sheet, derived) changes refresh() took early
-        # D35: proposers, and the operations only they propose
         by_iri = {op.iri: op for op in self.operations}
-        for pr in self.proposers:
-            unknown = sorted(str(o) for o in pr.proposes if o not in by_iri)
-            if unknown:
-                raise ValueError(f"proposer {pr.name} proposes unknown operations: {', '.join(unknown)}")
-            self._attach(pr)
-        self.proposers.sort(key=lambda pr: str(pr.iri))
-        self._ops_by_iri = by_iri
-        external = {o for pr in self.proposers for o in pr.proposes}
         # D49: a manual-only operation is never a candidate for an agent; the UI still offers it
         self.manual_operations = [op for op in self.operations if op.manual_only]
         # An *assembled* operation (declared inputs) is a call, not a candidate: it is run by the
         # tool phase when complete, never selected by D34 (doc/notes/domino.md).
         self.assemble_operations = [op for op in self.operations if op.inputs]
         self.builtin_operations = [op for op in self.operations
-                                   if op.iri not in external and not op.manual_only and not op.inputs]
+                                   if not op.manual_only and not op.inputs]
         self.display_operations = sorted(self.builtin_operations + self.manual_operations,
                                          key=lambda op: str(op.iri))
         # Experts and pools (doc/notes/experts.md): a hierarchical router over the operations' owners.
@@ -277,9 +252,7 @@ class Engine:
         self._unowned_builtin = [op for op in self.builtin_operations if op.iri not in owner]
         self.root_pool = root_of(self.pools)
         self._check_pools()
-        self._dispatch = Dispatch(self.proposers)
-        self._net = Net(self.proposers)  # D36: who reads whose proposals
-        self._change: set | None = None  # this tick's change, for the triggers (set by _begin)
+        self._change: set | None = None  # this tick's change, for the experts' hands (set by _begin)
         # so the sheet shows and parses the packs' names too (never rebinding what it has)
         have = {p for p, _ in self.sheet.namespaces()} | {str(ns) for _, ns in self.sheet.namespaces()}
         for prefix, ns in self.model.namespaces():
@@ -912,211 +885,6 @@ class Engine:
         activity.write(self.activity_path, rec)
         return rec
 
-    def _attach(self, pr: Proposer) -> None:
-        """Give a proposer its code (D37): the host's, else its declared file if trusted."""
-        pr.impl, pr.status = self._impls.get(pr.iri), "ready"
-        if pr.impl is not None or pr.query is not None:
-            return
-        ref = code_ref(pr)
-        if ref is None:
-            pr.status = "no implementation"
-        elif not ref.sha256:
-            pr.status = f"missing file: {ref.file.name}"
-        elif self.code_trust is None or not self.code_trust(ref):
-            pr.status = "needs approval"
-        else:
-            key = (str(ref.file), ref.sha256, ref.attr)
-            try:
-                if key not in self._code_impls:
-                    self._code_impls[key] = load(ref)
-                pr.impl = self._code_impls[key]
-            except Exception as e:  # broken code doesn't stop the model from loading
-                pr.status = f"failed to load: {e!r}"
-
-    def code_refs(self) -> list[CodeRef]:
-        """The declared proposer code of the model (D37), whether approved or not."""
-        return [r for r in (code_ref(pr) for pr in self.proposers if pr.iri not in self._impls) if r is not None]
-
-    # --- proposers (D35, D36) -----------------------------------------------
-    # Deterministic mode (None): wait for every consulted proposer, one after the other.
-    # Live mode (seconds): run each level's code proposers in threads; one that misses the
-    # deadline is an error, and its output is empty for the tick.
-    deadline: float | None = None
-    sampling = False  # draw from the mix (seeded) instead of taking its best
-    builtin_weight = 1.0
-    _pool: ThreadPoolExecutor | None = None
-
-    def decide(self) -> tuple[Application | None, TickReport]:
-        """One tick's choice with proposers (D35, D36).
-
-        1. The built-in proposer (D34) proposes: its winner with probability 1, or, when
-           some proposer reads its output, every candidate in D34's order.
-        2. The other proposers run level by level (the net): those without inputs when
-           their trigger fires; those with inputs when it fires (or always, without a
-           trigger), else they pass their inputs through.
-        3. The selection mixes the outputs nobody reads (the sinks) by weight, and ranks
-           them: the operation preferences (D34's operation controllers) first, a no-op
-           after an operation with effects (D21), then probability, proposer IRI, rank.
-        4. Each in that order (or by drawing, when sampling) is checked like any
-           application; the first valid one wins.
-        """
-        self._begin()
-        report = TickReport()
-        net, view = self._net, self.view
-        fired = self._dispatch.fired(self._change, view)
-        tick = _Tick(self)
-        outputs: dict = {}
-        self._tick_candidates: dict = {}  # proposal key -> the built-in's matched candidate
-        self._prechecked = None
-        report.consulted.append("built-in")
-        if net.builtin_consumed:
-            outputs[BUILTIN] = self._builtin_all(tick)
-        else:
-            win = self._pick()
-            outputs[BUILTIN] = [] if win is None else [Proposal(win.operation.iri, win.bindings, win.total,
-                                                                 1.0, BUILTIN)]
-            if win is not None:
-                self._tick_candidates[outputs[BUILTIN][0].key()] = self._prechecked = win
-        weights = {BUILTIN: self.builtin_weight, **{pr.iri: pr.weight for pr in self.proposers}}
-
-        for level in net.levels:
-            calls = {}
-            for pr in level:
-                inputs = mix([(outputs.get(i, []), weights[i]) for i in pr.inputs if i in weights]) \
-                    if pr.inputs else None
-                if not (pr.active and pr.runnable) or not (pr.iri in fired or (pr.inputs and not pr.triggers)):
-                    outputs[pr.iri] = inputs or []  # not consulted: passes its inputs through
-                    continue
-                report.consulted.append(pr.name)
-                calls[pr.iri] = (pr, inputs)
-            threaded = {k: v for k, v in calls.items() if self.deadline is not None and v[0].query is None}
-            if threaded:
-                if self._pool is None:
-                    self._pool = ThreadPoolExecutor(max(4, len(self.proposers)))
-                futures = {k: self._pool.submit(*self._call(pr, inputs)) for k, (pr, inputs) in threaded.items()}
-                done, _ = wait(futures.values(), timeout=self.deadline)
-            for k, (pr, inputs) in calls.items():
-                if k in threaded:
-                    f = futures[k]
-                    if f not in done:
-                        report.errors.append(f"proposer {pr.name} missed the deadline ({self.deadline:g} s)")
-                        outputs[k] = []
-                        continue
-                    outputs[k] = self._consult(pr, report, f.result)
-                else:
-                    fn, *args = self._call(pr, inputs)
-                    outputs[k] = self._consult(pr, report, lambda fn=fn, args=args: fn(*args))
-
-        entries = mix([(outputs.get(x, []), weights[x]) for x in net.sinks])
-        names = {BUILTIN: "built-in", **{pr.iri: pr.name for pr in self.proposers}}
-        ranked = []
-        for p in entries:
-            op = self._ops_by_iri.get(p.operation)
-            pref = sum(tick.op_scores(op).values()) if op is not None else 0.0
-            rec = Record(names.get(p.by, str(p.by)), str(p.operation), dict(p.bindings), p.score, p.probability)
-            report.records.append(rec)
-            ranked.append(((-pref, bool(op and op.noop), -p.probability, str(p.by), p.rank, p.key()), p, rec))
-        ranked.sort(key=lambda x: x[0])
-        while ranked:
-            if self.sampling:  # among the best operation preference, draw by probability
-                tier = [x for x in ranked if x[0][:2] == ranked[0][0][:2]]
-                r, i = self.rng.random() * sum(x[1].probability for x in tier), 0
-                while i < len(tier) - 1 and r >= tier[i][1].probability:
-                    r -= tier[i][1].probability
-                    i += 1
-                item = tier[i]
-                ranked.remove(item)
-            else:
-                item = ranked.pop(0)
-            _, prop, rec = item
-            app, why = self._check_proposal(prop, tick)
-            rec.status = "invalid: " + why if why else "chosen"
-            if why is None:
-                return app, report
-        return None, report
-
-    def _builtin_all(self, tick: "_Tick") -> list[Proposal]:
-        """Every candidate of the built-in operations, not built, in D34's order (operation
-        preference, effects before a no-op, operation IRI, then the controllers' score
-        within), with equal probabilities: the order is carried as the rank."""
-        ranked = self._ranked_operations(tick)
-        out = []
-        for op in ranked:
-            apps = [a for a in self._candidates(op) if a.valid]
-            for app in apps:
-                tick.score(app)
-            for app in sorted(apps, key=lambda a: -a.total):
-                p = Proposal(op.iri, app.bindings, app.total, None, BUILTIN, len(out))
-                self._tick_candidates[p.key()] = app
-                out.append(p)
-        return [replace(p, probability=1.0 / len(out)) for p in out]
-
-    def _call(self, pr: Proposer, inputs):
-        """(function, *arguments) that run one proposer."""
-        if pr.query is not None:
-            return (self._run_query, pr, inputs or [])
-        reads = read_graph(self.view, pr.reads)  # D37: only what it declares
-        return (pr.impl, reads) if not pr.inputs else (pr.impl, reads, inputs or [])
-
-    def _run_query(self, pr: Proposer, inputs: list[Proposal]) -> list[Proposal]:
-        """A query proposer (D36): its CONSTRUCT on the current state, with the input
-        proposals as GRAPH lr:proposals; the lr:Proposals it builds are its output."""
-        from rdflib.plugins.sparql.evaluate import evalPart
-        from rdflib.plugins.sparql.sparql import QueryContext
-        view = self.view
-        q = prepared(prologue(self.model, self.sheet) + pr.query)
-        named = NamedGraphs({LR.before: lambda: NamedView(view, LR.before),
-                             LR.proposals: lambda: proposals_graph(inputs)})
-        ctx = QueryContext(named, initBindings={})
-        ctx.graph = view
-        ctx.prologue = q.prologue
-        result = evalPart(ctx, q.algebra)
-        return read_proposals(result["graph"])
-
-    def _consult(self, pr: Proposer, report: TickReport, call) -> list[Proposal]:
-        """A proposer's output as a distribution, or [] after logging an error."""
-        try:
-            out = call()
-        except Exception as e:  # a proposer's failure is an error of the tick, not of the engine
-            report.errors.append(f"proposer {pr.name} failed: {e!r}")
-            return []
-        props, pass_score = out if isinstance(out, tuple) else (out, None)
-        bad = [p for p in props if p.operation not in self._ops_by_iri]
-        if bad:
-            report.errors.append(f"proposer {pr.name} proposed unknown operations: "
-                                 + ", ".join(sorted({str(p.operation) for p in bad})))
-            props = [p for p in props if p not in bad]
-        return normalize(pr, list(props), pass_score)
-
-    def _check_proposal(self, prop: Proposal, tick: _Tick) -> tuple[Application | None, str | None]:
-        """Check a proposal against the current sheet, as any application: lr:where with the
-        bindings, the guards, the effects, the knowledge (D28), then lr:ensures and SHACL.
-        One the built-in proposer matched this tick is built from its match."""
-        cand = self._tick_candidates.get(prop.key())
-        if cand is not None:
-            app = self._build(cand)
-            if not app.valid:
-                return None, "; ".join(v["message"] for v in app.violations)
-            if empty(app):
-                return None, "it changes nothing"
-            if cand is self._prechecked:  # the built-in's winner: already checked by _pick
-                return app, None
-        else:
-            op = self._ops_by_iri.get(prop.operation)
-            if op is None:
-                return None, "unknown operation"
-            if op.manual_only:
-                return None, "a manual-only operation is never proposed to an agent (D49)"
-            app = application_for(self.view, op, dict(prop.bindings), self.model, self._matcher)
-            if isinstance(app, str):
-                return None, app
-            self._protect_knowledge([app])
-            if not app.valid:
-                return None, app.violations[0]["message"]
-        if not tick.check(app, self.sheet if app.noop else self.resulting_state(app)):
-            return None, "; ".join(v.get("message") or str(v.get("component")) for v in app.violations[:3])
-        return app, None
-
     def resulting_state(self, app: Application) -> Graph:
         """The state after `app`, as a read-only overlay on the sheet (not a copy).
 
@@ -1341,13 +1109,9 @@ class Engine:
         return StepResult("applied", best, report)
 
     def _ordinary_tick(self, report):
-        """The original selection path (D34, D35-D36). It is the **coexistence bridge**
-        (doc/notes/domino.md): while a model still carries ordinary operations, they run when no
-        action proposer is above its floor, so nothing is thrown away on day one. It goes once every
-        move is an action proposer. `report` (the action tick's, if any) passes through when `pick`
-        runs."""
-        if any(pr.active and pr.runnable for pr in self.proposers):
-            return self.decide()
+        """The original selection path (D34): while a model still carries ordinary operations, they
+        run when no action proposer is above its floor, so nothing is thrown away on day one. It goes
+        once every move is an action proposer. `report` (the action tick's, if any) passes through."""
         return self.pick(), report
 
     def run(self, max_ticks: int | None = None, on_step: Callable[[StepResult], None] | None = None) -> StepResult:

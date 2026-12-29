@@ -637,22 +637,6 @@ tr:hover .icon { opacity: 1; }
   border: 1px solid var(--line-2); border-radius: 999px; padding: 0 6px;
 }
 
-/* ---- D35-D37: proposers and the last tick's proposals ---- */
-.proposers { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
-.proposer .pname { font-weight: 600; font-size: 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
-.proposer .layer {
-  margin-left: 6px; font-size: 10px; font-weight: 700; color: var(--accent);
-  border: 1px solid var(--accent-line); background: var(--accent-bg); border-radius: 999px; padding: 0 7px;
-}
-.proposer .dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--line-2); }
-.proposer .dot.on { background: var(--good); }
-.proposer .dot.off { background: var(--warn); }
-.proposer .pstatus { font-size: 11px; color: var(--dim); margin: 3px 0 0 15px; display: flex; align-items: center; gap: 4px; }
-.proposer .pstatus code { font-size: 10px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.proposer .pstatus .trusted { margin-left: 0; }
-.proposer .pstatus .icon { opacity: 0.5; }
-.proposer .pstatus .icon:hover { opacity: 1; }
-.proposer .pstatus.bad { color: var(--bad); }
 .approve-code {
   margin: 5px 0 0 15px; padding: 6px 8px; border-radius: 7px; font-size: 11px; color: var(--text);
   background: var(--warn-bg); border: 1px solid var(--warn-line); display: flex; align-items: center; gap: 8px;

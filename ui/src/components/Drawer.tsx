@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, type Controller, type LogEntry, type Proposer, type TickReport, type TrustRule } from "../api";
-import { ProposersPanel } from "./ProposersPanel";
+import { api, type Controller, type LogEntry, type TrustRule } from "../api";
 import { Splitter, useDrawerWidth } from "./Splitter";
 
 export type Tab = "messages" | "operations" | "controllers" | "activity" | "trust";
@@ -22,8 +21,6 @@ type Props = {
   messages: ReactNode;
   operations: ReactNode;
   controllers: Controller[];
-  proposers: Proposer[];
-  report: TickReport | null;
   trust: TrustRule[];
   log: LogEntry[];
   onError: (e: unknown) => void;
@@ -31,7 +28,7 @@ type Props = {
 
 /** Everything but the sheet, in tabs on the right: closed, only the strip of tabs shows.
  * The bodies stay mounted, so drafts and filters survive switching tabs. */
-export function Drawer({ tab, setTab, unread, messages, operations, controllers, proposers, report, trust, log, onError }: Props) {
+export function Drawer({ tab, setTab, unread, messages, operations, controllers, trust, log, onError }: Props) {
   const width = useDrawerWidth();
 
   const body = (id: Tab, content: ReactNode) => {
@@ -93,7 +90,6 @@ export function Drawer({ tab, setTab, unread, messages, operations, controllers,
         ))}
       </div>
 
-            {proposers.length > 0 && <ProposersPanel proposers={proposers} report={report} onError={onError} />}
           </div>,
         )}
         {body(

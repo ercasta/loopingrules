@@ -58,14 +58,11 @@ def test_planning_pack_counter(tmp_path):
     assert run_comparing(counter(tmp_path, goal=7)) > 20
 
 
-def test_rubik_scramble_and_first_ticks_of_a_solve(tmp_path):
-    from test_rubik import solver_engine
-    eng = solver_engine(tmp_path)
-    rng = random.Random(5)
-    moves = " ".join("mv:" + rng.choice("UDFBRL") + rng.choice(["", "i", "2"]) for _ in range(25))
-    eng.post(f"[] a rk:Scramble ; rk:moves ( {moves} ) .")
-    assert run_comparing(eng) >= 4
-    eng.post("[] a rs:Solve .")
+def test_rubik_scramble_and_the_inverse(tmp_path):
+    from test_rubik import rubik_engine, with_a_long_run
+    eng = rubik_engine(tmp_path)
+    with_a_long_run(eng, 5)
+    assert run_comparing(eng, limit=4) == 4
     assert run_comparing(eng, limit=12) == 12
 
 

@@ -141,10 +141,6 @@ def test_no_lint_for_parameter_and_operation_controllers(tmp_path):
           lr:query """SELECT (COUNT(?x) AS ?score) WHERE { ?x ex:done true }""" .''') == []
 
 
-SHOW_WITHOUT_SOLVER = ("proposer 'pace the solver with the display' takes input from "
-                       "https://example.org/rubik/solver#solver, which isn't declared: that input is empty")
-
-
 @pytest.mark.parametrize("example, packs, expected", [
     ("folder-scan", ("big-folders",), []), ("folder-scan-goal", (), []), ("tutorial", (), []),
     ("train-recipes", (), []),  # D53: recipes over the common vocabulary (layers/core)
@@ -152,7 +148,7 @@ SHOW_WITHOUT_SOLVER = ("proposer 'pace the solver with the display' takes input 
     ("two-jobs", (), []),       # two intentions competing for one machine (Phase 2 probe)
     ("architect", (), []),      # a catalog, requirements, and a repair trajectory
     ("call-protocol", (), []),  # the request/answer protocol (layers/requests, layers/adder)
-    ("rubik", ("rubik-show",), [SHOW_WITHOUT_SOLVER]),  # D36: it paces the solver when there is one
+    ("rubik", (), []),          # the cube (its viewer pack rides along)
 ])
 def test_the_examples_are_lint_free(tmp_path, example, packs, expected):
     import shutil

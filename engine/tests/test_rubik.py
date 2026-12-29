@@ -27,6 +27,21 @@ def eng(tmp_path):
     return Engine(Project.load(proj))
 
 
+def rubik_engine(tmp_path):
+    """A plain rubik engine (no packs): the long-run workload the mirror/reuse/Shacl sweeps borrow."""
+    proj = tmp_path / "rubik"
+    shutil.copytree(EXAMPLE, proj, ignore=shutil.ignore_patterns(".lr", "*.py"))
+    return Engine(Project.load(proj))
+
+
+def with_a_long_run(eng, seed=7, turns=25):
+    """Post a scramble then its inverse: the base rk:turn executes both, so the run is long."""
+    rng = random.Random(seed)
+    moves = [rng.choice(ALL_MOVES) for _ in range(turns)]
+    seq = moves + [INVERSE[m] for m in reversed(moves)]
+    eng.post("[] a rk:Scramble ; rk:moves ( " + " ".join(f"mv:{m}" for m in seq) + " ) .")
+
+
 def colours(eng) -> dict[str, str]:
     return {str(p).rsplit("#", 1)[1]: str(c).rsplit("#", 1)[1] for p, c in eng.sheet.subject_objects(RK.colour)}
 
@@ -179,125 +194,3 @@ def test_ack_wakes_a_listening_autopilot(tmp_path):
         session.input_event.clear()
         assert c.post("/api/out/ack", json={}).json()["acked"] >= 1
         assert session.input_event.is_set()
-
-
-# --- rubik-show: the policy pack (doc/guide/rubik.md, step 3) ---------------------------
-
-SHOW = EXAMPLE.parent / "rubik-show"
-
-
-def project_with(tmp_path, *packs) -> Path:
-    proj = tmp_path / "rubik"
-    shutil.copytree(EXAMPLE, proj, ignore=shutil.ignore_patterns(".lr", "*.py"))
-    for pack in packs:
-        install(proj, pack)
-    return proj
-
-
-def test_show_paces_turns_with_acks(tmp_path):
-    eng = Engine(Project.load(project_with(tmp_path, VIEWER, SHOW)))
-    eng.post("[] a rk:Scramble ; rk:moves ( mv:R mv:U mv:F ) .")
-    seen = []
-    for expected in (1, 2, 3):
-        result = eng.run(max_ticks=20)
-        assert result.status == "stopped" and result.application.operation.name == "wait for the viewer"
-        [turn] = out_of(eng, "Turn")  # exactly one turn waits to be shown
-        assert int(eng.sheet.value(RK.cube, RK.turns)) == expected
-        seen.append(int(eng.sheet.value(turn.iri, VIZ.seq)))
-        eng.ack([m.iri for m in eng.messages("out")])
-    assert seen == [1, 2, 3]
-    assert eng.run(max_ticks=5).status == "done"
-
-
-def test_show_never_blocks_a_sync(tmp_path):
-    """A viewer that holds back acks until it has the state must still get the state."""
-    eng = Engine(Project.load(project_with(tmp_path, VIEWER, SHOW)))
-    eng.post("[] a rk:Scramble ; rk:moves ( mv:R mv:U ) .")
-    assert eng.run(max_ticks=20).status == "stopped"
-    eng.post("[] a viz:Sync .")
-    assert eng.run(max_ticks=20).status == "stopped"
-    assert len(out_of(eng, "State")) == 1
-    assert int(eng.sheet.value(RK.cube, RK.turns)) == 1  # still held
-
-
-def test_show_with_a_listening_autopilot(tmp_path):
-    import time
-    from fastapi.testclient import TestClient
-    from loopingrules.api import create_app
-    app = create_app(project_with(tmp_path, VIEWER, SHOW), trust_path=tmp_path / "trust.ttl")
-    with TestClient(app) as c:
-        c.post("/api/autopilot/start", json={"delay_ms": 0, "listen": True})
-        c.post("/api/in", json={"turtle": "[] a rk:Scramble ; rk:moves ( mv:R mv:U mv:F mv:D ) ."})
-        shown = []
-        deadline = time.time() + 30
-        while len(shown) < 4 and time.time() < deadline:
-            turns = [m for m in c.get("/api/messages").json()["messages"] if "viz:Turn" in m["types"]]
-            assert len(turns) <= 1  # never more than one turn ahead of the viewer
-            for m in turns:
-                shown.append(next(int(t["o"]["value"]) for t in m["triples"] if t["p"]["short"] == "viz:seq"))
-                c.post("/api/out/ack", json={"ids": [m["id"]]})
-            time.sleep(0.05)
-        assert shown == [1, 2, 3, 4]
-
-
-def test_show_over_stdin(tmp_path):
-    import io
-    from rich.console import Console
-    from loopingrules.cli import listen
-    eng = Engine(Project.load(project_with(tmp_path, VIEWER, SHOW)))
-    stdout = io.StringIO()
-    stdin = io.StringIO("[] a rk:Scramble ; rk:moves ( mv:R mv:U mv:Ri ) .\n\n")
-    assert listen(eng, stdin, stdout, Console(file=io.StringIO())) == 0
-    assert stdout.getvalue().count("viz:Turn") == 3
-    assert int(eng.sheet.value(RK.cube, RK.turns)) == 3
-
-
-# --- the solver: examples/rubik-solver, an external proposer (D35; doc/guide/rubik.md, step 4) ---
-
-SOLVER = EXAMPLE.parent / "rubik-solver"
-
-
-def solver_engine(tmp_path, *packs) -> Engine:
-    """rubik with the rubik-solver pack (and `packs`), its code registered."""
-    import sys
-    if str(SOLVER) not in sys.path:
-        sys.path.insert(0, str(SOLVER))
-    from proposer import IRI, Solver
-    return Engine(Project.load(project_with(tmp_path, SOLVER, *packs), persist=False), proposers={IRI: Solver()})
-
-
-@pytest.fixture
-def solver(tmp_path):
-    return solver_engine(tmp_path)
-
-
-def solve(eng, max_ticks=400):
-    eng.post("[] a rs:Solve .")
-    result = eng.run(max_ticks=max_ticks)
-    assert result.status == "done", result
-    assert not list(eng.sheet.subjects(None, RS.Solving))  # the job finished, and went
-    return [m.text for m in eng.messages("out")]
-
-
-RS = Namespace("https://example.org/rubik/solver#")
-
-
-# one solve by default; the other five with --slow
-@pytest.mark.parametrize("seed", [0] + [pytest.param(s, marks=pytest.mark.slow) for s in range(1, 6)])
-def test_solver_solves_the_cube(solver, seed):
-    rng = random.Random(seed)
-    play(solver, [rng.choice(ALL_MOVES) for _ in range(25)])
-    assert not solved(solver)
-    before = int(solver.sheet.value(RK.cube, RK.turns))
-    said = solve(solver)
-    assert solved(solver)
-    assert said[-1] == "Solved."
-    assert solver.sheet_violations() == []
-    # simulate.py: 60-196 turns over 1000 scrambles
-    assert int(solver.sheet.value(RK.cube, RK.turns)) - before <= 250
-
-
-def test_solving_a_solved_cube_makes_no_turns(solver):
-    said = solve(solver)
-    assert int(solver.sheet.value(RK.cube, RK.turns)) == 0
-    assert said == ["Solving, with the solver.", "Solved."]

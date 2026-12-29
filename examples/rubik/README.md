@@ -36,7 +36,7 @@ Post these on `lr:in`, from the UI's I/O panel or `POST /api/in`:
 [] a rk:Reset .                                      # back to solved
 ```
 
-**To solve the cube,** add the [`rubik-solver`](../rubik-solver) pack and register its code: `[] a rs:Solve`. The solver is an external proposer (design D35). Until D36, a solver written in SPARQL on the planning pack (D31) did it here, about 6× slower; see `rubik.md`.
+**To solve the cube,** a solver pack used to do it ([`rubik-solver`](../rubik-solver), an external proposer, D35) — retired 2026-12-29 with the proposer net (D35–D37; see [`adr/README.md`](../../doc/adr/README.md)). Until D36 an SPARQL solver on the planning pack (D31) did it here; see `rubik.md` for the history.
 
 - **Commands wait while a plan runs.** They only match when the plan is empty.
 - **Malformed scrambles are refused.** A scramble whose list holds something that isn't a move is refused by its shape.

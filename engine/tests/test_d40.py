@@ -129,7 +129,6 @@ def test_the_ui_s_templates_for_new_definitions_load(tmp_path):
         "lr:ActionProposer": 'lr:combine lr:Sum ; lr:consideration [ lr:pattern """' + nl + '    ' + nl
                              + '  """ ; lr:weight 1 ; lr:hard true ] ; lr:insert """' + nl + '    ?s lr:note true .'
                              + nl + '  """ .',
-        "lr:Proposer": 'lr:input lr:builtinProposer ; lr:query """CONSTRUCT { } WHERE { }""" .',
     }
     for i, (kind, body) in enumerate(bodies.items()):
         r = c.post("/api/paste", json={"turtle": f'ex:new{i} a {kind} ; rdfs:label "new{i}" ; {body}', "model": True})

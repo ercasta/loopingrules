@@ -151,22 +151,5 @@ function PreviewView({ p }: { p: Preview | null }) {
       </>
     );
   }
-  if (p.kind === "proposer") {
-    return (
-      <>
-        <div className="preview-head">{p.count} proposal{p.count === 1 ? "" : "s"} (with no input proposals)</div>
-        {(p.proposals ?? []).map((x, i) => (
-          <div key={i}>
-            <code>
-              {x.operation}{" "}
-              {Object.entries(x.bindings)
-                .map(([k, v]) => `?${k}=${v}`)
-                .join(" ")}
-            </code>
-          </div>
-        ))}
-      </>
-    );
-  }
   return null;
 }

@@ -11,8 +11,6 @@ type Props = {
   setContains: (s: string) => void;
   containsError: string | null;
   onError: (e: unknown) => void;
-  /** proposers can still propose when the built-in matching has nothing (D35) */
-  hasProposers?: boolean;
 };
 
 export function ApplicationsPanel(p: Props) {
@@ -89,9 +87,7 @@ export function ApplicationsPanel(p: Props) {
           <div className="empty">
             {p.apps.length > 0
               ? "No application matches the filters."
-              : p.hasProposers
-                ? "The built-in matching has nothing to apply. Proposers may still propose: see Proposers."
-                : "Nothing applicable. The loop has come to rest. 🌙"}
+              : "Nothing applicable. The loop has come to rest. 🌙"}
           </div>
         )}
         {sorted.map((a) => {

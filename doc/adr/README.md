@@ -39,9 +39,9 @@ reasoning is in [`../notes/`](../notes/).
 | D32 | Incremental SHACL: validate only where a change can matter | implemented |
 | D33 | Keep candidates and scores across ticks; record changes instead of diffing | implemented |
 | D34 | Two-step scoring: rank the operations, then the winner's applications | implemented |
-| D35 | Proposers: a proposal phase between ticks, triggered by the change | implemented |
-| D36 | Choosing reads only the current state; effects only for the winner; a net of proposers | implemented |
-| D37 | Proposer code: declared reads, approved per project, shown in the UI | implemented |
+| D35 | Proposers: a proposal phase between ticks, triggered by the change | **retired** (the net; doc/notes/domino.md) |
+| D36 | Choosing reads only the current state; effects only for the winner; a net of proposers | **retired** (the net; doc/notes/domino.md) |
+| D37 | Proposer code: declared reads, approved per project, shown in the UI | **retired** (the net; doc/notes/domino.md) |
 | D38 | Judges: derived triples, kept up to date by the engine | implemented |
 | D39 | Live authoring: build the model where the data is | implemented |
 | D40 | The query box and Turtle paste; the model view's vocabulary and previews | implemented |

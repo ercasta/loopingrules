@@ -50,18 +50,13 @@ def test_folder_scan_matches_alike_at_every_tick(tmp_path, example, layer):
     assert ticks > 3
 
 
-# The first 20 ticks of a solve (by the solver proposer, D35); the whole solve with --slow.
+# The first 20 ticks of a long run (a scramble then its inverse); the whole run with --slow.
 # test_planning_pack_matches_alike_at_every_tick covers every planning pack operation.
 @pytest.mark.parametrize("limit", [20, pytest.param(None, marks=pytest.mark.slow)])
 def test_rubik_matches_alike_at_every_tick(tmp_path, limit):
-    from test_rubik import solver_engine
-    eng = solver_engine(tmp_path)
-    rng = random.Random(7)
-    moves = " ".join("mv:" + rng.choice("UDFBRL") + rng.choice(["", "i", "2"]) for _ in range(25))
-    eng.post(f"[] a rk:Scramble ; rk:moves ( {moves} ) .")
-    while eng.step().status == "applied":
-        same_enumeration(eng)
-    eng.post("[] a rs:Solve .")
+    from test_rubik import rubik_engine, with_a_long_run
+    eng = rubik_engine(tmp_path)
+    with_a_long_run(eng, 7)
     ticks = 0
     while limit is None or ticks < limit:
         same_enumeration(eng)

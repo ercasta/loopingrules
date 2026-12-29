@@ -415,7 +415,7 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
     elsewhere (D39); None: never. `validate`: whether the shapes guard each step (D41);
     None: as the model says."""
     trust = TrustStore(project_path, trust_path)
-    engine = Engine(Project.load(project_path), code_trust=trust.code_trusted,  # D37
+    engine = Engine(Project.load(project_path),
                     activity_path=activity_path or default_activity_path(trust.path))  # D49
     engine.set_validation(validate)
     session = Session(engine)
@@ -490,7 +490,6 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             "controllers": [{"name": c.name, "active": c.active, "weight": c.weight,
                              "query": c.query.strip(), "layer": c.layer, "kind": c.kind}
                             for c in engine.controllers],
-            "proposers": proposers_json(),
             "report": session.report,
             "log": session.log[-50:],
             "undo": _undo_label(engine.project.last_undoable()),
@@ -866,52 +865,6 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             raise HTTPException(404, "no such trusted template")
         await session.broadcast({"type": "trust-changed"})
         return {"rules": trust_json()}
-
-    def proposers_json():
-        refs = {r.proposer: r for r in engine.code_refs()}
-        out = []
-        for pr in engine.proposers:
-            ref = refs.get(pr.iri)
-            out.append({"name": pr.name, "iri": session.terms.short(pr.iri), "layer": pr.layer,
-                        "kind": "query" if pr.query is not None else "code",
-                        "status": pr.status, "implementation": pr.implementation,
-                        "file": str(ref.file) if ref else None, "sha256": ref.sha256 if ref else None,
-                        "approved": bool(ref and trust.code_trusted(ref)),
-                        "inputs": [session.terms.short(i) for i in pr.inputs],
-                        "reads": len(pr.reads)})
-        return out
-
-    def code_ref_named(name: str):
-        ref = next((r for r in engine.code_refs() if r.name == name), None)
-        if ref is None:
-            raise HTTPException(404, "no proposer with declared code by that name")
-        return ref
-
-    async def reload_proposers(text: str) -> None:
-        async with session.lock:
-            await asyncio.to_thread(engine.reload_model)
-        session._apps = None
-        session._log("info", text)
-        session.input_event.set()
-        await session.broadcast({"type": "proposers-changed"})
-
-    @app.post("/api/proposers/{name}/approve")
-    async def proposer_approve(name: str):
-        """Approve a proposer's declared code for this project (D37), pinned to the file's hash."""
-        ref = code_ref_named(name)
-        try:
-            trust.trust_code(ref)
-        except FileNotFoundError as e:
-            raise HTTPException(400, str(e))
-        await reload_proposers(f"approved the code of proposer {name}: {ref.spec}")
-        return {"proposers": proposers_json()}
-
-    @app.delete("/api/proposers/{name}/approve")
-    async def proposer_revoke(name: str):
-        ref = code_ref_named(name)
-        trust.revoke_code(ref)
-        await reload_proposers(f"revoked the approval of proposer {name}'s code")
-        return {"proposers": proposers_json()}
 
     # --- live authoring (D39) ---------------------------------------------
     def model_term(text: str):

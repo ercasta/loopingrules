@@ -438,7 +438,6 @@ def preview(engine, subject, predicate, text: str) -> dict:
     from .judges import load_judges
     from .mirror import RdflibMatcher
     from .operations import build, load_operations, match
-    from .proposers import load_proposers, read_proposals
     from .store import prepared, prologue
 
     model = engine.project.model
@@ -480,13 +479,6 @@ def preview(engine, subject, predicate, text: str) -> dict:
                 scores.append({"operation": p.name, "bindings": a.bindings,
                                "score": p.score(view, a.bindings, prefixes)})
             return {"kind": "action", "count": len(apps), "scores": scores}
-        if LR.Proposer in types:
-            [pr] = load_proposers(draft)
-            if pr.query is None:
-                return {"kind": "proposer", "note": "its code runs only in a tick"}
-            result = view.query(prepared(prologue(engine.model, engine.sheet) + pr.query))
-            props = read_proposals(result.graph)
-            return {"kind": "proposer", "count": len(props), "proposals": props[:PREVIEW_LIMIT]}
         if types & {LR.Controller, LR.OperationController}:
             from .controllers import OPERATION, operation_view, scoring_view
             [c] = load_controllers(draft)

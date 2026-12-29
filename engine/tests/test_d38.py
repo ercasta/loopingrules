@@ -22,6 +22,18 @@ SHEET = PFX + "ex:a a ex:Item . ex:b a ex:Item . ex:c a ex:Item ."
 COUNT = (URIRef(EX + "stats"), URIRef(EX + "doneCount"))
 
 
+def trace(eng):
+    """The operations the run chose, tick by tick (the choices must not depend on the judges)."""
+    names = []
+    for _ in range(200):
+        result = eng.step()
+        if result.status == "applied" and result.application is not None:
+            names.append(result.application.operation.name)
+        if result.status != "applied":
+            break
+    return names
+
+
 def make(tmp_path, extra="", sheet=SHEET):
     (tmp_path / "model.ttl").write_text(MODEL + PFX + extra)
     (tmp_path / "sheet.ttl").write_text(sheet)
@@ -129,7 +141,6 @@ def test_without_judges_nothing_changes(tmp_path):
 def test_folder_scan_s_judges_change_none_of_its_choices(tmp_path):
     """Its judges (per-folder totals) are read by no operation or controller: the
     run makes the same choices with and without them, and the totals match the files."""
-    from test_d36 import trace
     from test_lazy_pick import project as folder_project, stub_shell
     plain = folder_project(tmp_path / "a", "folder-scan", False)
     (plain.path / "judges.ttl").unlink()

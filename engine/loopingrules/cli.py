@@ -64,31 +64,6 @@ def cmd_apps(args, console: Console) -> int:
     return 0
 
 
-def approve_code(eng: Engine, trust: TrustStore, console: Console, ask: bool) -> None:
-    """Declared proposer code that isn't approved yet (D37): ask (yes once / always / no),
-    or just say it won't run."""
-    once = set()
-    eng.code_trust = lambda ref: trust.code_trusted(ref) or (ref.file, ref.sha256) in once
-    pending = [r for r in eng.code_refs() if r.sha256 and not trust.code_trusted(r)]
-    for ref in pending:
-        console.print(f"[yellow]proposer code[/] [bold]{ref.name}[/] wants to run [cyan]{ref.spec}[/] "
-                      f"[dim]from {ref.file.parent} (sha256 {ref.sha256[:12]}…)[/]")
-        answer = Prompt.ask("     run it? y: yes, this time · a: always, for this project · n: no",
-                            choices=["y", "a", "n"], default="n", console=console) if ask else "n"
-        if answer == "a":
-            trust.trust_code(ref)
-        elif answer == "y":
-            once.add((ref.file, ref.sha256))
-        else:
-            console.print("     [dim]not run: approve it later, or use --trust-code[/]")
-    if pending:
-        eng.reload_model()
-
-
-def code_trust(args, trust: TrustStore):
-    return (lambda ref: True) if getattr(args, "trust_code", False) else trust.code_trusted
-
-
 def cmd_run(args, console: Console) -> int:
     project = Project.load(args.project)
 
@@ -104,10 +79,8 @@ def cmd_run(args, console: Console) -> int:
             return True
         return Confirm.ask("     approve?", console=console)
 
-    eng = Engine(project, approver=approver, code_trust=code_trust(args, trust))
+    eng = Engine(project, approver=approver)
     eng.set_validation(args.validate)
-    if not args.trust_code:
-        approve_code(eng, trust, console, ask=True)
     for w in eng.lint:
         console.print(f"[yellow]lint[/] {w}")
     if not eng.validation:
@@ -227,12 +200,8 @@ def cmd_listen(args, console: Console) -> int:
         log.print(f"[red]⚙ refused[/] {call.command} [dim](not in the allowlist)[/]")
         return False
 
-    eng = Engine(Project.load(args.project), approver=approver, code_trust=code_trust(args, trust))
+    eng = Engine(Project.load(args.project), approver=approver)
     eng.set_validation(args.validate)
-    for pr in eng.proposers:
-        if pr.status == "needs approval":
-            log.print(f"[yellow]proposer {pr.name}[/]: its code ({pr.implementation}) isn't approved, so it won't "
-                      "run [dim](approve it with `lr run`, or use --trust-code)[/]")
     log.print(f"[bold magenta]LoopingRules[/] listening · project [cyan]{args.project}[/] "
               "[dim](messages on stdin, a blank line ends each one)[/]")
     return listen(eng, sys.stdin, sys.stdout, log, args.max_ticks)
@@ -259,7 +228,7 @@ def cmd_check(args, console: Console) -> int:
     from .check import check
 
     r = check(args.project, trust_declared=args.trust_declared, max_ticks=args.max_ticks,
-              trust_code=args.trust_code, validate=args.validate)
+              validate=args.validate)
     if args.json:
         print(json.dumps(r.as_dict(), indent=2, ensure_ascii=False))
         return r.exit_code
@@ -270,8 +239,6 @@ def cmd_check(args, console: Console) -> int:
         out.print(f"  [yellow]{r.incomplete}[/]")
     for c in r.refused:
         out.print(f"  [yellow]refused tool call[/] {c} [dim](trust it, or use --trust-declared)[/]")
-    for c in r.unapproved:
-        out.print(f"  [yellow]proposer code not approved[/] {c} [dim](approve it with `lr run`, or use --trust-code)[/]")
     for f in r.findings:
         out.print(f"  [red]finding[/] {f}")
     for v in r.violations:
@@ -397,8 +364,6 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--save", action="store_true", help="also write a snapshot (every change is journaled anyway)")
     p_run.add_argument("--listen", action="store_true",
                        help="read lr:in messages from stdin and print lr:out messages (D25)")
-    p_run.add_argument("--trust-code", action="store_true",
-                       help="run the project's declared proposer code this time, without asking (D37)")
     p_run.add_argument("--validate", action=argparse.BooleanOptionalAction, default=None,
                        help="whether the shapes guard each step (default: as the model says, lr:validate; D41)")
     p_serve = sub.add_parser("serve", help="serve the API and web UI")
@@ -412,8 +377,6 @@ def main(argv: list[str] | None = None) -> int:
     p_chk.add_argument("--trust-declared", action="store_true",
                        help="also run the commands the project and its packs declare (lr:mayRun)")
     p_chk.add_argument("--max-ticks", type=int, default=1000)
-    p_chk.add_argument("--trust-code", action="store_true",
-                       help="run the project's declared proposer code, approved or not (D37)")
     p_chk.add_argument("--validate", action=argparse.BooleanOptionalAction, default=None,
                        help="whether the shapes guard each step (default: as the model says, lr:validate; D41)")
     p_chk.add_argument("--json", action="store_true", help="machine-readable output")

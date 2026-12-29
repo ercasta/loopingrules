@@ -48,7 +48,7 @@ export type ModelView = { triples: ModelTriple[]; undo: string | null };
 
 /** What a draft would do on the current state (D39). */
 export type Preview = {
-  kind?: "operation" | "judge" | "action" | "proposer" | "controller" | "shape" | "other";
+  kind?: "operation" | "judge" | "action" | "controller" | "shape" | "other";
   scores?: { operation: string; bindings: Record<string, string>; score: number }[];
   violations?: Violation[];
   error?: string;
@@ -56,7 +56,6 @@ export type Preview = {
   count?: number;
   applications?: Application[];
   triples?: Triple[];
-  proposals?: { operation: string; bindings: Record<string, string>; score: number }[];
 };
 
 /** A query box result (D40). */
@@ -128,23 +127,6 @@ export type Controller = {
   kind: "operation" | "application";
 };
 
-/** A proposer (designs D35-D37). */
-export type Proposer = {
-  name: string;
-  iri: string;
-  layer: string | null;
-  kind: "query" | "code";
-  /** "ready", "needs approval", "no implementation", "missing file: …", "failed to load: …" */
-  status: string;
-  implementation: string | null;
-  file: string | null;
-  sha256: string | null;
-  approved: boolean;
-  inputs: string[];
-  /** how many lr:reads patterns its code declares (D37) */
-  reads: number;
-};
-
 /** The last tick's proposal phase: who was consulted, what reached the selection. */
 export type TickReport = {
   tick: number;
@@ -184,7 +166,6 @@ export type State = {
   pending: PendingCall[];
   operations: string[];
   controllers: Controller[];
-  proposers: Proposer[];
   report: TickReport | null;
   log: LogEntry[];
   trust: TrustRule[];
@@ -283,8 +264,6 @@ export const api = {
   decide: (id: string, approve: boolean, remember?: string) => call("POST", "/approvals", { id, approve, remember }),
   trust: (template: string) => call("POST", "/trust", { template }),
   untrust: (id: string) => call("DELETE", `/trust/${id}`),
-  approveProposer: (name: string) => call("POST", `/proposers/${encodeURIComponent(name)}/approve`),
-  revokeProposer: (name: string) => call("DELETE", `/proposers/${encodeURIComponent(name)}/approve`),
   model: () => call<ModelView>("GET", "/model"),
   modelEdit: (
     add: { s: string; p: string; o: string }[],

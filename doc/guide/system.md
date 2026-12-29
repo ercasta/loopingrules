@@ -27,8 +27,9 @@ LoopingRules is a working "semantic spreadsheet".
 
 - **Engine:** Python (rdflib + pySHACL, optional pyoxigraph mirror). Operations are SPARQL
   `WHERE`/`DELETE`/`INSERT`; SHACL guards every result (D41 lets validation be switched off);
-  controllers are SPARQL queries whose scores are summed; a net of proposers/rescorers picks
-  (D34–D36, D49); judges keep current consequences without truth maintenance (D38, D54);
+  controllers are SPARQL queries whose scores are summed; judges keep current consequences
+  without truth maintenance (D38, D54); an action proposer (doc/notes/domino.md) whose
+  consideration score wins commits its change;
   autopilot runs until nothing applies.
 - **Interfaces:** a FastAPI server, a React/Vite UI, the headless `lr` CLI.
 - **Safety:** shell tools with per-call approval + a per-user template allowlist; `SERVICE`/`FROM`
@@ -60,13 +61,11 @@ cd ui && npm install && npm run build                   # served by `lr serve`; 
 
 | Path | What |
 |---|---|
-| `engine/loopingrules/engine.py` | tick: `pick` (D34: rank operations, match lazily, score, check in order) or `decide` (D35/D36); tool phase; journaling (`_journaled`, `edit`, `undo`) |
+| `engine/loopingrules/engine.py` | tick: `pick` (D34: rank operations, match lazily, score, check in order) and `decide_actions` (action proposers, doc/notes/domino.md); tool phase; journaling (`_journaled`, `edit`, `undo`) |
 | `operations.py` | parse operations; `match`/`build` (guards + effects, D36); `application_for`; templates filled in Python; fresh nodes minted |
-| `proposers.py` | D35/D36: `lr:Proposer`, triggers, the net, softmax/mixing, proposals as data; D37 `lr:reads`/`read_graph` |
 | `experts.py` | a hierarchical router over operation owners: `lr:Expert`/`lr:Pool`/`lr:PoolController`, hand-raise, intensity, inertia |
 | `judges.py` | D38: `lr:Judge` loading, order, `faults`; `Engine._derive`/`refresh` |
 | `authoring.py` | D39: statement splitter, rewriting one definition in its file, `ModelEditor`, `preview` |
-| `proposer_code.py` | D37: `CodeRef` (file, name, SHA-256) and `load` of `lr:implementation` |
 | `controllers.py` | SPARQL scoring; `lr:OperationController` (ranks operations) and `lr:Controller` (within one), D34; layers |
 | `readsets.py` | read sets (D33, D57); controller gates/levels (D34); `controller_problems` (D36) |
 | `lint.py` / `validation.py` | model warnings (D34–D36); the pySHACL wrapper (a violation only if an application *adds* one) |
@@ -75,12 +74,12 @@ cd ui && npm install && npm run build                   # served by `lr serve`; 
 | `activity.py` | D49/D52: the durable decision log (`~/.loopingrules/activity.jsonl`); `record`/`read`, `reconstruct` |
 | `package.py` | export/import, manifest (`lr:mayRun`, `lr:extends`), `add_layer` |
 | `nl.py` | runtime NL→draft converter (shapes + a pack lexicon + `lr:InputGoal` registry) |
-| `security.py` / `trust.py` | refuse `SERVICE`/`FROM`; allowlist templates + proposer-code approvals |
+| `security.py` / `trust.py` | refuse `SERVICE`/`FROM`; the shell-command template allowlist |
 | `suggest.py` / `api.py` / `cli.py` | SHACL-driven autocomplete; FastAPI + WebSocket; `apps`/`run`/`serve`/`export`/`import`/`add-layer` |
 | `tools/` | `shell.py` (D42 Turtle output), `pyast.py` (D43), `sympy_eq.py` (D44) |
-| `ui/src/` | `App.tsx`, `components/` (Sheet, Applications, Sidebar, ProposersPanel, ApprovalBanner, Combobox, TermView) |
-| `examples/` | `folder-scan`, `architect` (+ `layers/review`, `layers/hub`, `layers/experts`), `hub` (library pack), `train-trip`, `train-recipes` (+ `layers/core`), `purchase`, `two-jobs`, `call-protocol`, `tutorial`, `rubik`/`rubik-viewer`/`rubik-show`/`rubik-solver`, `planning` |
-| `engine/benchmarks/` | `bench_folder_scan.py`, `bench_scaling.py`, `bench_rubik_solve.py`, `survey_controllers.py`, `learn_recovery.py` (D51/D52), `bench_nl_input.py`, `learn_vocabulary.py` |
+| `ui/src/` | `App.tsx`, `components/` (Sheet, Applications, Sidebar, ApprovalBanner, Combobox, TermView) |
+| `examples/` | `folder-scan`, `architect` (+ `layers/review`, `layers/hub`, `layers/experts`), `hub` (library pack), `train-trip`, `train-recipes` (+ `layers/core`), `purchase`, `two-jobs`, `call-protocol`, `tutorial`, `rubik`/`rubik-viewer`, `planning` |
+| `engine/benchmarks/` | `bench_folder_scan.py`, `bench_scaling.py`, `survey_controllers.py`, `learn_recovery.py` (D51/D52), `bench_nl_input.py`, `learn_vocabulary.py` |
 | `scripts/dev/` | `drive.py` (drives a running server), `shot.py` (headless Edge → PNG) |
 
 ## Performance (summary; measure with a benchmark)
