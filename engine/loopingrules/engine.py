@@ -170,6 +170,7 @@ class Engine:
         self.shell = shell or ShellTool(subprocess_executor(
             variables={"LR_PROJECT": Path(project.path).resolve().as_posix()}))
         self.approver = approver
+        self._calls_applied = None  # the last call the tool phase ran (a tool or an assembled operation)
         self.reload_model()
 
     # --- model -----------------------------------------------------------
@@ -228,8 +229,11 @@ class Engine:
         external = {o for pr in self.proposers for o in pr.proposes}
         # D49: a manual-only operation is never a candidate for an agent; the UI still offers it
         self.manual_operations = [op for op in self.operations if op.manual_only]
+        # An *assembled* operation (declared inputs) is a call, not a candidate: it is run by the
+        # tool phase when complete, never selected by D34 (doc/notes/domino.md).
+        self.assemble_operations = [op for op in self.operations if op.inputs]
         self.builtin_operations = [op for op in self.operations
-                                   if op.iri not in external and not op.manual_only]
+                                   if op.iri not in external and not op.manual_only and not op.inputs]
         self.display_operations = sorted(self.builtin_operations + self.manual_operations,
                                          key=lambda op: str(op.iri))
         # Experts and pools (doc/notes/experts.md): a hierarchical router over the operations' owners.
@@ -1255,8 +1259,36 @@ class Engine:
                     for v in self.new_violations(added)]
         self.shell.run(self.sheet, call, prefixes=(self.model, self.sheet), check=check)
 
+    def _ready_assembled(self) -> list[Application]:
+        """The **assembled** operations that are *ready*: their declared inputs are all present, so
+        the operation matches. These are *run* as calls (in the tool phase), never selected as
+        candidates (doc/notes/domino.md)."""
+        if not self.assemble_operations:
+            return []
+        if self.derivations:
+            self.refresh()  # the compiled judge (an open input) must be current before matching
+        matcher, tick, out = RdflibMatcher(self.view), _Tick(self), []
+        for op in self.assemble_operations:
+            for app in match(self.view, op, self.model, matcher):
+                build(app, self.view, self.model, matcher)
+                self._protect_knowledge([app])
+                if not app.valid or empty(app):
+                    continue
+                if tick.check(app, self.resulting_state(app)):
+                    out.append(app)
+        return out
+
     def tool_phase(self) -> None:
-        """Between ticks: run or reject pending calls the approver decides on."""
+        """Between ticks: run the **calls** that are built. A tool call waits for the approver's
+        decision; an **assembled operation** — its declared inputs all present — runs without one.
+        Both are a call, built step by step and then *run* (doc/notes/domino.md), so an assembled
+        operation runs exactly where a tool call does."""
+        self._calls_applied = None
+        for app in self._ready_assembled():
+            self.apply(app, run_tools=False, kind="tick")
+            if self.derivations:
+                self.refresh()
+            self._calls_applied = app
         if self.approver is None:
             return
         for call in self.pending_calls():
@@ -1284,7 +1316,7 @@ class Engine:
 
     # --- autopilot -------------------------------------------------------
     def step(self) -> StepResult:
-        """One autopilot tick. The tool phase for the previous tick runs first."""
+        """One autopilot tick. The previous tick's calls run first (tools and assembled operations)."""
         self.tool_phase()
         if self.pending_calls():
             return StepResult("awaiting-approval")
@@ -1301,6 +1333,8 @@ class Engine:
                 best = self.pick()
             checked = None
         if best is None:
+            if self._calls_applied is not None:  # the tool phase ran a call (an assembled operation)
+                return StepResult("applied", self._calls_applied, report)
             return StepResult("done", report=report)
         if best.noop:
             return StepResult("stopped", best, report)

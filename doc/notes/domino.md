@@ -654,6 +654,9 @@ operation-level fit". `bench_assembly.py --check`, green.*
   in, judge out.
 - **The build.** Fine action proposers read that fact and fill one open input per tick; the operation's
   own `lr:where` then matches and it **runs** — a booking built from a train and a seat, then run.
+- **Uniform with tool calling.** An assembled operation runs in the **tool phase** (`tool_phase`) —
+  the same place, and the same "built, then run" timing, as a tool call: a call is a call. It is *not*
+  a D34 candidate (`pick` never selects it), and it needs no approver (a tool call does).
 - **The control.** With no fillers nothing is filled, nothing matches, and the operation never runs.
 - **No operation-level fit.** Nothing ranks the operation; it is built and run. This is the shape that
   replaces the thrown two-level ranking — and it is why there is no operation-level score to fit.

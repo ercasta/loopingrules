@@ -86,3 +86,13 @@ ex:book a lr:Operation ; rdfs:label "book" ;
 '''
     with pytest.raises(ValueError, match="lr:via"):
         make(tmp_path, model)
+
+
+def test_an_assembled_operation_is_run_as_a_call_not_selected(tmp_path):
+    eng = make(tmp_path, BOOK + FILLERS)
+    eng.step()  # fill: a seat
+    eng.step()  # fill: a train
+    assert eng.assemble_operations and not eng.builtin_operations  # a call, not a candidate
+    assert eng.pick() is None  # D34 never selects it
+    eng.tool_phase()  # the call phase runs it -- where a tool call runs, no approver needed
+    assert (B1, BOOKED, Literal(True)) in eng.sheet
