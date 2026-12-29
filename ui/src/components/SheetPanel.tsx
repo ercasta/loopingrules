@@ -711,6 +711,8 @@ function definitionTemplate(s: string, type: string): string | null {
       return `${head}  lr:query """\n    SELECT (0 AS ?score) WHERE { }\n  """ .\n`;
     case "lr:Judge":
       return `${head}  lr:query """\n    CONSTRUCT { } WHERE { }\n  """ .\n`;
+    case "lr:ActionProposer":
+      return `${head}  lr:combine lr:Sum ;\n  lr:consideration [ lr:pattern """\n    \n  """ ; lr:weight 1 ; lr:hard true ] ;\n  lr:insert """\n    ?s lr:note true .\n  """ .\n`;
     case "lr:Proposer":
       return `${head}  lr:input lr:builtinProposer ;\n  lr:query """\n    CONSTRUCT { } WHERE { }\n  """ .\n`;
     default:

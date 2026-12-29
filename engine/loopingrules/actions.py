@@ -39,9 +39,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from rdflib import RDF, RDFS, Graph, URIRef
+from rdflib import BNode, Graph, RDF, RDFS, URIRef
 
-from .operations import Application, Condition, Operation, _check_pattern, _params, holds
+from .operations import Application, Condition, Operation, _check_pattern, _params, _template, holds
+from .security import check_query
 from .store import prepared, prologue
 from .vocab import LR
 
@@ -217,6 +218,11 @@ def load_action_proposers(g: Graph, layer: str | None = None) -> list[ActionProp
         )
         if not op.delete.strip() and not op.insert.strip():
             raise ValueError(f"action proposer {name}: it proposes no change (needs lr:insert or lr:delete)")
+        for part, is_delete in ((op.delete, True), (op.insert, False)):
+            if part.strip():  # like an operation: the templates are checked at load (D9, D23)
+                check_query(f"{prefixes}CONSTRUCT {{ {part} }} WHERE {{}}", f"action proposer {name}")
+                if is_delete and any(isinstance(x, BNode) for t in _template(part, prefixes) for x in t):
+                    raise ValueError(f"action proposer {name}: DELETE templates may not introduce blank nodes")
         out.append(ActionProposer(
             iri=iri, name=name, operation=op, considerations=tuple(cons),
             listens_to=frozenset(g.objects(iri, LR.listensTo)),

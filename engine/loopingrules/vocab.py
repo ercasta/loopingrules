@@ -124,6 +124,22 @@ lr:JudgeVocab a sh:NodeShape ; sh:targetClass lr:Judge ;
   sh:property [ sh:path lr:query ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
                 sh:description "a CONSTRUCT: the triples it derives (D38)" ] .
 
+lr:ActionProposerVocab a sh:NodeShape ; sh:targetClass lr:ActionProposer ;
+  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
+  sh:property [ sh:path lr:consideration ; sh:description "a scored match: [ lr:pattern ; lr:weight ; lr:hard ; lr:value ] (the hard ones are the anchor)" ] ;
+  sh:property [ sh:path lr:combine ; sh:maxCount 1 ; sh:in ( lr:Sum lr:Avg lr:Product lr:Min lr:Max ) ;
+                sh:description "how its considerations combine (default lr:Sum)" ] ;
+  sh:property [ sh:path lr:listensTo ; sh:description "a judge (lr:Judge) whose report wakes it, by name" ] ;
+  sh:property [ sh:path lr:priority ; sh:maxCount 1 ; sh:in ( lr:Normal lr:Override ) ;
+                sh:description "which bucket it competes in (default lr:Normal)" ] ;
+  sh:property [ sh:path lr:threshold ; sh:maxCount 1 ;
+                sh:description "the score above which it fires (overrides its bucket's threshold)" ] ;
+  sh:property [ sh:path lr:where ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "the anchor (optional: the hard considerations are the anchor)" ] ;
+  sh:property [ sh:path lr:insert ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "triples to add (a template)" ] ;
+  sh:property [ sh:path lr:delete ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "triples to remove (a template)" ] ;
+  sh:property [ sh:path lr:params ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "the variables that identify the action's target" ] .
+
 lr:ExpertVocab a sh:NodeShape ; sh:targetClass lr:Expert ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
   sh:property [ sh:path lr:owns ; sh:class lr:Operation ; sh:description "an operation this expert owns" ] ;

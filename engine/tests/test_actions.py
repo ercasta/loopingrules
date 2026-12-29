@@ -1,11 +1,12 @@
 """The action proposer in the tick (doc/notes/domino.md).
 
-A judge (a judge) writes a fact; an action proposer that listens to it proposes a small,
+A judge writes a fact; an action proposer that listens to it proposes a small,
 scored change; the tick takes the highest bucket above its threshold, the best score within. The
 SHACL shapes do not gate an action, because reaching a valid state may mean passing through an
 invalid one. A model with no action proposers never enters this path, so it is unchanged.
 """
 
+import pytest
 from rdflib import Literal, URIRef
 
 from loopingrules.engine import Engine
@@ -167,6 +168,30 @@ ex:lost a lr:ActionProposer ; rdfs:label "lost" ;
 '''
     eng = make(tmp_path, model, TODO_SHEET)
     assert any("not a lr:Judge" in w for w in eng.lint)
+
+
+def test_the_loader_refuses_a_template_with_a_blank_node():
+    from rdflib import Graph
+
+    from loopingrules.actions import load_action_proposers
+    g = Graph().parse(data=PFX + '''
+        ex:bad a lr:ActionProposer ; rdfs:label "bad" ;
+          lr:consideration [ lr:pattern "?x a ex:Item" ] ;
+          lr:delete "[] ex:state ?s" .''', format="turtle")
+    with pytest.raises(ValueError, match="blank nodes"):
+        load_action_proposers(g)
+
+
+def test_the_loader_refuses_a_template_that_does_not_parse():
+    from rdflib import Graph
+
+    from loopingrules.actions import load_action_proposers
+    g = Graph().parse(data=PFX + '''
+        ex:bad a lr:ActionProposer ; rdfs:label "bad" ;
+          lr:consideration [ lr:pattern "?x a ex:Item" ] ;
+          lr:insert "not a triple ((" .''', format="turtle")
+    with pytest.raises(ValueError):
+        load_action_proposers(g)
 
 
 def test_operations_still_run_while_no_action_is_awake(tmp_path):

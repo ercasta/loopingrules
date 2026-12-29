@@ -468,6 +468,18 @@ def preview(engine, subject, predicate, text: str) -> dict:
             [d] = load_judges(draft)
             triples = set(view.query(prepared(prologue(engine.model, engine.sheet) + d.query)).graph)
             return {"kind": "judge", "count": len(triples), "triples": sorted(triples)[:PREVIEW_LIMIT * 4]}
+        if LR.ActionProposer in types:
+            from .actions import load_action_proposers
+            [p] = load_action_proposers(draft)
+            matcher = RdflibMatcher(view)
+            prefixes = prologue(engine.model, engine.sheet)
+            apps = match(view, p.operation, engine.model, matcher)
+            scores = []
+            for a in apps[:PREVIEW_LIMIT]:
+                build(a, view, engine.model, matcher)
+                scores.append({"operation": p.name, "bindings": a.bindings,
+                               "score": p.score(view, a.bindings, prefixes)})
+            return {"kind": "action", "count": len(apps), "scores": scores}
         if LR.Proposer in types:
             [pr] = load_proposers(draft)
             if pr.query is None:

@@ -90,13 +90,19 @@ the docs map in [`README.md`](README.md).*
   `dropped_judges`); the `derivations.ttl` files → `judges.ttl`; the authoring preview kind
   `derivation` → `judge`; and the UI / API too — code, models, tests, benches and docs. The *output*
   word stays: the triples are still **derived** (`Derived`, `engine.derived`, the API `derived`
-  field) — that names the result, not the role. Suite green (509 passed), benches green. Part 2,
-  still open: name / settle the **coexistence fallback**, and **wire the new mechanism into the
-  authoring surface** (an `lr:ActionProposerVocab`, an authoring preview, and the template check the
-  operations loader already has).
-  **Next moves (pick one):** (1) the two remaining tidy items above; (2) migrate `two-jobs` (Phase 2
-  negotiation — a per-requester weight and cross-operation arbitration). Falsifiers live in the benches
-  and in `domino.md`.
+  field) — that names the result, not the role. Suite green (509 passed), benches green.
+  **Move (3), part 2 — the bridges are settled.** The coexistence fallback is now one named place —
+  `Engine._ordinary_tick`, with the honest comment (the original D34 path, until every move is an
+  action proposer) — so it reads as deliberate, not accidental. And the new mechanism is wired into
+  the authoring surface: an **`lr:ActionProposerVocab`** (the model view now autocompletes
+  `lr:consideration` / `lr:combine` / `lr:listensTo` / `lr:priority` / `lr:threshold`), an authoring
+  **preview** (kind `action`: its candidates and each one's utility, like the controller preview), a
+  UI starter **template** for a new action proposer, and the **template check** at load — the parity
+  with `load_operations` (`lr:insert`/`lr:delete` must parse; a DELETE may not make blank nodes).
+  Suite green (**512 passed**); the action benches green; the UI typechecks.
+  **Next moves (pick one):** (1) migrate `two-jobs` (Phase 2 negotiation — a per-requester weight and
+  cross-operation arbitration); (2) the other open points in the domino direction (the **ask**; marker
+  invention). Falsifiers live in the benches and in `domino.md`.
 - **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
   **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and

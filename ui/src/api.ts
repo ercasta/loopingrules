@@ -48,7 +48,7 @@ export type ModelView = { triples: ModelTriple[]; undo: string | null };
 
 /** What a draft would do on the current state (D39). */
 export type Preview = {
-  kind?: "operation" | "judge" | "proposer" | "controller" | "shape" | "other";
+  kind?: "operation" | "judge" | "action" | "proposer" | "controller" | "shape" | "other";
   scores?: { operation: string; bindings: Record<string, string>; score: number }[];
   violations?: Violation[];
   error?: string;

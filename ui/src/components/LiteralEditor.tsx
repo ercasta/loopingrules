@@ -119,7 +119,7 @@ function PreviewView({ p }: { p: Preview | null }) {
       </>
     );
   }
-  if (p.kind === "controller") {
+  if (p.kind === "controller" || p.kind === "action") {
     return (
       <>
         <div className="preview-head">its score on {p.count} current candidate{p.count === 1 ? "" : "s"}</div>

@@ -1326,11 +1326,8 @@ class Engine:
         if self.action_proposers:  # the action-proposer model (doc/notes/domino.md)
             best, report = self.decide_actions(record=True)
             checked = False  # an action's change is not SHACL-checked, so journal it as unchecked
-        if best is None:  # no action above the floor: the ordinary operations still run (coexist)
-            if any(pr.active and pr.runnable for pr in self.proposers):
-                best, report = self.decide()
-            else:
-                best = self.pick()
+        if best is None:  # nothing above the floor: the ordinary path still runs (the bridge below)
+            best, report = self._ordinary_tick(report)
             checked = None
         if best is None:
             if self._calls_applied is not None:  # the tool phase ran a call (an assembled operation)
@@ -1342,6 +1339,16 @@ class Engine:
         if self.judges:
             self.refresh()  # so the view shows this tick's derived values (D38)
         return StepResult("applied", best, report)
+
+    def _ordinary_tick(self, report):
+        """The original selection path (D34, D35-D36). It is the **coexistence bridge**
+        (doc/notes/domino.md): while a model still carries ordinary operations, they run when no
+        action proposer is above its floor, so nothing is thrown away on day one. It goes once every
+        move is an action proposer. `report` (the action tick's, if any) passes through when `pick`
+        runs."""
+        if any(pr.active and pr.runnable for pr in self.proposers):
+            return self.decide()
+        return self.pick(), report
 
     def run(self, max_ticks: int | None = None, on_step: Callable[[StepResult], None] | None = None) -> StepResult:
         ticks = 0

@@ -90,6 +90,11 @@ def test_the_model_view_suggests_the_lr_vocabulary(tmp_path):
     assert c.post("/api/paste", json={"turtle": 'ex:fresh a lr:Operation ; lr:where "" .', "model": True}).status_code == 200
     r = c.get("/api/suggest", params={"field": "p", "s": "ex:fresh", "model": "true"}).json()
     assert "lr:insert" in {i["value"] for i in r["items"]}
+    # an action proposer gets the action-proposer vocabulary (doc/notes/domino.md)
+    ap = 'ex:ap a lr:ActionProposer ; lr:consideration [ lr:pattern "?x a ex:Folder" ] ; lr:insert "?x ex:seen true" .'
+    assert c.post("/api/paste", json={"turtle": ap, "model": True}).status_code == 200
+    r = c.get("/api/suggest", params={"field": "p", "s": "ex:ap", "model": "true"}).json()
+    assert {"lr:consideration", "lr:combine", "lr:listensTo"} <= {i["value"] for i in r["items"]}
 
 
 def test_previews_of_controllers_and_shapes(tmp_path):
@@ -103,6 +108,16 @@ def test_previews_of_controllers_and_shapes(tmp_path):
     assert out["kind"] == "shape" and out["count"] == 0
 
 
+def test_preview_of_an_action_proposer(tmp_path):
+    c = client(tmp_path)
+    ttl = ('ex:fix a lr:ActionProposer ; rdfs:label "fix" ;\n'
+           '  lr:consideration [ lr:pattern "?f a ex:Folder ; ex:path ?p" ; lr:weight 1 ; lr:hard true ] ;\n'
+           '  lr:insert "?f ex:seen true" .')
+    assert c.post("/api/paste", json={"turtle": ttl, "model": True}).status_code == 200
+    p = c.post("/api/model/preview", json={"s": "ex:fix", "p": "lr:insert", "text": "?f ex:seen true"}).json()
+    assert p["kind"] == "action" and p["count"] >= 1 and p["scores"]
+
+
 def test_the_ui_s_templates_for_new_definitions_load(tmp_path):
     c = client(tmp_path)
     nl = chr(10)
@@ -111,6 +126,9 @@ def test_the_ui_s_templates_for_new_definitions_load(tmp_path):
         "lr:OperationController": 'lr:query """SELECT (0 AS ?score) WHERE { }""" .',
         "lr:Controller": 'lr:query """SELECT (0 AS ?score) WHERE { }""" .',
         "lr:Judge": 'lr:query """CONSTRUCT { } WHERE { }""" .',
+        "lr:ActionProposer": 'lr:combine lr:Sum ; lr:consideration [ lr:pattern """' + nl + '    ' + nl
+                             + '  """ ; lr:weight 1 ; lr:hard true ] ; lr:insert """' + nl + '    ?s lr:note true .'
+                             + nl + '  """ .',
         "lr:Proposer": 'lr:input lr:builtinProposer ; lr:query """CONSTRUCT { } WHERE { }""" .',
     }
     for i, (kind, body) in enumerate(bodies.items()):
