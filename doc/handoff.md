@@ -6,6 +6,61 @@ the docs map in [`README.md`](README.md).*
 
 ## Current tasks (pick one)
 
+- **NEXT — pack authoring + NL ingestion, from shared principles.** The two are one move done twice:
+  a **sentence is lowered onto a shape** drawn from the packs that already exist, and only then does
+  anything happen. Read [`pack_authoring.md`](notes/pack_authoring.md),
+  [`ask.md`](notes/ask.md) §4, [`slm.md`](notes/slm.md), [`hubs.md`](notes/hubs.md) §1,
+  [`grounding.md`](notes/grounding.md) §4–5, [`vocabulary_learning.md`](notes/vocabulary_learning.md).
+  **The principles to start from:**
+  1. **Two grammars, one pipeline.** sentence → **shape** (the semantic grammar: the rules are
+     *shapes* = arrangements of roles, so a sentence is admissible iff it parses to a shape), then
+     shape → **triples** (the RDF/SHACL grammar, D23). The same two steps for a *definition* and a
+     *fact*.
+  2. **The packs are the grammar.** Match against the packs that exist, never a bespoke authoring
+     grammar.
+  3. **Resolve to a role, not a word.** A surface form → a **role** a domain binds (the hub move);
+     that is what lets one sentence work in every domain, and the same resolution serves a *rule* and
+     a *sentence* (`hubs.md` §1, "one move, two duals").
+  4. **Route first.** A target is a **fact** (→ the sheet), a **definition** (→ a pack), or an **ask**
+     (→ a request, then answered — [`ask.md`](notes/ask.md)). The target decides the verifier and the
+     commit path; the trust boundary is **not** merged (`pack_authoring.md` §1).
+  5. **Extract, don't invent; ask, don't guess.** The parse is a **reuse engine, not an invention
+     engine**; the outcomes are one / several (→ an ask) / none (→ define, or an ask). Ambiguity and
+     gaps become asks, never a silent pick (`grounding.md` §4–5, `patterns.md` §4).
+  6. **Two verifiers.** Form (shapes + author-lints) **and meaning** (a validation corpus — the
+     `accrual-check` pattern); "loads and lints clean" is not a guarantee of meaning
+     (`pack_authoring.md` §5, §7).
+  7. **Ratify, don't auto-commit.** Nothing reaches a sheet or a pack without confirmation, under
+     live preview.
+  8. **The evidence contract.** Every parse carries its evidence — the shape, the cues, the unfilled
+     ports — so a weak parse cannot look strong. This is now partly in the engine: the per-tick
+     **explanation** (`reports.py`: gloss, woken-by, per-consideration contributions) is the same
+     structured shape (`pack_authoring.md` open 3, `domino.md`).
+  **Where to start (unblocked now):** the authoring side — the **section parser + one section compiled
+  explicitly + the emit + both verifiers** (`pack_authoring.md` §6–7); the runtime side — the
+  **router + role resolution + the small kind menu** of [`ask.md`](notes/ask.md) §4. The **worked
+  corpus is the m,n,k family** (below): its prose (Terms / Judges / Action proposers / Values /
+  Operations) → the packs, and "who's winning" as the runtime NL case. `bench_authoring.py --check`
+  already parses lowering; extend it to these inner shapes first.
+
+- **the m,n,k family + the ask waist — done (2026-12-29).** A real example **lowered onto inner
+  packs** (the exercise for the lowering): **`turn`** (alternation, derived — no stored toggle),
+  **`grid`** (cells and lines of *k* in a row), **`game`** (win/draw/threats; three competing moves:
+  `win now` in the override bucket, `block` scored by the player's caution, `develop` a valued
+  consideration on centrality) and **`requests`** (the request/answer waist). Two apps —
+  `tic-tac-toe` and `four-in-a-row` — reuse all four packs **byte for byte** and add only their board
+  and which cells are playable (`gm:playable`). Questions are `req:Request`s answered by a **winning
+  action proposer** that **materialises the answer on the sheet** (durable — a judge is transient),
+  then closed and announced by `requests`; the game's *wait* is a reader, not baked into the pack.
+  Two things fell out: the example **exposed a real bug** (a consideration is scored with only
+  `lr:params` bound, so a mover-caution consideration read some player's caution → nondeterminism;
+  now a **lint**, `lint_consideration_params`), and the per-tick **explanation**
+  (`lr run --explain`: the proposer's gloss, the judges that woke it, each consideration's
+  contribution), recorded in the activity log so a decision is self-explaining. Green: `test_mnk.py`
+  (12), `test_actions.py` (the lint + the explanation), suite **99 passed**; `lr check` passes both
+  apps; deterministic over runs. Design: [`mnk.md`](notes/mnk.md), [`ask.md`](notes/ask.md).
+  Commits: 2a4118c, 1a9d7e0, 9f6c787, 1c228b0.
+
 - **algorithm judges — done (D59), the first slice of the second piece.** A judge may be **code**
   instead of a query: `lr:algorithm "file.py#name"` (in the `.ttl`'s folder) + `lr:reads` (the
   slice it may see) + `lr:derives` (the predicates it writes). The engine gives it the slice as a
