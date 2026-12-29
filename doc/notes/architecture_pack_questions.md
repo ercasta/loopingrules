@@ -13,8 +13,7 @@ How can I harden it from a security point of view?
 # The sample, and what each question costs
 
 The lines above are the five questions the `review` pack started from. This document grows
-the sample to test the scaling claim in
-[`examples/architect/layers/review/README.md`](../../examples/architect/layers/review/README.md):
+the sample to test the scaling claim (from the retired `review` pack):
 **a new question is a line of knowledge, not a new rule.**
 
 A question is a `rev:Review` in the sheet naming a `rev:Lens`. The **lens is the content** —

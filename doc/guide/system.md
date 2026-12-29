@@ -63,22 +63,34 @@ cd ui && npm install && npm run build                   # served by `lr serve`; 
 | `engine/loopingrules/engine.py` | the tick is `decide_actions` (action proposers compete, doc/notes/domino.md) + the tool phase; `applications()` (a display); journaling (`_journaled`, `edit`, `undo`) |
 | `actions.py` | action proposers (`lr:ActionProposer`): considerations, combine, buckets/thresholds, the squeeze |
 | `operations.py` | parse operations; `match`/`build` (effects, D36/D21); `application_for`; templates filled in Python; fresh nodes minted |
+| `patterns.py` | the SPARQL subset allowed in operation patterns (D23) |
+| `definitions.py` | D28: sort a project's or a pack's triples into definitions and knowledge |
 | `judges.py` | D38: `lr:Judge` loading, order, `faults`; `Engine._derive`/`refresh` |
+| `memory.py` | D58: a ring of the most recent changes, kept current from the journal |
+| `fragments.py` | which tier of SPARQL a rule is written in, F0–F4 (doc/notes/rule_ir.md) |
+| `translations.py` | `lr:Translation`: read a shape as another shape, only when the tick would stall |
 | `authoring.py` | D39: statement splitter, rewriting one definition in its file, `ModelEditor`, `preview` |
 | `readsets.py` | read sets (D33, D57): what a pattern or judge reads, `unbounded_names` |
 | `lint.py` / `validation.py` | model warnings (D57, domino.md); the pySHACL wrapper (a violation only if an application *adds* one) |
 | `store.py` | `copy_graph`, `apply_delta`, `prologue`, `prepared()` query cache |
+| `mirror.py` | matching operation patterns on a pyoxigraph mirror of sheet + knowledge (optional, `[fast]`) |
 | `project.py` | project folder, `.lr/` journal + snapshot, undo, minting (`gen:`), layers; `sheet_at` (D52) |
 | `activity.py` | D49/D52: the durable decision log (`~/.loopingrules/activity.jsonl`); `record`/`read`, `reconstruct` |
 | `reports.py` | the per-tick selection report: who was consulted, each candidate's fate, and the structured **explanation** (the proposer's gloss, the judges that woke it, each consideration's contribution) |
 | `package.py` | export/import, manifest (`lr:mayRun`, `lr:extends`), `add_layer` |
-| `nl.py` | runtime NL→draft converter (shapes + a pack lexicon + `lr:InputGoal` registry) |
+| `nl.py` | runtime NL→draft converter: the focus's `lr:input` property shapes, matched against the sentence |
+| `mapping.py` | the bridge: a loaded model → the shared matcher's inputs (lexicon, shapes, cues; the hub half; `names` deferred) |
+| `semantic.py` | the shared matcher: a sentence → shapes, pure (doc/notes/matching.md) |
 | `security.py` / `trust.py` | refuse `SERVICE`/`FROM`; the shell-command template allowlist |
+| `channels.py` | D25: input and output channels (`lr:in`/`lr:out`), a convention plus helpers |
+| `check.py` | D29: `lr check` — run a project to rest and report (the exit codes) |
+| `code.py` | D59: a Python algorithm declared as data (the `lr:algorithm` judge) |
+| `vocab.py` | the `lr:` vocabulary and the built-in tool-call shapes |
 | `suggest.py` / `api.py` / `cli.py` | SHACL-driven autocomplete; FastAPI + WebSocket; `apps`/`run`/`serve`/`export`/`import`/`add-layer` |
 | `tools/` | `shell.py` (D42 Turtle output), `pyast.py` (D43), `sympy_eq.py` (D44) |
 | `ui/src/` | `App.tsx`, `components/` (Sheet, Applications, Sidebar, ApprovalBanner, Combobox, TermView) |
 | `examples/` | `call-protocol` (the new form), the library packs `hub`, `travel-reasons`, `turn`, `grid`, `game`, `requests`, and the games `tic-tac-toe`, `four-in-a-row` (the m,n,k family — [`mnk.md`](../notes/mnk.md), [`ask.md`](../notes/ask.md)); the rest were retired on the old-path removal — see `doc/notes/example_traces.md` |
-| `engine/benchmarks/` | `bench_assembly.py`, `bench_effects_coding.py`, `bench_bootstrap.py`, `bench_gil.py`, `bench_paired_twin.py`, `bench_authoring.py` (the rest retired with the examples) |
+| `engine/benchmarks/` | `bench_authoring.py`, `bench_fragments.py`, `bench_mapping.py`, `bench_translation_compile.py`, `bench_effects_coding.py`, `bench_algorithms.py`, `bench_memory.py`, `bench_assembly.py`, `bench_bootstrap.py`, `bench_paired_twin.py`, `bench_gil.py` (each with `--check`; the rest retired with the examples) |
 | `scripts/dev/` | `drive.py` (drives a running server), `shot.py` (headless Edge → PNG) |
 
 ## Performance (summary; measure with a benchmark)

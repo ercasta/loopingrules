@@ -9,7 +9,7 @@ reasoning is in [`../notes/`](../notes/).
 | D2 | Data: triples first, quads later | implemented |
 | D3 | Operations: SPARQL-Update shaped, stored as RDF | implemented |
 | D4 | SHACL acts as a guard on results | implemented |
-| D5 | Controllers score resulting states, and their scores are summed | implemented |
+| D5 | Controllers score resulting states, and their scores are summed | retired (by the action-proposer engine) |
 | D6 | Learning is out of scope for now | superseded (by D49–D52) |
 | D7 | Tools: shell first | implemented |
 | D8 | Autopilot stops only when nothing is applicable, or when the user stops it | implemented |
@@ -24,21 +24,21 @@ reasoning is in [`../notes/`](../notes/).
 | D17 | Persistence: seed + journal + snapshot | implemented |
 | D18 | Sharing: `.lr.zip` exports | implemented |
 | D19 | Controller packs (layered controllers) | superseded (by D28) |
-| D20 | Controllers score actions, not only resulting states | superseded (by D34, D36) |
+| D20 | Controllers score actions, not only resulting states | retired (by the action-proposer engine) |
 | D21 | Stopping is an authored no-op operation | implemented |
 | D22 | Operations: parameters, guards, steps | implemented |
 | D23 | Operation patterns use a subset of SPARQL; controllers are weighted | implemented |
 | D24 | Named graphs: deferred | deferred |
 | D25 | Input and output channels are a convention | implemented |
-| D26 | The tutorial is a model | implemented |
+| D26 | The tutorial is a model | retired |
 | D27 | A graph view of the sheet | implemented |
 | D28 | Everything is SPO: packs carry complete features, and knowledge | implemented |
 | D29 | `lr check`: run to rest, report, exit code | implemented |
 | D30 | Matching on a pyoxigraph mirror; applications in a fixed order | implemented |
 | D31 | A planning pack: methods, stages, cases and procedures; modules talk through requests and answers | implemented |
 | D32 | Incremental SHACL: validate only where a change can matter | implemented |
-| D33 | Keep candidates and scores across ticks; record changes instead of diffing | implemented |
-| D34 | Two-step scoring: rank the operations, then the winner's applications | implemented |
+| D33 | Keep candidates and scores across ticks; record changes instead of diffing | partly implemented (the read sets; the controller candidacy went with the old path) |
+| D34 | Two-step scoring: rank the operations, then the winner's applications | retired |
 | D35 | Proposers: a proposal phase between ticks, triggered by the change | **retired** (the net; doc/notes/domino.md) |
 | D36 | Choosing reads only the current state; effects only for the winner; a net of proposers | **retired** (the net; doc/notes/domino.md) |
 | D37 | Proposer code: declared reads, approved per project, shown in the UI | **retired** (the net; doc/notes/domino.md) |
@@ -53,8 +53,8 @@ reasoning is in [`../notes/`](../notes/).
 | D46 | Commands know their project: `LR_PROJECT` (2026-12-05) | implemented |
 | D47 | An operation can ask the sheet to move to a thing: `lr:Focus` (2026-12-06) | implemented |
 | D48 | Help is an operation per type (2026-12-06) | implemented |
-| D49 | Agents: proposers generate, a net of rescorers chooses (2026-12-06) | proposed |
-| D50 | Stepping mode: the net proposes, the human gates (2026-12-06) | proposed |
+| D49 | Agents: proposers generate, a net of rescorers chooses (2026-12-06) | superseded (by the action-proposer engine) |
+| D50 | Stepping mode: the net proposes, the human gates (2026-12-06) | partly implemented (stepping ships; the net is retired) |
 | D51 | The first learner: a synthetic recovery test (2026-12-06) | implemented |
 | D52 | The context is rebuildable from the log (2026-12-06) | implemented |
 | D53 | A common vocabulary as a library pack: a recipe as data (2026-12-07) | partly implemented (first slice) |
@@ -72,6 +72,7 @@ reasoning is in [`../notes/`](../notes/).
 * **implemented** — built and tested.
 * **partly implemented** — a first slice is built.
 * **superseded** — no longer current; the successor is named.
+* **retired** — built once, then removed; kept as history.
 * **deferred** — considered, not now.
 
 ## How to add a record

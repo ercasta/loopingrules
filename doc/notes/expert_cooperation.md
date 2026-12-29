@@ -6,8 +6,8 @@
 (agents, and Phase 2 negotiation), [`patterns.md`](patterns.md) (§1 the M+N bet, §3.2 semantic
 interaction, §6 the G×S frame), [`orchestration.md`](orchestration.md) (the request/answer protocol),
 [`intent.md`](intent.md) (wants and slots) and [`grounding.md`](grounding.md) §5. The running examples
-are [`examples/two-jobs`](../../examples/two-jobs) (two intentions, one resource) and
-[`examples/arch-check`](../../examples/arch-check) (a global invariant as a hard filter).*
+were the retired `two-jobs` (two intentions, one resource) and `arch-check` (a global invariant as a
+hard filter).*
 
 Every example in the repo is a **topologically simple** world: one or two experts, one vocabulary, one
 artifact, and no constraint that nobody owns. At N = 1 the term that decides scaling — the

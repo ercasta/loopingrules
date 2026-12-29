@@ -6,11 +6,15 @@ the docs map in [`README.md`](README.md).*
 
 ## Current tasks (pick one)
 
-- **NEXT — pack authoring + NL ingestion, from shared principles.** The two are one move done twice:
-  a **sentence is lowered onto a shape** drawn from the packs that already exist, and only then does
-  anything happen. Read [`pack_authoring.md`](notes/pack_authoring.md),
+- **NEXT — the NL mapping prototype (runtime), then pack authoring, then a sweep.** The two authoring
+  problems are one move done twice: a **sentence is lowered onto a shape** drawn from the packs that
+  already exist, and only then does anything happen. That matcher now exists **once**, in the engine
+  (`engine/loopingrules/semantic.py`), and the probe is green (`bench_authoring.py --check`), so the
+  work left is to point it at two targets. Read [`pack_authoring.md`](notes/pack_authoring.md),
   [`ask.md`](notes/ask.md) §4, [`slm.md`](notes/slm.md), [`hubs.md`](notes/hubs.md) §1,
-  [`grounding.md`](notes/grounding.md) §4–5, [`vocabulary_learning.md`](notes/vocabulary_learning.md).
+  [`grounding.md`](notes/grounding.md) §4–5, [`vocabulary_learning.md`](notes/vocabulary_learning.md),
+  [`matching.md`](notes/matching.md), [`nl_mapping.md`](notes/nl_mapping.md),
+  [`translations.md`](notes/translations.md), [`rule_ir.md`](notes/rule_ir.md).
   **The principles to start from:**
   1. **Two grammars, one pipeline.** sentence → **shape** (the semantic grammar: the rules are
      *shapes* = arrangements of roles, so a sentence is admissible iff it parses to a shape), then
@@ -36,12 +40,59 @@ the docs map in [`README.md`](README.md).*
      ports — so a weak parse cannot look strong. This is now partly in the engine: the per-tick
      **explanation** (`reports.py`: gloss, woken-by, per-consideration contributions) is the same
      structured shape (`pack_authoring.md` open 3, `domino.md`).
-  **Where to start (unblocked now):** the authoring side — the **section parser + one section compiled
-  explicitly + the emit + both verifiers** (`pack_authoring.md` §6–7); the runtime side — the
-  **router + role resolution + the small kind menu** of [`ask.md`](notes/ask.md) §4. The **worked
-  corpus is the m,n,k family** (below): its prose (Terms / Judges / Action proposers / Values /
-  Operations) → the packs, and "who's winning" as the runtime NL case. `bench_authoring.py --check`
-  already parses lowering; extend it to these inner shapes first.
+  **Order — NL mapping first (needed at runtime), then pack authoring, then the sweep.**
+  *The NL prototype, in small slices:* the **bridge** ([`nl_mapping.md`](notes/nl_mapping.md)) — the
+  **lexicon**, the **shapes** (SHACL **and** the rules' read patterns, split per predicate), the **cues**
+  and the **hub half** — is **done** and **wired into `nl.py`** (a property shape flagged `lr:input true`
+  is what a person may state; `lr:InputGoal` is **retired**); only the **names** map is deferred. Then
+  (2) **ambiguity → ask** — a span that resolves to two terms is an `lr:Clarify`, never a pick; (3) **the
+  router** — fact → sheet, definition → pack, ask → a request; (4) **the kind menu** — count / leader /
+  list / boolean / value for questions ([`ask.md`](notes/ask.md) §4). Worked case: "who's winning" over
+  the **m,n,k family** (below); `semantic.py` is the shared matcher and `mapping.py` the bridge.
+  *Then the authoring prototype:* the **section parser** + the **registry** + one section compiled
+  (**Terms**) + the **emit** (reuse `authoring.py`'s `ModelEditor.edit`) + both verifiers
+  ([`pack_authoring.md`](notes/pack_authoring.md) §6–7).
+  *Then the sweep:* reconcile every note with the built system and prune — a **drift audit first**
+  (dead cross-refs: `examples/train-recipes`, `layers/core`, `bench_nl_input.py`,
+  `learn_vocabulary.py`, `info.md`, the removed controllers/experts), then the task list and dead code.
+
+- **the bridge — a loaded model → the matcher's inputs, wired into `nl.py` — done (2026-12-29,
+  uncommitted).** The shared matcher (`semantic.py`) is pure: it turns a sentence into shapes and knows
+  nothing about where they come from. The **bridge** ([`nl_mapping.md`](notes/nl_mapping.md)) reads a
+  **loaded model** and supplies the four inputs; every element's *read* side is a **shape** and its
+  *write* side a **name** (a translation is a shape read as another shape), so the packs stay the
+  grammar. Built: `mapping.py` — the **lexicon** (words + types), the **hub half** (a slot's surfaces
+  include the labels of the roles bound to it, [`hubs.md`](notes/hubs.md) §6), the **shapes** (SHACL
+  **and** the read patterns of judges / proposers / operations / translations, *split* one shape per
+  predicate) and the **cues** (seeded from those predicates). **Wired into the runtime:** `nl.py` reads
+  its words through the bridge and its **input surface** from the packs — a property shape flagged
+  `lr:input true` is what a person may *state*, so `lr:InputGoal` is **retired** (and a question is the
+  ask waist, not an `lr:about` node); the hub's word surfaces the slot. `test_mapping.py` (11),
+  `test_nl.py` (4), and `bench_mapping.py --check` (the `requests` app as a loaded model: "who's
+  winning" lands on the `wants` shape — precision@1 1.00, control 0.00). Green: suite **128 passed**;
+  the four `--check` benches; `lr check` both apps. **Deferred:** the **names** map (a term that names a
+  shape needs a declared definition edge, whose form is open, [`matching.md`](notes/matching.md) §7).
+  **Next:** the **sweep** (drift audit first), per the Order; the remaining NL slices — ambiguity → ask,
+  the router, the kind menu — come after.
+
+- **matching, translations, the rule ladder, and the shared matcher — done (2026-12-29,
+  uncommitted).** Three notes (added to the docs map) and their slices:
+  [`matching.md`](notes/matching.md) — a **cost, not a distance**: the closed vocabulary, a type as a
+  **coordinate**, the two collapses; and the probe extended (`bench_authoring.py`: the unknown-word
+  rate, the **scored alignment** — a name lowers to a shape at cost 1 — the mixed-waist and rotated
+  controls; repointed at two **shipping** packs, and an `is_domain` filter fix).
+  [`translations.md`](notes/translations.md) — a `lr:Translation` is **judge-shaped** and read only in
+  a **fallback overlay** when the tick stalls: a flat `lr:translations lr:depth` N, **recency** order,
+  `lr:enabled`/`set_translations` to disable, never merged; the chain is the decision's explanation.
+  Built: `translations.py`, `test_translations.py` (7), and the AOT probe
+  `bench_translation_compile.py` (compile the composition → verify against the **seeded** chain →
+  a mangled control caught). [`rule_ir.md`](notes/rule_ir.md) — SPARQL as a **notation for a rule**,
+  tiered **F0–F4**; built `fragments.py`, `Engine.fragments()`, `lint_fragments`, and
+  `bench_fragments.py --check` (the classifier plus the assessment: **20 of 23 shipped rules compose**;
+  the 3 others are the aggregate **leaves** `tn:turns`, `gm:wins`, `gd:degree`). Finally, the matcher
+  was **lifted out of the probe** into `engine/loopingrules/semantic.py` (+ `test_semantic.py`), shared
+  by the runtime NL target and the authoring target. Green: suite **113 passed**, the three `--check`
+  benches pass, `lr check` both apps. Design: the three notes above.
 
 - **the m,n,k family + the ask waist — done (2026-12-29).** A real example **lowered onto inner
   packs** (the exercise for the lowering): **`turn`** (alternation, derived — no stored toggle),
@@ -86,7 +137,7 @@ the docs map in [`README.md`](README.md).*
   `bench_memory.py --check` (run identical off→on; ~3 ms/tick, flat in size); suite **74 passed**.
   Next: the **loop-breaker** (a recurrence of *state*) is its first reader — see the second piece.
 - **the old path is gone — the action-proposer engine is the only engine (2026-12-29).** Removed:
-  `controllers.py` (D34), `experts.py` (D41), the two-level `pick`/`choose` path, D33 controller
+  `controllers.py` (D34), `experts.py` (the router), the two-level `pick`/`choose` path, D33 controller
   reuse, `lr:steps`, `lr:requires`, and the UI/API/CLI controller surfaces. `Engine.step` now *is*
   `decide_actions` + the tool phase; a model with no action proposer does nothing. The **examples
   were retired**, not migrated — kept as a **high-level trace** in

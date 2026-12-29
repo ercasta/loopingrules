@@ -14,6 +14,9 @@ LR = Namespace("https://loopingrules.org/ns#")
 #              lr:combine (sum/avg/product/min/max), lr:listensTo (a judge, by name),
 #              lr:priority (lr:Normal | lr:Override) and lr:threshold, plus the change
 #              (lr:params / lr:delete / lr:insert). A proposer competes; a judge never does.
+# Translation: lr:query (a CONSTRUCT) read as another shape, computed into a fallback overlay only
+#              when the tick stalls -- never merged, never competing (doc/notes/translations.md).
+#              lr:enabled false turns one off; lr:translations lr:depth N sets the flat chain bound.
 # Judge (D38): lr:query (SPARQL CONSTRUCT) -- the derived triples it keeps current.
 #              Or an *algorithm* (D59): lr:algorithm "file.py#name" in the .ttl's folder,
 #              lr:reads [ lr:subject/lr:predicate/lr:object ] (the slice it may see) and
@@ -90,6 +93,13 @@ lr:JudgeVocab a sh:NodeShape ; sh:targetClass lr:Judge ;
                 sh:description "instead of lr:query: file.py#name, in the .ttl's folder (D59)" ] ;
   sh:property [ sh:path lr:reads ; sh:description "an algorithm judge's read slice: [ lr:subject ; lr:predicate ; lr:object ] (D59)" ] ;
   sh:property [ sh:path lr:derives ; sh:description "the predicates an algorithm judge writes (D59)" ] .
+
+lr:TranslationVocab a sh:NodeShape ; sh:targetClass lr:Translation ;
+  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
+  sh:property [ sh:path lr:query ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "a CONSTRUCT: the shape it reads (doc/notes/translations.md)" ] ;
+  sh:property [ sh:path lr:enabled ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+                sh:description "false turns it off (default true)" ] .
 
 lr:ActionProposerVocab a sh:NodeShape ; sh:targetClass lr:ActionProposer ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;

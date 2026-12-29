@@ -3,10 +3,9 @@
 > **Design note** — partly implemented (the protocol and the recipe program ship; see D53).
 
 *Design, not a decision (2026-12-08). The minimal proof is built —
-[`examples/call-protocol`](../../examples/call-protocol) with `tests/test_call_protocol.py`, and a first
-recipe *program* is built on it —
-[`examples/train-recipes/layers/core/program.ttl`](../../examples/train-recipes/layers/core/program.ttl)
-([`patterns.md`](patterns.md) §4). The protocol is not yet a decision. It generalizes a shape the repo already
+[`examples/call-protocol`](../../examples/call-protocol) with `tests/test_call_protocol.py` — and a first
+recipe *program* was built on it, since retired ([`patterns.md`](patterns.md) §4). The protocol is not
+yet a decision. It generalizes a shape the repo already
 uses in several places — D31's planning pack (a plan in the sheet, requests and answers between
 modules), [`patterns.md`](patterns.md) §4 (`lr:Clarify` and `lr:resolveFirst`), `core`'s question and
 lookup (`cr:ask`/`cr:close`, `cr:request`/`cr:stale`), and [`agent_net.md`](agent_net.md) §6's ask —
@@ -207,7 +206,7 @@ the D23 and D34 sweeps).*
   the frame persists; a stale answer is voided; the run continues.
 
 **The subgoal, built (2026-12-09).** The recipe program on `train-recipes`
-([`layers/core/program.ttl`](../../examples/train-recipes/layers/core/program.ttl)) now *calls* a
+(`layers/core/program.ttl`) now *calls* a
 sub-recipe: a `cr:Call` instruction parks the parent at the Call and starts a **child run**
 (`cr:caller` = the parent, `cr:at` = the sub-recipe's first instruction). A child run is an
 ordinary run, so the same step operations serve it unchanged; `cr:finishCall` resumes the caller

@@ -148,7 +148,7 @@ What it took:
 3. Add the blank cells.
 4. Extract the `ask`, `lookup` and `choice` packs from what was written, and compare.
 
-## 8. Built: `examples/train-trip` (2026-12-05)
+## 8. Was built: `examples/train-trip` (2026-12-05; the example was retired 2026-12-29)
 
 Plain operations written for trips, no packs. Decisions: no automatic retraction (outdated results are removed by operations that autopilot doesn't pick unless the "tidy up" controller is on); a new search needs a new occasion (`train:SearchWanted`); `LR_PROJECT` (D46).
 

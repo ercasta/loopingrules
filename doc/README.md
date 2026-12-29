@@ -37,11 +37,27 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
 - [`agent_net.md`](notes/agent_net.md) — agents: proposers generate, a net of rescorers chooses;
   learning from traces.
 - [`intent.md`](notes/intent.md) — intent as data: wants, a base scorer, a net over wants.
+- [`imitation_sample_efficiency.md`](notes/imitation_sample_efficiency.md) — why imitation is cheap:
+  the amortization argument.
 - [`patterns.md`](notes/patterns.md) — patterns and antipatterns; the recipe language (§4).
+- [`domino.md`](notes/domino.md) — the engine's mechanism, settled: operations as waypoints, judges as
+  always-on facts, action proposers as self-scored competing moves; the miner and the template library.
 - [`mnk.md`](notes/mnk.md) — the m,n,k family: tic-tac-toe and four-in-a-row lowered onto three
   inner packs (`turn`, `grid`, `game`); questions as goals that gate the moves.
 - [`ask.md`](notes/ask.md) — question answering as a waist: judges pull, a winning action proposer
   commits the answer; the request/answer ports; a sentence's transformations to awaken the protocol.
+- [`pack_authoring.md`](notes/pack_authoring.md) — authoring a pack from prose: the sectioned front
+  door, the semantic grammar (sentence → shape), the section compile targets, and the two verifiers.
+- [`matching.md`](notes/matching.md) — resolving words to shapes with a **cost** (not a distance): the
+  closed vocabulary, a type as a **coordinate**, the two collapses, and the probe's controls.
+- [`nl_mapping.md`](notes/nl_mapping.md) — the **bridge**: how a **loaded model** supplies the shared
+  matcher's four inputs (lexicon, shapes, cues, names). Every element's *read* side is a shape, its
+  *write* side a name; slice 1 is the hub half (a role surfaces a slot).
+- [`translations.md`](notes/translations.md) — reading a shape as another shape: a judge-shaped pass
+  that runs only in a **fallback overlay** when the tick would stall; the chain, its bounds, and the
+  M+N it buys.
+- [`rule_ir.md`](notes/rule_ir.md) — the **composable fragment** of a rule and its composition law:
+  why full SPARQL resists composition, and what to borrow from Datalog and compilers.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.
@@ -62,9 +78,21 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
 - [`slm.md`](notes/slm.md) — small language models: knowledge acquisition and NL input.
 - [`orchestration.md`](notes/orchestration.md) — requests and answers; the recipe program.
 - [`judges.md`](notes/judges.md) — judges as a policy: views vs acquisitions (D54).
+- [`policy_engine.md`](notes/policy_engine.md) — the design hub for the policy layer: a judge never
+  competes, only a *move* does; markers, the knowledge-cost objective, the language boundary.
+- [`mvp_code_markers.md`](notes/mvp_code_markers.md) — the marker MVP through its four rungs (flat /
+  scoped / staged / learned): calibration and tractability.
+- [`multi_tick_utility_via_opaque_markers.md`](notes/multi_tick_utility_via_opaque_markers.md) — a
+  seed: multi-tick reasoning via opaque markers (folded into `policy_engine` §1.13–1.14).
+- [`markers_operations_cause_effect_maps.md`](notes/markers_operations_cause_effect_maps.md) — a seed:
+  effects, dimensions and interference (folded into `policy_engine` §1.13–1.14).
+- [`recap_and_layers.md`](notes/recap_and_layers.md) — a raw recap of the goal and the layers; the seed
+  `policy_engine` was written from.
 - [`code_manipulation.md`](notes/code_manipulation.md) — the code-manipulation plan (paused, not
   dropped).
 - [`train_planner.md`](notes/train_planner.md) — the train-trip author-side draft.
+- [`example_traces.md`](notes/example_traces.md) — the retired examples kept as a high-level trace, to
+  recreate on the new mechanism.
 - [`architecture_pack_questions.md`](notes/architecture_pack_questions.md) — the review pack's
   question sample (data).
 - [`algorithm_tools.md`](notes/algorithm_tools.md) — capability behind a boundary: pure algorithm
@@ -77,3 +105,5 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
 ## History
 
 - [`history/plan-v0.md`](history/plan-v0.md) — the v0 build plan (done).
+- [`history/autotraining.md`](history/autotraining.md) — a seed: calibrate controllers by negative
+  reinforcement from judges (folded into [`intent.md`](notes/intent.md)).

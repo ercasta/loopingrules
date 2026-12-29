@@ -59,7 +59,7 @@ These checks are exactly the **acceptance criteria** a generate → check → re
 - **repair** iterates.
 
 So the model graph is the **state the algorithm moves in** and the **gradient it climbs** —
-"review = assess + remediate" is a candidate *pattern binding* (the [`core`](../../examples/train-recipes/layers/core)
+"review = assess + remediate" is a candidate *pattern binding* (the
 `cr:RecipeUse` idea, one level up), and `rev:Security` is a criterion set inside it. This is
 the "generated knowledge" idea already used (`gen_geometry.py`, `gen_method.py`), with the
 model graph as the verifier instead of a hand-written check.

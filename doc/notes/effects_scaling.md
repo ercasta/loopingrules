@@ -4,9 +4,8 @@
 
 *Started 2026-12-27. The plan for the next experiment on the effects layer (`policy_engine.md`
 §1.13, P11): a wide-deep probe, `bench_effects_wide.py` (extends
-[`bench_effects_coding.py`](../../engine/benchmarks/bench_effects_coding.py),
-[`bench_effects_accrual.py`](../../engine/benchmarks/bench_effects_accrual.py), and
-[`bench_effects_scope.py`](../../engine/benchmarks/bench_effects_scope.py)). It is also the **first
+[`bench_effects_coding.py`](../../engine/benchmarks/bench_effects_coding.py)).
+It is also the **first
 real test** of the algorithm-tool contract ([`algorithm_tools.md`](algorithm_tools.md)).*
 
 ## 1. Why this is the next experiment

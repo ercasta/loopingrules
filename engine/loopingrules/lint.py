@@ -17,6 +17,8 @@ import re
 from .readsets import unbounded_names
 from .store import prologue
 
+from . import fragments as fragments_mod
+
 
 def lint_unbounded(operations, prefixes: str, knowledge) -> list[str]:
     """D57: a variable predicate not bounded by a declared class or an immutable binding reads
@@ -87,9 +89,23 @@ def lint_algorithms(judges, notes: dict) -> list[str]:
             for iri, reason in sorted(notes.items(), key=lambda kv: str(kv[0]))]
 
 
+def lint_fragments(engine) -> list[str]:
+    """doc/notes/rule_ir.md: a **translation** is meant to *compose* (the compile, `translations.md`
+    §9), so one written outside the composable tiers (F0--F2) can never be compiled -- it stays a
+    runtime chain. Reported, not refused: the honest outcome is "this one does not compose"."""
+    out = []
+    for t in engine.translations:
+        tier = fragments_mod.tier_of_query(prologue(engine.model, engine.sheet) + t.query)
+        if tier in (fragments_mod.F3, fragments_mod.F4):
+            out.append(f"translation {t.name!r} is tier {tier}, which cannot compose, so the compile "
+                       "step cannot use it; it stays a runtime chain (doc/notes/rule_ir.md)")
+    return out
+
+
 def lint(engine) -> list[str]:
     prefixes = prologue(engine.model, engine.sheet)
     return (lint_action_proposers(engine.action_proposers, {d.iri for d in engine.judges})
             + lint_consideration_params(engine.action_proposers)
             + lint_unbounded(engine.operations, prefixes, engine.knowledge)
-            + lint_algorithms(engine.judges, engine._algorithm_errors))
+            + lint_algorithms(engine.judges, engine._algorithm_errors)
+            + lint_fragments(engine))

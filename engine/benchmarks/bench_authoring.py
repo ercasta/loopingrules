@@ -1,4 +1,5 @@
-"""bench_authoring -- the semantic parse, a viability probe (doc/notes/pack_authoring.md §7).
+"""bench_authoring -- the semantic parse, a viability probe
+(doc/notes/pack_authoring.md §7, doc/notes/matching.md).
 
     engine/.venv/Scripts/python engine/benchmarks/bench_authoring.py --check
 
@@ -10,19 +11,30 @@ before any of it is built:
     can a short sentence be parsed to the right shape, with "ask" as the honest failure mode,
     and **no LLM**?
 
+The matcher it exercises lives in the engine -- `loopingrules.semantic` -- shared with runtime NL
+input and pack authoring (`pack_authoring.md` §1); this probe builds the data and reads the
+candidates back.
+
 Parts:
 
   - **Part 1, the mechanism** -- a toy shape set, so the parse is tested in isolation.
-  - **Part 2+, real packs** -- the same parse against two packs of different families: the **review
-    layer** (`Lens` forms) and the **component catalog** (`Component` forms). Each pack's shapes are
-    **derived from it**, with one declared line -- its **signature** (which class its forms hang on,
-    `waists.md` §14) -- because a loaded model is not one family. The ``.ttl`` is read **directly**
-    (rdflib), so a pack port cannot break it; if a pack is unavailable it **skips**.
+  - **Part 2+, real packs** -- the same parse against two **shipping** packs of different families:
+    the **ask waist** (`req:Request` -- what a request wants, and over what) and a **game**
+    (`gm:Game` -- its board, its players and who starts). Each pack's shapes are **derived from it**,
+    with one declared line -- its **signature** (which class its forms hang on, `waists.md` §14) --
+    because a loaded model is not one family. The ``.ttl`` is read **directly** (rdflib), so a pack port
+    cannot break it; if a pack is unavailable it **skips**.
+  - **Part 5, the scored alignment** (`matching.md` §5--§6) -- a candidate carries its **cost**: **0**
+    when the sentence's own terms fill the shape, **1** when a mentioned term is a **name** for the
+    shape and lowers to it. Three controls keep the score honest: a **rotated-cues** control (the
+    cue -> kind map is meaningless); a **rotated-names** control (shuffle which name lowers to which
+    shape -- the parse must collapse); and a **mixed-waist** line (all words known, a port resolving
+    to the wrong waist -- it must stay a **gap**, not a candidate).
 
 The parse is **semantic**, with two shallow rules on top -- **neither of them a parse tree**:
 
   - **terms**  -- the lexicon maps spans to **typed** entities, by **maximal munch** (the longest
-    matching span wins, so `RDS PostgreSQL` does not also leave `PostgreSQL` behind);
+    matching span wins, so ``RDS PostgreSQL`` does not also leave ``PostgreSQL``);
   - **cues**   -- a small authored table maps cue words to **relation kinds** (the predicate names,
     plus synonyms), resolved **longest-first** so a specific cue ("doesn't need") beats the generic one
     inside it ("need") -- the same rule the surfaces use;
@@ -32,150 +44,32 @@ The parse is **semantic**, with two shallow rules on top -- **neither of them a 
     not mean *"which one?"*; they mean **several lines**. So a coordinating conjunction ("and"/"but")
     turns several candidates into a **plural proposal** (a set of lines), not an ambiguity.
 
+The **vocabulary is closed** (`matching.md` §2): a sentence is read against the lexicon (live input is
+autocompleted; batch input uses substring + the labels/altLabels as the synonym dictionary), and a
+content word outside it is **reported** -- the **unknown-word rate** is the coverage debt.
+
 Four outcomes: **one** -> propose it; **plural** -> propose the set; **none** -> an ask (a **new
 shape**, the define path); **ambiguous** -> an ask (which meaning). The number that must stay near zero
 is a *confident wrong* pick; the number to watch is the **candidate-set size** and how little of it is
 genuinely ambiguous.
 
 Falsifier, in ``--check``: precision@1 on the lowering lines below the floor; **any** confident
-misparse; the plural/ambiguous/none lines misrouted; the candidate set not usually one meaning; or a
-**shuffled-cue control** that still parses -- which would mean the parse rides on the words, not the
-meaning.
+misparse; the plural/ambiguous/none lines misrouted; the candidate set not usually one meaning; a
+**shuffled-cue control** that still parses (the parse rides on the words, not the meaning); or -- Part
+5 -- a name that does not lower, a mixed-waist line that produces a candidate, or a clear line with an
+unknown word.
 """
 
 from __future__ import annotations
 
-import re
 import sys
 from pathlib import Path
 
-
-# --- the parse (the mechanism, §1/§4) -------------------------------------------------------
-
-def norm(text: str) -> str:
-    return " " + re.sub(r"[^a-z0-9]+", " ", str(text).lower()).strip() + " "
-
-
-def local(iri) -> str:
-    return str(iri).rsplit("#", 1)[-1].rsplit("/", 1)[-1]
-
-
-def _spans(sentence: str, phrase: str):
-    """The spans where a cue or surface matches in the normed sentence: a word on a word boundary, a
-    phrase as a substring."""
-    p = norm(phrase).strip()
-    if not p:
-        return []
-    pat = re.escape(p) if " " in p else r"\b" + re.escape(p) + r"\b"
-    return [(m.start(), m.end()) for m in re.finditer(pat, sentence)]
-
-
-def entities(sentence: str, lexicon: list) -> list:
-    """The typed entities a sentence mentions, by **maximal munch**: the longest matching span wins, and
-    an overlapping shorter match is dropped (so `RDS PostgreSQL` does not also yield `PostgreSQL`). A
-    polysemous term yields one node per type (so it can fill two ports, and the parse must choose/ask)."""
-    sn = norm(sentence)
-    matches = []
-    for iri, types, surfaces in lexicon:
-        for s in surfaces:
-            for a, b in _spans(sn, s):
-                matches.append((b - a, a, b, iri, tuple(types), str(s)))
-    kept, taken = [], []
-    for _len, a, b, iri, types, s in sorted(matches, key=lambda m: -m[0]):
-        if any(a < tb and ta < b for ta, tb in taken):
-            continue
-        taken.append((a, b))
-        for typ in types:
-            kept.append((iri, typ, s))
-    return kept
-
-
-def relation_kinds(sentence: str, cues: dict) -> set:
-    """The relation kinds cued in the sentence. **Longest cue wins**: a span inside a longer matched
-    cue is dropped (so "doesn't need" suppresses the "need" inside it)."""
-    sn = norm(sentence)
-    spans = []  # (rel, start, end)
-    for rel, words in cues.items():
-        for w in words:
-            spans += [(rel, a, b) for a, b in _spans(sn, w)]
-    kept = [s for s in spans
-            if not any(o[1] <= s[1] and s[2] <= o[2] and (o[1], o[2]) != (s[1], s[2]) for o in spans)]
-    return {rel for rel, _a, _b in kept}
-
-
-def _fillings(ports: dict, ents: list) -> list:
-    """Every injective assignment of a typed entity to each port -- one **binding**."""
-    items = sorted(ports.items())
-    out = []
-
-    def rec(i: int, used: set, acc: dict) -> None:
-        if i == len(items):
-            out.append(dict(acc))
-            return
-        port, typ = items[i]
-        for iri, etyp, _span in ents:
-            if etyp == typ and iri not in used:
-                used.add(iri)
-                acc[port] = iri
-                rec(i + 1, used, acc)
-                del acc[port]
-                used.discard(iri)
-
-    rec(0, set(), {})
-    return out
-
-
-def parse(sentence: str, lexicon: list, shapes: list, cues: dict) -> list:
-    """The **candidates**: every (shape, binding) the sentence conforms to. The relation kind is cued
-    *and* every typed port is filled by a distinct, type-compatible entity -- and **every** such filling
-    is a candidate, so a sentence with two same-typed terms yields more than one."""
-    ents = entities(sentence, lexicon)
-    kinds = relation_kinds(sentence, cues)
-    out = []
-    for name, rel, ports in shapes:
-        if rel not in kinds:
-            continue
-        for binding in _fillings(ports, ents):
-            out.append({"shape": name, "binding": binding})
-    return out
-
-
-_CONJ = (" and ", " but ", " plus ", " as well as ")
-
-
-def outcome(sentence: str, cands: list) -> str:
-    """One candidate -> the shape; several -> **plural** if a coordinating conjunction is present (the
-    lines are meant together), else **ambiguous** (a genuine ask); none -> a gap."""
-    if not cands:
-        return "?none"
-    if len(cands) == 1:
-        return cands[0]["shape"]
-    return "?plural" if any(c in norm(sentence) for c in _CONJ) else "?ambiguous"
-
-
-def collision_kind(sentence: str, lexicon: list, cues: dict) -> str:
-    """Why a sentence has more than one candidate: two cued relations (a compound), a term with two
-    types (a **polysemy**), or two terms of one type (a **same-type** collision)."""
-    if len(relation_kinds(sentence, cues)) >= 2:
-        return "two-cues"
-    by_node: dict = {}
-    for iri, typ, _s in entities(sentence, lexicon):
-        by_node.setdefault(iri, set()).add(typ)
-    if any(len(ts) >= 2 for ts in by_node.values()):
-        return "polysemy"
-    by_type: dict = {}
-    for iri, typ, _s in entities(sentence, lexicon):
-        by_type.setdefault(typ, set()).add(iri)
-    if any(len(nodes) >= 2 for nodes in by_type.values()):
-        return "same-type"
-    return "other"
-
-
-def rotated(cues: dict) -> dict:
-    """The control: permute the relation labels among the cue groups, so the cue -> kind map is
-    meaningless. A real parse must collapse."""
-    keys = list(cues)
-    return {keys[i]: cues[keys[(i + 1) % len(keys)]] for i in range(len(keys))}
+# The matcher itself lives in the engine, shared with runtime NL input and pack authoring
+# (doc/notes/pack_authoring.md §1, doc/notes/matching.md). This probe builds the data (a lexicon,
+# shapes, cues, names) and reads the candidates back -- it does not reimplement the match.
+from loopingrules.semantic import (collision_kind, entities, local, outcome, parse,
+                                   relation_kinds, rotated, rotated_names, unknown_words)
 
 
 # --- Part 1: the toy grammar ----------------------------------------------------------------
@@ -218,99 +112,104 @@ TOY_CORPUS = [
 
 # --- Part 2+: real packs (their shapes derived; the signature declared) ----------------------
 
-ARCH = Path(__file__).resolve().parents[2] / "examples" / "architect"
+APPS = Path(__file__).resolve().parents[2] / "examples"
+# The engine's *own* namespace (`lr:`) is not a domain; every pack's namespace (gm:, tn:, gd:, req:,
+# hub:, …) is. Everything under `www.w3.org` is RDF/S/RDFS/SHACL/OWL.
+LR_NS = "https://loopingrules.org/ns#"
 
-# --- the review layer: a lens line is a predicate from a Lens to a typed object ---------------
-REVIEW_CORPUS = [
-    ("Terms", "PCI-DSS requires encryption", "requires"),
-    ("Terms", "GDPR requires data residency", "requires"),
-    ("Terms", "the minimum viable product drops messaging", "drops"),
-    ("Terms", "a prototype doesn't need a cdn", "drops"),
-    ("Terms", "resilient is worried about a single point of failure", "concerns"),
-    ("Terms", "easy to evolve is worried about a large fan-out", "concerns"),
-    ("Terms", "the minimum viable product drops messaging but requires audit", "?plural"),
-    ("Terms", "enterprise-ready requires secrets but can drop a cdn", "?plural"),
-    ("Terms", "the review should run weekly", "?none"),
+# Two real packs from the **shipping** examples, of different families. Each is declared by one line --
+# its **signature** (the class its forms hang on, `waists.md` §14); the shape predicates, the ports and
+# their types, and the lexicon are all derived from the pack's Turtle.
+#
+#  - the **ask waist** (`req:Request`): what a request wants (`req:wants` -> a `req:Want`), and over
+#    what (`req:over` -> a game). This is the pack a *question* is lowered onto (`ask.md`).
+#  - a **game** (`gm:Game`): its board (`gm:board` -> a `gd:Board`), its players (`tn:player`), who
+#    starts (`tn:startWith`).
+
+REQUESTS_CORPUS = [
+    ("Terms", "a request wants how many turns have been played", "wants"),
+    ("Terms", "a request wants who is winning the most", "wants"),
+    ("Terms", "a request is over a game", "over"),
     ("Terms", "the design needs encryption", "?none"),
 ]
-REVIEW_VARIED = [
-    ("Terms", "security requires secrets"),
-    ("Terms", "PCI-DSS requires encryption"),
-    ("Terms", "GDPR requires data residency"),
-    ("Terms", "operable requires monitoring"),
-    ("Terms", "enterprise-ready requires observability"),
-    ("Terms", "security requires auth"),
-    ("Terms", "enterprise requires audit"),
-    ("Terms", "PCI-DSS needs network isolation"),
-    ("Terms", "GDPR needs audit"),
-    ("Terms", "resilience requires audit"),
-    ("Terms", "the simpler design drops a cdn"),
-    ("Terms", "a prototype can drop messaging"),
-    ("Terms", "MVP drops observability"),
-    ("Terms", "the minimum viable product drops messaging"),
-    ("Terms", "prototype drops a cdn"),
-    ("Terms", "durable is worried about a zone-outage exposure"),
-    ("Terms", "resilient is worried about a single point of failure"),
-    ("Terms", "easy to evolve is worried about a large fan-out"),
-    ("Terms", "evolvable concerns a large fan-out"),
-    ("Terms", "durable concerns a zone-outage exposure"),
-    ("Terms", "the minimum viable product drops messaging but requires audit"),
-    ("Terms", "enterprise-ready requires secrets but can drop a cdn"),
-    ("Terms", "enterprise requires auth and secrets"),
-    ("Terms", "the minimum viable product drops messaging and a cdn"),
+REQUESTS_VARIED = [
+    ("Terms", "a request wants how many turns have been played"),
+    ("Terms", "a request wants who is winning the most"),
+    ("Terms", "the request wants who is winning the most"),
+    ("Terms", "a request is over a game"),
+    ("Terms", "a request about the game"),
     ("Terms", "the system should be more secure"),
     ("Terms", "we want a cheaper option"),
-    ("Terms", "the design must be fast"),
 ]
 
-# --- the component catalog: a component line is a predicate from a Component to a typed object ---
-COMPONENT_CORPUS = [
-    ("Terms", "Keycloak provides authentication", "provides"),
-    ("Terms", "PostgreSQL provides persistent storage", "provides"),
-    ("Terms", "PostgreSQL depends on persistent storage", "dependsOn"),
-    ("Terms", "Kafka depends on messaging", "dependsOn"),
-    ("Terms", "Keycloak runs on-premises", "hosting"),
-    ("Terms", "Auth0 is a commercial component", "license"),
-    ("Terms", "Keycloak provides authentication and persistent storage", "?plural"),
+GAME_CORPUS = [
+    ("Terms", "a game is played on 3 by 3, 3 in a row", "board"),
+    ("Terms", "a game starts with Alice", "startWith"),
     ("Terms", "the design needs encryption", "?none"),
 ]
-COMPONENT_VARIED = [
-    ("Terms", "Keycloak provides authentication"),
-    ("Terms", "Auth0 provides authentication"),
-    ("Terms", "PostgreSQL provides persistent storage"),
-    ("Terms", "RDS PostgreSQL provides persistent storage"),
-    ("Terms", "Kafka provides messaging"),
-    ("Terms", "SQS provides messaging"),
-    ("Terms", "Cloudflare provides content delivery"),
-    ("Terms", "Prometheus provides observability"),
-    ("Terms", "PostgreSQL depends on persistent storage"),
-    ("Terms", "Kafka depends on messaging"),
-    ("Terms", "Keycloak runs on-premises"),
-    ("Terms", "Auth0 is hosted in the cloud"),
-    ("Terms", "Auth0 is a commercial component"),
-    ("Terms", "PostgreSQL is open source"),
-    ("Terms", "Keycloak provides authentication and persistent storage"),
-    ("Terms", "the design needs encryption"),
+GAME_VARIED = [
+    ("Terms", "a game is played on 3 by 3, 3 in a row"),
+    ("Terms", "a game starts with Alice"),
+    ("Terms", "the game starts with Bob"),
+    ("Terms", "the design must be fast"),
+    ("Terms", "we want a cheaper option"),
 ]
 
 # A pack = the files to read, the **signature** line (which class its forms hang on) and the cue
 # **synonyms** (seeded from each predicate's name). Everything else -- the shape predicates, the ports
 # and types, the lexicon -- is derived. The signature is needed because a loaded model is not one family.
 PACKS = [
-    {"label": "the review layer", "class": "Lens",
-     "files": [ARCH / "lexicon.ttl", ARCH / "knowledge.ttl", ARCH / "layers" / "review" / "knowledge.ttl"],
-     "synonyms": {"requires": ["require", "needs", "need", "must have", "should have"],
-                  "drops": ["drop", "can drop", "doesn't need", "does not need", "removes"],
-                  "concerns": ["concern", "worried about", "exposed to", "at risk of"]},
-     "corpus": REVIEW_CORPUS, "varied": REVIEW_VARIED},
-    {"label": "the component catalog", "class": "Component",
-     "files": [ARCH / "lexicon.ttl", ARCH / "knowledge.ttl"],
-     "synonyms": {"provides": ["provide", "supports", "offers"],
-                  "dependsOn": ["depends on", "relies on", "needs", "requires"],
-                  "hosting": ["hosted", "hosted on", "runs on", "deployed on"],
-                  "license": ["licensed", "licence", "commercial", "open source"],
-                  "licenseCost": ["costs"], "maturity": ["mature"]},
-     "corpus": COMPONENT_CORPUS, "varied": COMPONENT_VARIED},
+    {"label": "the ask waist (requests)", "class": "Request",
+     "files": [APPS / "requests" / "knowledge.ttl", APPS / "turn" / "knowledge.ttl",
+               APPS / "game" / "knowledge.ttl", APPS / "tic-tac-toe" / "sheet.ttl"],
+     "synonyms": {"wants": ["wants", "asks for"],
+                  "over": ["over", "about", "concerning", "regarding"]},
+     "corpus": REQUESTS_CORPUS, "varied": REQUESTS_VARIED},
+    {"label": "a game (game + turn + grid)", "class": "Game",
+     "files": [APPS / "game" / "knowledge.ttl", APPS / "turn" / "knowledge.ttl",
+               APPS / "grid" / "knowledge.ttl", APPS / "tic-tac-toe" / "knowledge.ttl",
+               APPS / "tic-tac-toe" / "sheet.ttl"],
+     "synonyms": {"board": ["board", "played on"],
+                  "player": ["player", "players", "has a player"],
+                  "startWith": ["starts with", "starts", "begins with"]},
+     "corpus": GAME_CORPUS, "varied": GAME_VARIED},
+]
+
+
+# --- Part 5: the scored alignment -- a term may be a *name* for a shape (`matching.md` §4--§6) -----
+
+# The toy of the collapse: a *soldier* is a **name** for "a man with a gun" -- an **intra-waist**
+# composite facet (§4). The **cross-waist** reading (man+gun -> soldier *in the military waist*) is
+# deliberately NOT built; the mixed-waist lines below are the control that it stays a gap.
+ALIGN_CUES = {
+    "bearing": ["carries", "has", "with", "bearing", "armed with"],
+    "wearing": ["wears", "wearing", "decorated with"],
+}
+ALIGN_LEXICON = [
+    ("m:man", ["Person"], ["man", "woman", "person"]),
+    ("m:gun", ["Weapon"], ["gun", "rifle", "firearm"]),
+    ("m:badge", ["Insignia"], ["badge", "insignia", "rank"]),
+    ("m:soldier", ["Soldier"], ["soldier", "trooper"]),
+    ("m:officer", ["Soldier"], ["officer"]),
+]
+ALIGN_SHAPES = [
+    ("armed", "bearing", {"subject": "Person", "weapon": "Weapon"}),
+    ("decorated", "wearing", {"subject": "Person", "insignia": "Insignia"}),
+]
+# a term that **names a shape**: it lowers to `(shape, binding)` at cost 1 (`matching.md` §5).
+ALIGN_NAMES = {
+    "m:soldier": ("armed", {"subject": "m:man", "weapon": "m:gun"}),
+    "m:officer": ("decorated", {"subject": "m:man", "insignia": "m:badge"}),
+}
+ALIGN_CORPUS = [
+    # (sentence, expected shape or a ?-outcome, the expected cost)
+    ("the man carries a gun", "armed", 0),
+    ("the man wears a badge", "decorated", 0),
+    ("a trooper", "armed", 1),                   # the name lowers to the shape
+    ("an officer", "decorated", 1),
+    ("the man carries a badge", "?none", None),  # mixed waist: words known, the port is the wrong waist
+    ("the man wears a gun", "?none", None),      # the other way
+    ("a hunter", "?none", None),                 # an unknown word -> a gap, reported
 ]
 
 
@@ -347,8 +246,9 @@ def load_pack(files: list, shape_class: str, synonyms: dict):
         return next(iter(shared)) if len(shared) == 1 else None
 
     def is_domain(p):
-        return isinstance(p, URIRef) and not str(p).startswith(
-            ("http://www.w3.org/", "https://loopingrules.org/"))
+        # Everything but RDF/S/RDFS/SHACL/OWL and the engine's own `lr:`. A *pack's* namespace
+        # (gm:, tn:, gd:, req:, hub:, …) is a domain here.
+        return isinstance(p, URIRef) and not str(p).startswith(("http://www.w3.org/", LR_NS))
 
     subject_class = next((c for c in set(g.objects(None, RDF.type)) if local(c) == shape_class), None)
     if subject_class is None:
@@ -356,17 +256,23 @@ def load_pack(files: list, shape_class: str, synonyms: dict):
     shape_preds = sorted({p for s in g.subjects(RDF.type, subject_class)
                           for p in g.predicates(s) if is_domain(p)}, key=str)
 
-    shapes, types = [], {}
+    shapes, types, classes = [], {}, {}
     for n in g.subjects(RDF.type, subject_class):
         types.setdefault(n, set()).add(local(subject_class))
+    classes[local(subject_class)] = subject_class
     for p in shape_preds:
         name = local(p)
         ot = common_type(list(g.objects(None, p)))
         otype = local(ot) if ot is not None else "obj_" + name
+        if ot is not None:
+            classes[otype] = ot
         shapes.append((name, name, {"subject": local(subject_class), "object": otype}))
         for o in set(g.objects(None, p)):
             if isinstance(o, URIRef):
                 types.setdefault(o, set()).add(otype)
+    # a class a port expects is a term too -- a sentence may name it generically ("a request", "a game")
+    for tname, cls in classes.items():
+        types.setdefault(cls, set()).add(tname)
 
     def surfaces(n) -> list:
         out = [str(o) for o in g.objects(n, RDFS.label)]
@@ -385,16 +291,22 @@ def load_pack(files: list, shape_class: str, synonyms: dict):
 def report(title: str, corpus: list, lexicon: list, shapes: list, cues: dict) -> dict:
     print(title)
     results = []
+    unk_total = unk_clear = 0
     for section, sentence, expected in corpus:
         cands = parse(sentence, lexicon, shapes, cues)
         got = outcome(sentence, cands)
+        unk = unknown_words(sentence, lexicon, cues)
+        unk_total += len(unk)
+        if not expected.startswith("?") and unk:
+            unk_clear += 1
         mark = "ok " if got == expected else "XX "
         fired = ", ".join(dict.fromkeys(c["shape"] for c in cands)) or "--"
         ents = ", ".join(f"{local(i)}({t})" for i, t, _s in entities(sentence, lexicon)) or "--"
         kinds = ", ".join(sorted(relation_kinds(sentence, cues))) or "--"
+        tail = f" | unknown: {', '.join(unk)}" if unk else ""
         print(f"    {mark}[{section}] {sentence!r}")
         print(f"        -> {got!r} (want {expected!r})   {len(cands)} candidate(s) [{fired}]   "
-              f"terms: {ents} | cues: {kinds}")
+              f"terms: {ents} | cues: {kinds}{tail}")
         results.append((expected, got))
     lowering = [(e, g) for e, g in results if not e.startswith("?")]
     correct = sum(1 for e, g in lowering if e == g)
@@ -409,9 +321,53 @@ def report(title: str, corpus: list, lexicon: list, shapes: list, cues: dict) ->
     prec = correct / len(lowering) if lowering else 0.0
     print(f"    lowering {len(lowering)}: correct {correct} -> precision@1 {prec:.2f} | "
           f"confident misparses {misparse} | plural {plural_ok} | ambiguous {ambig_ok} | "
-          f"none {none_ok} | control {ctrl_prec:.2f}\n")
+          f"none {none_ok} | control {ctrl_prec:.2f} | unknown words {unk_total} "
+          f"({unk_clear} on lowering lines)\n")
     return {"prec": prec, "misparse": misparse, "plural": plural_ok, "ambiguous": ambig_ok,
-            "none": none_ok, "control": ctrl_prec}
+            "none": none_ok, "control": ctrl_prec, "unknown": unk_total, "unknown_clear": unk_clear}
+
+
+def report_alignment(title: str, corpus: list, lexicon: list, shapes: list, cues: dict,
+                     names: dict) -> dict:
+    """The scored alignment (`matching.md` §5--§6): a candidate carries its **cost** -- 0 when the
+    sentence's own terms fill the shape, 1 when a mentioned term is a **name** for it. The mixed-waist
+    lines and the unknown word are the controls that the cost must not reward: a known word in the
+    wrong waist is still a **gap**, not a cheap match."""
+    print(title)
+    clear = correct = through_name = gaps_ok = unk_clear = 0
+    for sentence, expected, want_cost in corpus:
+        cands = parse(sentence, lexicon, shapes, cues, names=names)
+        got = outcome(sentence, cands)
+        unk = unknown_words(sentence, lexicon, cues)
+        cost = min((c["cost"] for c in cands), default=None)
+        if expected.startswith("?"):
+            hit = got == expected
+            gaps_ok += hit
+        else:
+            clear += 1
+            hit = any(c["shape"] == expected and c["cost"] == want_cost for c in cands)
+            correct += hit
+            through_name += hit and want_cost == 1
+            unk_clear += bool(unk)
+        mark = "ok " if hit else "XX "
+        tail = f" | unknown: {', '.join(unk)}" if unk else ""
+        print(f"    {mark}{sentence!r}")
+        print(f"        -> {got!r} (want {expected!r})   cost {cost}   {len(cands)} candidate(s){tail}")
+    rc = rotated_names(names)
+    ctrl = 0
+    for sentence, expected, want_cost in corpus:
+        if expected.startswith("?"):
+            continue
+        cands = parse(sentence, lexicon, shapes, cues, names=rc)
+        ctrl += any(c["shape"] == expected and c["cost"] == want_cost for c in cands)
+    ctrl_prec = ctrl / clear if clear else 0.0
+    prec = correct / clear if clear else 0.0
+    asks = sum(1 for _s, e, _c in corpus if e.startswith("?"))
+    print(f"    clear {clear}: correct {correct} -> precision@1 {prec:.2f} | through a name "
+          f"{through_name} | gaps ok {gaps_ok}/{asks} | control (rotated names) {ctrl_prec:.2f} | "
+          f"clear lines with an unknown word {unk_clear}\n")
+    return {"prec": prec, "through_name": through_name, "gaps_ok": gaps_ok, "asks": asks,
+            "control": ctrl_prec, "unknown_clear": unk_clear}
 
 
 def histogram(title: str, corpus: list, lexicon: list, shapes: list, cues: dict) -> dict:
@@ -421,7 +377,9 @@ def histogram(title: str, corpus: list, lexicon: list, shapes: list, cues: dict)
     print(title)
     counts = {"clear": 0, "plural": 0, "gap": 0, "ambiguous": 0}
     amb: dict = {}
+    unk_total = 0
     for _section, sentence in corpus:
+        unk_total += len(unknown_words(sentence, lexicon, cues))
         o = outcome(sentence, parse(sentence, lexicon, shapes, cues))
         if o == "?none":
             counts["gap"] += 1
@@ -436,7 +394,7 @@ def histogram(title: str, corpus: list, lexicon: list, shapes: list, cues: dict)
     total = len(corpus) or 1
     c, p, g, a = counts["clear"], counts["plural"], counts["gap"], counts["ambiguous"]
     print(f"    {len(corpus)} sentences:  clear {c} ({c/total:.0%})  |  plural {p} ({p/total:.0%})  |  "
-          f"gap {g} ({g/total:.0%})  |  ambiguous {a} ({a/total:.0%})")
+          f"gap {g} ({g/total:.0%})  |  ambiguous {a} ({a/total:.0%})  |  unknown words {unk_total}")
     if a:
         print("    ambiguous: " + ", ".join(f"{k} {v}" for k, v in sorted(amb.items())))
         for _section, sentence in corpus:
@@ -474,11 +432,19 @@ def run() -> bool:
         hist = histogram("    the outcome over a varied corpus\n", pack["varied"], lexicon, shapes, cues)
         packs_ok = packs_ok and held(rep) and hist["clear"] >= max(hist["gap"], hist["amb"])
 
-    good = good and packs_ok
+    print("Part 5 -- the scored alignment: a term may be a *name* for a shape, lowering to it at cost 1\n")
+    print("    soldier -> armed(subject: man, weapon: gun); the mixed-waist lines are the control\n")
+    align = report_alignment("    the alignment (cost 0 exact, 1 through a name)\n",
+                             ALIGN_CORPUS, ALIGN_LEXICON, ALIGN_SHAPES, ALIGN_CUES, ALIGN_NAMES)
+    align_ok = (align["prec"] == 1.0 and align["through_name"] == 2 and align["gaps_ok"] == align["asks"]
+                and align["control"] < 0.6 and align["unknown_clear"] == 0)
+
+    good = good and packs_ok and align_ok
     print("PASS: a short sentence parses to a shape from a typed lexicon and a cue table -- one candidate "
           "proposes,\n  several (a conjunction) propose a set, none/ambiguous ask -- with no confident "
           "misparse, a control\n  that collapses, and the candidate set usually one; shapes derived from "
-          "two packs of different families."
+          "two packs of different families;\n  and a term that names a shape lowers to it at a cost, "
+          "while a mixed waist or an unknown word stays a gap."
           if good else "FAIL: the reading does not hold.")
     return good
 

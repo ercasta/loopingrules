@@ -20,8 +20,8 @@ The engine already has three ways to add capability, and one is missing.
 What is missing is **regular algorithms on the graph** — a traversal, a fixpoint, a matching, a
 betweenness. This is *capability as code* (`patterns.md`: *bias is data, capability is code*), but it
 is **not a proposer** (it does not *choose* — it *computes a projection*) and it does **not** need a
-subprocess. Today it is written as a flurry of operations (the effects flow in
-[`bench_effects_accrual.py`](../../engine/benchmarks/bench_effects_accrual.py) is a tick-per-step
+subprocess. Today it is written as a flurry of operations (the effects flow, in the retired
+`bench_effects_accrual.py`, is a tick-per-step
 fixpoint over SPARQL) — correct, legible, and *slow*. A single traversal is the natural form.
 
 ## 2. The contract

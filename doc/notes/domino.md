@@ -1,7 +1,7 @@
 # A domino of judges
 
-> This is a design discussion, not a settled decision. It was worked out in conversation on
-> 2026-12-29. If something here is not what you meant, say so and it changes.
+> **Built** — this is the engine's mechanism now (operations, judges, action proposers); kept as the
+> reasoning. Worked out in conversation on 2026-12-29.
 
 *Read it with [`reuse.md`](reuse.md) (judges and controllers), [`policy_engine.md`](policy_engine.md)
 (utility scoring; the read-set and cost work), and [`orchestration.md`](orchestration.md) (building a

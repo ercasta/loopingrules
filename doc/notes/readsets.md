@@ -139,7 +139,7 @@ the engine in `reload_model`. A dynamic name is bounded, all read off knowledge:
 An **empty** universe is *no* bound — a name over nothing declared reads `ALL`. Measured:
 
 - `ar:select` reads `{ (rdf:type, ar:Dimension), ar:hosting, ar:license, … }` — **not `ALL`** (the
-  D55 test flips, [`test_architect.py`](../../engine/tests/test_architect.py));
+  D55 test flips; the architect tests were retired with the example);
 - `hub:overBudget` reads `{ (rdf:type, ar:Design), hub:budget, hub:cost, ar:budget, ar:totalCost, … }`
   (a new test);
 - the **recipe** interpreter is bounded too (`cr:stepSelect` was `ALL`; now finite) — the chaining;

@@ -16,6 +16,8 @@ from .channels import Message, PostError, messages, mint_post, parse_post
 from .definitions import Source, conflicts, source
 from .judges import Judge, Derived, Dropped, faults, is_derived_fault, load_judges, order
 from . import memory as memory_mod
+from . import fragments as fragments_mod
+from . import translations as translations_mod
 from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
                          load_operations, match)
 from .reports import Record, TickReport
@@ -26,6 +28,7 @@ from .readsets import affected, pattern_reads, touched
 from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, apply_delta, prepared, prologue,
                     recording_copy, select)
 from .tools.shell import PendingCall, ShellTool, subprocess_executor
+from .translations import load_translations
 from .trust import TrustStore
 from .validation import split_shapes, validate, validate_change, violation_key
 from .vocab import BUILTIN_SHAPES, DONE, LR, PENDING
@@ -122,6 +125,7 @@ class Engine:
         self.operations: list[Operation] = []
         self.action_proposers: list = []
         judges: list[Judge] = []
+        translators: list = []
         for src in self.sources:
             for prefix, ns in list(src.definitions.namespaces()) + list(src.knowledge.namespaces()):
                 self.model.bind(prefix, ns, override=False)
@@ -132,6 +136,7 @@ class Engine:
             root = self.project.path if src.layer is None else next(
                 (layer.path for layer in self.project.layers if layer.name == src.layer), self.project.path)
             judges += load_judges(src.definitions, layer=src.layer, root=root)
+            translators += load_translations(src.definitions, layer=src.layer)
             for t in src.knowledge:
                 self.knowledge.add(t)
                 self.knowledge_source.setdefault(t, "knowledge" if src.layer is None else src.name)
@@ -143,6 +148,11 @@ class Engine:
         self._bucket_thresholds = bucket_thresholds(buckets)
         judges += self._compile_assemblies()  # the declared inputs become judges (domino.md)
         self.judges = order(judges)  # D38: each after those it reads
+        # translations -- a shape read as another shape, only in a stalled tick's fallback
+        # overlay (doc/notes/translations.md). A flat depth, recency order, never merged.
+        self.translations = sorted(translators, key=lambda t: str(t.iri))
+        self.translation_depth = translations_mod.depth(buckets)
+        self.translations_on = True
         self.derived = Derived()
         self._carry = ((set(), set()), (set(), set()))  # (sheet, derived) changes refresh() took early
         # D49: a manual-only operation is never a candidate for an agent; the UI still offers it
@@ -574,6 +584,11 @@ class Engine:
     def dropped_judges(self) -> list[Dropped]:
         return [x for d in self.judges for x in self.derived.dropped.get(d.iri, [])]
 
+    def fragments(self) -> list[dict]:
+        """Each rule's SPARQL **tier** (doc/notes/rule_ir.md): the fragment it is written in, and so
+        whether it can compose. A report, never a gate."""
+        return fragments_mod.classify(self.model)
+
     def _protect_knowledge(self, apps: list[Application]) -> list[Application]:
         """An application that would delete knowledge is invalid (D28). Deleting a triple
         that is only derived does nothing, so it isn't part of the effects (D38)."""
@@ -642,6 +657,37 @@ class Engine:
             return True
         return any(self.derived.outputs.get(j) for j in proposer.listens_to)
 
+    # --- translations (doc/notes/translations.md) ------------------------
+    def set_translations(self, on: bool) -> None:
+        """Turn the whole translation system on or off for this session. The hallucination lever
+        (doc/notes/translations.md): disabled, a stalled tick stays stalled and no reading happens."""
+        self.translations_on = bool(on)
+
+    def _translate(self) -> tuple[Graph, list]:
+        """The fallback: read the current view through the enabled translations, in **recency**
+        order, up to the flat **depth** (N), each pass seeing the previous one's triples. Returns
+        (the translated triples, the chain that fired). It is a **reading**: the triples are never
+        merged into the view or the sheet, only used to retry the competition once."""
+        enabled = [t for t in self.translations if t.enabled]
+        if not enabled or self.translation_depth <= 0:
+            return Graph(), []
+        prefixes = prologue(self.model, self.sheet)
+        out = Graph()
+        used: list = []
+        for t in translations_mod.rank(enabled, self.project.journal):
+            if len(used) >= self.translation_depth:
+                break
+            base = self.view
+            if len(out):
+                graphs = list(self.view.graphs) if isinstance(self.view, Union) else [self.view]
+                base = Union(*graphs, out)
+            got = set(base.query(prepared(prefixes + t.query)).graph)
+            if got:  # the pass fired: it read the shape as this one
+                for triple in got:
+                    out.add(triple)
+                used.append(t)
+        return out, used
+
     def decide_actions(self, record: bool = False) -> tuple[Application | None, TickReport]:
         """One tick with action proposers: the highest bucket that has an applicable action
         wins, the best score within it, above that bucket's threshold (doc/notes/domino.md).
@@ -652,33 +698,52 @@ class Engine:
 
         `record`: write the decision to the acquisition log (the choice and the full support),
         which is what the tick does (`step`) and inspection does not.
+
+        When nothing matches exactly, the tick **falls back** to the translations
+        (doc/notes/translations.md): it reads the view through them into an overlay (recency order,
+        a flat depth), retries the competition against that overlay, and never merges it.
         """
         self._begin()
         report = TickReport()
         tick = _Tick(self)
         prefixes = prologue(self.model, self.sheet)
         thresholds = self._bucket_thresholds
-        matcher = self._matcher or RdflibMatcher(self.view)
-        candidates: list[Candidate] = []
-        for p in self.action_proposers:
-            if not self._awake(p):
-                continue
-            report.consulted.append(p.name)
-            # why this proposer is awake: the judges it names that produced a report this tick
-            woken = tuple((d.name, d.comment) for d in self.judges
-                          if d.iri in p.listens_to and self.derived.outputs.get(d.iri))
-            for app in match(self.view, p.operation, self.model, matcher):
-                build(app, self.view, self.model, matcher)
-                self._protect_knowledge([app])
-                if not app.valid or empty(app):
+
+        def compete(base: Graph, matcher) -> list[Candidate]:
+            out: list[Candidate] = []
+            for p in self.action_proposers:
+                if not self._awake(p):
                     continue
-                # postconditions hold; the shapes don't gate an action (domino.md)
-                if not tick.check(app, self.resulting_state(app), shacl=False):
-                    continue
-                score = p.score(self.view, app.bindings, prefixes)
-                reasons = tuple(p.breakdown(self.view, app.bindings, prefixes))
-                candidates.append(Candidate(p, app, score, reasons, woken))
+                report.consulted.append(p.name)
+                # why this proposer is awake: the judges it names that produced a report this tick
+                woken = tuple((d.name, d.comment) for d in self.judges
+                              if d.iri in p.listens_to and self.derived.outputs.get(d.iri))
+                for app in match(base, p.operation, self.model, matcher):
+                    build(app, base, self.model, matcher)
+                    self._protect_knowledge([app])
+                    if not app.valid or empty(app):
+                        continue
+                    # postconditions hold; the shapes don't gate an action (domino.md)
+                    if not tick.check(app, self.resulting_state(app, base), shacl=False):
+                        continue
+                    score = p.score(base, app.bindings, prefixes)
+                    reasons = tuple(p.breakdown(base, app.bindings, prefixes))
+                    out.append(Candidate(p, app, score, reasons, woken))
+            return out
+
+        candidates = compete(self.view, self._matcher or RdflibMatcher(self.view))
         winner = select_action(candidates, thresholds)
+        if winner is None and self.translations_on and self.translations:
+            read, used = self._translate()  # the fallback: a shape read as another shape
+            if used:
+                report.translated = [t.name for t in used]
+                graphs = list(self.view.graphs) if isinstance(self.view, Union) else [self.view]
+                base = Union(*graphs, read)
+                found = compete(base, RdflibMatcher(base))
+                fallback_winner = select_action(found, thresholds)
+                if fallback_winner is not None:
+                    winner, candidates = fallback_winner, found
+        report.consulted = list(dict.fromkeys(report.consulted))
         for c in candidates:
             report.records.append(Record(c.proposer.name, str(c.application.operation.iri),
                                          dict(c.application.bindings), c.score, 1.0,
@@ -710,14 +775,16 @@ class Engine:
         activity.write(self.activity_path, rec)
         return rec
 
-    def resulting_state(self, app: Application) -> Graph:
-        """The state after `app`, as a read-only overlay on the sheet (not a copy).
+    def resulting_state(self, app: Application, base: Graph | None = None) -> Graph:
+        """The state after `app`, as a read-only overlay on `base` (the view, or a fallback
+        translation overlay), not a copy.
 
-        For a no-op, the sheet itself. Do not modify either.
+        For a no-op, `base` itself. Do not modify either.
         """
+        view = self.view if base is None else base
         if app.noop:
-            return self.view
-        return Overlay(self.view, app.deletes, app.inserts)
+            return view
+        return Overlay(view, app.deletes, app.inserts)
 
     def apply(self, app: Application, run_tools: bool = True, kind: str = "tick",
               checked: bool | None = None) -> None:

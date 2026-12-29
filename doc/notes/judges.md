@@ -158,8 +158,8 @@ observe   a judge (a view)        ─┐
 ```
 
 Because the reader sees only the shape, a premise can move **derived ↔ pulled** as a *source
-swap* with no reader change — "declared → sensed" ([`review`](../../examples/architect/layers/review/README.md),
-`slm.md` §2), a tool later (D42) writing what a judge does today.
+swap* with no reader change — "declared → sensed"
+([`slm.md`](slm.md) §2), a tool later (D42) writing what a judge does today.
 
 ## 8. Worked boundary (the review pack)
 

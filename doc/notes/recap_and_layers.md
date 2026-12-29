@@ -1,3 +1,8 @@
+# Recap and layers
+
+> **Design note / record** — a raw recap of the goal and the layers; the seed
+> [`policy_engine.md`](policy_engine.md) was written from. Kept for the reasoning.
+
 So let's recap the goal and the vision for this tool.
 
 The goal of loopingrules is to provide a computation bench where users and "agents" can work together, and where teams can create their own agents based on their own data, tools, and "preferences", not subject to pretrained agents; where the computation is bound by a set of possible operations, and is "explainable" i.e. you can see the "trace" of operations and, in case of agents, what led the agent to choose a specific operation (e.g. you can see a "pattern" the agent recognized and led it to prefer an action). The idea is also that team can exchange "packs" i.e. data, models, agents to work on a specific domain.

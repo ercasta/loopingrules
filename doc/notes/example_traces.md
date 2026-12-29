@@ -61,7 +61,7 @@ what it exercised. Enough to rebuild, not a copy.
   operations (serve/review/repair/tidy) and candidates (`cheap` by `-licenseCost`, `preferMature`,
   `preferOpen`). Rebuild hint: each operation → a proposer; the candidate rank → a valued
   consideration (`-?cost`); the operation order → the hard consideration weight (see
-  [`bench_migrate_rank.py`](../../engine/benchmarks/bench_migrate_rank.py)).
+  `bench_migrate_rank.py`).
 - **architect/layers/review.** A `rev:Review` names a `rev:Lens` (what it requires, the risk kinds
   it cares about, what it would drop). A judge emits a `rev:Premise`; one operation per *reaction*
   consumes it. The sample grew from 5 to 12 questions to price each new question: reuse a form
@@ -81,13 +81,13 @@ what it exercised. Enough to rebuild, not a copy.
 - **train-trip.** A trip (with from/to/date and three questions) is planned; trains come from a
   made-up timetable (`trains.py`). The learner's favourite substrate (D51 `learn_recovery`). Rebuild
   hint: a question is a `req:Request` frame; the candidate rank is a valued consideration
-  ([`bench_fit.py`](../../engine/benchmarks/bench_fit.py)).
-- **train-recipes.** train-trip as recipes over [`layers/core`](../../examples/train-recipes/layers/core)
+  (`bench_fit.py`).
+- **train-recipes.** train-trip as recipes over `layers/core`
   (ask, close a question, pick the best — the domain-independent moves), plus the train nouns and
   one lookup. Rebuild hint: the same as purchase; the two shared `core`.
 - **two-jobs.** Two jobs want one machine; each grabs it, computes, releases. Probed "which
   requester is served" (Phase 2 negotiation). Rebuild hint: a per-requester priority as a sheet
-  fact read by a consideration ([`bench_migrate_two_jobs.py`](../../engine/benchmarks/bench_migrate_two_jobs.py)).
+  fact read by a consideration (`bench_migrate_two_jobs.py`).
 - **planning.** A method is a chain of stages; each stage's goal is asked, a case is recognised by
   its conditions in a view, and a procedure (a stack of steps, with `Repeat`/`Until`) is followed.
   No search: the procedures are written by people. Rebuild hint: [`patterns.md`](patterns.md),
@@ -103,12 +103,12 @@ what it exercised. Enough to rebuild, not a copy.
 - **hello-channels.** The smallest message-driven model: `greetNew` / `greetAgain` (count hellos)
   and `notUnderstood`, each answering `lr:in` on `lr:out`. Rebuild hint: the answer leaves
   `lr:replyTo`; a shared `collect` consumes the answered message
-  ([`bench_migrate_steps.py`](../../engine/benchmarks/bench_migrate_steps.py)).
+  (`bench_migrate_steps.py`).
 - **tutorial.** Lessons are data; operations `present` / `checkL1..L7` / `next` / `hint` / `skip`,
   plus world operations (`introduce`, `greetFormally`, `greetCasually`, `fulfilIntroduce`) each
   **unlocked by a lesson** (`lr:requires`). Controllers ordered the operations. Rebuild hint: the
   unlock is a **hard consideration** / a judge
-  ([`bench_migrate_guard.py`](../../engine/benchmarks/bench_migrate_guard.py)); the check is a judge.
+  (`bench_migrate_guard.py`); the check is a judge.
 - **accrual-check.** The definition is knowledge (`math:formula "principal * rate * days / 360"`,
   its variables, and `chk:codeName` for renames); `pyast` (D43) prints the code as triples; the
   model checks conformance and reports a finding. The bug is `_daily_rate` dividing by 365. Rebuild

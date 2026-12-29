@@ -2,8 +2,8 @@
 
 > *Folded into [`policy_engine.md`](policy_engine.md) §1.13–1.14 (P11–P12, Open 15–16); kept as the seed.
 > First slices built: [`bench_effects_coding.py`](../../engine/benchmarks/bench_effects_coding.py) (the
-> algebra), [`bench_effects_accrual.py`](../../engine/benchmarks/bench_effects_accrual.py) (the real
-> substrate, through the engine), and [`bench_effects_scope.py`](../../engine/benchmarks/bench_effects_scope.py)
+> algebra), `bench_effects_accrual.py` (the real
+> substrate, through the engine), and `bench_effects_scope.py`
 > (the effect as the scope).*
 
 Markers need not be arbitrary things. They could just be used to "gradually" build operation applications, by identifying and resolving, over the course of multiple ticks, the possible operations, their params, etc. This could in turn require performing other operations (to e.g. resolve a param) effectively creating a stack of unbuilt operations; and this stack is "reified" in the sheet, so the engine could then apply it, much like it applies tool calling. 

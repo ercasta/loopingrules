@@ -1,13 +1,13 @@
 # Agents in LoopingRules
 
-> **Design note** — discussion, not a decision. Parts are implemented; see D49–D52.
+> **Design note** — partly implemented (the learner and replay, D51–D52). The **net** itself was
+> **superseded** by the action-proposer engine ([`domino.md`](domino.md)); kept for the reasoning.
 
-*Design, not a decision (2026-12-06). Nothing here is built except where it cites an existing
-decision; read it together with D34–D37, D41, D45 and D48. It refines the proposer/controller
-model of D35/D36 into a single picture — **proposers generate, a net of rescorers chooses** —
-and adds a learning story on top. The driving example is [`examples/train-trip`](../../examples/train-trip)
-(`train_planner.md`). The named moves it is composed from — patterns and antipatterns, the
-recipe language, and the G×S efficiency frame — are collected in [`patterns.md`](patterns.md).*
+*Design, not a decision (2026-12-06). It refined the proposer/controller model (D35/D36) into one
+picture — **proposers generate, a net of rescorers chooses** — and added a learning story. The net is
+now superseded: the engine's moves are action proposers ([`domino.md`](domino.md)), and the learning
+that shipped is the recovery test and replay (D51–D52). The named moves it is composed from are
+collected in [`patterns.md`](patterns.md).*
 
 An **agent** is anything that helps decide, from the sheet, what happens next. Today that is a
 controller (D20/D34) or a proposer (D35–D37). This note generalizes both and fixes the shape.

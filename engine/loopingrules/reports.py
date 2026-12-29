@@ -34,3 +34,6 @@ class TickReport:
     consulted: list[str] = field(default_factory=list)
     records: list[Record] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    # the fallback's chain (doc/notes/translations.md): the translations a stalled tick read through,
+    # in order. Empty when the tick matched exactly. The decision's explanation, not a triple's.
+    translated: list[str] = field(default_factory=list)

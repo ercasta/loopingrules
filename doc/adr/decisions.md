@@ -77,7 +77,11 @@ An operation is an RDF resource whose parts are SPARQL fragments:
 
 ## D5. Controllers score resulting states, and their scores are summed
 
-**Status:** implemented
+> **Retired (2026-12-29).** The controller path (D5, D20, D34, D36) was removed: an operation's moves
+> are **action proposers** now ([`domino.md`](../notes/domino.md)), scored by considerations, not by
+> state-comparison controllers. Kept as history.
+
+**Status:** retired
 
 - A controller is a scoring function over a **resulting state**, i.e. the current state with the delta applied.
 - Each tick runs the same steps:
@@ -253,7 +257,10 @@ Lessons from `examples/folder-scan-goal`:
 
 ## D20. Controllers score actions, not only resulting states
 
-**Status:** superseded (by D34, D36)
+> **Retired (2026-12-29).** Superseded first by D34/D36, and now by the **action-proposer engine**
+> ([`domino.md`](../notes/domino.md)). See D5.
+
+**Status:** retired
 
 Goal: be able to say "from this situation, this change looks better than that one", which is a score of Q(before, action), not just V(after). That is what learned controllers need.
 
@@ -548,7 +555,10 @@ gen:m2 lr:channel lr:out ; a lr:Say ; lr:text "Added." ; lr:replyTo gen:m1 .    
 
 ## D26. The tutorial is a model
 
-**Status:** implemented
+> **Retired (2026-12-29).** The tutorial example and the `lr tutorial` command were removed with the
+> old path; there is no `examples/tutorial`.
+
+**Status:** retired
 
 *Built (2026-11-28): `examples/tutorial`, `lr tutorial`, `engine/tests/test_tutorial.py`.*
 
@@ -870,7 +880,8 @@ A possible engine improvement: rewrite patterns to follow these guidelines, or e
 
 ## D33. Keep candidates and scores across ticks; record changes instead of diffing
 
-**Status:** implemented
+**Status:** partly implemented (the read sets and the journal record; the controller *candidacy* went
+with the old path)
 
 *Built (2026-11-28). Code: `store.RecordingStore`, `readsets.py`, `Engine._enumerate`, `_Tick.score`; tests: `test_reuse.py`. Input: `benchmarks/bench_scaling.py` (handoff §5, "Scaling, measured").*
 
@@ -944,7 +955,10 @@ A changed triple `(s, p, o)` touches key `p`, and `(rdf:type, o)` when `p` is `r
 
 ## D34. Two-step scoring: rank the operations, then the winner's applications
 
-**Status:** implemented
+> **Retired (2026-12-29).** The two-step controller scoring was removed: an operation's moves are
+> **action proposers** ([`domino.md`](../notes/domino.md)), which compete by score in buckets. See D5.
+
+**Status:** retired
 
 *Built (2026-11-28, sixth session). Amends D20, D21 and D23. Code: `controllers.py` (`lr:OperationController`, `operation_view`), `Engine._begin`/`_candidates`/`pick`, `engine.choose`, `readsets.py` (levels), `lint.py`; tests: `test_d34.py`, and `test_reuse.py` now picks first. Input: `engine/benchmarks/survey_controllers.py`.*
 
@@ -1053,7 +1067,7 @@ Rubik gains through lazy matching alone: its operations rank by IRI, and the one
 > **Retired (2026-12-29).** The proposer net (D35–D37) was removed from the engine: an
 > operation's moves are **action proposers** now (doc/notes/domino.md). Kept as history.
 
-**Status:** implemented
+**Status:** retired
 
 *built, as an experiment (2026-11-29, seventh session): the engine, not yet the CLI, API or UI. Generalizes D20 and D34; keeps D4, D9, D30 and D33. Code: `proposers.py`, `Engine.decide`, `operations.application_for`, `lint.lint_proposers`; the pack `examples/rubik-solver`; tests: `test_d35.py`. Benchmarks: `bench_gil.py`, `bench_rubik_proposer.py` (since D36, `bench_rubik_solve.py`).*
 
@@ -1181,7 +1195,7 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 > **Retired (2026-12-29).** The proposer net (D35–D37) was removed from the engine; see D35.
 > Kept as history.
 
-**Status:** implemented
+**Status:** retired
 
 *Built (2026-11-29, seventh session). Amends D20, D31 (its only example is gone), D34 and D35; retires D20's change and result graphs for scoring. Code: `operations.match`/`build`, `Engine._candidates`/`_build`/`decide`/`_builtin_all`/`_run_query`, `proposers.Net`, `readsets.controller_problems`; `examples/rubik-show` (`show:pace`), `examples/rubik-solver`; tests: `test_d36.py`, `test_d20.py` (rewritten). Input: D35's measurements.*
 
@@ -1284,7 +1298,7 @@ change ─► dispatch index ─► consulted proposers (in parallel) ─► dis
 > **Retired (2026-12-29).** The proposer net (D35–D37) was removed from the engine; see D35.
 > Kept as history.
 
-**Status:** implemented
+**Status:** retired
 
 *Built (2026-11-29).* Until now only a Python caller could give a proposer its code (`Engine(project, proposers={iri: code})`), so `lr run`, `lr serve` and the UI couldn't use the solver. D37 lets a project name its proposer code, runs it only once the user has approved it, and gives the code only what it declares it reads, so that a sandbox can come later without changing any proposer.*
 
@@ -1547,7 +1561,10 @@ There is no generic help feature. A model writes an operation named `help` that 
 
 ## D49. Agents: proposers generate, a net of rescorers chooses (2026-12-06)
 
-**Status:** proposed
+> **Superseded (2026-12-29).** The proposer net was removed; the engine's moves are **action
+> proposers** ([`domino.md`](../notes/domino.md)). Kept as the reasoning that led there.
+
+**Status:** superseded (by the action-proposer engine)
 
 *Design, not built. Amends D35, D36 and D48. The full picture, the learning story and the open questions are in [`agent_net.md`](../notes/agent_net.md); the driving example is `examples/train-trip` (`train_planner.md`).*
 
@@ -1563,7 +1580,10 @@ Learning the rescorers from user activity traces — **frozen agents, a learned 
 
 ## D50. Stepping mode: the net proposes, the human gates (2026-12-06)
 
-**Status:** proposed
+> **Partly retired (2026-12-29).** Stepping ships (manual ticks); the *net* was removed — the engine's
+> moves are action proposers ([`domino.md`](../notes/domino.md)).
+
+**Status:** partly implemented (stepping ships; the net is retired)
 
 *Design, not built (the UI has a step button, but not the gate or the log). Related to D10 and D25 — another gate beside tool approval; the mechanism is in [`agent_net.md`](../notes/agent_net.md) §9.*
 
@@ -1621,7 +1641,7 @@ The train trip is recast so the reusable moves are **not train's**. A **library 
 
 No engine change (a library pack, D31). The example is lint-free; the recipe chooses the earliest train; a reason elicits a preference; and stale results are discarded.
 
-**A first slice, not the design.** The built `cr:ask`/`close`/`select`/`askElicit`/`answerElicit`/`request`/`stale` are direct generic operations; the fuller design — a recipe as a program interpreted by a fixed request/answer machine ([`patterns.md`](../notes/patterns.md) §4) — and the learned consolidation of recipes into rules ([`slm.md`](../notes/slm.md) §3) are not built. *(Update 2026-12-09: the program interpreter is built, additively, as [`examples/train-recipes/layers/core/program.ttl`](../../examples/train-recipes/layers/core/program.ttl) — the PC is a `req:Request`, with **sequence**, the **subgoal** `cr:Call` (a reentrant child run, [`orchestration.md`](../notes/orchestration.md) §8), and **roles** built: the recipe `cr:pickBest` is domain-free over `rc:` roles, a `cr:RecipeUse` binds them (`?use rc:option train:Train`), and the interpreter resolves each through the run's use — a second use drives it over another domain unchanged. **Branch** is built too (`cr:Branch`: a role-bound condition, then/else, tested over a controlled domain); **`repeat`/`until`** (which need the loop-breaker) remain.)* Open: the lookup supports the common command shape only — a project with an unusual one writes its own call; and a re-search re-resolves the recipe but leaves the stale results in the sheet unless **tidy up automatically** is on.
+**A first slice, not the design.** The built `cr:ask`/`close`/`select`/`askElicit`/`answerElicit`/`request`/`stale` are direct generic operations; the fuller design — a recipe as a program interpreted by a fixed request/answer machine ([`patterns.md`](../notes/patterns.md) §4) — and the learned consolidation of recipes into rules ([`slm.md`](../notes/slm.md) §3) are not built. *(Update 2026-12-09: the program interpreter is built, additively, as `examples/train-recipes/layers/core/program.ttl` — the PC is a `req:Request`, with **sequence**, the **subgoal** `cr:Call` (a reentrant child run, [`orchestration.md`](../notes/orchestration.md) §8), and **roles** built: the recipe `cr:pickBest` is domain-free over `rc:` roles, a `cr:RecipeUse` binds them (`?use rc:option train:Train`), and the interpreter resolves each through the run's use — a second use drives it over another domain unchanged. **Branch** is built too (`cr:Branch`: a role-bound condition, then/else, tested over a controlled domain); **`repeat`/`until`** (which need the loop-breaker) remain.)* Open: the lookup supports the common command shape only — a project with an unusual one writes its own call; and a re-search re-resolves the recipe but leaves the stale results in the sheet unless **tidy up automatically** is on.
 
 ## D54. Judges are a policy, not a default: views vs acquisitions, demand-driven (2026-12-12)
 
@@ -1643,7 +1663,7 @@ Applied: the review pack's `rev:missing`/`rev:excess`/`rev:overBudget`/`rev:noRe
 
 **Status:** implemented
 
-*Built (2026-12-12). Design: this entry; applied in [`examples/architect`](../../examples/architect) (the base `select`/`waive`/`resolve` and a second dimension, `ar:license`). Related: D28 (knowledge), D33 (read sets), D34 (two-level scoring), D38 (judges), D54 (views vs acquisitions), [`patterns.md`](../notes/patterns.md) §1/§6, [`expert_cooperation.md`](../notes/expert_cooperation.md) §8.*
+*Built (2026-12-12). Design: this entry; applied in `examples/architect` (the base `select`/`waive`/`resolve` and a second dimension, `ar:license`). Related: D28 (knowledge), D33 (read sets), D34 (two-level scoring), D38 (judges), D54 (views vs acquisitions), [`patterns.md`](../notes/patterns.md) §1/§6, [`expert_cooperation.md`](../notes/expert_cooperation.md) §8.*
 
 A **dimension** is a declared hard constraint a design states a value on and a component declares its own value on the same predicate (`ar:hosting` in OnPrem/Cloud/Any; `ar:license` in OpenSource/Commercial/Any). Compatibility is the **join over every dimension** (`?d ?dim ?wanted . ?dim a ar:Dimension . ?c ?dim ?have . FILTER(mismatch)`), and the operations name no dimension — only `?dim` — so:
 
