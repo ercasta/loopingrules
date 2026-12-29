@@ -6,8 +6,9 @@ The learning loop has three tiers (domino.md): the vocabulary is authored; **jud
 proposers are mined and approved**; the weights are fitted. This slice builds the *middle* tier on the
 real substrate: it watches an operator move **waypoint to waypoint** (`train-trip`, the same contexts
 as `learn_recovery`), **mines a rule** for each operation — *when this condition holds, head for it* —
-and emits it as a **draft `lr:ActionProposer` the engine loads**, with the evidence an author would
-ratify. Nothing is tuned yet, and the draft is a proposal, not a decision.
+and emits it as a **draft `lr:ActionProposer` the engine loads and *runs***, with the evidence an author
+would ratify. Nothing is tuned yet, and the draft is a proposal, not a decision. The last part runs the
+draft through the engine's own tick, so the held-out number is an **engine-replay** check.
 
 The episode is the unit the notes settled on: **state at a waypoint -> the operation taken**.
 
@@ -15,10 +16,14 @@ The episode is the unit the notes settled on: **state at a waypoint -> the opera
   2. the mine: from a library of candidate conditions, the one that best separates each operation;
   3. the draft: an `lr:ActionProposer` per operation, which the engine *loads*;
   4. the test: on held-out episodes the mined rules reproduce the waypoint choice;
-  5. the control: with shuffled labels the mine recovers nothing (it is not a tautology).
+  5. the control: with shuffled labels the mine recovers nothing (it is not a tautology);
+  6. the engine replay: the mined rules through the engine's *own* tick (activation by judge, bucket
+     selection) on the held-out waypoints reproduce the same choice -- the standalone number becomes
+     an engine check (domino.md).
 
 Falsifier, in `--check`: the draft does not load; the mined rule does not beat the baseline on
-held-out episodes; or the shuffled-label control is recovered.
+held-out episodes; the shuffled-label control is recovered; or the engine replay does not reproduce
+the standalone number (or recovers the control).
 """
 
 from __future__ import annotations
@@ -30,7 +35,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from rdflib import Graph, URIRef
+from rdflib import Graph, Namespace, URIRef
 
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parent
@@ -42,6 +47,7 @@ from loopingrules.operations import Condition, holds  # noqa: E402
 from loopingrules.store import prologue  # noqa: E402
 
 T = lr.T
+MINED = Namespace("https://example.org/mined#")
 
 # --- the library of candidate conditions (over the state of a waypoint) ---------------------
 # Each is a small pattern that either holds at the waypoint or does not; the miner picks, per
@@ -154,16 +160,48 @@ def emit(rules: dict) -> str:
              "@prefix lr:   <https://loopingrules.org/ns#> .",
              "@prefix train: <https://example.org/train#> .",
              "@prefix mined: <https://example.org/mined#> .", ""]
-    for op, (tag, lit, _c) in rules.items():
+    for op, (tag, lit, c) in rules.items():
         local = str(op).rsplit("#", 1)[-1]
         lines.append(f'# mined rule: when {tag}, head for {local}')
         lines.append(f"mined:headFor_{local} a lr:ActionProposer ; rdfs:label \"head for {local}: when {tag}\" ;")
         lines.append(f'  lr:where """{pattern_of(lit)}""" ;')
-        lines.append(f'  lr:consideration [ lr:pattern """{pattern_of(lit)}""" ; lr:weight 1 ] ;')
+        # the contrast is the weight, so the engine's score order matches `predict`'s: the
+        # condition that separated this operation best also scores it highest (domino.md).
+        lines.append(f'  lr:consideration [ lr:pattern """{pattern_of(lit)}""" ; lr:weight {max(c, 1e-6):.6g} ] ;')
         lines.append('  lr:combine lr:Sum ;')
-        lines.append(f'  lr:insert """ [] mined:headFor <{op}> """ .')
+        lines.append(f'  lr:insert """ [] <{MINED.headFor}> <{op}> """ .')
         lines.append("")
     return "\n".join(lines)
+
+
+def props_of(rules: dict) -> list:
+    """The mined rules as action proposers the engine loads (weights = the contrasts)."""
+    return load_action_proposers(Graph().parse(data=emit(rules), format="turtle"))
+
+
+def head_for(app) -> URIRef | None:
+    """The operation a mined action heads for, from the change it proposes."""
+    for _s, p, o in app.inserts:
+        if p == MINED.headFor:
+            return o
+    return None
+
+
+def engine_replay(eng, episodes: list[Episode], rules: dict, key) -> float:
+    """The end-to-end check: run the mined rules through the engine's *own* tick on the held-out
+    waypoints, and see which operation the winning action heads for -- the engine's own selection,
+    not a standalone recomputation (domino.md)."""
+    eng.action_proposers = props_of(rules)
+    right = 0
+    for ep in episodes:
+        lr.seed_context(eng, ep.ctx)
+        try:
+            winner, _report = eng.decide_actions()
+            picked = head_for(winner) if winner is not None else None
+        finally:
+            eng.undo()
+        right += picked == key(ep)
+    return right / len(episodes)
 
 
 def shuffled(episodes: list[Episode], rng: random.Random) -> list[Episode]:
@@ -212,9 +250,19 @@ def run() -> bool:
         print(f"    shuffled-label agreement: {held2:4.2f}")
         print(f"    -> the mine is not a tautology (the control recovers nothing): {held2 < 0.6}\n")
 
-        ok = (len(loaded) == len(rules) and held > 0.9 and held2 < 0.6)
+        print("Part 6 -- the engine replay: the mined rules through the engine's own tick\n")
+        replayed = engine_replay(eng, test_eps, rules, key=lambda e: e.chosen)
+        ctrl_replayed = engine_replay(eng, ctrl_test, ctrl_rules, key=lambda e: e.target)
+        print(f"    engine agreement: {replayed:4.2f}   (the standalone number was {held:4.2f})")
+        print(f"    shuffled-label engine agreement: {ctrl_replayed:4.2f}")
+        print("    -> the engine's own tick (activation by judge, bucket selection) reproduces the "
+              f"choice: {replayed >= held - 0.05 and ctrl_replayed < 0.6}\n")
+
+        ok = (len(loaded) == len(rules) and held > 0.9 and held2 < 0.6
+              and replayed >= held - 0.05 and ctrl_replayed < 0.6)
         print("PASS: the miner recovers a waypoint rule per operation from a few episodes, emits it as "
-              "a draft the engine loads, and the shuffled control is not recovered."
+              "a draft the engine loads and *runs* (its own tick reproduces the choice), and the "
+              "shuffled control is not recovered."
               if ok else "FAIL: the reading does not hold.")
         return ok
     finally:

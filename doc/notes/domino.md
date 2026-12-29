@@ -549,11 +549,15 @@ and `bench_actions` reads the new tick.*
   actions, the fallback goes.)
 - **A model with no action proposer is byte-for-byte unchanged:** `step` only enters `decide_actions`
   when `engine.action_proposers` is non-empty; `test_actions.py` proves it by failing if the path runs.
+- **The miner's held-out number is an engine-replay check now.** `bench_miner.py --check` (Part 6)
+  loads the mined `lr:ActionProposer`s — the contrast carried as the `lr:weight` — and runs them
+  through `Engine.decide_actions` on the held-out waypoints: the engine's own pick reproduces the
+  standalone agreement (**1.00**), and the shuffled control stays at **0.25** through the engine too.
+  (The mined conditions are mutually exclusive on this corpus, so the weight is not yet load-bearing;
+  it is the hook for overlapping conditions.)
 
-**Next, in order.** (a) the miner's held-out number as an engine-**replay** check — run the mined
-action proposers through the tick on the held-out waypoints; (b) the change library on real edit
-traces; (c) the representational gap (a consideration needs a *value*); (d) the weight fit; (e) the
-acquisition record.
+**Next, in order.** (a) the change library on real edit traces; (b) the representational gap (a
+consideration needs a *value*); (c) the weight fit; (d) the acquisition record.
 
 **What would falsify it.** A proposed rule that does not transfer to a second corpus (memorisation,
 not abstraction); a proposed rule that needs an atom the machine cannot invent and does not ask for;
