@@ -15,7 +15,12 @@ the docs map in [`README.md`](README.md).*
   algebra*** (turn = alternation; boolean = and/or/not; a move = an offset; a win = a line), per
   [`waists.md`](notes/waists.md). **The fixed part is *composition*; the growing part is the *waists*
   (data): a programming language must grow until it can express *any* algebra, but here the language
-  never grows — you add a waist with its own tiny algebra, and it composes.** SPARQL becomes an
+  never grows — you add a waist with its own tiny algebra, and it composes.** **And the *control flow*
+  is the fixed part: the engine's tick (derive → compete → check → apply) is one universal loop it
+  *interprets*; an algebra plugs in as data it discovers, never as code the loop must be written to
+  call.** A language's classes can encapsulate an algebra, but they must then be **integrated into the
+  control flow** — the framework consults them, so the framework grows *per algebra*; here it does not
+  (one loop, N algebras: **M + N, not M × N**). SPARQL becomes an
   internal notation, and the F0–F2 fragment
   (`fragments.py`) is the *check*, not the definition. Then a
   **search pack**: an external tool (D59; randomness journaled, D52) proposes **typed mutations** (an offset, a
