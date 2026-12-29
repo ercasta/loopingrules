@@ -270,11 +270,12 @@ honest failure mode — without an LLM?*
 - **Falsifier (`--check`).** precision@1 at or above a floor, **no confident misparse**, the control
   collapses, the novel lines yield *none* and the ambiguous lines *several*.
 
-### Result (2026-12-29) — the parse probe, toy **and real pack** (built)
+### Result (2026-12-29) — the parse probe, toy **and two real packs** (built)
 
-*`engine/benchmarks/bench_authoring.py --check`, green. Part 1 is a toy shape set (the mechanism); Part
-2 runs the **real review layer**, read as Turtle directly (no engine API), so a pack port cannot break it.
-Each part: 6 **lowering** lines, 2 **ambiguous**, 2 **novel**.*
+*`engine/benchmarks/bench_authoring.py --check`, green. Part 1 is a toy shape set (the mechanism); then
+**two real packs** — the **review layer** (`Lens` forms) and the **component catalog** (`Component` forms)
+— read as Turtle directly (no engine API), so a pack port cannot break them. Each labelled corpus: 6
+**lowering**, 2 **ambiguous**, 2 **novel**.*
 
 **On the toy** (four shapes, incl. the polysemy `ar:Redundancy` = Capability *and* Risk): precision@1
 **1.00**, **0 confident misparses**, ambiguous → ask, novel → define, control **0.00**.
@@ -293,7 +294,13 @@ extension), the lexicon, and the cues (seeded from each predicate's name).
   fires — it is a **design** statement, not a lens line, so it belongs to the other target (the router);
   and *"the review should run weekly"* → **none** → define.
 
-**Two findings the real pack forced.** (1) ***Which* family needs a declaration.** A first pass derived the
+**On the second pack** (the component catalog). Its signature declares `Component`; it derives six shapes
+(`provides`, `dependsOn`, `hosting`, `license`, `licenseCost`, `maturity`) and 20 terms. **precision@1
+1.00**, **0 confident misparses**, control **0.00**; and the histogram matches the review layer — **75%
+clear / 6% gap / 19% collision**. So the mechanism is **not review-specific**: a different family, derived
+the same way, reaches the same profile.
+
+**Findings the real packs forced.** (1) ***Which* family needs a declaration.** A first pass derived the
 shapes with a "the class with the most predicates" heuristic — and it picked the wrong family (`Component`,
 from the project's base knowledge), so every line answered *none*. The **ports and predicates** derive, but
 **which family is the authoring target does not**: it is the pack's **signature** (`waists.md` §14), one
@@ -301,13 +308,37 @@ line — so a second pack is nearly free (its shapes come from it, plus that lin
 **The cues need the longest-match rule** the term surfaces use: *"a prototype doesn't need a cdn"* first
 parsed to **two** shapes, because `need` (requirement) fired inside `doesn't need` (dropping); matching cues
 longest-first — the specific cue suppresses the generic one inside it — fixes it. So **negation is handled by
-the lexicon's longest-match rule**, not by a new mechanism.
+the lexicon's longest-match rule**, not by a new mechanism. (3) **A term surface can be a cue.** *"Keycloak
+is hosted on-premises"* collided because `ar:Cloud`'s altLabel is **"hosted"**, so that word resolves to
+`Cloud` *and* cues `hosting` — the same shadowing the pack already warns about for `"logging"`. (4)
+**Overlapping labels.** *"RDS PostgreSQL provides…"* collided because `PostgreSQL` is a **substring of**
+`RDS PostgreSQL`. Both are **lexicon-hygiene** items — *one term, one distinction* (`patterns.md` §2):
+(4) is **handled** by maximal munch (below), while (3) stays a latent clash the lexicon should fix — a
+synonym should not be a relational cue.
 
-*Reading.* The mechanism holds on a toy **and** on a real pack: a short sentence parses to a **shape** from
-a **typed lexicon** and a **cue table**, with "ask" as the honest failure and no confident misparse. What
-it does **not** show: the **score and threshold** on a larger, more varied corpus (here every line is
-either unambiguous or an intended ask), and the **cue table's coverage** once real authoring sentences get
-varied.
+**The "blessing" measured, with two shallow rules (Part 5).** A candidate is a **(shape, binding)** pair.
+Two rules — **maximal munch** (longest span wins: `RDS PostgreSQL` ⊳ `PostgreSQL`) and **conjunction as
+plurality** ("and"/"but" means *several lines*, not *which one?*) — reclassify what looked like ambiguity:
+
+| outcome | review layer (27) | component catalog (16) | meaning |
+|---|---|---|---|
+| **clear** | **74%** | **88%** | one meaning → proposed |
+| **plural** | 15% | 6% | several lines meant together → proposed as a set |
+| **gap** | 11% | 6% | none → define / route elsewhere |
+| **ambiguous** | **0%** | **0%** | a genuine choice → ask |
+
+So after two rules that are *not a parse tree*, **genuine ambiguity is zero** on both packs, and the whole
+remaining "ask" is **gaps** (coverage debt), not ambiguity. Every collision counted before was really
+**plurality** (a conjunction) or an **overlap** (a lexical rule) — neither is ambiguity. The **toy** keeps
+the one genuine case (`ar:Redundancy` polysemy), so the category stays exercised.
+
+*Reading.* The mechanism holds on a toy **and** on two real packs of different families: a short sentence
+parses to a **shape** from a **typed lexicon** and a **cue table**, with "ask" as the honest failure and no
+confident misparse; and the candidate set is usually one meaning, with genuine ambiguity driven to **zero**
+by two rules that are themselves *lexical or semantic*, not syntactic. What it does **not** show: the exact
+**ask threshold** on a much larger, messier corpus (these are authored), and the **cue table's coverage** on
+phrasings a real author
+would use.
 
 **Then the first slice — one section, not the parse.** The document parses into sections, one section
 **compiles explicitly** (not by parse — that waits on the probe), the emit and both verifiers run. Use
