@@ -62,8 +62,14 @@ the docs map in [`README.md`](README.md).*
   action proposers fill one per tick; the operation then **runs in the tool phase** — the same place and
   timing as a tool call (a call is a call), and it is *not* a D34 candidate (`pick` never selects it).
   With no fillers it never runs. **No operation-level fit** — an operation is built and run, not ranked.
-  **Next:** the miner reading the acquisition log instead of capturing live; the **ask** (elicit the
-  atom the machine must not invent). Falsifiers live in the benches and in `domino.md`.
+  **The migration gate is passed** (`bench_migrate.py --check`): `examples/call-protocol` (three
+  operations + a driver controller, D34) is expressed with action proposers and the run is unchanged
+  (the existing test untouched). The finding: the driver's soft score was **redundant** there
+  (applicability decides), so the migration drops it — a cleanup may remove only what a migration
+  *proves* redundant, example by example (**not** wholesale: 41 controller uses, 25 `lr:steps`, 15
+  experts, and the tools still run the old path).
+  **Next:** migrate the next example (or delete what `call-protocol` proved redundant); the miner
+  reading the acquisition log; the **ask**. Falsifiers live in the benches and in `domino.md`.
 - **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
   **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and

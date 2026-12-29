@@ -661,6 +661,26 @@ operation-level fit". `bench_assembly.py --check`, green.*
 - **No operation-level fit.** Nothing ranks the operation; it is built and run. This is the shape that
   replaces the thrown two-level ranking — and it is why there is no operation-level score to fit.
 
+### Result (2026-12-29) — the migration gate: call-protocol, run unchanged (built)
+
+*Order-of-work step 2, and the honest answer to "can we delete the old concepts yet".
+`bench_migrate.py --check`, green.*
+
+- **What migrated.** `examples/call-protocol` — three operations chosen by a two-level operation
+  controller (`req:pendingFirst`) — was expressed with **action proposers** (a hard consideration is
+  the anchor and the base score), the driver as a **consideration**, and no two-level scoring.
+- **The run is unchanged.** Same trace (`ask for the sum → answer: sum → take the sum → done`) and the
+  same result (total 5; the frame answered and `lr:Done`), so the existing `test_call_protocol.py` is
+  untouched.
+- **The finding — what is reducible.** The driver's soft score (+5) is **redundant here**: each step
+  has exactly one applicable proposer, so applicability alone decides; dropping the driver changes
+  nothing. That is the point of the gate: a cleanup may remove what a migration *proves* redundant,
+  and nothing else. (The soft driver returns for Phase 2, where requests compete — the note's own
+  deferral.)
+- **What this does not license.** Deleting the old mechanism wholesale: one three-operation example is
+  migrated; the examples with controllers (41 uses), `lr:steps` (25), experts (15) and tools are not.
+  The delete is earned example by example.
+
 ## The two side-notes from the seed
 
 **Boost recency.** When a judge produces a brand-new report, give the action proposer that would
@@ -714,8 +734,12 @@ That is not a rescorer, and it is worth deciding, but it is not required for the
 
 1. add the mechanism *alongside* the current engine — the new kind, the judge-subscription, the
    activation edge — and prove it on the slice we already have (the accrual judge plus its fix);
-2. migrate one small example and check the run is unchanged;
-3. then delete what the migration proves redundant, and fold the rest;
+   **done** (`actions.py`, the tick, `bench_actions`).
+2. migrate one small example and check the run is unchanged; **done** (`call-protocol` →
+   action proposers, `bench_migrate`, the existing test untouched);
+3. then delete what the migration proves redundant, and fold the rest; **next** — example by
+   example, not wholesale (the migration proved the `call-protocol` driver redundant, and nothing
+   more);
 4. only then grow the training loop on top.
 
 ## What this borrows (so it is a synthesis, not an invention)
