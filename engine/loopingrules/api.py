@@ -192,10 +192,8 @@ class Session:
             "deletes": [t.triple(x) for x in sorted(a.deletes, key=key)],
             "inserts": [t.triple(x) for x in sorted(a.inserts, key=key)],
             "valid": a.valid, "violations": a.violations,
-            "scores": a.scores, "total": a.total, "noop": a.noop, "layer": a.operation.layer,
+            "noop": a.noop, "layer": a.operation.layer,
             "manualOnly": a.operation.manual_only,
-            # D34: the operation's score ranks operations; `total` ranks within one
-            "opScores": a.op_scores, "opTotal": a.op_total,
         }
 
     # --- model files edited elsewhere (D39) ------------------------------
@@ -236,12 +234,12 @@ class Session:
         if result.status == "applied":
             self.tick += 1
             a = result.application
-            entry = self._log("tick", a.operation.name, score=a.op_total, within=a.total,
+            entry = self._log("tick", a.operation.name,
                               bindings={k: self.terms.short(v) for k, v in a.bindings.items()})
             await self.broadcast({"type": "tick", "tick": self.tick, "entry": entry})
         elif result.status == "stopped":
             a = result.application
-            entry = self._log("info", f"autopilot stopped: {a.operation.name} won", score=a.op_total,
+            entry = self._log("info", f"autopilot stopped: {a.operation.name} won",
                               bindings={k: self.terms.short(v) for k, v in a.bindings.items()})
             await self.broadcast({"type": "log", "entry": entry})
         elif result.status == "awaiting-approval":
@@ -487,9 +485,6 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
                         for c in engine.pending_calls()],
             "trust": trust_json(),
             "operations": [o.name for o in engine.operations],
-            "controllers": [{"name": c.name, "active": c.active, "weight": c.weight,
-                             "query": c.query.strip(), "layer": c.layer, "kind": c.kind}
-                            for c in engine.controllers],
             "report": session.report,
             "log": session.log[-50:],
             "undo": _undo_label(engine.project.last_undoable()),
@@ -759,12 +754,12 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             raise HTTPException(409, "application is invalid")
         engine.record_decision(a, apps, source="manual")  # D49/D50: the training record
         if a.noop:  # choosing to stop: nothing changes, but the choice is logged (D21)
-            entry = session._log("info", f"stop chosen: {a.operation.name}", score=a.op_total, manual=True,
+            entry = session._log("info", f"stop chosen: {a.operation.name}", manual=True,
                                  bindings={k: session.terms.short(v) for k, v in a.bindings.items()})
             await session.broadcast({"type": "log", "entry": entry})
             return {"version": session.version}
         session.tick += 1
-        entry = session._log("tick", a.operation.name, score=a.op_total, within=a.total, manual=True,
+        entry = session._log("tick", a.operation.name, manual=True,
                              bindings={k: session.terms.short(v) for k, v in a.bindings.items()})
         await session._mutate(lambda: engine.apply(a), log=entry)
         await session.broadcast({"type": "tick", "tick": session.tick, "entry": entry})
@@ -1057,17 +1052,6 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
         return {"turtle": draft["turtle"],
                 "spans": [{"span": s["span"], "term": t.term(s["term"])} for s in draft["spans"]],
                 "triples": [t.triple(x) for x in draft["triples"]]}
-
-    @app.post("/api/controllers/{name}/toggle")
-    async def toggle(name: str):
-        c = next((c for c in engine.controllers if c.name == name), None)
-        if c is None:
-            raise HTTPException(404, "no such controller")
-        c.active = not c.active
-        session._apps = None
-        session.input_event.set()
-        await session.broadcast({"type": "controllers-changed"})
-        return {"active": c.active}
 
     @app.get("/api/export")
     async def export(sheet: str = "seed"):

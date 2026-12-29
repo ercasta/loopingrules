@@ -813,6 +813,24 @@ hard consideration (its label the residue). Only the *kinds* are covered; the re
 `lr:steps` and guard uses wait — example by example. The rule holds throughout: a migration names what
 the old mechanism provided, and removes only what it proves redundant.
 
+### Result (2026-12-29) — the old path is removed (built)
+
+*Order-of-work step 3, finished. The mechanism is now the **only** engine.*
+
+With the kinds proven, the old path was deleted: **`controllers.py`** (D34), **`experts.py`** (the
+hand-raise router, D41 — its only job was ranking operations for `pick`), the two-level
+**`pick`/`choose`** path, the **D33** controller reuse, **`lr:steps`**, **`lr:requires`**, and the
+UI/API/CLI controller surfaces. `Engine.step` is now just `decide_actions` + the tool phase; a model
+with no action proposer does nothing (there is no fallback).
+
+The **examples were retired**, not migrated: with the **circles** and **waists** review pending they
+want rebuilding anyway, so each became a **high-level trace** in
+[`example_traces.md`](example_traces.md) and the folders were deleted. Only `call-protocol` still
+ships (the new form). The **suite was rebuilt down** — the tests that used the old path or a retired
+example are gone and want re-adding against small inline models. *The table above ("What changes in
+the engine"), once a plan, is now the state: controllers, steps and the restart paths are gone;
+guards are a hard consideration; judges and read sets stay.*
+
 ## The two side-notes from the seed
 
 **Boost recency.** When a judge produces a brand-new report, give the action proposer that would

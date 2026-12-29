@@ -38,8 +38,8 @@ LoopingRules is a working "semantic spreadsheet".
   time (D39).
 - **Sharing:** `.lr.zip` with manifests, plus controller and library packs.
 
-**511 tests green**; the default suite takes ~2–3 min, `pytest --slow` adds the full Rubik solves
-(~22 s).
+**66 tests green** after the old-path removal (2026-12-29); the suite wants rebuilding against
+small inline models (many tests used a retired example as their fixture).
 
 ## How to run
 
@@ -47,7 +47,7 @@ LoopingRules is a working "semantic spreadsheet".
 # engine
 cd engine && python -m venv .venv && .venv/Scripts/pip install -e ".[dev,server]"
 .venv/Scripts/python -m pytest -q                       # add --slow for the Rubik solves
-.venv/Scripts/python benchmarks/bench_folder_scan.py    # perf baseline
+.venv/Scripts/python benchmarks/bench_assembly.py --check   # the assembled-operation probe
 
 # run
 engine/.venv/Scripts/lr serve examples/architect        # http://127.0.0.1:8765
@@ -61,14 +61,13 @@ cd ui && npm install && npm run build                   # served by `lr serve`; 
 
 | Path | What |
 |---|---|
-| `engine/loopingrules/engine.py` | tick: `pick` (D34: rank operations, match lazily, score, check in order) and `decide_actions` (action proposers, doc/notes/domino.md); tool phase; journaling (`_journaled`, `edit`, `undo`) |
-| `operations.py` | parse operations; `match`/`build` (guards + effects, D36); `application_for`; templates filled in Python; fresh nodes minted |
-| `experts.py` | a hierarchical router over operation owners: `lr:Expert`/`lr:Pool`/`lr:PoolController`, hand-raise, intensity, inertia |
+| `engine/loopingrules/engine.py` | the tick is `decide_actions` (action proposers compete, doc/notes/domino.md) + the tool phase; `applications()` (a display); journaling (`_journaled`, `edit`, `undo`) |
+| `actions.py` | action proposers (`lr:ActionProposer`): considerations, combine, buckets/thresholds, the squeeze |
+| `operations.py` | parse operations; `match`/`build` (effects, D36/D21); `application_for`; templates filled in Python; fresh nodes minted |
 | `judges.py` | D38: `lr:Judge` loading, order, `faults`; `Engine._derive`/`refresh` |
 | `authoring.py` | D39: statement splitter, rewriting one definition in its file, `ModelEditor`, `preview` |
-| `controllers.py` | SPARQL scoring; `lr:OperationController` (ranks operations) and `lr:Controller` (within one), D34; layers |
-| `readsets.py` | read sets (D33, D57); controller gates/levels (D34); `controller_problems` (D36) |
-| `lint.py` / `validation.py` | model warnings (D34–D36); the pySHACL wrapper (a violation only if an application *adds* one) |
+| `readsets.py` | read sets (D33, D57): what a pattern or judge reads, `unbounded_names` |
+| `lint.py` / `validation.py` | model warnings (D57, domino.md); the pySHACL wrapper (a violation only if an application *adds* one) |
 | `store.py` | `copy_graph`, `apply_delta`, `prologue`, `prepared()` query cache |
 | `project.py` | project folder, `.lr/` journal + snapshot, undo, minting (`gen:`), layers; `sheet_at` (D52) |
 | `activity.py` | D49/D52: the durable decision log (`~/.loopingrules/activity.jsonl`); `record`/`read`, `reconstruct` |
@@ -78,8 +77,8 @@ cd ui && npm install && npm run build                   # served by `lr serve`; 
 | `suggest.py` / `api.py` / `cli.py` | SHACL-driven autocomplete; FastAPI + WebSocket; `apps`/`run`/`serve`/`export`/`import`/`add-layer` |
 | `tools/` | `shell.py` (D42 Turtle output), `pyast.py` (D43), `sympy_eq.py` (D44) |
 | `ui/src/` | `App.tsx`, `components/` (Sheet, Applications, Sidebar, ApprovalBanner, Combobox, TermView) |
-| `examples/` | `folder-scan`, `architect` (+ `layers/review`, `layers/hub`, `layers/experts`), `hub` (library pack), `train-trip`, `train-recipes` (+ `layers/core`), `purchase`, `two-jobs`, `call-protocol`, `tutorial`, `rubik`/`rubik-viewer`, `planning` |
-| `engine/benchmarks/` | `bench_folder_scan.py`, `bench_scaling.py`, `survey_controllers.py`, `learn_recovery.py` (D51/D52), `bench_nl_input.py`, `learn_vocabulary.py` |
+| `examples/` | `call-protocol` (the new form) and the library packs `hub`, `travel-reasons`; the rest were retired on the old-path removal — see `doc/notes/example_traces.md` |
+| `engine/benchmarks/` | `bench_assembly.py`, `bench_effects_coding.py`, `bench_bootstrap.py`, `bench_gil.py`, `bench_paired_twin.py`, `bench_authoring.py` (the rest retired with the examples) |
 | `scripts/dev/` | `drive.py` (drives a running server), `shot.py` (headless Edge → PNG) |
 
 ## Performance (summary; measure with a benchmark)

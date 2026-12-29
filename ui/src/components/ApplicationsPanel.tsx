@@ -33,10 +33,6 @@ export function ApplicationsPanel(p: Props) {
   }, [p.apps, text, op, showInvalid]);
 
   const best = useMemo(() => autopilotPick(p.apps), [p.apps]);
-  const maxAbs = Math.max(
-    1,
-    ...p.apps.flatMap((a) => [...Object.values(a.scores), ...Object.values(a.opScores)].map(Math.abs)),
-  );
 
   return (
     <section className="panel apps">
@@ -107,10 +103,6 @@ export function ApplicationsPanel(p: Props) {
                   </span>
                 )}
                 {best?.id === a.id && <span className="pick">★ autopilot pick</span>}
-                <span className="total" title="operation score · score within the operation (D34)">
-                  {fmt(a.opTotal)}
-                  {a.valid && Object.keys(a.scores).length > 0 && <span className="within"> · {fmt(a.total)}</span>}
-                </span>
                 <button className="btn small" disabled={!a.valid} onClick={() => api.apply(a.id).catch(p.onError)}>
                   {a.noop ? "Stop" : "Apply"}
                 </button>
@@ -136,35 +128,11 @@ export function ApplicationsPanel(p: Props) {
                   </div>
                 ))}
               </div>
-              {a.valid ? (
-                <div className="scores">
-                  {[
-                    ...Object.entries(a.opScores).map(([name, v]) => [name, v, "op"] as const),
-                    ...Object.entries(a.scores).map(([name, v]) => [name, v, "app"] as const),
-                  ].map(([name, v, kind]) => (
-                    <div
-                      key={kind + name}
-                      className={`score-row ${kind}`}
-                      title={kind === "op" ? "operation controller: ranks the operation" : "controller: ranks within the operation"}
-                    >
-                      <span className="cname">{name}</span>
-                      <span className="bar">
-                        <span
-                          className={v < 0 ? "neg" : "pos"}
-                          style={{ width: `${(Math.abs(v) / maxAbs) * 50}%`, [v < 0 ? "right" : "left"]: "50%" }}
-                        />
-                      </span>
-                      <span className="val">{fmt(v)}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
+              {!a.valid && (
                 <div className="violations">
                   {a.violations.map((v, i) => (
                     <div key={i}>
-                      {v.component === "lr:requires" ? (
-                        <>⛔ blocked by: {v.message}</>
-                      ) : v.component === "lr:ensures" ? (
+                      {v.component === "lr:ensures" ? (
                         <>⛔ would break: {v.message}</>
                       ) : (
                         <>
@@ -182,5 +150,3 @@ export function ApplicationsPanel(p: Props) {
     </section>
   );
 }
-
-const fmt = (n: number) => (n > 0 ? `+${n}` : `${n}`);

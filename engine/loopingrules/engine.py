@@ -7,22 +7,20 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Literal as Lit
 
-from rdflib import RDF, RDFS, Graph, Literal, URIRef, Variable
+from rdflib import RDF, RDFS, Graph, Literal, URIRef
 
 from . import activity
 from .actions import (Candidate, bucket_thresholds, load_action_proposers, select as select_action)
 from .channels import Message, PostError, messages, mint_post, parse_post
-from .controllers import APPLICATION, OPERATION, Controller, load_controllers, operation_view, scoring_view
 from .definitions import Source, conflicts, source
 from .judges import Judge, Derived, Dropped, faults, is_derived_fault, load_judges, order
-from .experts import Pool, fires as hand_fires, load_experts, root_of
 from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
                          load_operations, match)
 from .reports import Record, TickReport
 from .lint import lint
 from .mirror import RdflibMatcher, make_mirror
 from .project import GEN, Project
-from .readsets import affected, controller_shape, pattern_reads, reads, touched
+from .readsets import affected, pattern_reads, touched
 from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, apply_delta, prepared, prologue,
                     recording_copy, select)
 from .tools.shell import PendingCall, ShellTool, subprocess_executor
@@ -30,12 +28,6 @@ from .validation import split_shapes, validate, validate_change, violation_key
 from .vocab import BUILTIN_SHAPES, DONE, LR, PENDING
 
 GEN_PREFIX = str(GEN)  # minted names (D8)
-
-# Pool controllers score experts by identity (doc/notes/experts.md): ?score is trust, ?intensity
-# is how strongly the member's hand rises (what a pool passes up to its parent).
-_EXPERT = Variable("expert")
-_SCORE = Variable("score")
-_INTENSITY = Variable("intensity")
 
 # approver(call) -> True (run), False (reject), None (leave pending for later)
 Approver = Callable[[PendingCall], "bool | None"]
@@ -48,23 +40,6 @@ class StepResult:
     status: Lit["applied", "stopped", "awaiting-approval", "done"]
     application: Application | None = None
     report: TickReport | None = None  # the tick's selection report (doc/notes/domino.md)
-
-
-def choose(apps: list[Application]) -> Application | None:
-    """The autopilot's pick among the valid applications (D34): the best operation, then
-    the best of its applications.
-
-    - Operations rank by their score (`op_total`). Among equals, an operation with
-      effects comes before a no-op (D21: a no-op must strictly win), then the first
-      enumerated (by operation IRI).
-    - Within the operation, the highest `total` wins; ties go to the first enumerated
-      (by parameter values).
-    """
-    valid = [a for a in apps if a.valid]
-    if not valid:
-        return None
-    lead = min(valid, key=lambda a: (-a.op_total, a.noop))  # min keeps the first of equals
-    return max((a for a in valid if a.operation.iri == lead.operation.iri), key=lambda a: a.total)
 
 
 def _compose(a: tuple[set, set], b: tuple[set, set]) -> tuple[set, set]:
@@ -84,8 +59,6 @@ class _Tick:
         p = engine.project
         self.prefixes = prologue(engine.model, p.sheet)
         self.op_prefixes = self.prefixes
-        self.active = [c for c in engine.controllers if c.active and c.kind == APPLICATION]
-        self.op_active = [c for c in engine.controllers if c.active and c.kind == OPERATION]
         self._baseline: set | None = None
 
     def baseline(self) -> set:
@@ -113,36 +86,6 @@ class _Tick:
         new = [v for v in found if violation_key(v) not in self.baseline()] if found else []
         app.valid, app.violations = not new, new
         return app.valid
-
-    def score(self, app: Application) -> None:
-        """Each entry is the controller's weighted contribution (D23), from the current state
-        and the application's bindings (D36). A score kept from an earlier tick is reused (D33)."""
-        engine = self.engine
-        cache = engine._scores.setdefault(app.operation.iri, {}) if engine.reuse else {}
-        missing = [c for c in self.active if (app.id, c.iri) not in cache]
-        if missing:
-            view = engine.view
-            graphs = scoring_view(view, app)
-            for c in missing:
-                gate = engine._ctl_gate.get(c.iri)
-                cache[(app.id, c.iri)] = (0.0 if gate is not None and app.operation.iri not in gate
-                                          else c.weight * c.score(view, graphs, self.prefixes))
-        app.scores = {c.name: cache[(app.id, c.iri)] for c in self.active}
-
-    def op_scores(self, op: Operation) -> dict[str, float]:
-        """An operation's weighted score from each operation controller (D34), kept across
-        ticks while the change doesn't touch what the controller reads (D33)."""
-        engine = self.engine
-        cache = engine._op_scores
-        missing = [c for c in self.op_active if (op.iri, c.iri) not in cache]
-        if missing:
-            view = engine.view
-            graphs = operation_view(view, op.iri)
-            for c in missing:
-                gate = engine._ctl_gate.get(c.iri)
-                cache[(op.iri, c.iri)] = (0.0 if gate is not None and op.iri not in gate
-                                          else c.weight * c.score(view, graphs, self.prefixes))
-        return {c.name: cache[(op.iri, c.iri)] for c in self.op_active}
 
 
 class Engine:
@@ -172,22 +115,15 @@ class Engine:
         self.knowledge = Graph()
         self.knowledge_source: dict = {}
         self.operations: list[Operation] = []
-        self.controllers: list[Controller] = []
         self.action_proposers: list = []
         judges: list[Judge] = []
-        experts, pools, pool_controllers = [], [], []
         for src in self.sources:
             for prefix, ns in list(src.definitions.namespaces()) + list(src.knowledge.namespaces()):
                 self.model.bind(prefix, ns, override=False)
             self.model += src.definitions
             self.operations += load_operations(src.definitions, layer=src.layer)
-            self.controllers += load_controllers(src.definitions, layer=src.layer)
             self.action_proposers += load_action_proposers(src.definitions, layer=src.layer)
             judges += load_judges(src.definitions, layer=src.layer)
-            e, p, pc = load_experts(src.definitions, layer=src.layer)
-            experts += e.values()
-            pools += p.values()
-            pool_controllers += pc.values()
             for t in src.knowledge:
                 self.knowledge.add(t)
                 self.knowledge_source.setdefault(t, "knowledge" if src.layer is None else src.name)
@@ -201,7 +137,6 @@ class Engine:
         self.judges = order(judges)  # D38: each after those it reads
         self.derived = Derived()
         self._carry = ((set(), set()), (set(), set()))  # (sheet, derived) changes refresh() took early
-        by_iri = {op.iri: op for op in self.operations}
         # D49: a manual-only operation is never a candidate for an agent; the UI still offers it
         self.manual_operations = [op for op in self.operations if op.manual_only]
         # An *assembled* operation (declared inputs) is a call, not a candidate: it is run by the
@@ -211,48 +146,6 @@ class Engine:
                                    if not op.manual_only and not op.inputs]
         self.display_operations = sorted(self.builtin_operations + self.manual_operations,
                                          key=lambda op: str(op.iri))
-        # Experts and pools (doc/notes/experts.md): a hierarchical router over the operations' owners.
-        # With no pool, routing is off and every tick is exactly D34/D36.
-        self.experts = {e.iri: e for e in experts}
-        self.pools = {p.iri: p for p in pools}
-        self.pool_controllers = {c.iri: c for c in pool_controllers}
-        for p in self.pools.values():
-            for m in p.members:
-                if m not in self.pools and m not in self.experts:
-                    raise ValueError(f"{p.name} has a member {m} that is not an expert or a pool")
-        for c in self.pool_controllers.values():
-            for p in c.pools:
-                if p not in self.pools:
-                    raise ValueError(f"{c.name}: lr:pool {p} is not a lr:Pool")
-        # each pool sums its own controllers (D34 one level up); a controller names its pool
-        self._pool_controllers_for: dict = {}
-        for c in sorted(self.pool_controllers.values(), key=lambda c: str(c.iri)):
-            for p in c.pools:
-                self._pool_controllers_for.setdefault(p, []).append(c)
-        self._intensity_cache: dict = {}  # a node's resolved hand intensity, per tick
-        # Router inertia (doc/notes/experts.md): each node's decaying momentum. On an applied tick
-        # every node on the winning path gains 1, and every node decays by `momentum_decay`.
-        self._parents: dict = {}
-        for p in self.pools.values():
-            for m in p.members:
-                self._parents.setdefault(m, []).append(p.iri)
-        self._momentum: dict = {iri: 0.0 for iri in [*self.experts, *self.pools]}
-        owner: dict = {}
-        for e in self.experts.values():
-            for o in e.owns:
-                if o not in by_iri:
-                    raise ValueError(f"{e.name} owns an unknown operation {o}")
-                if o in owner:
-                    raise ValueError(f"operation {by_iri[o].name} is owned by two experts "
-                                     f"({owner[o].name}, {e.name})")
-                owner[o] = e
-        self._owning_expert = {o: e.iri for o, e in owner.items()}
-        self._owned_builtin = {e.iri: [op for op in self.builtin_operations if op.iri in set(e.owns)]
-                               for e in self.experts.values()}
-        self._unowned_builtin = [op for op in self.builtin_operations if op.iri not in owner]
-        self.root_pool = root_of(self.pools)
-        self._check_pools()
-        self._change: set | None = None  # this tick's change, for the experts' hands (set by _begin)
         # so the sheet shows and parses the packs' names too (never rebinding what it has)
         have = {p for p, _ in self.sheet.namespaces()} | {str(ns) for _, ns in self.sheet.namespaces()}
         for prefix, ns in self.model.namespaces():
@@ -267,24 +160,16 @@ class Engine:
         self.shapes += self.model
         self.shapes.parse(data=BUILTIN_SHAPES, format="turtle")
         self.shape_split = split_shapes(self.shapes)
-        # D33: what each operation and controller reads, and what was kept from the last tick.
+        # D33: what each operation reads, and what was kept from the last tick.
         # D57: `self.knowledge` bounds a dynamic name, so a generic rule (a dimension, a hub
         # role) reads a finite set, not ALL -- knowledge is immutable, so it is fixed at load.
         prefixes = prologue(self.model, self.sheet)
         universe = self.knowledge
         self._op_reads = {
-            op.iri: frozenset().union(pattern_reads(op.where, prefixes, universe),
-                                      *(pattern_reads(c.ask, prefixes, universe) for c in op.requires),
-                                      *(pattern_reads(st.where, prefixes, universe) for st in op.steps))
+            op.iri: pattern_reads(op.where, prefixes, universe)
             for op in self.operations}
-        self._ctl_reads = {c.iri: reads(prefixes + c.query, universe) for c in self.controllers}
-        # The operations a controller's required `lr:this lr:operation` allows (None: any):
-        # for the others its query has no row, so its score is 0 without running it.
-        self._ctl_gate = {c.iri: controller_shape(prefixes + c.query)["gate"] for c in self.controllers}
         self._kept: dict | None = None   # operation -> its candidates, as enumerated
         self._stale: set = set()         # operations to match again before their candidates are used
-        self._scores: dict = {}          # operation -> {(application id, controller IRI): weighted score}
-        self._op_scores: dict = {}       # (operation IRI, operation controller IRI) -> weighted score
         self._matcher = None             # this tick's matcher (the synced mirror), set by _begin
         self.mirror = make_mirror(self.knowledge)  # None: patterns are matched by rdflib
         # D38: a judge's triples are checked against the shapes only if a shape could
@@ -342,13 +227,9 @@ class Engine:
             (cs, cd) = self._carry
             self._carry = (cs, _compose(cd, d))
 
-    # Keep candidates and scores across ticks when the change didn't touch what they read
-    # (D33); tests turn it off to compare.
+    # Keep candidates across ticks when the change didn't touch what they read (D33); tests
+    # turn it off to compare.
     reuse = True
-
-    # Router inertia (doc/notes/experts.md): a node's momentum decays by this each applied tick,
-    # and +1 is added to the winning path — so an incumbent's edge fades (γ = 0: no memory).
-    momentum_decay = 0.5
 
     def _begin(self) -> None:
         """Start a tick: take the change since the last one, sync the mirror, and decide
@@ -364,43 +245,30 @@ class Engine:
                 self.mirror.sync(self.sheet, self.view, None)
             derived = self._derive(None) if self.judges else (set(), set())
         self._matcher = self.mirror.sync(self.sheet, self.view, change) if self.mirror else None
-        self._intensity_cache = {}  # hand intensities are recomputed each tick
         if change is not None and (derived[0] or derived[1]):  # a derived value changing is a change too
             change = (change[0] | derived[0], change[1] | derived[1])
-        self._change = change[0] | change[1] if change is not None and self._kept is not None else None
         keys = touched(change[0] | change[1]) if change is not None else None
         if not self.reuse or self._kept is None or keys is None:
-            self._kept, self._scores, self._op_scores = {}, {}, {}
+            self._kept = {}
             self._stale = {op.iri for op in self.operations}
             return
         self._stale |= {op.iri for op in self.operations if affected(self._op_reads[op.iri], keys)}
-        dropped = {iri for iri, r in self._ctl_reads.items() if affected(r, keys)}
-        if dropped:
-            for cache in self._scores.values():
-                for k in [k for k in cache if k[1] in dropped]:
-                    del cache[k]
-            for k in [k for k in self._op_scores if k[1] in dropped]:
-                del self._op_scores[k]
 
     def _candidates(self, op: Operation) -> list[Application]:
         """One operation's candidates: matched (bindings and solutions), not built (D36).
-        Matched again only if the operation is stale (D33). Scores are kept for candidates
-        that come back, since controllers read only the state and the bindings; `_begin`
-        drops those whose controller reads what changed.
+        Matched again only if the operation is stale (D33).
 
         A candidate built in an earlier tick stays built while its operation isn't stale:
-        its guards, solutions and steps read nothing that changed, so neither did its effects.
+        its solutions read nothing that changed, so neither did its effects.
         """
         if op.iri in self._stale:
             self._kept[op.iri] = match(self.view, op, self.model, self._matcher or RdflibMatcher(self.view))
-            ids = {a.id for a in self._kept[op.iri]}
-            self._scores[op.iri] = {k: v for k, v in self._scores.get(op.iri, {}).items() if k[0] in ids}
             self._stale.discard(op.iri)
-        return [replace(a, violations=list(a.violations), scores={}) for a in self._kept[op.iri]]
+        return [replace(a, violations=list(a.violations)) for a in self._kept[op.iri]]
 
     def _build(self, app: Application) -> Application:
-        """Guards and effects for a candidate (D36), and the knowledge it may not delete (D28).
-        Keeps the result on the kept candidate, so later ticks don't build it again."""
+        """Effects for a candidate, and the knowledge it may not delete (D28). Keeps the result
+        on the kept candidate, so later ticks don't build it again."""
         if not app.built:
             build(app, self.view, self.model, self._matcher or RdflibMatcher(self.view))
             kept = next((k for k in self._kept.get(app.operation.iri, ()) if k.id == app.id), None)
@@ -594,228 +462,19 @@ class Engine:
 
     # --- applications ----------------------------------------------------
     def applications(self) -> list[Application]:
-        """All applications, each validated and scored, for display.
+        """All applications, each validated, for display.
 
-        An application is invalid if a guard (lr:requires) blocks it, if one of its
-        operation's postconditions (lr:ensures) fails on its resulting state, or if
-        its resulting state has SHACL violations that the current state does not
-        have (so an already-invalid sheet, see D13, does not block everything).
-        Each carries its operation's score (`op_scores`, D34); only valid ones are
-        scored within their operation (`scores`).
-
-        This matches every operation and validates every application. Autopilot uses
-        `pick`, which matches and validates only as much as it needs. Operations only
-        proposers propose (D35) aren't matched, and a manual-only operation (D49) is
-        shown to the human but never proposed to an agent.
+        An application is invalid if one of its operation's postconditions (lr:ensures)
+        fails on its resulting state, or if its resulting state has SHACL violations that
+        the current state does not have (so an already-invalid sheet, see D13, does not
+        block everything). A manual-only operation (D49) is shown to the human but never
+        proposed to an agent.
         """
         apps = self._enumerate(self.display_operations)
         tick = _Tick(self)
         for app in apps:
-            app.op_scores = tick.op_scores(app.operation)
-            if not app.valid:  # blocked by a guard: no delta to check or score
-                continue
             tick.check(app, self.resulting_state(app))
-            if app.valid:
-                tick.score(app)
         return apps
-
-    # --- experts and pools (doc/notes/experts.md) -------------------------------
-    def _check_pools(self) -> None:
-        """A pool may not be reached through a cycle (or walking it never ends)."""
-        if self.root_pool is None:
-            return
-        state: dict = {}
-
-        def visit(iri) -> None:
-            state[iri] = "open"
-            if iri in self.pools:
-                for m in self.pools[iri].members:
-                    if m in self.pools:
-                        if state.get(m) == "open":
-                            raise ValueError(f"the expert pools form a cycle through {self.pools[m].name}")
-                        if state.get(m) is None:
-                            visit(m)
-            state[iri] = "done"
-
-        visit(self.root_pool)
-
-    def _raises(self, iri) -> bool:
-        """Whether an expert (or any member of a pool) raises a hand this tick."""
-        if iri in self.experts:
-            return self.experts[iri].raises(self.view, self._change)
-        pool = self.pools[iri]
-        if pool.hands and any(hand_fires(h, self.view, self._change) for h in pool.hands):
-            return True
-        return any(self._raises(m) for m in pool.members)
-
-    def _pool_rank(self, pool: Pool):
-        """One pool's raised members, their summed trust, and the intensity each contributes.
-
-        The controllers are the pool's own (D34 one level up): each returns `?score` (trust)
-        and may return `?intensity`, the intensity that member contributes to the pool's hand.
-        A controller with no `lr:pool` is linted and scores nowhere.
-        """
-        raised = [m for m in pool.members if self._raises(m)]
-        trust = {m: 0.0 for m in raised}
-        contrib: dict = {}
-        for ctl in [c for c in self._pool_controllers_for.get(pool.iri, []) if c.active]:
-            scores, intens = self._pool_run(pool.iri, ctl, raised)
-            for m, s in scores.items():
-                if m in trust:
-                    trust[m] += ctl.weight * s
-            for m, v in intens.items():
-                if m in trust and v > contrib.get(m, float("-inf")):
-                    contrib[m] = v
-        return raised, trust, contrib
-
-    def _intensity(self, iri) -> float:
-        """A node's hand intensity: what its parent reads. An expert's is declared
-        (`lr:intensity`, default 1); a pool's is its controllers' `?intensity` for its raised
-        members, else each member's own intensity — the loudest member (a fixed rule)."""
-        if iri in self._intensity_cache:
-            return self._intensity_cache[iri]
-        if iri in self.experts:
-            value = self.experts[iri].intensity
-        else:
-            raised, _trust, contrib = self._pool_rank(self.pools[iri])
-            value = max((contrib.get(m, self._intensity(m)) for m in raised), default=0.0)
-        self._intensity_cache[iri] = value
-        return value
-
-    def _winning_nodes(self, expert) -> set:
-        """Every node on an expert's path to the root: itself, its pool, that pool's pool, up."""
-        out: set = set()
-        stack = [expert]
-        while stack:
-            n = stack.pop()
-            if n in out:
-                continue
-            out.add(n)
-            stack += self._parents.get(n, [])
-        return out
-
-    def _update_momentum(self, op_iri) -> None:
-        """One applied tick: every node's momentum decays, and the winning path gains 1. A
-        node's momentum is what a pool controller reads (`?expert lr:momentum`) for inertia."""
-        for k in self._momentum:
-            self._momentum[k] *= self.momentum_decay
-        expert = self._owning_expert.get(op_iri)
-        if expert is not None:
-            for n in self._winning_nodes(expert):
-                self._momentum[n] = self._momentum.get(n, 0.0) + 1.0
-
-    def _pool_order(self, pool: Pool, members: list) -> list:
-        """The raised members, the pool's controllers' summed trust highest first (ties by IRI)."""
-        _raised, trust, _contrib = self._pool_rank(pool)
-        return sorted(members, key=lambda m: (-trust.get(m, 0.0), str(m)))
-
-    def _pool_run(self, pool_iri, ctl, members: list):
-        """One controller: {member: ?score} and {member: ?intensity} (only where bound). GRAPH
-        lr:hands carries the pool, every raised member, its manifest, and its resolved
-        intensity (`lr:intensity`), so a controller reads how strongly each member's hand rises."""
-        wanted = set(members)
-        hands = Graph(identifier=LR.hands)
-        hands.add((LR.this, LR.pool, pool_iri))
-        for m in members:
-            hands.add((LR.this, LR.expert, m))
-            for t in self.model.triples((m, None, None)):
-                if t[1] != LR.intensity:  # the resolved value is injected below
-                    hands.add(t)
-            hands.add((m, LR.intensity, Literal(self._intensity(m))))
-            hands.add((m, LR.momentum, Literal(self._momentum.get(m, 0.0))))
-        view = self.view
-        named = NamedGraphs({LR.before: lambda: NamedView(view, LR.before),
-                             LR.hands: lambda: hands})
-        q = prepared(prologue(self.model, self.sheet) + ctl.query)
-        scores: dict = {}
-        intens: dict = {}
-        for row in select(q, view, named):
-            e = row.get(_EXPERT)
-            if e not in wanted:
-                continue
-            v = row.get(_SCORE)
-            try:
-                scores[e] = float(v.toPython()) if v is not None else 0.0
-            except (TypeError, ValueError, AttributeError) as ex:
-                raise ValueError(f"{ctl.name}: ?score is not numeric: {v!r}") from ex
-            i = row.get(_INTENSITY)
-            if i is not None:
-                try:
-                    intens[e] = float(i.toPython())
-                except (TypeError, ValueError, AttributeError) as ex:
-                    raise ValueError(f"{ctl.name}: ?intensity is not numeric: {i!r}") from ex
-        return scores, intens
-
-    def _route(self) -> list | None:
-        """The operations as groups, in the experts' order (top-down), or None with no pool.
-        A member that didn't raise a hand is skipped, so its branch is not walked."""
-        if self.root_pool is None:
-            return None
-        groups: list = []
-        seen: set = set()
-
-        def walk(iri) -> None:
-            if iri in seen:
-                return
-            seen.add(iri)
-            if iri in self.pools:
-                pool = self.pools[iri]
-                raised, _trust, _contrib = self._pool_rank(pool)
-                for m in self._pool_order(pool, raised):
-                    walk(m)
-            else:
-                ops = self._owned_builtin.get(iri)
-                if ops:
-                    groups.append(ops)
-
-        walk(self.root_pool)
-        if self._unowned_builtin:  # operations no expert owns are always candidates
-            groups.append(self._unowned_builtin)
-        return groups
-
-    def _ranked_operations(self, tick: "_Tick") -> list:
-        """Autopilot's operation order: routed by the experts (doc/notes/experts.md) when a pool
-        exists, else D34's flat ranking. Within a group, the operation controllers order."""
-        def key(op):
-            return (-sum(tick.op_scores(op).values()), op.noop)
-
-        groups = self._route()
-        if groups is None:
-            return sorted(self.builtin_operations, key=key)
-        return [op for g in groups for op in sorted(g, key=key)]
-
-    def pick(self) -> Application | None:
-        """The application autopilot would choose: `choose` over the agent-eligible
-        applications (D34; a manual-only operation, D49, is never proposed to an agent).
-
-        Two steps (D34): rank the operations by their operation controllers, then go
-        down the ranking. Each operation is matched only when its turn comes; its
-        candidates are scored by the controllers and validated in score order, and the
-        first valid one wins. Operations ranked below the winner are never matched.
-        """
-        self._begin()
-        return self._pick()
-
-    def _pick(self) -> Application | None:
-        tick = _Tick(self)
-        # The experts route the operations (doc/notes/experts.md); with no pool, D34's flat ranking.
-        for op in self._ranked_operations(tick):  # sorted is stable: among equals, operation IRI order
-            apps = [a for a in self._candidates(op) if a.valid]
-            if not apps:
-                continue
-            op_scores = tick.op_scores(op)
-            for app in apps:
-                app.op_scores = dict(op_scores)
-                tick.score(app)
-            # D36: build and check in score order; the first that passes wins. One a guard
-            # blocks, or that changes nothing, is passed over (D21: as if never enumerated).
-            for app in sorted(apps, key=lambda a: -a.total):  # stable: among equals, the first enumerated
-                self._build(app)
-                if not app.valid or empty(app):
-                    continue
-                if tick.check(app, self.sheet if app.noop else self.resulting_state(app)):
-                    return app
-        return None
 
     # --- action proposers (doc/notes/domino.md) --------------------------
     def _awake(self, proposer) -> bool:
@@ -899,7 +558,6 @@ class Engine:
         if app.noop:  # choosing to stop changes nothing, so there's nothing to journal
             return
         apply_delta(self.sheet, app.deletes, app.inserts)
-        self._update_momentum(app.operation.iri)  # router inertia: the winning path gains 1
         # Effects are computed once and kept while nothing they read changes, new names
         # included: once applied, compute them again, or the next time makes nothing new.
         for kept in (self._kept or {}).get(app.operation.iri, ()):
@@ -1088,15 +746,8 @@ class Engine:
         self.tool_phase()
         if self.pending_calls():
             return StepResult("awaiting-approval")
-        report = None
-        checked = None
-        best = None
-        if self.action_proposers:  # the action-proposer model (doc/notes/domino.md)
-            best, report = self.decide_actions(record=True)
-            checked = False  # an action's change is not SHACL-checked, so journal it as unchecked
-        if best is None:  # nothing above the floor: the ordinary path still runs (the bridge below)
-            best, report = self._ordinary_tick(report)
-            checked = None
+        best, report = self.decide_actions(record=True)  # the action-proposer model (domino.md)
+        checked = False  # an action's change is not SHACL-checked, so journal it as unchecked
         if best is None:
             if self._calls_applied is not None:  # the tool phase ran a call (an assembled operation)
                 return StepResult("applied", self._calls_applied, report)
@@ -1107,12 +758,6 @@ class Engine:
         if self.judges:
             self.refresh()  # so the view shows this tick's derived values (D38)
         return StepResult("applied", best, report)
-
-    def _ordinary_tick(self, report):
-        """The original selection path (D34): while a model still carries ordinary operations, they
-        run when no action proposer is above its floor, so nothing is thrown away on day one. It goes
-        once every move is an action proposer. `report` (the action tick's, if any) passes through."""
-        return self.pick(), report
 
     def run(self, max_ticks: int | None = None, on_step: Callable[[StepResult], None] | None = None) -> StepResult:
         ticks = 0

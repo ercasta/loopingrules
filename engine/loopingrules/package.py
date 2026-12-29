@@ -37,7 +37,7 @@ from rdflib import RDF, Graph, Literal, Namespace, URIRef
 
 import re
 
-from .controllers import load_controllers
+from .actions import load_action_proposers
 from .definitions import source
 from .operations import load_operations
 from .trust import compile_template
@@ -234,7 +234,7 @@ def _check(files: dict[str, bytes]) -> Manifest:
     try:
         src = source(manifest.title, manifest.title if manifest.is_pack else None, merged)  # refuses blank-node knowledge
         load_operations(src.definitions)  # includes the SERVICE / FROM check and the D23 subset
-        load_controllers(src.definitions)
+        load_action_proposers(src.definitions)
     except ValueError as e:
         raise PackageError(str(e)) from e
     for t in manifest.may_run:

@@ -327,7 +327,6 @@ export function App() {
               onError={onError}
             />
           }
-          controllers={state?.controllers ?? []}
           trust={state?.trust ?? []}
           log={state?.log ?? []}
           onError={onError}

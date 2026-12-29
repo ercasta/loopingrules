@@ -77,10 +77,6 @@ def candidate(app) -> dict:
         "bindings": {k: v.n3() for k, v in sorted(app.bindings.items())},
         "valid": bool(app.valid),
         "noop": bool(app.noop),
-        "opScores": {str(k): v for k, v in app.op_scores.items()},
-        "scores": {str(k): v for k, v in app.scores.items()},
-        "opTotal": app.op_total,
-        "total": app.total,
     }
 
 

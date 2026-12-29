@@ -1,13 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, type Controller, type LogEntry, type TrustRule } from "../api";
+import { api, type LogEntry, type TrustRule } from "../api";
 import { Splitter, useDrawerWidth } from "./Splitter";
 
-export type Tab = "messages" | "operations" | "controllers" | "activity" | "trust";
+export type Tab = "messages" | "operations" | "activity" | "trust";
 
 const TABS: { id: Tab; glyph: string; label: string }[] = [
   { id: "messages", glyph: "\u21c4", label: "Messages" },
   { id: "operations", glyph: "\u26a1", label: "Operations" },
-  { id: "controllers", glyph: "\u25ce", label: "Controllers" },
   { id: "activity", glyph: "\u224b", label: "Activity" },
   { id: "trust", glyph: "\u2605", label: "Trusted commands" },
 ];
@@ -20,7 +19,6 @@ type Props = {
   /** the I/O panel (D25) */
   messages: ReactNode;
   operations: ReactNode;
-  controllers: Controller[];
   trust: TrustRule[];
   log: LogEntry[];
   onError: (e: unknown) => void;
@@ -28,7 +26,7 @@ type Props = {
 
 /** Everything but the sheet, in tabs on the right: closed, only the strip of tabs shows.
  * The bodies stay mounted, so drafts and filters survive switching tabs. */
-export function Drawer({ tab, setTab, unread, messages, operations, controllers, trust, log, onError }: Props) {
+export function Drawer({ tab, setTab, unread, messages, operations, trust, log, onError }: Props) {
   const width = useDrawerWidth();
 
   const body = (id: Tab, content: ReactNode) => {
@@ -52,47 +50,6 @@ export function Drawer({ tab, setTab, unread, messages, operations, controllers,
         {body("messages", messages)}
         {body("operations", operations)}
         {body(
-          "controllers",
-          <div className="drawer-scroll">
-      <div className="controllers">
-        {controllers.map((c) => (
-          <div key={c.name} className={`controller ${c.active ? "on" : "off"}`}>
-            <button className="switch" onClick={() => api.toggleController(c.name).catch(onError)} title="toggle">
-              <span />
-            </button>
-            <div>
-              <div className="cname">
-                {c.name}
-                <span
-                  className="layer"
-                  title={
-                    c.kind === "operation"
-                      ? "lr:OperationController: ranks the operations (D34)"
-                      : "lr:Controller: ranks the applications of the chosen operation (D34)"
-                  }
-                >
-                  {c.kind === "operation" ? "operations" : "within"}
-                </span>
-                {c.weight !== 1 && (
-                  <span className="layer" title="lr:weight: this controller's score is multiplied by this">
-                    ×{c.weight}
-                  </span>
-                )}
-                {c.layer && (
-                  <span className="layer" title={`from the ${c.layer} controller pack (layers/${c.layer}/)`}>
-                    ⧉ {c.layer}
-                  </span>
-                )}
-              </div>
-              <code className="query">{c.query.replace(/\s+/g, " ")}</code>
-            </div>
-          </div>
-        ))}
-      </div>
-
-          </div>,
-        )}
-        {body(
           "activity",
       <ol className="log">
         {[...log].reverse().map((e) => (
@@ -113,7 +70,6 @@ export function Drawer({ tab, setTab, unread, messages, operations, controllers,
                 </span>
               )}
             </span>
-            {e.score !== undefined && <span className="sc">{e.score > 0 ? `+${e.score}` : e.score}</span>}
           </li>
         ))}
         {log.length === 0 && <li className="empty">No activity yet. Apply an operation or start autopilot.</li>}

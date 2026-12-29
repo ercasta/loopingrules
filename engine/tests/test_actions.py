@@ -100,15 +100,14 @@ def make(tmp_path, model: str, sheet: str) -> Engine:
     return Engine(Project.load(tmp_path, persist=False))
 
 
-def test_a_model_without_action_proposers_takes_the_old_path(tmp_path, monkeypatch):
+def test_a_model_without_action_proposers_does_nothing(tmp_path):
+    # the old selection path (controllers + pick) is gone: a model with no action proposer
+    # has no moves, so a tick is "done" (doc/notes/domino.md).
     eng = make(tmp_path, PLAIN, PLAIN_SHEET)
     assert eng.action_proposers == []
-
-    def boom(self):
-        raise AssertionError("the action-proposer path ran without any action proposer")
-
-    monkeypatch.setattr(Engine, "decide_actions", boom)
-    assert eng.step().application.operation.name == "pick"
+    result = eng.step()
+    assert result.status == "done"
+    assert result.application is None
 
 
 def test_a_judge_wakes_the_proposer_and_its_change_is_applied(tmp_path):
@@ -192,17 +191,6 @@ def test_the_loader_refuses_a_template_that_does_not_parse():
           lr:insert "not a triple ((" .''', format="turtle")
     with pytest.raises(ValueError):
         load_action_proposers(g)
-
-
-def test_operations_still_run_while_no_action_is_awake(tmp_path):
-    eng = make(tmp_path, PFX + BUILD + READY_JUDGE + FINISH, PFX + "ex:item a ex:Item .")
-    first = eng.step()
-    assert first.application.operation.name == "mark"  # the operation built the fact, as before
-    assert eng.sheet.value(ITEM, READY) == Literal(True)
-    second = eng.step()
-    assert second.application.operation.name == "finish"  # then the action fired
-    assert eng.sheet.value(ITEM, FINISHED) == Literal(True)
-    assert eng.step().status == "done"
 
 
 # The gap: a consideration can carry a *value* (a numeric expression), so a feature's magnitude

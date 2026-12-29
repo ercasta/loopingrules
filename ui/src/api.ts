@@ -48,7 +48,7 @@ export type ModelView = { triples: ModelTriple[]; undo: string | null };
 
 /** What a draft would do on the current state (D39). */
 export type Preview = {
-  kind?: "operation" | "judge" | "action" | "controller" | "shape" | "other";
+  kind?: "operation" | "judge" | "action" | "shape" | "other";
   scores?: { operation: string; bindings: Record<string, string>; score: number }[];
   violations?: Violation[];
   error?: string;
@@ -77,12 +77,6 @@ export type Application = {
   inserts: Triple[];
   valid: boolean;
   violations: Violation[];
-  /** controllers: rank the applications within their operation (design D34) */
-  scores: Record<string, number>;
-  total: number;
-  /** operation controllers: rank the operations (design D34) */
-  opScores: Record<string, number>;
-  opTotal: number;
   /** an operation with no effects: when it wins, autopilot stops (design D21) */
   noop: boolean;
   /** the pack the operation comes from (D28) */
@@ -107,24 +101,10 @@ export type LogEntry = {
   kind: "tick" | "tool" | "edit" | "info" | "undo" | "input" | "error";
   text: string;
   tick: number;
-  /** the operation's score (D34) */
-  score?: number;
-  /** the application's score within its operation */
-  within?: number;
   manual?: boolean;
   approved?: boolean;
   rule?: string;
   bindings?: Record<string, string>;
-};
-
-export type Controller = {
-  name: string;
-  active: boolean;
-  weight: number;
-  query: string;
-  layer: string | null;
-  /** "operation": an lr:OperationController, which ranks operations (D34) */
-  kind: "operation" | "application";
 };
 
 /** The last tick's proposal phase: who was consulted, what reached the selection. */
@@ -165,7 +145,6 @@ export type State = {
   delay_ms: number;
   pending: PendingCall[];
   operations: string[];
-  controllers: Controller[];
   report: TickReport | null;
   log: LogEntry[];
   trust: TrustRule[];
@@ -272,7 +251,6 @@ export const api = {
   ) => call<ModelView>("POST", "/model/edit", { add, remove, force }),
   modelUndo: () => call<ModelView>("POST", "/model/undo"),
   preview: (s: string, p: string, text: string) => call<Preview>("POST", "/model/preview", { s, p, text }),
-  toggleController: (name: string) => call("POST", `/controllers/${encodeURIComponent(name)}/toggle`),
   undo: () => call("POST", "/undo"),
   reset: () => call<{ version: number }>("POST", "/reset"),
   exportUrl: (sheet: "seed" | "state" | "none") => `/api/export?sheet=${sheet}`,

@@ -3,12 +3,8 @@
 An operation:
     lr:where     the pattern whose solutions are the candidate actions (D23 subset)
     lr:params    the variables that identify an action; default: every variable
-    lr:requires  named guards (ASK patterns), checked per action with the parameters bound
     lr:delete / lr:insert
                  templates instantiated with every solution of the action, unioned
-    lr:steps     further steps, in order, each [ lr:where ; lr:delete ; lr:insert ],
-                 each seeing the state the previous ones left; only the parameters
-                 carry over from one step to the next
     lr:ensures   named postconditions (ASK patterns) on the resulting state
 An operation with no effects is a no-op: when it wins, autopilot stops (D21).
 """
@@ -21,7 +17,6 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from rdflib import RDF, RDFS, BNode, Graph, Literal, URIRef, Variable
-from rdflib.collection import Collection
 from rdflib.term import Node
 
 from .patterns import check_pattern
@@ -33,16 +28,9 @@ from .vocab import LR
 
 @dataclass(frozen=True)
 class Condition:
-    """A named ASK pattern: a guard (lr:requires) or a postcondition (lr:ensures)."""
+    """A named ASK pattern: a postcondition (lr:ensures)."""
     label: str
     ask: str
-
-
-@dataclass(frozen=True)
-class Step:
-    where: str = ""  # empty: the step runs once, with the parameters only
-    delete: str = ""
-    insert: str = ""
 
 
 @dataclass(frozen=True)
@@ -65,9 +53,7 @@ class Operation:
     delete: str = ""
     insert: str = ""
     params: tuple[str, ...] | None = None  # None: every variable of a solution is a parameter
-    requires: tuple[Condition, ...] = ()
     ensures: tuple[Condition, ...] = ()
-    steps: tuple[Step, ...] = ()
     layer: str | None = None  # the pack it comes from (D28), None for the project's own
     manual_only: bool = False  # never a candidate for an agent (D49); still offered in the UI
     subject: Slot | None = None   # the node an assembled operation builds (its inputs hang on it)
@@ -76,7 +62,7 @@ class Operation:
     @property
     def noop(self) -> bool:
         """An operation with no effects (D21): when one of its applications wins, autopilot stops."""
-        return not self.delete.strip() and not self.insert.strip() and not self.steps
+        return not self.delete.strip() and not self.insert.strip()
 
 
 @dataclass
@@ -86,25 +72,13 @@ class Application:
     bindings: dict[str, Node]  # the parameters
     deletes: set[Triple]
     inserts: set[Triple]
-    # Filled in by the engine (or here, for an application a guard blocks):
+    # Filled in by the engine:
     valid: bool = True
     violations: list[dict] = field(default_factory=list)
-    scores: dict[str, float] = field(default_factory=dict)  # controllers: rank within the operation
-    op_scores: dict[str, float] = field(default_factory=dict)  # operation controllers (D34)
-    # D36: matching gives the bindings and the solutions (`rows`); the guards and the
-    # effects are computed only when the application is checked (`build`).
+    # D36: matching gives the bindings and the solutions (`rows`); the effects are computed
+    # only when the application is checked (`build`).
     rows: list = field(default_factory=list, repr=False)
     built: bool = True
-
-    @property
-    def total(self) -> float:
-        """The score within its operation (D34): ranks the operation's candidates."""
-        return sum(self.scores.values())
-
-    @property
-    def op_total(self) -> float:
-        """Its operation's score (D34): ranks the operations."""
-        return sum(self.op_scores.values())
 
     @property
     def noop(self) -> bool:
@@ -134,9 +108,7 @@ def load_operations(model: Graph, layer: str | None = None) -> list[Operation]:
             delete=str(model.value(iri, LR.delete) or ""),
             insert=str(model.value(iri, LR.insert) or ""),
             params=_params(model, iri),
-            requires=_conditions(model, iri, LR.requires),
             ensures=_conditions(model, iri, LR.ensures),
-            steps=_steps(model, iri, what),
             layer=layer,
             manual_only=bool(manual_only.toPython()) if manual_only is not None else False,
             subject=_subject(model, iri, what),
@@ -161,16 +133,13 @@ def load_operations(model: Graph, layer: str | None = None) -> list[Operation]:
             for slot in op.inputs:
                 if not slot.via:
                     raise ValueError(f"{what}: input {slot.param} needs lr:via")
-        for c in op.requires + op.ensures:
+        for c in op.ensures:
             _check_pattern(c.ask, prefixes, f"{what}, condition {c.label!r}")
-        for step in (Step("", op.delete, op.insert),) + op.steps:
-            if step.where.strip():
-                _check_pattern(step.where, prefixes, f"{what}, step")
-            for part, is_delete in ((step.delete, True), (step.insert, False)):
-                if part.strip():
-                    check_query(f"{prefixes}CONSTRUCT {{ {part} }} WHERE {{}}", what)
-                    if is_delete and any(isinstance(x, BNode) for t in _template(part, prefixes) for x in t):
-                        raise ValueError(f"{what}: DELETE templates may not introduce blank nodes")
+        for part, is_delete in ((op.delete, True), (op.insert, False)):
+            if part.strip():
+                check_query(f"{prefixes}CONSTRUCT {{ {part} }} WHERE {{}}", what)
+                if is_delete and any(isinstance(x, BNode) for t in _template(part, prefixes) for x in t):
+                    raise ValueError(f"{what}: DELETE templates may not introduce blank nodes")
         ops.append(op)
     return sorted(ops, key=lambda o: str(o.iri))
 
@@ -228,20 +197,6 @@ def _conditions(model: Graph, iri: URIRef, prop: URIRef) -> tuple[Condition, ...
         label = model.value(node, RDFS.label)
         out.append(Condition(str(label) if label else " ".join(str(ask).split()), str(ask)))
     return tuple(sorted(out, key=lambda c: c.label))
-
-
-def _steps(model: Graph, iri: URIRef, what: str) -> tuple[Step, ...]:
-    head = model.value(iri, LR.steps)
-    if head is None:
-        return ()
-    steps = []
-    for node in Collection(model, head):
-        step = Step(str(model.value(node, LR.where) or ""), str(model.value(node, LR.delete) or ""),
-                    str(model.value(node, LR.insert) or ""))
-        if not step.delete.strip() and not step.insert.strip():
-            raise ValueError(f"{what}: every step needs an lr:delete or an lr:insert")
-        steps.append(step)
-    return tuple(steps)
 
 
 # --- templates --------------------------------------------------------------
@@ -333,29 +288,16 @@ def _step_delta(delete: str, insert: str, rows: list[dict], prefixes: str) -> tu
     return deletes, inserts
 
 
-def _effects(sheet: Graph, op: Operation, rows: list[dict], params: dict, prefixes: str,
-             matcher) -> Overlay:
+def _effects(sheet: Graph, op: Operation, rows: list[dict], prefixes: str) -> Overlay:
     """The state after the operation, as an overlay on the sheet: its `deleted` and
-    `added` are the net delta. Each step applies every delete, then every insert
-    (SPARQL Update order), and later steps query the state earlier ones left."""
-    state = Overlay(sheet, *_step_delta(op.delete, op.insert, rows, prefixes))
-    for step in op.steps:
-        # The parameters carry over even when the step's pattern doesn't mention them
-        # (SELECT * only returns the pattern's own variables).
-        step_rows = ([{**params, **row} for row in matcher.step_solutions(state, step.where, prefixes, params)]
-                     if step.where.strip() else [dict(params)])
-        deletes, inserts = _step_delta(step.delete, step.insert, step_rows, prefixes)
-        for t in deletes:
-            state.remove(t)
-        for t in inserts:
-            state.add(t)
-    return state
+    `added` are the net delta (every delete, then every insert -- SPARQL Update order)."""
+    return Overlay(sheet, *_step_delta(op.delete, op.insert, rows, prefixes))
 
 
 def application_for(sheet: Graph, op: Operation, params: dict[str, Node], model: Graph,
                     matcher=None) -> "Application | str":
     """The application of `op` with these parameters, without enumerating the others (a
-    proposal, D35): `lr:where` with the parameters bound, the guards, the effects. Returns
+    proposal, D35): `lr:where` with the parameters bound, and the effects. Returns
     the reason as a string if there is none."""
     from .mirror import Mirror
     if op.params is not None and set(params) != set(op.params):
@@ -370,8 +312,6 @@ def application_for(sheet: Graph, op: Operation, params: dict[str, Node], model:
     from .mirror import RdflibMatcher
     app = build(Application(_app_id(op, params), op, params, set(), set(), rows=rows, built=False),
                 sheet, model, matcher or RdflibMatcher(sheet))
-    if not app.valid:
-        return "lr:requires: " + "; ".join(v["message"] for v in app.violations)
     if empty(app):
         return "it changes nothing"
     return app
@@ -379,7 +319,7 @@ def application_for(sheet: Graph, op: Operation, params: dict[str, Node], model:
 
 def match(sheet: Graph, op: Operation, model: Graph, matcher) -> list[Application]:
     """One operation's candidates, not built (D36): an application per parameter tuple,
-    with its solutions, in parameter order. Guards and effects come with `build`."""
+    with its solutions, in parameter order. Effects come with `build`."""
     prefixes = prologue(model, sheet)
     groups: dict[tuple, tuple[dict, list[dict]]] = {}
     for row in matcher.solutions(op.where, prefixes):
@@ -393,18 +333,14 @@ def match(sheet: Graph, op: Operation, model: Graph, matcher) -> list[Applicatio
 
 
 def build(app: Application, sheet: Graph, model: Graph, matcher) -> Application:
-    """Check the guards and compute the effects of a matched application, in place. A
-    guard that fails makes it invalid, without a delta. Returns it."""
+    """Compute the effects of a matched application, in place. (Postconditions -- lr:ensures --
+    are checked later, by the tick.) Returns it."""
     if app.built:
         return app
     prefixes = prologue(model, sheet)
-    op, params = app.operation, app.bindings
-    failed = [c for c in op.requires if not matcher.holds(c.ask, params, prefixes)]
-    if failed:
-        app.valid, app.violations = False, [condition_violation("lr:requires", c) for c in failed]
-    else:
-        delta = _effects(sheet, op, app.rows, params, prefixes, matcher)
-        app.deletes, app.inserts = delta.deleted, delta.added
+    op = app.operation
+    delta = _effects(sheet, op, app.rows, prefixes)
+    app.deletes, app.inserts = delta.deleted, delta.added
     app.built = True
     return app
 
@@ -420,7 +356,6 @@ def enumerate_applications(sheet: Graph, ops: list[Operation], model: Graph,
 
     - Solutions that share a parameter tuple are merged, and their instantiated
       effects are unioned (SPARQL Update semantics with the parameters bound).
-    - An application whose guard (lr:requires) fails is returned invalid, without a delta.
     - Applications whose effective delta is empty are dropped, except those of
       no-op operations, which are empty by design (D21).
 

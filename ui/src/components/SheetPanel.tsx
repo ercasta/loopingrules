@@ -317,7 +317,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
         </h2>
         <label
           className="show-messages model-toggle"
-          title="Show and edit the model's own triples: operations, controllers, action proposers, judges, shapes (D39)"
+          title="Show and edit the model's own triples: operations, action proposers, judges, shapes (D39)"
         >
           <input type="checkbox" checked={modelMode} onChange={(e) => setModelMode(e.target.checked)} />
           model
@@ -706,9 +706,6 @@ function definitionTemplate(s: string, type: string): string | null {
   switch (type) {
     case "lr:Operation":
       return `${head}  lr:where """\n    \n  """ ;\n  lr:insert """\n    \n  """ .\n`;
-    case "lr:Controller":
-    case "lr:OperationController":
-      return `${head}  lr:query """\n    SELECT (0 AS ?score) WHERE { }\n  """ .\n`;
     case "lr:Judge":
       return `${head}  lr:query """\n    CONSTRUCT { } WHERE { }\n  """ .\n`;
     case "lr:ActionProposer":

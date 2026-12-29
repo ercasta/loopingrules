@@ -90,20 +90,11 @@ lr:OperationVocab a sh:NodeShape ; sh:targetClass lr:Operation ;
   sh:property [ sh:path lr:delete ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "triples to remove (a template)" ] ;
   sh:property [ sh:path lr:params ; sh:maxCount 1 ; sh:datatype xsd:string ;
                 sh:description "the variables that identify an application, space separated" ] ;
-  sh:property [ sh:path lr:requires ; sh:description "a guard: [ rdfs:label ; lr:ask ]" ] ;
   sh:property [ sh:path lr:ensures ; sh:description "a postcondition: [ rdfs:label ; lr:ask ]" ] ;
-  sh:property [ sh:path lr:steps ; sh:maxCount 1 ; sh:description "ordered steps: ( [ lr:where ; lr:delete ; lr:insert ] ... )" ] ;
   sh:property [ sh:path lr:subject ; sh:description "an assembled operation's node: [ lr:param ; lr:class ] (domino.md)" ] ;
   sh:property [ sh:path lr:input ; sh:description "an input to build: [ lr:param ; lr:class ; lr:via ] -- the engine compiles a judge from it (domino.md)" ] ;
   sh:property [ sh:path lr:manualOnly ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
                 sh:description "never a candidate for an agent; the UI still offers it (D49)" ] .
-
-lr:ControllerVocab a sh:NodeShape ; sh:targetClass lr:Controller , lr:OperationController ;
-  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
-  sh:property [ sh:path lr:query ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
-                sh:description "SPARQL SELECT ?score" ] ;
-  sh:property [ sh:path lr:weight ; sh:maxCount 1 ; sh:description "its score is multiplied by this (default 1)" ] ;
-  sh:property [ sh:path lr:active ; sh:maxCount 1 ; sh:datatype xsd:boolean ; sh:description "on by default" ] .
 
 lr:JudgeVocab a sh:NodeShape ; sh:targetClass lr:Judge ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
@@ -126,24 +117,4 @@ lr:ActionProposerVocab a sh:NodeShape ; sh:targetClass lr:ActionProposer ;
   sh:property [ sh:path lr:delete ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "triples to remove (a template)" ] ;
   sh:property [ sh:path lr:params ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "the variables that identify the action's target" ] .
 
-lr:ExpertVocab a sh:NodeShape ; sh:targetClass lr:Expert ;
-  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
-  sh:property [ sh:path lr:owns ; sh:class lr:Operation ; sh:description "an operation this expert owns" ] ;
-  sh:property [ sh:path lr:handRaise ; sh:description "a cheap rule that raises its hand: [ lr:subject ; lr:predicate ; lr:object ; lr:on lr:change|lr:state ]" ] ;
-  sh:property [ sh:path lr:weight ; sh:maxCount 1 ; sh:description "its default trust (the pool controller may read it)" ] ;
-  sh:property [ sh:path lr:intensity ; sh:maxCount 1 ; sh:description "its hand intensity (default 1; what its parent reads)" ] .
-
-lr:PoolVocab a sh:NodeShape ; sh:targetClass lr:Pool ;
-  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
-  sh:property [ sh:path lr:member ; sh:description "an expert or a nested pool" ] ;
-  sh:property [ sh:path lr:handRaise ; sh:description "an optional hand on the pool itself" ] ;
-  sh:property [ sh:path lr:intensity ; sh:maxCount 1 ; sh:description "a default hand intensity (a pool's is computed from its raised members)" ] .
-
-lr:PoolControllerVocab a sh:NodeShape ; sh:targetClass lr:PoolController ;
-  sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
-  sh:property [ sh:path lr:pool ; sh:description "a pool it scores (several are summed per pool, D34 one level up)" ] ;
-  sh:property [ sh:path lr:query ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
-                sh:description "SPARQL SELECT ?expert ?score (and optional ?intensity) over the state and GRAPH lr:hands" ] ;
-  sh:property [ sh:path lr:weight ; sh:maxCount 1 ; sh:description "its score is multiplied by this (default 1)" ] ;
-  sh:property [ sh:path lr:active ; sh:maxCount 1 ; sh:datatype xsd:boolean ; sh:description "on by default" ] .
 """

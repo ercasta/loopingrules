@@ -6,6 +6,17 @@ the docs map in [`README.md`](README.md).*
 
 ## Current tasks (pick one)
 
+- **the old path is gone — the action-proposer engine is the only engine (2026-12-29).** Removed:
+  `controllers.py` (D34), `experts.py` (D41), the two-level `pick`/`choose` path, D33 controller
+  reuse, `lr:steps`, `lr:requires`, and the UI/API/CLI controller surfaces. `Engine.step` now *is*
+  `decide_actions` + the tool phase; a model with no action proposer does nothing. The **examples
+  were retired**, not migrated — kept as a **high-level trace** in
+  [`notes/example_traces.md`](notes/example_traces.md) to recreate after the circles/waists review;
+  only `call-protocol` still ships (the new form). The **suite was rebuilt down** (66 tests, green);
+  the tests that used the old path or a retired example (`test_api`, `test_d25/28/29/38/42`,
+  `test_layers`, `test_nl`, `test_package`, `test_pyast`, …) are gone and want re-adding. **Next:**
+  rebuild the tests against small inline models, and recreate the first examples on the new
+  mechanism (in the traces' order).
 - **action proposers & the miner — the [`domino.md`](notes/domino.md) direction; built and green,
   the engine's mechanism.** The settled model: **operations** are coarse **waypoints** (authored;
   assembled, then executed like a tool call); **judges** are the always-on facts (renamed from

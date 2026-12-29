@@ -181,8 +181,7 @@ from rdflib import RDF  # noqa: E402
 from .vocab import LR  # noqa: E402
 
 # where a new definition goes, by type, when that file exists (else model.ttl)
-NEW_FILE = {LR.Controller: "controllers.ttl", LR.OperationController: "controllers.ttl",
-            LR.Judge: "judges.ttl"}
+NEW_FILE = {LR.Judge: "judges.ttl"}
 
 
 class ModelError(ValueError):
@@ -430,18 +429,17 @@ PREVIEW_LIMIT = 25
 def preview(engine, subject, predicate, text: str) -> dict:
     """What a draft would do on the current state, changing nothing: the definition of
     `subject` with `predicate` set to the literal `text`. An operation: its applications
-    (the first PREVIEW_LIMIT, built); a judge: the triples it would derive; a query
-    proposer: its proposals; a controller: whether it loads. Errors are returned, not raised."""
+    (the first PREVIEW_LIMIT, built); a judge: the triples it would derive; an action
+    proposer: its proposals. Errors are returned, not raised."""
     from rdflib import Literal
 
-    from .controllers import load_controllers
     from .judges import load_judges
     from .mirror import RdflibMatcher
     from .operations import build, load_operations, match
     from .store import prepared, prologue
 
     model = engine.project.model
-    root = root_of(model, subject) if isinstance(subject, BNode) else subject  # e.g. lr:requires [ ... ]
+    root = root_of(model, subject) if isinstance(subject, BNode) else subject  # e.g. lr:consideration [ ... ]
     if root is None:
         return {"error": "that node doesn't belong to a definition"}
     draft = definition_graph(model, root)
@@ -479,21 +477,6 @@ def preview(engine, subject, predicate, text: str) -> dict:
                 scores.append({"operation": p.name, "bindings": a.bindings,
                                "score": p.score(view, a.bindings, prefixes)})
             return {"kind": "action", "count": len(apps), "scores": scores}
-        if types & {LR.Controller, LR.OperationController}:
-            from .controllers import OPERATION, operation_view, scoring_view
-            [c] = load_controllers(draft)
-            prefixes = prologue(engine.model, engine.sheet)
-            apps = engine.applications()
-            scores = []
-            if c.kind == OPERATION:
-                for op in {a.operation.iri: a.operation for a in apps}.values():
-                    scores.append({"operation": op.name, "bindings": {},
-                                   "score": c.score(view, operation_view(view, op.iri), prefixes)})
-            else:
-                for a in apps[:PREVIEW_LIMIT]:
-                    scores.append({"operation": a.operation.name, "bindings": a.bindings,
-                                   "score": c.score(view, scoring_view(view, a), prefixes)})
-            return {"kind": "controller", "count": len(scores), "scores": scores}
         from .validation import SH, validate
         if (types & {SH.NodeShape, SH.PropertyShape} or (subject, SH.path, None) in draft
                 or (subject, SH.targetClass, None) in draft):

@@ -56,10 +56,6 @@ class RdflibMatcher:
         from .operations import _holds
         return _holds(self.graph, ask, bindings, prefixes)
 
-    def step_solutions(self, state, where, prefixes, bindings):
-        from .operations import _solutions
-        return _solutions(state, where, prefixes, bindings)
-
 
 class Mirror:
     """A pyoxigraph store kept equal to sheet + knowledge + derived triples (D38)."""
@@ -224,25 +220,6 @@ class Mirror:
         if res is None:
             return self._fallback.holds(ask, bindings, prefixes)
         return bool(res)
-
-    def step_solutions(self, state, where, prefixes, bindings):
-        """A step's solutions on `state`, an Overlay of the view: its net delta is applied
-        to the mirror for the query, then reverted."""
-        deleted = [ox.Quad(*map(self._to, t)) for t in state.deleted]
-        added = [ox.Quad(*map(self._to, t)) for t in state.added]
-        for q in deleted:
-            self.store.remove(q)
-        self.store.extend(added)
-        try:
-            rows = self.solutions(where, prefixes, bindings)
-        finally:
-            for q in added:
-                self.store.remove(q)
-            self.store.extend(deleted)
-        if rows is None:  # a blank-node binding, or a pattern oxigraph can't parse
-            from .operations import _solutions
-            rows = _solutions(state, where, prefixes, bindings)
-        return rows
 
 
 def available() -> bool:
