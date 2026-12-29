@@ -692,52 +692,33 @@ way** — the **abstraction** (forward) and the **realization** (backward).*
   lowering) *and* the **representatives it expands to** (the way back) — which makes *"can this pack
   round-trip?"* a lint (Open 21).
 
-### 1.19 A judge's second role: truth and *presence* (attention)
-*A judge is fused here into two roles. Its **first** is **truth**: it is a *view* — a projection that,
-wherever its rule holds, **holds**. Its **second** is **presence**: whether that view is, *right now*,
-computed. The first never competes; the second **is** attention, and attention is a **budget**, not a
-fact.*
+### 1.19 Why a judge never competes (and no freshness machinery)
+*The discipline this note needs is one line: a **judge** — a projection — **never competes**.
+Measurements all hold; only a **move** competes. And we deliberately do **not** build the practical
+counterpart — no deferring a projection, no tracking how fresh it is.*
 
-- **Two competitions, and the bug they hide.** There is a **semantic** competition — *which measurement
-  is true* — and it must **not** exist: judges only add, they never rank, so **all** the dimensions hold
-  at once (`domino.md`: a lowering is a projection, not a move). There is a **scheduling** competition —
-  *which projection to compute now* — and it is **legitimate**: that is attention. The error is letting
-  the second decide the first: *"we updated y, so x is stale"* is wrong; *"x is true, and I will finish
-  computing it when I look"* is the real situation. This is why a **tournament** works: a player
-  "beating" the other is a **view** (a fold over the game results), never a step someone chose to take,
-  and it never competes with the moves.
-- **Truth is a definition; keeping it computed is a budget.** The engine already owns the **exact, free**
-  half — a **read set** (D33): if a judge's inputs did not move, it is still **fresh**, and that is not a
-  choice, it is a fact. The new half is **inexact**: the inputs moved and the recompute is dear, so the
-  view is **deferred**, its presence marked `lr:Stale` (§1.12's word, there about the *world*; here about
-  *us*), and it is brought current only when something **needs** it. So a projection is **never wrong,
-  only uncomputed**, and the one invariant is: **never present a stale view as fresh.**
-- **Demand is *declared*, not observed — and the engine must not know a UI exists.** A **listener**
-  makes a view **demand-fresh**: a consumer that depends on it forces the recompute, at whatever cost.
-  But the set of listeners that can force a recompute is fixed by the **model** — the proposers that name
-  the judge (`lr:listensTo`) and the run's declared mode — never by which panes happen to be open. So a
-  hard rule, in the spirit of pure data (D9/D16): **a run with a UI observing is byte-identical to the
-  same run without one.** The UI **reads; it must not cause.** (The one exception is *input* — a message
-  or an edit a person makes — which is already a declared, recorded event, not a side effect of being
-  watched.)
-- **Which views stay hot is a learned *policy*, like every other preference here.** A person does not
-  keep every belief current; she **focuses and analyzes** the ones that matter, and her attention
-  improves with experience. So the refresh priority is a **schedule** fitted from the journal (§1.5,
-  `agent_net.md`): *where attention went*, and *where a stale value actually cost a bad move*. It is
-  **trained offline and pinned per run**, exactly as a fitted weight is (D49/D51) — so the run stays
-  deterministic and replayable **without** recording every materialization (§1.12's `lr:Stale` is the
-  optimistic-concurrency safety net; this is the *proactive* twin). **Not even a person has perfect
-  truth maintenance** — the practical system is bounded-rational, and its schedule is learned.
-- **The second role, in both directions.** Presence is a dimension **orthogonal** to §1.18's *choice*
-  dimension: a **lowering** (domain → coordinate) and a **highering** (coordinate → action) can each be
-  eager or deferred, exact or costly. So a judge projects in **both** roles at once — it *is* the
-  coordinate (truth) and it *is*, or is not yet, computed (presence) — and a consumer reads it without
-  ever mistaking "not computed" for "not so".
-- **The rule.** **Truth is data and never competes; presence is a policy and always may.** Keep the two
-  layers apart: a view's *meaning* lives in the model; its *freshness* is engine/learner territory, per
-  run, never in a shared pack (D16) — and never a function of who is watching. Two checks follow: a
-  run with and without a UI is byte-identical; and a view a decision *depends* on is demand-fresh,
-  declared by the model.
+- **The semantic competition must not exist.** A judge only adds, so many hold at once and nothing
+  ranks them (`domino.md`). A **lowering** (domain to coordinate) is therefore a projection, never a
+  step someone chose to take — which is why a **tournament**'s standing ("one player is beating the
+  other") is a **view** (a fold over the game results), not an operation, and never competes with the
+  *moves*. The bug to forbid is a rule that only *reports*, written as a proposer: it would compete for
+  the tick.
+- **One competition only - the move.** A proposer competes about *what to do* (make this move, roll
+  the dice). A judge never enters that competition, however many there are.
+- **We do not model the practical departure.** A being with limited capacity defers a costly projection
+  and recomputes it "on focus". We take the **discipline** from that ("judges don't compete") and
+  **not the mechanism**: no `fresh` / `stale` / `deferred` state, no demand-driven refresh, no learned
+  refresh schedule. A run computes its views as it goes; a projection too expensive to keep current is
+  an **authoring / cost** matter (don't write it, or pay for it), not an engine feature. **Listed
+  limitation, not an open mechanism.**
+- **The observer rule - a test, not a feature.** Because there is no demand-driven refresh, the engine
+  is a function of the **model** and its **changes** alone. So **a run with a UI observing is
+  byte-identical to the same run without one** — the UI reads; it must not cause. (The "no authoring
+  pack" discipline, D16, applied to witnessing.)
+- **Where the cost is answered instead.** Sensing (§1.12) and the knowledge-cost objective (§1.17)
+  bound the expensive projections, and read sets (D33) make the unchanged ones free: recompute what
+  changed, and keep the rest cheap by **authoring**, not by scheduling. That is the whole of our
+  "keeping it current".
 
 ---
 
@@ -1016,15 +997,3 @@ fact.*
     forward-agency: a coarse classification *is* a choice), made sound. Open: does an operation
     *declare* its subpatterns, and is "fit" a **named leaf** (§1.7)? *(Do **not** make `where` partial;
     the exact steps stay boolean - `pyast`'s fold, once emitted, composes by structure, not by score.)*
-23. **The attention schedule (§1.19).** A judge's **second** role: the **view** is always true, its
-    **presence** (fresh / stale / deferred) is a **budget**, and only the second competes — that is
-    attention. Split the layers: a **read set** (D33) owns the **exact** half (inputs unchanged ⇒ still
-    fresh — not a choice, a fact); the **inexact** half defers a dear recompute, marks it `lr:Stale`,
-    and forces it only when a **listener** needs it. Two rules fall out: the set of forcing listeners is
-    **declared by the model** (`lr:listensTo`, the run's mode), **never by a UI**, so a run with and
-    without one is **byte-identical**; and which views stay hot is a **schedule learned offline and
-    pinned per run** (from the journal — where attention went, where a stale value cost a bad move,
-    §1.5), so the run stays deterministic with **no** per-materialization recording. First slice: mark a
-    judge deferred, force it on a listener, and check the run is byte-identical with and without an
-    observer; then learn the priority. (Sensing §1.12 is its costly move; §1.17 its objective; §1.18
-    its two directions.)
