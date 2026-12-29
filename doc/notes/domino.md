@@ -466,6 +466,14 @@ operation's own declaration**: an operation declares its inputs, and each input 
 the original seed's *"compile the judges from the operation declaration."* So what is learned is the
 **waypoint choice** plus the residual choices; the assembly is largely mechanical.
 
+There is **no operation-level *fit***, and this is worth stating plainly, because it is the easy
+mistake. The old two-level ranking (operation controllers over operations, then controllers over the
+candidates) is on the *throw* list above — its job is now **activation by judge**. An operation is not
+*ranked* and then *fit at that level*: it is **built** — its declared inputs are placed step by step by
+action proposers, and when they are all present it is *run*, like a tool call. The coarse choice is
+already an action proposer (one that *heads for* the operation); what the weights fit is the residual
+(`bench_fit`), never a separate score over the operation set.
+
 ### Result (2026-12-29) — the miner, first slice (built)
 
 *`engine/benchmarks/bench_miner.py --check`, green. It watches an operator over the `learn_recovery`
@@ -570,9 +578,11 @@ and `bench_actions` reads the new tick.*
   (The mined conditions are mutually exclusive on this corpus, so the weight is not yet load-bearing;
   it is the hook for overlapping conditions.)
 
-**Next, in order.** (a) the operation-level fit (the miner's boolean conditions, their weights fit
-rather than contrasted); (b) the miner reading the acquisition log instead of capturing live; (c) the
-**ask** — elicit the atom the machine must not invent (`grounding.md` §2).
+**Next, in order.** (a) the **assembly** — compile the judges (and the slot-filling action proposers)
+from an operation's declaration, so an operation is *built* step by step and run when its inputs are
+complete (the seed's *"compile the judges"*; the open question of an opaque operation's declared
+shape); (b) the miner reading the acquisition log instead of capturing live; (c) the **ask** — elicit
+the atom the machine must not invent (`grounding.md` §2).
 
 **What would falsify it.** A proposed rule that does not transfer to a second corpus (memorisation,
 not abstraction); a proposed rule that needs an atom the machine cannot invent and does not ask for;
