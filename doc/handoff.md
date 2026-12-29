@@ -68,8 +68,13 @@ the docs map in [`README.md`](README.md).*
   (applicability decides), so the migration drops it — a cleanup may remove only what a migration
   *proves* redundant, example by example (**not** wholesale: 41 controller uses, 25 `lr:steps`, 15
   experts, and the tools still run the old path).
-  **Next:** migrate the next example (or delete what `call-protocol` proved redundant); the miner
-  reading the acquisition log; the **ask**. Falsifiers live in the benches and in `domino.md`.
+  **Next moves (pick one):** (1) delete what `call-protocol` proved redundant — rewrite the example
+  and drop the driver for real (small; the existing test keeps it honest); (2) migrate the next example
+  — `two-jobs`, or the `folder-scan` + `big-folders` pair, where the controller is *not* redundant and
+  must become a consideration (this is what tells us what genuinely needs the old mechanism);
+  (3) tidy the new code's temporary bridges (the coexistence fallback; `derivation` vs *judge* naming)
+  as a no-behaviour-change pass. Recommended order: (1), then (2). Falsifiers live in the benches and in
+  `domino.md`.
 - **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
   **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and
