@@ -1,0 +1,10 @@
+@prefix req:  <https://loopingrules.org/request#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The words of the request/answer protocol (doc/notes/orchestration.md, doc/notes/ask.md). A request
+# asks for something (req:wants — a role), over something (req:over — its scope), and is answered
+# (req:answer). It is open while lr:status is lr:Pending and closed once it is lr:Done.
+req:Request a rdfs:Class ; rdfs:label "request" ;
+  rdfs:comment "an ask: something wanted, over some scope, awaiting an answer" .
+req:Want a rdfs:Class ; rdfs:label "what is wanted" ;
+  rdfs:comment "the role a request names; a domain answers it (the thin join)" .

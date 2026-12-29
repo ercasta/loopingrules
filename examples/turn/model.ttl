@@ -1,5 +1,6 @@
 @prefix lr:   <https://loopingrules.org/ns#> .
 @prefix tn:   <https://loopingrules.org/turn#> .
+@prefix req:  <https://loopingrules.org/request#> .
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
@@ -35,3 +36,18 @@ tn:MoveShape a sh:NodeShape ; sh:targetClass tn:Move ;
   rdfs:label "a turn" ;
   sh:property [ sh:path tn:game ; sh:minCount 1 ; sh:maxCount 1 ] ;
   sh:property [ sh:path tn:by ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+# --- the question *how many turns* is this domain's to answer --------------
+# A resolver: it reacts to an open request whose want is this turn pack's (req:wants tn:turnsPlayed),
+# reads its live measure, and — as a winning action proposer — MATERIALISES the answer on the sheet.
+# It is durable: the request can then close and the answer stays. The turn count it reads stays a
+# judge (a transient view), so the answer is a snapshot and the view keeps moving.
+tn:answerTurns a lr:ActionProposer ; rdfs:label "answer: how many turns" ;
+  lr:listensTo req:judgePending ;
+  lr:where """?r a req:Request ; req:wants tn:turnsPlayed ; req:over ?g ; req:pending true .
+              ?g tn:turns ?n .""" ;
+  lr:consideration [ rdfs:label "the turn count is known" ;
+                     lr:pattern "?g tn:turns ?n" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "r" ;
+  lr:insert "?r req:answer ?n ." .

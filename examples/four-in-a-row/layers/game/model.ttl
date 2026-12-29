@@ -2,6 +2,7 @@
 @prefix gm:   <https://loopingrules.org/game#> .
 @prefix tn:   <https://loopingrules.org/turn#> .
 @prefix gd:   <https://loopingrules.org/grid#> .
+@prefix req:  <https://loopingrules.org/request#> .
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
@@ -10,16 +11,14 @@
 # lowest empty cell in a column when pieces fall). Everything else here is generic to any game where
 # making a line wins, so two such games share it unchanged.
 #
-# The engine holds nothing but the moves (tn:Move, with the cell they took). Winning, drawing, whose
-# turn, and the open questions are all DERIVED, so the state the engine keeps stays small.
+# The engine holds nothing but the moves (tn:Move, with the cell they took). Winning, drawing and
+# whose turn are DERIVED (transient views); an *answer* to a question is not — a winning action
+# proposer materialises it on the sheet (doc/notes/ask.md), so it survives the request closing.
 
 # --- shapes ---------------------------------------------------------------
 gm:GameShape a sh:NodeShape ; sh:targetClass gm:Game ; rdfs:label "a game" ;
   sh:property [ sh:path gm:board ; sh:minCount 1 ; sh:maxCount 1 ] ;
   sh:property [ sh:path tn:startWith ; sh:minCount 1 ; sh:maxCount 1 ] .
-
-gm:QuestionShape a sh:NodeShape ; sh:targetClass gm:Question ; rdfs:label "a question" ;
-  sh:property [ sh:path gm:asks ; sh:minCount 1 ; sh:maxCount 1 ] .
 
 # --- who won, who drew, whose game is over --------------------------------
 
@@ -86,66 +85,73 @@ gm:judgeBlockingCell a lr:Judge ; rdfs:label "cells where the rival wins" ;
                }
              }""" .
 
-# --- questions, answered -----------------------------------------------
-# A question is a goal sitting in the sheet. The judges below drive each one to its answer, and the
-# moves wait until *every* question is answered, so the questions are settled before a turn is
-# played. (Adding a question to the sheet is enough to make it asked.)
+# --- the questions this domain answers -------------------------------------
+# A question is a req:Request whose want is this game pack's. A resolver reacts to it (its read set
+# is the open request, the pull), reads the live measure gm:wins, and — as a winning action proposer —
+# MATERIALISES the answer on the request. The request pack then closes it and says it. The measure
+# (gm:wins) stays a judge, so the answer is a snapshot and the view keeps moving.
 
-gm:judgeQuestionTurns a lr:Judge ; rdfs:label "answer: how many turns" ;
-  lr:query """CONSTRUCT { ?q gm:answer ?n ; lr:reached true }
-             WHERE { ?q a gm:Question ; gm:asks gm:TurnsPlayed ; gm:of ?g . ?g tn:turns ?n }""" .
+gm:answerMostWins a lr:ActionProposer ; rdfs:label "answer: who is winning most" ;
+  lr:listensTo req:judgePending ;
+  lr:where """?r a req:Request ; req:wants gm:mostWins ; req:pending true .
+              ?p gm:wins ?n .
+              FILTER NOT EXISTS { ?p2 gm:wins ?n2 . FILTER(?n2 > ?n) }""" ;
+  lr:consideration [ rdfs:label "the tally is known" ;
+                     lr:pattern "?p gm:wins ?n" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "r" ;
+  lr:insert "?r req:answer ?p ." .
 
-gm:judgeQuestionWins a lr:Judge ; rdfs:label "answer: who is winning most" ;
-  lr:query """CONSTRUCT { ?q gm:answer ?p ; lr:reached true }
-             WHERE {
-               ?q a gm:Question ; gm:asks gm:MostWins .
-               ?p gm:wins ?n .
-               FILTER NOT EXISTS { ?p2 gm:wins ?n2 . FILTER(?n2 > ?n) }
-             }""" .
-
-# Before anyone has won, "who is winning most" is answered by nobody in particular.
-gm:judgeQuestionWinsNone a lr:Judge ; rdfs:label "answer: no wins yet" ;
-  lr:query """CONSTRUCT { ?q gm:answer "no wins yet" ; lr:reached true }
-             WHERE { ?q a gm:Question ; gm:asks gm:MostWins .
-                     FILTER NOT EXISTS { ?p gm:wins ?n } }""" .
+# Before anyone has won, "who is winning most" is answered by nobody in particular (the default of
+# the ladder specified -> default -> ask -> stop, doc/notes/patterns.md §4).
+gm:answerMostWinsNone a lr:ActionProposer ; rdfs:label "answer: no wins yet" ;
+  lr:listensTo req:judgePending ;
+  lr:where """?r a req:Request ; req:wants gm:mostWins ; req:pending true .
+              FILTER NOT EXISTS { ?p gm:wins ?n }""" ;
+  lr:consideration [ rdfs:label "the question can be asked" ;
+                     lr:pattern "?r req:wants gm:mostWins" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "r" ;
+  lr:insert """?r req:answer "no wins yet" .""" .
 
 # --- the moves: three heuristics, competing -------------------------------
-# Each places one move; each waits until no question is left open. The winning move is in the
-# override bucket, so nothing can outbid it; blocking and developing share the normal bucket, and
-# blocking scores higher so it wins when it applies. "Developing" is the residual heuristic: it
-# scores by the cell's centrality, a *value* the engine reads (lr:value), not just a yes/no.
+# Each places one move; each waits until no request is left open (the game's reader — it chooses to
+# hold play until the questions are settled, doc/notes/ask.md). The winning move is in the override
+# bucket, so nothing can outbid it; blocking and developing share the normal bucket, and blocking
+# scores higher so it wins when it applies. "Developing" is the residual heuristic: it scores by the
+# cell's centrality, a *value* the engine reads (lr:value), not just a yes/no.
 
 gm:winNow a lr:ActionProposer ; rdfs:label "win now" ;
   lr:priority lr:Override ;
   lr:listensTo gm:judgeWinningCell ;
   lr:where """?g tn:turnOf ?p . ?g gm:winningCell ?cell .
-              FILTER NOT EXISTS { ?q a gm:Question . FILTER NOT EXISTS { ?q lr:reached true } }""" ;
+              FILTER NOT EXISTS { ?r2 req:pending true }""" ;
   lr:consideration [ rdfs:label "the mover can win here" ;
                      lr:pattern "?g gm:winningCell ?cell" ; lr:weight 1 ] ;
   lr:combine lr:Sum ;
-  lr:params "g cell" ;
+  lr:params "g cell p" ;
   lr:insert "[] a tn:Move ; tn:game ?g ; tn:by ?p ; gm:cell ?cell ." .
 
 gm:block a lr:ActionProposer ; rdfs:label "block" ;
   lr:priority lr:Normal ;
   lr:listensTo gm:judgeBlockingCell ;
   lr:where """?g tn:turnOf ?p . ?g gm:blockingCell ?cell .
-              FILTER NOT EXISTS { ?q a gm:Question . FILTER NOT EXISTS { ?q lr:reached true } }""" ;
+              FILTER NOT EXISTS { ?r2 req:pending true }""" ;
   lr:consideration [ rdfs:label "how much this player defends" ;
                      lr:pattern "?p gm:caution ?c" ; lr:value "?c" ; lr:weight 1 ] ;
   lr:combine lr:Sum ;
-  lr:params "g cell" ;
+  lr:params "g cell p" ;
   lr:insert "[] a tn:Move ; tn:game ?g ; tn:by ?p ; gm:cell ?cell ." .
 
 gm:develop a lr:ActionProposer ; rdfs:label "develop" ;
   lr:priority lr:Normal ;
   lr:listensTo tn:judgeTurn ;
   lr:where """?g tn:turnOf ?p . ?g gm:playable ?cell .
-              FILTER NOT EXISTS { ?q a gm:Question . FILTER NOT EXISTS { ?q lr:reached true } }""" ;
+              FILTER NOT EXISTS { ?r2 req:pending true }""" ;
   lr:consideration [ rdfs:label "a cell this player favours" ;
                      lr:pattern "?p gm:likes ?cell" ; lr:weight 0.3 ] ;
   lr:consideration [ rdfs:label "the cell is central" ;
                      lr:pattern "?cell gd:degree ?d" ; lr:value "?d" ; lr:weight 0.05 ] ;
   lr:combine lr:Sum ;
-  lr:params "g cell" ;
+  lr:params "g cell p" ;
   lr:insert "[] a tn:Move ; tn:game ?g ; tn:by ?p ; gm:cell ?cell ." .

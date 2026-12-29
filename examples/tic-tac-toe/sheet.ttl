@@ -2,12 +2,14 @@
 @prefix ttt:  <https://example.org/ttt#> .
 @prefix gm:   <https://loopingrules.org/game#> .
 @prefix tn:   <https://loopingrules.org/turn#> .
+@prefix req:  <https://loopingrules.org/request#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 # Two players, three games between them (so "who is winning the most" has something to count), and
-# two questions. The questions are goals: the game's judges answer them, and the moves wait until
-# they are answered. Add a question to this sheet and it will be asked and answered before the next
-# turn. Press autopilot and the games play out.
+# two questions. A question is a req:Request — a goal — and the moves wait until no request is open.
+# The domains answer it (a winning action proposer materialises the answer on the sheet), the
+# requests pack closes it and says it. Add a request to this sheet and it is asked and answered
+# before the next turn. Press autopilot and the games play out.
 
 ttt:alice a tn:Player ; rdfs:label "Alice" ;
   gm:caution 1 ;
@@ -20,11 +22,12 @@ ttt:g1 a gm:Game ; gm:board ttt:board ; tn:player ttt:alice , ttt:bob ; tn:start
 ttt:g2 a gm:Game ; gm:board ttt:board ; tn:player ttt:alice , ttt:bob ; tn:startWith ttt:bob .
 ttt:g3 a gm:Game ; gm:board ttt:board ; tn:player ttt:alice , ttt:bob ; tn:startWith ttt:alice .
 
-ttt:q1 a gm:Question ; gm:asks gm:TurnsPlayed ; gm:of ttt:g1 .
-ttt:q2 a gm:Question ; gm:asks gm:MostWins .
+ttt:q1 a req:Request ; req:wants tn:turnsPlayed ; req:over ttt:g1 ; lr:status lr:Pending .
+ttt:q2 a req:Request ; req:wants gm:mostWins ; lr:status lr:Pending .
 
 ttt:welcome lr:channel lr:out ; a lr:Say ; lr:text """Three games of tic-tac-toe between Alice and Bob.
 
 The board, the turns and the moves come from the layers turn, grid and game; this app only says
-which cells are playable. The two questions are goals — their answers are derived before a turn is
-played. Press autopilot: the games end, and you can ask the sheet who won the most.""" .
+which cells are playable. The two questions are requests — their answers are written by a winning
+action proposer before a turn is played. Press autopilot: the games end, and the sheet says the
+answers.""" .

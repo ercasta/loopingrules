@@ -9,11 +9,15 @@ stores a toggle the engine must keep flipping.
 - the words `tn:Move` (a turn), `tn:by` (who moved), `tn:game` (the round), `tn:player`,
   `tn:startWith`;
 - the judge **`tn:turns`** — how many turns a round has had;
-- the judge **`tn:turnOf`** — whose turn it is (the players alternate from the one who started).
+- the judge **`tn:turnOf`** — whose turn it is (the players alternate from the one who started);
+- the resolver **`tn:answerTurns`** — a winning action proposer that answers a `req:Request` whose
+  `req:wants` is `tn:turnsPlayed` (the question *how many turns have been played*), materialising
+  the answer on the sheet (see [`requests`](../requests)).
 
 ## What it requires
 
-Nothing. It is the innermost pack: no board, no game, no win.
+Nothing. It is the innermost pack: no board, no game, no win. (The resolver reads the request
+protocol, `req:`, but only when a question is asked.)
 
 ## Use
 

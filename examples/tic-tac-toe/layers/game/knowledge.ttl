@@ -1,13 +1,12 @@
 @prefix gm:   <https://loopingrules.org/game#> .
+@prefix req:  <https://loopingrules.org/request#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-# The words of a game: what it is played on, what a move took, and the two questions a game can be
-# asked. An "ask" is a value of gm:asks; a question naming it is answered by a judge in model.ttl.
+# The words of a game: what it is played on, and what a move took. (The questions a game answers are
+# requests — req:Request — and the want this pack answers is gm:mostWins, below.)
 gm:Game a rdfs:Class ; rdfs:label "game" ;
   rdfs:comment "a board, some players, and their turns" .
-gm:Question a rdfs:Class ; rdfs:label "question" ;
-  rdfs:comment "a goal sitting in the sheet: something to be answered before play continues" .
 
-gm:Ask a rdfs:Class ; rdfs:label "kind of question" .
-gm:TurnsPlayed a gm:Ask ; rdfs:label "how many turns have been played" .
-gm:MostWins    a gm:Ask ; rdfs:label "who is winning the most" .
+# What this pack can be asked: a request whose req:wants is this role is answered by gm:answerMostWins
+# (or, before anyone has won, gm:answerMostWinsNone).
+gm:mostWins a req:Want ; rdfs:label "who is winning the most" .

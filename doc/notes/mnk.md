@@ -62,27 +62,46 @@ concrete: with Bob bold and Alice cautious, Bob wins 2–1; set both cautious an
 The run stops on its own: when every game is over, `gm:playable` is empty and no move applies, so
 nothing scores above the floor — "stopping is a threshold" (`domino.md`).
 
-## The questions are goals, answered before a turn
+## The questions are requests, answered before a turn
 
-The exercise the user asked for: not post-hoc queries, but questions that **drive judges** and gate
-the moves. A question is a goal in the sheet:
+Not post-hoc queries, but questions that **drive the engine** and gate the moves. A question is a
+`req:Request` — a goal in the sheet:
 
 ```turtle
-ex:q1 a gm:Question ; gm:asks gm:TurnsPlayed ; gm:of ex:g1 .   # how many turns has g1 had?
-ex:q2 a gm:Question ; gm:asks gm:MostWins .                    # who is winning the most?
+ex:q1 a req:Request ; req:wants tn:turnsPlayed ; req:over ex:g1 ; lr:status lr:Pending .
+ex:q2 a req:Request ; req:wants gm:mostWins ; lr:status lr:Pending .
 ```
 
-The judges `gm:judgeQuestionTurns` and `gm:judgeQuestionWins` write `gm:answer` and `lr:reached true`,
-and **every move is gated** on no question being open. So adding a question is enough to make it
-asked, and the answers are settled before the next turn — the "goal-driven, without a goal engine"
-pattern from the README, with the judges as the answerer. "Who is winning the most" answers *no wins
-yet* on a fresh board, so it never deadlocks the play.
+The first pass answered them with **judges** (a derived `gm:answer`). That was wrong, and the
+correction is the point of the second version ([`ask.md`](ask.md)): a judge is **transient** — it is
+recomputed, never journaled, and its triples vanish when the request closes. An *answer* must
+survive, so a **winning action proposer** materialises it on the sheet:
 
-Measured (green): 3 games of tic-tac-toe play out (a winner each, 2–1); the same for four-in-a-row;
-`tn:turns` counts each game's own turns; `gm:wins` tallies across games; the questions are answered at
-load and stay current; the override beats the block (a position is set up where the mover can win at
-one cell and the rival threatens at another — `win now` plays the win); and no cell is taken twice
-in a game.
+- a **judge** is the *pull* (`req:judgePending`, and the live measures `tn:turns` / `gm:wins`);
+- the domain's **resolver** is a winning action proposer that writes `req:answer` (durable);
+- the [`requests`](../../examples/requests) pack closes the request (`lr:status lr:Done`) and says
+  the answer on `lr:out`;
+- whether play **waits** is the *reader's* choice — the game's moves read `req:pending` and hold
+  back. (It is not baked into the question pack.)
+
+The answer is a **snapshot**: `ttt:q1` answers `0` at the start while the live `tn:turns` keeps
+counting. So "who is winning most" answered at t0 is *no wins yet*; ask again after the games and it
+answers the leader. The live measures stay judges, so nothing is frozen that should move.
+
+Measured (green): both apps play out (tic-tac-toe 3–0 to the player who defends, four-in-a-row 2–1 —
+deterministic over runs); each request is answered by a resolver, **materialised on the sheet**,
+closed, and said; an unanswerable request holds the moves back; a request posted after play answers
+the leader; the override beats the block (a position where the mover can win at one cell and the
+rival threatens at another — `win now` plays the win); and the two apps share the four packs byte for
+byte.
+
+### The bug the example exposed
+
+The first pass was **nondeterministic** (the tally changed across runs). The cause: a consideration
+is evaluated with only `lr:params` bound, and `block`'s `?p gm:caution ?c` had the mover `?p` as an
+*anchor* variable, not a param — so it read *some* player's caution (whichever the store returned
+first). The fix is one word (`lr:params "g cell p"`). A lint — *a consideration reads a variable
+that is not a param* — would have caught it, and is worth adding (`bench_actions` / `test_actions`).
 
 ## Open points
 
@@ -99,8 +118,9 @@ in a game.
 ## The second version
 
 The prose this pack was meant to be authored *from* is the sectioned markdown of
-[`pack_authoring.md`](pack_authoring.md): **Terms** (move, board, cell, line, direction), **Judges**
-(turns, turn-of, winner, draw, wins, winning-cell, blocking-cell, the question answers), **Action
-proposers** (win now, block, develop), **Values** (`gm:caution`, `gm:likes`), **Operations** (none —
-this example has no tool calls). Writing that document and driving it through the authoring pipeline
-is the second version's job; it is the same content this pack now holds by hand.
+[`pack_authoring.md`](pack_authoring.md): **Terms** (move, board, cell, line, direction, request),
+**Judges** (turns, turn-of, winner, draw, wins, winning-cell, blocking-cell, the pending request),
+**Action proposers** (win now, block, develop, the resolvers, close, announce), **Values**
+(`gm:caution`, `gm:likes`), **Operations** (none — this example has no tool calls). Writing that
+document and driving it through the authoring pipeline is the second version's job; it is the same
+content the packs now hold by hand.

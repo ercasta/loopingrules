@@ -1,0 +1,48 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix req:  <https://loopingrules.org/request#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The request/answer waist. A model posts a req:Request; a domain answers it; this pack closes the
+# request and says the answer. Domain-free: it names no domain word.
+#
+# The split that matters (doc/notes/ask.md):
+#   - a **judge** is the *pull* — transient, it never materialises the answer;
+#   - a **winning action proposer** commits the durable writes (the answer, the close, the message).
+# The domain's resolver (in turn, game, …) is an action proposer that writes req:answer; this pack
+# then closes the request and announces the answer.
+
+# The frame is open: a payload carries any SPO; the interface owns its answer's shape, not this.
+req:RequestShape a sh:NodeShape ; sh:targetClass req:Request ; rdfs:label "a request" ;
+  sh:property [ sh:path req:wants ; sh:maxCount 1 ] ;
+  sh:property [ sh:path req:over ; sh:maxCount 1 ] ;
+  sh:property [ sh:path req:answer ] ;
+  sh:property [ sh:path lr:status ; sh:maxCount 1 ] .
+
+# The pull: which requests are still open. A resolver listens to this judge; a reader that wants to
+# wait for the answers reads it. A judge, so it stays transient — it does not hold the answer.
+req:judgePending a lr:Judge ; rdfs:label "requests still open" ;
+  lr:query """CONSTRUCT { ?r req:pending true }
+             WHERE { ?r a req:Request ; lr:status lr:Pending }""" .
+
+# An answer closes its request (the question-answering domain owns the lifecycle, so every question
+# closes the same way).
+req:close a lr:ActionProposer ; rdfs:label "close the request" ;
+  lr:where "?r a req:Request ; lr:status lr:Pending ; req:answer ?a ." ;
+  lr:consideration [ rdfs:label "the request has an answer" ;
+                     lr:pattern "?r req:answer ?a" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "r" ;
+  lr:delete "?r lr:status lr:Pending ." ;
+  lr:insert "?r lr:status lr:Done ." .
+
+# ... and says it to the reader, once.
+req:announce a lr:ActionProposer ; rdfs:label "say the answer" ;
+  lr:where """?r a req:Request ; req:answer ?a ; req:wants ?w . ?w rdfs:label ?want .
+              FILTER NOT EXISTS { ?said req:announces ?r }
+              BIND(CONCAT(STR(?want), ": ", STR(?a)) AS ?text)""" ;
+  lr:consideration [ rdfs:label "the request has an answer" ;
+                     lr:pattern "?r req:answer ?a" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "r" ;
+  lr:insert "[] lr:channel lr:out ; a lr:Say ; lr:text ?text ; req:announces ?r ." .

@@ -40,6 +40,8 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
 - [`patterns.md`](notes/patterns.md) — patterns and antipatterns; the recipe language (§4).
 - [`mnk.md`](notes/mnk.md) — the m,n,k family: tic-tac-toe and four-in-a-row lowered onto three
   inner packs (`turn`, `grid`, `game`); questions as goals that gate the moves.
+- [`ask.md`](notes/ask.md) — question answering as a waist: judges pull, a winning action proposer
+  commits the answer; the request/answer ports; a sentence's transformations to awaken the protocol.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.

@@ -1,4 +1,5 @@
 @prefix tn:   <https://loopingrules.org/turn#> .
+@prefix req:  <https://loopingrules.org/request#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 # The words of alternation, as knowledge: a round robin is played by players, in an order.
@@ -6,3 +7,6 @@ tn:Player a rdfs:Class ; rdfs:label "player" ;
   rdfs:comment "one of the agents that take turns" .
 tn:Move a rdfs:Class ; rdfs:label "turn" ;
   rdfs:comment "one move: a player, in a round" .
+
+# What this pack can be asked: a request whose req:wants is this role is answered by tn:answerTurns.
+tn:turnsPlayed a req:Want ; rdfs:label "how many turns have been played" .
