@@ -22,12 +22,14 @@ req:RequestShape a sh:NodeShape ; sh:targetClass req:Request ; rdfs:label "a req
 # The pull: which requests are still open. A resolver listens to this judge; a reader that wants to
 # wait for the answers reads it. A judge, so it stays transient — it does not hold the answer.
 req:judgePending a lr:Judge ; rdfs:label "requests still open" ;
+  rdfs:comment "a request nobody has answered yet; a resolver listens to this" ;
   lr:query """CONSTRUCT { ?r req:pending true }
              WHERE { ?r a req:Request ; lr:status lr:Pending }""" .
 
 # An answer closes its request (the question-answering domain owns the lifecycle, so every question
 # closes the same way).
 req:close a lr:ActionProposer ; rdfs:label "close the request" ;
+  rdfs:comment "an answer closes its request, so every question closes the same way" ;
   lr:where "?r a req:Request ; lr:status lr:Pending ; req:answer ?a ." ;
   lr:consideration [ rdfs:label "the request has an answer" ;
                      lr:pattern "?r req:answer ?a" ; lr:weight 1 ] ;
@@ -38,6 +40,7 @@ req:close a lr:ActionProposer ; rdfs:label "close the request" ;
 
 # ... and says it to the reader, once.
 req:announce a lr:ActionProposer ; rdfs:label "say the answer" ;
+  rdfs:comment "the answer is said once on lr:out, so a person sees it" ;
   lr:where """?r a req:Request ; req:answer ?a ; req:wants ?w . ?w rdfs:label ?want .
               FILTER NOT EXISTS { ?said req:announces ?r }
               BIND(CONCAT(STR(?want), ": ", STR(?a)) AS ?text)""" ;

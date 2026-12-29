@@ -1,7 +1,7 @@
 """Headless CLI.
 
     lr apps  <project>                 list applications with validity and scores
-    lr run   <project> [--yes] [--trust-code] [--max-ticks N] [--save] [--svg out.svg]
+    lr run   <project> [--yes] [--trust-code] [--max-ticks N] [--save] [--explain] [--svg out.svg]
     lr check <project> [--trust-declared] [--trust-code] [--json]   run to rest; exit 0 ok / 1 failed / 2 incomplete
     lr check   <project>                 run it to rest and report (CI, pre-commit)
     lr run   <project> --listen [--yes]    messages in on stdin, lr:out messages on stdout
@@ -38,6 +38,22 @@ def _short(term, g) -> str:
 def _bindings(app: Application, g) -> str:
     return "  ".join(f"[dim]?{k}[/]={_short(v, g)}" for k, v in sorted(app.bindings.items())
                      if k not in ("cmd", "line", "path", "text"))
+
+
+def _explain(report, console: Console) -> None:
+    """Print why the tick's winner won (doc/notes/domino.md): the proposer's gloss, the judges that
+    woke it, and each consideration's contribution -- the score, pointed at piece by piece."""
+    rec = next((x for x in (report.records if report else ()) if x.status == "chosen"), None)
+    if rec is None:
+        return
+    if rec.comment:
+        console.print(f"           [dim]why:[/] {rec.comment}")
+    for name, comment in rec.woken_by:
+        console.print(f"           [dim]woken by[/] [cyan]{name}[/]"
+                      + (f" [dim]— {comment}[/]" if comment else ""))
+    for reason, contribution in rec.reasons:
+        if contribution:
+            console.print(f"           [dim]{contribution:+.2f}[/] {reason}")
 
 
 def apps_table(eng: Engine) -> Table:
@@ -96,6 +112,8 @@ def cmd_run(args, console: Console) -> int:
             a = r.application
             console.print(f"[dim]tick {tick:>3}[/]  [bold cyan]{a.operation.name:<18}[/] "
                           f"{_bindings(a, eng.sheet)}")
+            if getattr(args, "explain", False):
+                _explain(r.report, console)
         elif r.status == "awaiting-approval":
             console.print("[yellow]⏸ paused: a tool call is awaiting approval[/]")
         elif r.status == "stopped":
@@ -341,6 +359,8 @@ def main(argv: list[str] | None = None) -> int:
     p_run.add_argument("--yes", action="store_true", help="approve every tool call")
     p_run.add_argument("--max-ticks", type=int, default=None)
     p_run.add_argument("--save", action="store_true", help="also write a snapshot (every change is journaled anyway)")
+    p_run.add_argument("--explain", action="store_true",
+                       help="explain each tick: the judges that woke the proposer and each consideration's contribution")
     p_run.add_argument("--listen", action="store_true",
                        help="read lr:in messages from stdin and print lr:out messages (D25)")
     p_run.add_argument("--validate", action=argparse.BooleanOptionalAction, default=None,

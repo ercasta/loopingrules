@@ -11,13 +11,22 @@ from dataclasses import dataclass, field
 
 @dataclass
 class Record:
-    """One candidate reaching the selection, for provenance: who proposed it, what, and its fate."""
+    """One candidate reaching the selection, for provenance: who proposed it, what, and its fate.
+
+    The last three fields are the *explanation* (doc/notes/domino.md): the proposer's authored gloss,
+    the judges whose firing woke it, and the score pointed at piece by piece. They are structured, so
+    the same evidence reaches the UI, the activity log and (later) the authoring pipeline.
+    """
+
     proposer: str
     operation: str
     bindings: dict
     score: float
     probability: float = 1.0
     status: str = "not checked"  # chosen / not checked / invalid: <why>
+    comment: str = ""                      # the proposer's rdfs:comment
+    woken_by: list = field(default_factory=list)  # (judge name, judge comment) that had output
+    reasons: list = field(default_factory=list)   # (consideration label, contribution)
 
 
 @dataclass

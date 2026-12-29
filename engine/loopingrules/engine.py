@@ -664,6 +664,9 @@ class Engine:
             if not self._awake(p):
                 continue
             report.consulted.append(p.name)
+            # why this proposer is awake: the judges it names that produced a report this tick
+            woken = tuple((d.name, d.comment) for d in self.judges
+                          if d.iri in p.listens_to and self.derived.outputs.get(d.iri))
             for app in match(self.view, p.operation, self.model, matcher):
                 build(app, self.view, self.model, matcher)
                 self._protect_knowledge([app])
@@ -672,12 +675,16 @@ class Engine:
                 # postconditions hold; the shapes don't gate an action (domino.md)
                 if not tick.check(app, self.resulting_state(app), shacl=False):
                     continue
-                candidates.append(Candidate(p, app, p.score(self.view, app.bindings, prefixes)))
+                score = p.score(self.view, app.bindings, prefixes)
+                reasons = tuple(p.breakdown(self.view, app.bindings, prefixes))
+                candidates.append(Candidate(p, app, score, reasons, woken))
         winner = select_action(candidates, thresholds)
         for c in candidates:
             report.records.append(Record(c.proposer.name, str(c.application.operation.iri),
                                          dict(c.application.bindings), c.score, 1.0,
-                                         "chosen" if c is winner else "not checked"))
+                                         "chosen" if c is winner else "not checked",
+                                         comment=c.proposer.comment, woken_by=list(c.woken_by),
+                                         reasons=list(c.reasons)))
         if record and winner is not None:
             self.record_action(winner, candidates)  # the acquisition record (doc/notes/domino.md)
         return (winner.application if winner else None), report
@@ -693,6 +700,10 @@ class Engine:
                               source="autopilot")
         rec["choice"]["proposer"] = winner.proposer.name
         rec["choice"]["utility"] = float(winner.score)
+        # the explanation, recorded so the decision is self-explaining (D49/D52, pack_authoring §5)
+        rec["choice"]["comment"] = winner.proposer.comment
+        rec["choice"]["reasons"] = [{"reason": r, "contribution": float(v)} for r, v in winner.reasons]
+        rec["choice"]["woken_by"] = [{"judge": n, "comment": c} for n, c in winner.woken_by]
         for entry, c in zip(rec["support"], candidates):
             entry["proposer"] = c.proposer.name
             entry["utility"] = float(c.score)

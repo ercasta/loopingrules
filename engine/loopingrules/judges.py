@@ -58,6 +58,7 @@ class Judge:
     code: str = ""                     # "file.py#name"
     root: object = None                # the folder of the .ttl that declared it (Path | None)
     slice: tuple = ()                  # ((s, p, o), ...) the slice the function may see
+    comment: str = ""                  # an authored gloss (rdfs:comment), for an explanation
 
 
 def _read_slice(g: Graph, iri: URIRef) -> tuple:
@@ -113,7 +114,8 @@ def load_judges(g: Graph, layer: str | None = None, root=None) -> list[Judge]:
                 writes.add(p)
                 if p == RDF.type:
                     writes.add((RDF.type, o) if not isinstance(o, Variable) else ALL)
-            out.append(Judge(iri, name, str(query), layer, reads(text), frozenset(writes), frozenset(preds)))
+            out.append(Judge(iri, name, str(query), layer, reads(text), frozenset(writes),
+                             frozenset(preds), comment=str(g.value(iri, RDFS.comment) or "")))
             continue
         if algorithm is None:
             raise ValueError(f"judge {name} has no lr:query")
@@ -126,7 +128,8 @@ def load_judges(g: Graph, layer: str | None = None, root=None) -> list[Judge]:
             raise ValueError(f"judge {name}: lr:derives must be predicates")
         writes = frozenset(ALL if d == RDF.type else d for d in derives)
         out.append(Judge(iri, name, "", layer, _slice_keys(slice_), writes, derives,
-                         algorithm=True, code=str(algorithm), root=root, slice=slice_))
+                         algorithm=True, code=str(algorithm), root=root, slice=slice_,
+                         comment=str(g.value(iri, RDFS.comment) or "")))
     return out
 
 

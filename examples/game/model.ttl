@@ -58,6 +58,7 @@ gm:judgeWins a lr:Judge ; rdfs:label "games won, per player" ;
 
 # The mover can win by taking this cell.
 gm:judgeWinningCell a lr:Judge ; rdfs:label "cells where the mover wins" ;
+  rdfs:comment "the mover is one move from a line at this cell" ;
   lr:query """CONSTRUCT { ?g gm:winningCell ?cell }
              WHERE {
                ?g tn:turnOf ?p ; gm:board ?b ; gm:playable ?cell .
@@ -72,6 +73,7 @@ gm:judgeWinningCell a lr:Judge ; rdfs:label "cells where the mover wins" ;
 
 # The rival can win by taking this cell, so the mover must take it first.
 gm:judgeBlockingCell a lr:Judge ; rdfs:label "cells where the rival wins" ;
+  rdfs:comment "the rival is one move from a line at this cell" ;
   lr:query """CONSTRUCT { ?g gm:blockingCell ?cell }
              WHERE {
                ?g tn:turnOf ?me ; gm:board ?b ; gm:playable ?cell ; tn:player ?p .
@@ -92,6 +94,7 @@ gm:judgeBlockingCell a lr:Judge ; rdfs:label "cells where the rival wins" ;
 # (gm:wins) stays a judge, so the answer is a snapshot and the view keeps moving.
 
 gm:answerMostWins a lr:ActionProposer ; rdfs:label "answer: who is winning most" ;
+  rdfs:comment "a request asked who is winning most; this writes the leader down" ;
   lr:listensTo req:judgePending ;
   lr:where """?r a req:Request ; req:wants gm:mostWins ; req:pending true .
               ?p gm:wins ?n .
@@ -122,6 +125,7 @@ gm:answerMostWinsNone a lr:ActionProposer ; rdfs:label "answer: no wins yet" ;
 # cell's centrality, a *value* the engine reads (lr:value), not just a yes/no.
 
 gm:winNow a lr:ActionProposer ; rdfs:label "win now" ;
+  rdfs:comment "the mover completes a line here, so it takes the cell at once (an override)" ;
   lr:priority lr:Override ;
   lr:listensTo gm:judgeWinningCell ;
   lr:where """?g tn:turnOf ?p . ?g gm:winningCell ?cell .
@@ -133,6 +137,7 @@ gm:winNow a lr:ActionProposer ; rdfs:label "win now" ;
   lr:insert "[] a tn:Move ; tn:game ?g ; tn:by ?p ; gm:cell ?cell ." .
 
 gm:block a lr:ActionProposer ; rdfs:label "block" ;
+  rdfs:comment "the rival would complete a line here; a cautious mover takes the cell first" ;
   lr:priority lr:Normal ;
   lr:listensTo gm:judgeBlockingCell ;
   lr:where """?g tn:turnOf ?p . ?g gm:blockingCell ?cell .
@@ -144,6 +149,7 @@ gm:block a lr:ActionProposer ; rdfs:label "block" ;
   lr:insert "[] a tn:Move ; tn:game ?g ; tn:by ?p ; gm:cell ?cell ." .
 
 gm:develop a lr:ActionProposer ; rdfs:label "develop" ;
+  rdfs:comment "no line is at stake, so take the mover's favourite cell, else the most central" ;
   lr:priority lr:Normal ;
   lr:listensTo tn:judgeTurn ;
   lr:where """?g tn:turnOf ?p . ?g gm:playable ?cell .

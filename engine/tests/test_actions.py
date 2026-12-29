@@ -279,3 +279,28 @@ def test_the_tick_writes_an_acquisition_record(tmp_path):
     assert rec["choice"]["proposer"] == "do it"  # the choice carries who proposed it
     assert rec["choice"]["operation"].endswith("doIt")
     assert rec["support"]  # the full support: the competing actions (here its one)
+    assert rec["choice"]["reasons"]  # and the explanation is recorded with the choice
+
+
+def test_the_report_explains_the_winner(tmp_path):
+    # the report carries the proposer's gloss, the judges that woke it, and the score per
+    # consideration (doc/notes/domino.md) -- structured, so it reaches the UI, the log and a parse.
+    model = PFX + '''
+ex:judgeOpen a lr:Judge ; rdfs:label "open items" ; rdfs:comment "an item still to do" ;
+  lr:query """CONSTRUCT { ex:goal ex:open ?x } WHERE { ?x a ex:Item ; ex:state "todo" }""" .
+ex:doIt a lr:ActionProposer ; rdfs:label "do it" ; rdfs:comment "an open item is finished" ;
+  lr:listensTo ex:judgeOpen ;
+  lr:consideration [ rdfs:label "there is something to do" ;
+                     lr:pattern """ex:goal ex:open ?x""" ; lr:weight 1 ; lr:hard true ] ;
+  lr:combine lr:Sum ;
+  lr:params "x" ;
+  lr:where """ex:goal ex:open ?x . ?x ex:state "todo" .""" ;
+  lr:delete """?x ex:state "todo" """ ;
+  lr:insert """?x ex:state "done" """ .
+'''
+    eng = make(tmp_path, model, TODO_SHEET)
+    app, report = eng.decide_actions()
+    rec = next(r for r in report.records if r.status == "chosen")
+    assert rec.comment == "an open item is finished"
+    assert ("open items", "an item still to do") in [tuple(j) for j in rec.woken_by]
+    assert ("there is something to do", 1.0) in [(reason, round(float(v), 6)) for reason, v in rec.reasons]

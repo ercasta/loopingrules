@@ -23,6 +23,7 @@ tn:judgeTurns a lr:Judge ; rdfs:label "turns played" ;
 # after the one it reads; and tn:startWith fixes one row per round even before the first move.)
 # SPARQL has no modulo operator, so the parity is computed with FLOOR.
 tn:judgeTurn a lr:Judge ; rdfs:label "whose turn" ;
+  rdfs:comment "the players alternate, so the starter moves on an even number of moves" ;
   lr:query """CONSTRUCT { ?g tn:turnOf ?p }
              WHERE {
                ?g tn:player ?p ; tn:startWith ?start ; tn:turns ?n .
@@ -43,6 +44,7 @@ tn:MoveShape a sh:NodeShape ; sh:targetClass tn:Move ;
 # It is durable: the request can then close and the answer stays. The turn count it reads stays a
 # judge (a transient view), so the answer is a snapshot and the view keeps moving.
 tn:answerTurns a lr:ActionProposer ; rdfs:label "answer: how many turns" ;
+  rdfs:comment "a request asked how many turns; this writes the count down (a snapshot)" ;
   lr:listensTo req:judgePending ;
   lr:where """?r a req:Request ; req:wants tn:turnsPlayed ; req:over ?g ; req:pending true .
               ?g tn:turns ?n .""" ;

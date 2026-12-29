@@ -80,18 +80,26 @@ class ActionProposer:
     priority: str = NORMAL
     threshold: float | None = None  # overrides the bucket's threshold
     layer: str | None = None
+    comment: str = ""  # an authored gloss (rdfs:comment): the why, shown in an explanation
+
+    def breakdown(self, view: Graph, bindings: dict, prefixes: str) -> list[tuple[str, float]]:
+        """Each consideration's reason (its label) and contribution: the score, pointed at piece by
+        piece (doc/notes/domino.md: 'you can point at each contribution and say what it added')."""
+        out = []
+        for c in self.considerations:
+            if c.value is None:
+                reason = c.label or c.pattern
+                contribution = c.weight if holds(view, Condition(reason, c.pattern), bindings, prefixes) else 0.0
+            else:
+                reason = c.label or f"{c.pattern} → {c.value}"
+                contribution = c.weight * _number(view, c.pattern, c.value, bindings, prefixes)
+            out.append((reason, contribution))
+        return out
 
     def contributions(self, view: Graph, bindings: dict, prefixes: str) -> list[float]:
         """Each consideration's contribution: its weight where a boolean pattern matches, else 0;
         or `weight * value` where a valued pattern matches (0 where it does not)."""
-        out = []
-        for c in self.considerations:
-            if c.value is None:
-                cond = Condition(c.label or c.pattern, c.pattern)
-                out.append(c.weight if holds(view, cond, bindings, prefixes) else 0.0)
-            else:
-                out.append(c.weight * _number(view, c.pattern, c.value, bindings, prefixes))
-        return out
+        return [v for _reason, v in self.breakdown(view, bindings, prefixes)]
 
     def score(self, view: Graph, bindings: dict, prefixes: str) -> float:
         """The utility of this action: its considerations combined, then squeezed for comparison."""
@@ -229,7 +237,7 @@ def load_action_proposers(g: Graph, layer: str | None = None) -> list[ActionProp
             combine=combine, priority=priority,
             threshold=None if g.value(iri, LR.threshold) is None
             else _ratio(g.value(iri, LR.threshold), f"action proposer {name}"),
-            layer=layer,
+            layer=layer, comment=str(g.value(iri, RDFS.comment) or ""),
         ))
     return out
 
@@ -249,6 +257,8 @@ class Candidate:
     proposer: ActionProposer
     application: Application
     score: float
+    reasons: tuple = ()    # ((reason label, contribution), ...): the score, pointed at
+    woken_by: tuple = ()   # ((judge name, judge comment), ...): why the proposer was awake
 
 
 def select(candidates: list[Candidate], thresholds: dict[str, float] | None = None) -> Candidate | None:

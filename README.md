@@ -517,6 +517,7 @@ engine/.venv/Scripts/lr add-layer exports/big-folders-0.2.0.lr.zip my-copy
 | `--yes` | approve every call automatically |
 | `--max-ticks N` | stop after N ticks |
 | `--save` | also write a snapshot (every change is journaled anyway) |
+| `--explain` | explain each tick: the judges that woke the proposer, and each consideration's contribution |
 | `--svg out.svg` | export the console output as an SVG |
 
 To scan a different folder, edit `ex:path` in `examples/folder-scan/sheet.ttl`. On Windows, shell calls go through Git Bash. You can override this with the `LR_SHELL` environment variable.

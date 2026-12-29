@@ -70,6 +70,7 @@ cd ui && npm install && npm run build                   # served by `lr serve`; 
 | `store.py` | `copy_graph`, `apply_delta`, `prologue`, `prepared()` query cache |
 | `project.py` | project folder, `.lr/` journal + snapshot, undo, minting (`gen:`), layers; `sheet_at` (D52) |
 | `activity.py` | D49/D52: the durable decision log (`~/.loopingrules/activity.jsonl`); `record`/`read`, `reconstruct` |
+| `reports.py` | the per-tick selection report: who was consulted, each candidate's fate, and the structured **explanation** (the proposer's gloss, the judges that woke it, each consideration's contribution) |
 | `package.py` | export/import, manifest (`lr:mayRun`, `lr:extends`), `add_layer` |
 | `nl.py` | runtime NL→draft converter (shapes + a pack lexicon + `lr:InputGoal` registry) |
 | `security.py` / `trust.py` | refuse `SERVICE`/`FROM`; the shell-command template allowlist |
