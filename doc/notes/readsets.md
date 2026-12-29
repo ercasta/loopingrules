@@ -4,7 +4,7 @@
 
 *Design note, 2026-12-12. Not built. Extends D33; diagnoses the cost D55 (dimensions) and D56
 (hubs) both paid, and proposes the fix. Read it with [`patterns.md`](patterns.md) §6/§7,
-[`vocabulary.md`](vocabulary.md) §6, [`derivations.md`](derivations.md) (D54),
+[`vocabulary.md`](vocabulary.md) §6, [`judges.md`](judges.md) (D54),
 [`hubs.md`](hubs.md), and D3 (sugar over SPARQL, not a new engine).*
 
 D33 keeps candidates and scores across ticks, rebuilding only what a change *could* affect —
@@ -105,9 +105,9 @@ declared class* (the D23 pattern lint, [`patterns.md`](patterns.md) §7).
 
 ## 8. What it corrects
 
-D55 and D56 both named a "middle path" — factor the coupling into a **derivation** of
+D55 and D56 both named a "middle path" — factor the coupling into a **judge** of
 `ar:compatible`, keeping constant predicates with one place to edit. That path is **blocked**: D38
-forbids variable predicates in derivations, so such a derivation would enumerate dimensions by hand.
+forbids variable predicates in judges, so such a judge would enumerate dimensions by hand.
 The operation-level **domain-aware read set** is strictly better — fully knowledge-only *and* narrow.
 
 ## 9. First slice
@@ -149,5 +149,5 @@ The **lint** (`unbounded_names`, `lint.lint_unbounded`) names a dynamic name D57
 scoped to the **project's own** operations (a library pack is not the model author's to fix), and
 exempts a **delete by name** (`?n ?p ?o`, which *should* read `ALL`).
 
-**Still open.** The universe is **knowledge** only — a binding or member written by a *derivation*
+**Still open.** The universe is **knowledge** only — a binding or member written by a *judge*
 at runtime would need the universe recomputed when its key is touched (the residual).

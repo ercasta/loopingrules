@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from rdflib import Graph
 
+from loopingrules.actions import load_action_proposers
 from loopingrules.controllers import load_controllers
 from loopingrules.engine import Engine
 from loopingrules.operations import load_operations
@@ -64,7 +65,9 @@ def test_operation_outside_the_subset_is_refused_at_load():
 @pytest.mark.parametrize("example", ["folder-scan", "folder-scan-goal", "train-recipes", "purchase", "two-jobs", "call-protocol"])
 def test_examples_fit_the_subset(example):
     model = Graph().parse(EXAMPLES / example / "model.ttl")
-    assert load_operations(model)
+    # the moves are operations, or -- call-protocol -- action proposers (whose anchor is checked
+    # for the same subset); either way the example's patterns fit D23.
+    assert load_operations(model) or load_action_proposers(model)
 
 
 # --- weights ---------------------------------------------------------------

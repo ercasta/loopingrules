@@ -96,7 +96,7 @@ def run() -> bool:
         eng = make(Path(tmp), BOOK + FILLERS)
 
         print("Part 1 -- the declaration compiles: judges from the operation's shape\n")
-        compiled = [d for d in eng.derivations if str(d.iri).endswith(tuple(
+        compiled = [d for d in eng.judges if str(d.iri).endswith(tuple(
             f"-input-{s.param}" for s in eng.operations[0].inputs))]
         print(f"    ex:book declares {len(eng.operations[0].inputs)} inputs and no SPARQL "
               f"for them; the engine compiled {len(compiled)} judges:")

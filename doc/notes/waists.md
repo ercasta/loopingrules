@@ -374,7 +374,7 @@ the goal kept — the code is kept for the same reasons: to act on it, explain i
 ### What a pack must declare (its signature)
 
 A pack that introduces a coordinate therefore carries three things: the **coordinate and its model**
-(name, values, law); the **projection** into it (a derivation or an algorithm tool — *not* an
+(name, values, law); the **projection** into it (a judge or an algorithm tool — *not* an
 operation, §1.16); and the operations/judges that read it. Put together, that is the pack's **signature**:
 the coordinates it **provides** and the coordinates it **requires**. The shared funnel provides the
 low coordinates (`entity`, `formula`); a conformance goal pack requires `formula` and provides
@@ -475,7 +475,7 @@ call, not swap a constant).
 
 **Reading — the repair is per coordinate, not per shape.** The act-back is **one op per
 coordinate** — the coordinate's own **way back** (the lens's `put`, `policy_engine.md` §1.18 /
-Open 21: *"is a lens just a derivation one way and an operation the other?"* — the first measurement
+Open 21: *"is a lens just a judge one way and an operation the other?"* — the first measurement
 says the operation side is real and coordinate-specific) — but it is **keyed on the coordinate, not on
 the shape**: the one rounding op covers every shape. So the highering count grows with the
 **coordinate set** (`k`: `basis`, `rounding`, …), **not** with the shapes (`k·m`) — the same
@@ -531,6 +531,13 @@ two-jobs), `layers/core` (2: purchase, train-recipes), `travel-reasons` (3) and 
 **mechanism** for reuse — `lr:extends` — is used only **5 times** (the rubik chain, folder-scan, the
 architect layers). So **cross-app reuse is by copy-paste, not by reference** — M×N, and it will drift:
 one edit per copy.
+
+> **2026-12-29 — the corpus moved.** Migrating `call-protocol` to action proposers
+> ([`domino.md`](domino.md)) removed its three `lr:Operation`s (now `lr:ActionProposer`s) and its
+> `layers/requests/requests.ttl` diverged (the driver was dropped), so the corpus is now **174
+> instances / 152 distinct**. `dup_ops` (18) and the reference count (5) are unchanged — a driver is
+> not an operation, so `requests.ttl` (shape + controller, no operation) leaving the byte-identical
+> group does not move `dup_ops`.
 
 ### Intrinsic, or how we built it? (the question that decides the fix)
 

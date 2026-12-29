@@ -28,7 +28,7 @@ LoopingRules is a working "semantic spreadsheet".
 - **Engine:** Python (rdflib + pySHACL, optional pyoxigraph mirror). Operations are SPARQL
   `WHERE`/`DELETE`/`INSERT`; SHACL guards every result (D41 lets validation be switched off);
   controllers are SPARQL queries whose scores are summed; a net of proposers/rescorers picks
-  (D34–D36, D49); derivations keep current consequences without truth maintenance (D38, D54);
+  (D34–D36, D49); judges keep current consequences without truth maintenance (D38, D54);
   autopilot runs until nothing applies.
 - **Interfaces:** a FastAPI server, a React/Vite UI, the headless `lr` CLI.
 - **Safety:** shell tools with per-call approval + a per-user template allowlist; `SERVICE`/`FROM`
@@ -64,7 +64,7 @@ cd ui && npm install && npm run build                   # served by `lr serve`; 
 | `operations.py` | parse operations; `match`/`build` (guards + effects, D36); `application_for`; templates filled in Python; fresh nodes minted |
 | `proposers.py` | D35/D36: `lr:Proposer`, triggers, the net, softmax/mixing, proposals as data; D37 `lr:reads`/`read_graph` |
 | `experts.py` | a hierarchical router over operation owners: `lr:Expert`/`lr:Pool`/`lr:PoolController`, hand-raise, intensity, inertia |
-| `derivations.py` | D38: `lr:Derivation` loading, order, `faults`; `Engine._derive`/`refresh` |
+| `judges.py` | D38: `lr:Judge` loading, order, `faults`; `Engine._derive`/`refresh` |
 | `authoring.py` | D39: statement splitter, rewriting one definition in its file, `ModelEditor`, `preview` |
 | `proposer_code.py` | D37: `CodeRef` (file, name, SHA-256) and `load` of `lr:implementation` |
 | `controllers.py` | SPARQL scoring; `lr:OperationController` (ranks operations) and `lr:Controller` (within one), D34; layers |

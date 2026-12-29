@@ -28,7 +28,7 @@ Two places a small model fits:
 - **Business rules are already (situation, action) pairs.** *"If the order exceeds the credit limit,
   hold the shipment."* *"An invoice unpaid after 30 days accrues interest."* That is the blackboard's
   native decomposition (the M+N bet of [`patterns.md`](patterns.md) §1) — the translator does not
-  invent the factoring, it *classifies* each rule: condition → a **derivation** (mechanical), a
+  invent the factoring, it *classifies* each rule: condition → a **judge** (mechanical), a
   **guard**, or a **shape**; action → an **operation**; priorities → **controllers**; nouns →
   **vocabulary**.
 - **The target is verifiable.** A pack is Turtle the engine loads, validates (`lr check`, SHACL) and

@@ -31,7 +31,7 @@ score, then a candidate score within). Its owner is the **policy**; Utility AI i
 
 **5 · Projection — *facts about the state*.**
 A transformation that yields **facts** — not candidates, not preferences: the effect of a span, a
-reachability, a lint finding. Its owner is a **derivation** or an **algorithm tool**. It must be
+reachability, a lint finding. Its owner is a **judge** or an **algorithm tool**. It must be
 **pure, deterministic, and read only what it declares**.
 
 ## The pipeline
@@ -59,7 +59,7 @@ This is not pedantry — it draws the **language boundary**, and it answers "is 
 | **staging** | conditions (**SPARQL**) + a **scope** | a marker is a join today; a *scope* primitive is missing |
 | **selection** | the **engine** (control *around* the queries) | the queries are *inside* selection, not it |
 | **scoring** | the **soft algebra** over **named features** | SPARQL supplies the *features*; composition is not a query |
-| **projection** (simple) | derivations (**SPARQL**) | declarative facts |
+| **projection** (simple) | judges (**SPARQL**) | declarative facts |
 | **projection** (algorithmic) | an **algorithm tool** (code over a slice) | SPARQL is not a traversal / iteration language |
 
 The smell, if it ever appears: a score written *as a query*, or an algorithm written *as operations* —

@@ -189,6 +189,12 @@ patterns, D23).
 *Built: [`examples/call-protocol`](../../examples/call-protocol), `tests/test_call_protocol.py` (it joins
 the D23 and D34 sweeps).*
 
+> **2026-12-29 — the moves are action proposers now.** The example migrated to the action-proposer
+> model ([`domino.md`](domino.md)): `A1`/`B1`/`A2` are `lr:ActionProposer`s and the naive fair driver
+> (`pendingFirst`) was **dropped** — in this example each step has exactly one applicable action, so
+> applicability alone decides. The driver returns for Phase 2, where requests compete. `lr:answers`
+> (here `req:servedBy`) stays as the *capability declaration*.
+
 - **Caller model** (`train`): op `A1` posts `[] lr:Request lr:wants train:SearchResult ; lr:over
   ?trip ; lr:caller ?job ; lr:status lr:Pending`.
 - **Callee model** (a `trains-tool` pack): op `B1`, `lr:answers train:SearchResult`, matching the

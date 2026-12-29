@@ -1,6 +1,6 @@
 """Action proposers: a small, scored change that competes with the others (doc/notes/domino.md).
 
-A **judge** is a derivation (D38): it writes facts and keeps them current. An **action proposer**
+A **judge** is a judge (D38): it writes facts and keeps them current. An **action proposer**
 reads the judges it listens to and proposes a *small* change, with a **utility** built from its
 considerations. The engine takes the **highest bucket** that has an applicable action, the best
 score within it, and — above that bucket's threshold — commits its change. **Operations** stay

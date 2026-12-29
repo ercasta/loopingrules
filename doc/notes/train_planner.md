@@ -91,8 +91,8 @@ A condition ("return date, only for round trips") is written by the author as th
 
 **Checked on 2026-12-05 with a small experiment:**
 
-- A **generic derivation does not work**: "no value for `?p`" has a variable predicate, so the derivation appears to read what it writes and is refused as recursion (D38).
-- A derivation that lists the properties works (the question closes when the value is added), but isn't generic.
+- A **generic judge does not work**: "no value for `?p`" has a variable predicate, so the judge appears to read what it writes and is refused as recursion (D38).
+- A judge that lists the properties works (the question closes when the value is added), but isn't generic.
 - A **generic operation** with the same pattern loads and is offered. So the `ask` pack can be two operations (ask, close), with no engine change.
 
 **Consequence:** questions appear only when operations run, so the application needs autopilot on and listening. A user shouldn't have to know that: probably the package should be able to ask for it. This needs a decision.

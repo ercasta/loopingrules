@@ -1,16 +1,16 @@
-"""Derivations: triples derived from the state, kept up to date by the engine (design D38).
+"""Judges: triples derived from the state, kept up to date by the engine (design D38).
 
-    ex:txtCount a lr:Derivation ; rdfs:label "txt files per folder" ;
+    ex:txtCount a lr:Judge ; rdfs:label "txt files per folder" ;
       lr:query \"\"\"CONSTRUCT { ?folder ex:txtCount ?n }
                   WHERE { SELECT ?folder (COUNT(?f) AS ?n)
                           WHERE { ?f ex:inFolder ?folder ; ex:extension "txt" } GROUP BY ?folder }\"\"\" .
 
-- A derivation is a SPARQL CONSTRUCT over the current state (the sheet, the knowledge, and
-  the other derivations' triples), with full SPARQL: aggregates, subqueries, paths.
+- A judge is a SPARQL CONSTRUCT over the current state (the sheet, the knowledge, and
+  the other judges' triples), with full SPARQL: aggregates, subqueries, paths.
 - Its triples live in their own graph, part of what everything reads (Engine.view). They're
   never journaled: they're recomputed on load, and when a change touches what they read
   (D33's read sets).
-- A derivation that reads another's predicates runs after it; a cycle is refused (no
+- A judge that reads another's predicates runs after it; a cycle is refused (no
   recursion, so no fixpoint). Template predicates must be constants (that's how the order
   and the derived predicates are known), and templates make no blank nodes.
 - Operations may write any predicate: a triple can be both stated and derived. Deleting
@@ -33,7 +33,7 @@ from .vocab import LR
 
 
 @dataclass
-class Derivation:
+class Judge:
     iri: URIRef
     name: str
     query: str
@@ -43,35 +43,35 @@ class Derivation:
     predicates: frozenset = frozenset()
 
 
-def load_derivations(g: Graph, layer: str | None = None) -> list[Derivation]:
+def load_judges(g: Graph, layer: str | None = None) -> list[Judge]:
     out = []
-    for iri in sorted(set(g.subjects(RDF.type, LR.Derivation)), key=str):
+    for iri in sorted(set(g.subjects(RDF.type, LR.Judge)), key=str):
         label = g.value(iri, RDFS.label)
         name = str(label) if label else g.namespace_manager.normalizeUri(iri)
         query = g.value(iri, LR.query)
         if query is None:
-            raise ValueError(f"derivation {name} has no lr:query")
+            raise ValueError(f"judge {name} has no lr:query")
         text = prologue(g) + str(query)
-        check_query(text, f"derivation {name}")
+        check_query(text, f"judge {name}")
         q = prepared(text)
         if q.algebra.name != "ConstructQuery":
-            raise ValueError(f"derivation {name}: lr:query must be a CONSTRUCT")
+            raise ValueError(f"judge {name}: lr:query must be a CONSTRUCT")
         writes, preds = set(), set()
         for s, p, o in q.algebra.template or ():  # an empty CONSTRUCT { } has none
             if not isinstance(p, URIRef):
-                raise ValueError(f"derivation {name}: the template's predicates must be constants")
+                raise ValueError(f"judge {name}: the template's predicates must be constants")
             if isinstance(s, BNode) or isinstance(o, BNode):
-                raise ValueError(f"derivation {name}: the template can't make blank nodes "
+                raise ValueError(f"judge {name}: the template can't make blank nodes "
                                  "(derived values must stay the same nodes when recomputed)")
             preds.add(p)
             writes.add(p)
             if p == RDF.type:
                 writes.add((RDF.type, o) if not isinstance(o, Variable) else ALL)
-        out.append(Derivation(iri, name, str(query), layer, reads(text), frozenset(writes), frozenset(preds)))
+        out.append(Judge(iri, name, str(query), layer, reads(text), frozenset(writes), frozenset(preds)))
     return out
 
 
-def _depends(a: Derivation, b: Derivation) -> bool:
+def _depends(a: Judge, b: Judge) -> bool:
     """Does `a` read what `b` writes?"""
     if ALL in a.reads:
         return True
@@ -80,19 +80,19 @@ def _depends(a: Derivation, b: Derivation) -> bool:
     return not a.reads.isdisjoint(b.writes)
 
 
-def order(derivations: list[Derivation]) -> list[Derivation]:
-    """Derivations in the order they run: each after those it reads. A cycle is refused."""
-    todo = sorted(derivations, key=lambda d: str(d.iri))
-    done: list[Derivation] = []
+def order(judges: list[Judge]) -> list[Judge]:
+    """Judges in the order they run: each after those it reads. A cycle is refused."""
+    todo = sorted(judges, key=lambda d: str(d.iri))
+    done: list[Judge] = []
     while todo:
         own = next((d for d in todo if _depends(d, d)), None)
         if own is not None:
-            raise ValueError(f"derivation {own.name} reads the triples it makes (no recursion, D38)")
+            raise ValueError(f"judge {own.name} reads the triples it makes (no recursion, D38)")
         ready = [d for d in todo if not any(_depends(d, e) for e in todo if e is not d)]
         if not ready:
             names = ", ".join(d.name for d in todo)
-            raise ValueError(f"derivations read each other's triples in a cycle: {names} "
-                             "(a derivation can't depend on itself, even through others)")
+            raise ValueError(f"judges read each other's triples in a cycle: {names} "
+                             "(a judge can't depend on itself, even through others)")
         done += ready
         todo = [d for d in todo if d not in ready]
     return done
@@ -101,7 +101,7 @@ def order(derivations: list[Derivation]) -> list[Derivation]:
 @dataclass
 class Dropped:
     triple: tuple
-    derivation: str
+    judge: str
     message: str
 
 
@@ -109,9 +109,9 @@ class Dropped:
 class Derived:
     """The derived triples (the graph the view reads), and where each comes from."""
     graph: Graph = field(default_factory=Graph)
-    outputs: dict = field(default_factory=dict)   # derivation IRI -> its valid triples
-    source: dict = field(default_factory=dict)    # triple -> derivation name
-    dropped: dict = field(default_factory=dict)   # derivation IRI -> [Dropped]
+    outputs: dict = field(default_factory=dict)   # judge IRI -> its valid triples
+    source: dict = field(default_factory=dict)    # triple -> judge name
+    dropped: dict = field(default_factory=dict)   # judge IRI -> [Dropped]
 
 
 def faults(violations: list[dict], derived: set, asserted) -> list[tuple[tuple, dict]]:

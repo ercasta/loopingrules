@@ -110,7 +110,7 @@ def test_the_ui_s_templates_for_new_definitions_load(tmp_path):
         "lr:Operation": f'lr:where """{nl}  """ ; lr:insert """{nl}  """ .',
         "lr:OperationController": 'lr:query """SELECT (0 AS ?score) WHERE { }""" .',
         "lr:Controller": 'lr:query """SELECT (0 AS ?score) WHERE { }""" .',
-        "lr:Derivation": 'lr:query """CONSTRUCT { } WHERE { }""" .',
+        "lr:Judge": 'lr:query """CONSTRUCT { } WHERE { }""" .',
         "lr:Proposer": 'lr:input lr:builtinProposer ; lr:query """CONSTRUCT { } WHERE { }""" .',
     }
     for i, (kind, body) in enumerate(bodies.items()):

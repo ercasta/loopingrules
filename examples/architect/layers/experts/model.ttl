@@ -64,7 +64,7 @@ ar:inertia a lr:PoolController ; rdfs:label "prefer the incumbent" ;
                 GRAPH lr:hands { lr:this lr:expert ?expert . ?expert lr:momentum ?score } }""" .
 
 # Active, and inert until the sheet writes the slot: the *state* may give an expert a trust
-# (lr:trust) that lifts the declared weight — a user edit, an operation, or a derivation.
+# (lr:trust) that lifts the declared weight — a user edit, an operation, or a judge.
 # So the pool is steerable live, without editing the pool or any other controller.
 ar:steered a lr:PoolController ; rdfs:label "trust the state states" ; lr:pool ar:designPool ;
   lr:query """SELECT ?expert ?score WHERE {

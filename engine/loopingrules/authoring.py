@@ -182,7 +182,7 @@ from .vocab import LR  # noqa: E402
 
 # where a new definition goes, by type, when that file exists (else model.ttl)
 NEW_FILE = {LR.Controller: "controllers.ttl", LR.OperationController: "controllers.ttl",
-            LR.Derivation: "derivations.ttl"}
+            LR.Judge: "judges.ttl"}
 
 
 class ModelError(ValueError):
@@ -430,12 +430,12 @@ PREVIEW_LIMIT = 25
 def preview(engine, subject, predicate, text: str) -> dict:
     """What a draft would do on the current state, changing nothing: the definition of
     `subject` with `predicate` set to the literal `text`. An operation: its applications
-    (the first PREVIEW_LIMIT, built); a derivation: the triples it would derive; a query
+    (the first PREVIEW_LIMIT, built); a judge: the triples it would derive; a query
     proposer: its proposals; a controller: whether it loads. Errors are returned, not raised."""
     from rdflib import Literal
 
     from .controllers import load_controllers
-    from .derivations import load_derivations
+    from .judges import load_judges
     from .mirror import RdflibMatcher
     from .operations import build, load_operations, match
     from .proposers import load_proposers, read_proposals
@@ -464,10 +464,10 @@ def preview(engine, subject, predicate, text: str) -> dict:
             apps = match(view, op, engine.model, matcher)
             shown = [build(a, view, engine.model, matcher) for a in apps[:PREVIEW_LIMIT]]
             return {"kind": "operation", "count": len(apps), "applications": shown}
-        if LR.Derivation in types:
-            [d] = load_derivations(draft)
+        if LR.Judge in types:
+            [d] = load_judges(draft)
             triples = set(view.query(prepared(prologue(engine.model, engine.sheet) + d.query)).graph)
-            return {"kind": "derivation", "count": len(triples), "triples": sorted(triples)[:PREVIEW_LIMIT * 4]}
+            return {"kind": "judge", "count": len(triples), "triples": sorted(triples)[:PREVIEW_LIMIT * 4]}
         if LR.Proposer in types:
             [pr] = load_proposers(draft)
             if pr.query is None:

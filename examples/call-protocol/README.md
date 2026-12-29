@@ -2,7 +2,8 @@
 
 Two **models talking through a request** — the minimal proof of the orchestration protocol in
 [`orchestration.md`](../../doc/notes/orchestration.md). The caller posts a frame; a separate pack
-answers it; the caller resumes. No engine change: a shape and one controller.
+answers it; the caller resumes. Each move is an **action proposer** (doc/notes/domino.md), so the
+example runs on the new mechanism — there is no driver controller.
 
 ```bash
 lr serve examples/call-protocol
@@ -16,9 +17,9 @@ it; the caller writes `cli:total`. The run can be interrupted between any two st
 
 | | |
 |---|---|
-| **`layers/requests`** (the protocol) | `req:RequestShape` (structure only, **open** — any SPO rides along) and `req:pendingFirst`, the naive fair driver: a pending request is served first |
-| **the caller** (`model.ttl`) | `cli:ask` posts `[] a req:Request ; req:wants cli:Sum ; req:over ?job ; req:caller ?job ; lr:status lr:Pending`; `cli:adopt` resumes on the answered frame. It never names the callee's operation |
-| **`layers/adder`** (a callee) | `cli:Sum req:servedBy adder:sum` (knowledge, so the driver sees it) and `adder:sum`, which reads the frame and the job's inputs and answers it |
+| **`layers/requests`** (the protocol) | `req:RequestShape` (structure only, **open** — any SPO rides along). The naive fair driver (`req:pendingFirst`) was dropped: here each step has exactly one applicable action, so applicability decides (doc/notes/domino.md) |
+| **the caller** (`model.ttl`) | `cli:ask` (an action proposer) posts `[] a req:Request ; req:wants cli:Sum ; req:over ?job ; req:caller ?job ; lr:status lr:Pending`; `cli:adopt` resumes on the answered frame. It never names the callee's operation |
+| **`layers/adder`** (a callee) | `cli:Sum req:servedBy adder:sum` (knowledge: the interface it serves) and `adder:sum` (an action proposer), which reads the frame and the job's inputs and answers it |
 
 ## The shape the design asks for
 
@@ -26,7 +27,8 @@ it; the caller writes `cli:total`. The run can be interrupted between any two st
   next step keys on its `lr:status`.
 - **Never delete the frame** — answering changes `lr:status` (`Pending → Done`), so the ask/answer
   is kept and the request is not re-posted.
-- **The driver is soft** — it *scores* the answerer (5), so it can be outvoted; the net still
-  chooses (Phase 2).
-- **Isolation** — the caller names an interface (`cli:Sum`), the callee names the interface it
+- **Applicability decides** — each step (post, answer, resume) has exactly one applicable action,
+  so no soft score is needed to pick between them. A soft driver returns in Phase 2, where several
+  requests compete for one answerer.
+- **Isolation** — the caller names an interface (`cli:Sum`), the callee declares the interface it
   serves; neither reads the other's operations.

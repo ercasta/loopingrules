@@ -4,7 +4,7 @@
 
 *Started 2026-12-27, out of the effects-map discussion (`policy_engine.md` §1.13,
 [`effects_scaling.md`](effects_scaling.md)). Read it with [`patterns.md`](patterns.md) (bias is data,
-capability is code), [`derivations.md`](derivations.md), [`code_manipulation.md`](code_manipulation.md),
+capability is code), [`judges.md`](judges.md), [`code_manipulation.md`](code_manipulation.md),
 and D7/D9/D10/D37/D42/D52. Names are descriptive, not a committed vocabulary.*
 
 ## 1. The gap

@@ -169,7 +169,7 @@ be Markov only when something they condition on is **hidden state** — the goal
 phase, a progress fact. The tools to surface it already exist:
 
 - **the goal is in the context** (below);
-- **derivations (D38)** compute mechanical facts a policy keys on ("this folder has 12 `.txt`
+- **judges (D38)** compute mechanical facts a policy keys on ("this folder has 12 `.txt`
   files", "phase = Look");
 - **asks** elicit a preference the context only implies — a judgement, not a computation (below);
 - **goals (D16)** and **occasions (D45)** surface intent.
@@ -225,8 +225,8 @@ enumerated). "Memorizing versus reasoning" is **compiled versus interpreted**
 at run time.
 
 **Reaching a goal is *parsing*.** A goal is an **acceptance region** of the graph (a financial review
-is a predicate over states, not one node), and a path is a derivation of the current state into it.
-Then "common paths" have a precise name: the shared sub-derivations — the **chart** of a chart parser
+is a predicate over states, not one node), and a path is a judge of the current state into it.
+Then "common paths" have a precise name: the shared sub-judges — the **chart** of a chart parser
 (Earley/CYK), where sub-parses are memoized and reused across goals. So "compression vs a CFG" is
 **grammar vs enumerating its sentences**, or the **product `G ⊗ S` vs its expansion**: the expansion
 is the CFG, the product is the compressed policy, and the rules are the generator
@@ -255,7 +255,7 @@ goal-specific preference — and the shared skeleton is the operations.
 of roles many rules name, which domains bind to their own words — so a hub is a **highway**
 through the computation, and the "common paths" above are the paths that go through it.*
 
-### Eliciting the why: asks, not derivations
+### Eliciting the why: asks, not judges
 
 A preference often comes with a **reason**: an important appointment implies little tolerance for
 being late; a holiday with luggage implies a dislike of changes. If the reason lives only in the
@@ -263,7 +263,7 @@ user's head, the preference is hidden state (above), and the same sheet maps to 
 So the reason — or the preference it implies — has to become a triple, and there are two ways, not
 equivalent:
 
-- **Derive it** (a D38 derivation): authored, always on, a view. It bakes the mapping in and hands
+- **Derive it** (a D38 judge): authored, always on, a view. It bakes the mapping in and hands
   the policy a pre-computed fact, which *hides* the very inference we may want to learn — and
   dictates the rule.
 - **Elicit it** (an **ask**): the net proposes an operation that creates a **subgoal** ("what is the
@@ -273,7 +273,7 @@ equivalent:
   request/answer, D45's occasions, and "pull, then push", in one shape.
 
 We prefer the ask for anything whose mapping is a **judgement** rather than a computation.
-Derivations keep their place for mechanical views ("this folder has 12 `.txt` files").
+Judges keep their place for mechanical views ("this folder has 12 `.txt` files").
 
 **Why it factors the learning (M×N → M+N).** Learning `context → choice` end to end is M×N: every
 (context feature, choice feature) pair must be seen. Introducing a **shared** intermediate splits it
@@ -289,8 +289,8 @@ reason (a plain category) and writes the *train* preference. So the reason is re
 domains, and *that bridge* is the thing worth learning later.
 
 **The cost, kept honest.** An ask costs a tick and can go unanswered, so *when to ask* is itself a
-decision — active feature acquisition. A derivation is free and always consistent. Hence the rule:
-**derivations for mechanical computed views; asks for inference and judgement.** In the first
+decision — active feature acquisition. A judge is free and always consistent. Hence the rule:
+**judges for mechanical computed views; asks for inference and judgement.** In the first
 scenario the answerer is **authored** (and the user can answer too); learning the answerer is the
 later step this section exists to frame.
 

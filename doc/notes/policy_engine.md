@@ -65,7 +65,7 @@ not the runtime, which stays fixed (support → hard filters → score → commi
   1. a recurring triple-group → a **named leaf**;
   2. a recurring leaf-composition → a **named leaf** (a bigger leaf);
   3. a recurring scorer-subtree → a **named scorer** (a macro over the fixed algebra).
-- **Growth and explanation are the same tree.** A decision is explained by the derivation tree of
+- **Growth and explanation are the same tree.** A decision is explained by the judge tree of
   fired leaves; a refactor is that tree with one node folded into a name (`grounding.md` §1: "a skip
   is a compiled macro").
 - **"From scratch" = a composition of known atoms** — a conjunction nobody wrote before. It is the
@@ -499,7 +499,7 @@ operand's *source* differs, and that difference is exactly the support/projectio
   *keeping the world outside the sheet* (§1.12) makes diagnosis an *agent's* move, not a function's.
 - **A marker is not a euphemism for an operation.** Because species 2 stages a *projection*, "the
   authors gave only editing operations" is **not** a marker shortfall — it is an empty **projection /
-  sensing** layer (§1.15–1.16), and the fix is an authored tool or derivation
+  sensing** layer (§1.15–1.16), and the fix is an authored tool or judge
   ([`algorithm_tools.md`](algorithm_tools.md)), *not* more operations. "Where is the bug" is a **new
   atom** — vocabulary, P8 — that the engine will not invent; it supplies only the move (sense) and the
   state (the focus). Open 19 names the lint that turns "we are out of luck" into a warning.
@@ -533,9 +533,9 @@ forced; it also draws the language boundary (§1.16).*
   algebra**, two-level. Owner: the **policy** (Utility AI is its shape). Must hold: **rescore-only** —
   never add or drop a candidate by identity. Where: controllers; `_Tick.score`.
 - **Projection — *facts derived from the state*.** *Facts* — not candidates, not preferences: the effect
-  of a span, a reachability, a lint finding, a read set. Owner: a **derivation** (simple) or an
+  of a span, a reachability, a lint finding, a read set. Owner: a **judge** (simple) or an
   **algorithm tool** (algorithmic). Must hold: **pure, deterministic, declared reads**
-  ([`algorithm_tools.md`](algorithm_tools.md)). Where: derivations (D38), `pyast`, lints.
+  ([`algorithm_tools.md`](algorithm_tools.md)). Where: judges (D38), `pyast`, lints.
 
 **The pipeline** — `state → projection → staging → support → selection → scoring → commit` — and
 **staging loops**: depositing a marker is a *commit* that reshapes the next tick.
@@ -560,7 +560,7 @@ hides its reads; it wants the tool boundary (§1.16).
 | staging | conditions (**SPARQL**) + a **scope convention** | a marker is a join today; a *scope* primitive is missing |
 | selection | the **engine** (control *around* the queries) | queries are *inside* selection, not it |
 | scoring | the **soft algebra** over **named features** | SPARQL supplies the *features*; composition is not SPARQL |
-| projection (simple) | derivations (**SPARQL**) | declarative facts |
+| projection (simple) | judges (**SPARQL**) | declarative facts |
 | projection (algorithmic) | an **algorithm tool** (code over a slice) | SPARQL is not a traversal/iteration language |
 
 - **The smell.** A score written *as a query*, or an algorithm written *as operations*, is the
@@ -663,7 +663,7 @@ way** — the **abstraction** (forward) and the **realization** (backward).*
   is **lossy** — on the **candidate** (the realization, §1.7) *and* on the **coarse abstraction** (the
   mapping that classifies: code names ↔ business terms, a risk level, a hub role — *"the brittle step"*
   of `code_manipulation.md`, where "authored knowledge, and later learned or LLM proposals, belong").
-  What must stay **unlearned** is the **exact** part: a normalizer or a derivation is deterministic — a
+  What must stay **unlearned** is the **exact** part: a normalizer or a judge is deterministic — a
   *learned* one would be unsound. So the division is **exact steps are authored and sound; lossy steps
   are scored (elicited/learned preference)** — in either direction.
 - **It sharpens §1.13's "no intelligence".** The forward's *exact* part (parsing, normalizing,
@@ -710,7 +710,7 @@ way** — the **abstraction** (forward) and the **realization** (backward).*
   varies, the target does not. (This bounds the *structure* search; **calibration locality** is a
   separate, sometimes-competing axis for **markers** — §1.9, Open point 13.)
 - **Growth = explanation.** Making lift-to-name the single growth move means the refactor and the
-  trace are the same object — a derivation tree — so explainability is not a separate feature we
+  trace are the same object — a judge tree — so explainability is not a separate feature we
   bolt on.
 - **Markers are calibration scopes.** The point of a marker is to make a region of the trajectory
   *separately calibratable and separately personalisable*: it bounds the considerations that must be
@@ -763,9 +763,9 @@ way** — the **abstraction** (forward) and the **realization** (backward).*
   makes a domain author's change safe.**
 - **Choice lives in the *lossy* steps.** Splitting a computation into *exact* (deterministic) and
   *lossy* (a choice) steps is what tells us **where the policy belongs** — and it is not a coincidence
-  that the engine already scores *candidates* and leaves *derivations* alone: a candidate is a choice, a
-  derivation is not. The *exact* steps (normalizers, derivations) must stay **unlearned** (a learned
-  derivation is unsound); the *lossy* steps carry preference, **in either direction** — the **coarse
+  that the engine already scores *candidates* and leaves *judges* alone: a candidate is a choice, a
+  judge is not. The *exact* steps (normalizers, judges) must stay **unlearned** (a learned
+  judge is unsound); the *lossy* steps carry preference, **in either direction** — the **coarse
   mapping** (forward) and the **realization** (backward). It also names what a **marker** is *for*: a
   marker scopes a choice, so it is a calibration device for exactly where preference lives (§1.18).
 
@@ -816,7 +816,7 @@ way** — the **abstraction** (forward) and the **realization** (backward).*
 - **P14.** **The policy lives where a step is *lossy* — in either direction.** Preference needs a
   **choice**, and a choice appears wherever a step is **underdetermined**: the **coarse abstraction**
   (forward — a classification: "high/medium/low", a name ↔ term mapping) *and* the **realization**
-  (backward — which concrete to commit). The **exact** steps (normalizers, derivations, provenance
+  (backward — which concrete to commit). The **exact** steps (normalizers, judges, provenance
   expansion) are deterministic and stay **unlearned**. So authored/elicited/learned policy attaches to
   *both* the coarse mapping and the candidate; a waist is a **quotient lens** (`get`/`put`,
   least-change) that **refuses** the unrepresentable (`chk:Unchecked`); the levels are a **tower of
@@ -914,7 +914,7 @@ way** — the **abstraction** (forward) and the **realization** (backward).*
     editing operations" must **not** mean "out of luck". §1.8 already treats *"the winner is in the
     support"* as an authorial duty **and a lint**; the dual is: *is there any declared **sensing /
     projection** that can answer the goal's request?* If a goal can only be reached through facts no
-    tool or derivation ever produces — or a marker's operand can only be a slot when the goal needs a
+    tool or judge ever produces — or a marker's operand can only be a slot when the goal needs a
     *belief* — that is a **model defect the engine can detect statically** (a `lr check`-shaped
     finding), not a silent dead end where a projection-blind model is proposed edits forever. This is
     the concrete form of the §1.14 proviso: the engine owes a **warning**, not a new mechanism (sensing
@@ -955,11 +955,11 @@ way** — the **abstraction** (forward) and the **realization** (backward).*
     (the lowering) and the **representatives it expands to** (the way back). Lint: a provided
     coordinate no lens expands from (a value with no way back), or an expansion naming a representative
     no lens produces. Related: Open 17 (the scope), Open 20 (the meter). *(Does a lens get its own
-    definition kind, or is it just a derivation one way and an operation the other? **Measured on the
+    definition kind, or is it just a judge one way and an operation the other? **Measured on the
     meter's act-back** — `waists.md` §14, `bench_frame_growth.py` part 7: the way back is **one op per
     coordinate**, keyed on the *coordinate* (a `basis` fix swaps a constant; a `rounding` fix unwraps a
     call) and reused across *shapes*. So the operation side of a lens is real and coordinate-specific;
-    the open question is only whether one *name* lets both directions — derivation and way back —
+    the open question is only whether one *name* lets both directions — judge and way back —
     reference it once, instead of writing the coordinate into each.)*
 22. **The subshape-fit feature (graded matching) — for future steps (§1.15, §1.18).** An operation as
     *a bag of subpatterns* that "applies if its `where` matches *more* than others": read it as

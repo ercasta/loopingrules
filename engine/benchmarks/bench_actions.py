@@ -2,14 +2,14 @@
 
     engine/.venv/Scripts/python engine/benchmarks/bench_actions.py --check
 
-A **judge** is a derivation (D38): it writes facts. An **action proposer** reads the judges it
+A **judge** is a judge (D38): it writes facts. An **action proposer** reads the judges it
 listens to and proposes a small, scored change; the engine takes the **highest bucket** that has an
 applicable action, the best score within it. This slice proves the loading and the scoring,
 *alongside* the current engine, on the **real** substrate (`bench_effects_accrual`: real `loans.py`
 via `pyast`, the real definition, and `bench_judge`'s judge).
 
 Parts:
-  1. the vocabulary loads: judges (derivations) and action proposers, kept apart;
+  1. the vocabulary loads: judges (judges) and action proposers, kept apart;
   2. the score is the combine of the considerations, squeezed to 0..1;
   3. activation: a proposer is awake when a judge it listens to fired;
   4. selection: the best of the normal bucket wins, and its change is the fix;
@@ -140,13 +140,13 @@ def run() -> bool:
     matcher = RdflibMatcher(eng.view)
     thresholds = bucket_thresholds(eng.model)
 
-    print("Part 1 -- the vocabulary loads: judges (derivations) and action proposers, apart\n")
-    judges = sorted(str(s).rsplit("#", 1)[-1] for s in eng.model.subjects(RDF.type, LR.Derivation))
-    print(f"    judges (derivations): {', '.join(judges)}")
+    print("Part 1 -- the vocabulary loads: judges (judges) and action proposers, apart\n")
+    judges = sorted(str(s).rsplit("#", 1)[-1] for s in eng.model.subjects(RDF.type, LR.Judge))
+    print(f"    judges (judges): {', '.join(judges)}")
     print(f"    action proposers:     {', '.join(sorted(by_name))}")
     aps = sorted(set(eng.model.subjects(RDF.type, LR.ActionProposer)))
     not_ops = not any((s, RDF.type, LR.Operation) in eng.model for s in aps)
-    not_judges = not any((s, RDF.type, LR.Derivation) in eng.model for s in aps)
+    not_judges = not any((s, RDF.type, LR.Judge) in eng.model for s in aps)
     apart = len(props) == 3 and len(aps) == 3 and not_ops and not_judges
     print(f"    -> the engine loads them as action proposers, not as operations or judges: {apart}\n")
 

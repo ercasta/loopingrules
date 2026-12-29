@@ -78,8 +78,8 @@ plainly. There are two roles and one coarse thing.
   what it does is not expressible as a small scored step: a complex update, or a call to a tool.
   It is *assembled* and then *executed* by the engine, the same way a tool call is (see "The small
   change, and the opaque operation").
-- **Judge** — the role that evaluates: it writes a fact. This is what the engine calls a
-  **derivation** today, and we now simply call it a judge.
+- **Judge** — the role that evaluates: it writes a fact. This is what the engine called a
+  **derivation**, and we now simply call it a judge.
 - **Action proposer** — the role that proposes a small scored change. Its output is an **action**:
   the change itself, with its score. The word "action" is borrowed from utility AI, and the set of
   possible actions is the "action space" the notes already speak of.
@@ -269,7 +269,7 @@ piece and change it.
 So the mechanism is a small vocabulary, and it is the shape above made concrete:
 
 ```turtle
-effx:judgeDayCount a lr:Judge ;          # what the engine calls a derivation today
+effx:judgeDayCount a lr:Judge ;          # what the engine calls a judge today
   lr:query "CONSTRUCT { ?f effx:delta ?d . ... }" .
 
 effx:fixDayCount a lr:ActionProposer ;
@@ -404,7 +404,7 @@ contrasts**: from the recorded choices, find the pattern that separates the chos
 alternatives, and turn it into a draft —
 
 - a **consideration** (a small pattern with a weight), when the contrast is local to one proposer; or
-- a **judge** (a shared derivation), when the same contrast recurs and is worth lifting to a name.
+- a **judge** (a shared judge), when the same contrast recurs and is worth lifting to a name.
 
 The **transformation** itself — which triples the move adds or removes — is the *harder* discovery,
 because it is where a genuinely new move appears. That is the search the notes call the unsolved core,
@@ -649,7 +649,7 @@ operation-level fit". `bench_assembly.py --check`, green.*
 - **The declaration.** An operation says what it needs, as structure: `lr:subject [ lr:param ;
   lr:class ]` (the node it assembles) and `lr:input [ lr:param ; lr:class ; lr:via ]` (an input, the
   kind it must be, and the property it rides on).
-- **The judges are compiled.** The engine turns each `lr:input` into a *derivation* the author did not
+- **The judges are compiled.** The engine turns each `lr:input` into a *judge* the author did not
   write: `?subject lr:openInput <via>` while the subject lacks a `<via>` of the input's class. Structure
   in, judge out.
 - **The build.** Fine action proposers read that fact and fill one open input per tick; the operation's
@@ -680,6 +680,54 @@ operation-level fit". `bench_assembly.py --check`, green.*
 - **What this does not license.** Deleting the old mechanism wholesale: one three-operation example is
   migrated; the examples with controllers (41 uses), `lr:steps` (25), experts (15) and tools are not.
   The delete is earned example by example.
+
+### Result (2026-12-29) — the redundant deletion, shipped (built)
+
+*Order-of-work step 3, first item: delete what the migration proved redundant.
+`examples/call-protocol` now **is** the migrated form, and `bench_migrate.py --check` still passes.*
+
+- **What was deleted.** `req:pendingFirst` — the driver controller — is gone from the example's
+  `layers/requests` copy, and its three moves (`cli:ask`, `cli:adopt`, `adder:sum`) are
+  `lr:ActionProposer`s. This is exactly the redundancy Part 3 proved, and nothing more.
+- **The run is unchanged.** `test_call_protocol.py` is untouched and green (the callee answers, the
+  caller resumes; the run is interruptible between steps). The gate now freezes the old form
+  (`ORIGINAL_*` in `bench_migrate`) so it still compares the old mechanism with the new.
+- **What was kept, and why.** `cli:Sum req:servedBy adder:sum` stays: it is the protocol's
+  **capability declaration** (orchestration.md §5, "static capability"), independent of the driver, so
+  the gate does not license deleting it.
+- **What this still does not license.** The other three copies of `layers/requests` (`purchase`,
+  `train-recipes`, `two-jobs`) keep their drivers: they are not migrated, and their runs are not the
+  gate's to change. That is the next move — and there the controller is *not* redundant, so its soft
+  score *must* become a consideration.
+
+### Result (2026-12-29) — the second migration: folder-scan + big-folders (built)
+
+*Order-of-work step 3, the case where the controller is **not** redundant.
+`engine/benchmarks/bench_migrate_folders.py --check`, green.*
+
+Unlike `call-protocol`, nothing here is deletable: folder-scan offers two counting strategies and its
+controllers (plus the `big-folders` pack) *choose* between them by score. The migration is faithful —
+the migrated run is identical, trace and counts — and it names what the old mechanism provided:
+
+- **A judge for an aggregate.** A consideration is a D23 pattern, so it cannot `COUNT`. The pack's "a
+  folder has more than N files" test becomes a **judge** (`ex:isBig`); and the pack's successor
+  is exactly that judge — the pack no longer *scores* the shared proposer (rescorers are gone), it
+  *signals*, and the base proposer reads the signal. Without the layer, per-file counting wins; with
+  it, the batch does. This is the concrete answer to "how a pack steers a shared proposer without
+  rescorers" (open Q6): **write a judge the proposer reads.**
+- **A floor below zero.** D34 is a *pure ranking* — it takes the best score, negative or not, and
+  stops only when nothing applies. A consideration score is squeezed to `(-1, 1)`, so the Normal
+  bucket's threshold must sit below the ranking's minimum (`lr:Normal lr:threshold -1`: no floor at
+  all). The bench's Part 4 shows a floor at 0 stalls the run: the floor is load-bearing, and it is
+  the one thing the new mechanism asserts that the old one did not.
+- **Two levels collapse to one sum.** D34's operation score and D36's within-operation score add into
+  one consideration total (the pack's `+5` operation score and `+1` within-operation score become
+  `+6` on the `countLinesBatch` proposer).
+
+**What it keeps.** The old mechanism is *not* a candidate for deletion here: the ranking and the
+aggregate are real work. The honest read is that folder-scan needs **a judge, a floor, and a sum** —
+the old two-level controller is *expressed*, not thrown away. (So the "delete what a migration proves
+redundant" rule cuts both ways: a migration can also *prove* something is load-bearing.)
 
 ## The two side-notes from the seed
 
@@ -737,9 +785,10 @@ That is not a rescorer, and it is worth deciding, but it is not required for the
    **done** (`actions.py`, the tick, `bench_actions`).
 2. migrate one small example and check the run is unchanged; **done** (`call-protocol` →
    action proposers, `bench_migrate`, the existing test untouched);
-3. then delete what the migration proves redundant, and fold the rest; **next** — example by
-   example, not wholesale (the migration proved the `call-protocol` driver redundant, and nothing
-   more);
+3. then delete what the migration proves redundant, and fold the rest; **started** — the
+   `call-protocol` driver is deleted for real (the example ships the migrated form); `folder-scan` +
+   `big-folders` is *migrated but not deleted* (the controller is load-bearing — a judge, a floor, a
+   sum). The rest is example by example, not wholesale;
 4. only then grow the training loop on top.
 
 ## What this borrows (so it is a synthesis, not an invention)

@@ -110,7 +110,7 @@ A pool controller reads the **current state** (its default graph), so a triple t
 holds steers it — no model edit, no engine change. The idiomatic form is a **slot**: a
 predicate a controller reads, filled by the three writers of `patterns.md` (*one slot, two
 tiers*) — a **default** (the declared manifest), a **situation rule** (an operation or
-derivation that writes it), and the **user** (an edit). The architect layer's `ar:steered`
+judge that writes it), and the **user** (an edit). The architect layer's `ar:steered`
 reads a sheet `lr:trust` on top of the declared `lr:weight`:
 
 ```turtle
@@ -119,7 +119,7 @@ ar:steered a lr:PoolController ; lr:pool ar:designPool ;
      GRAPH lr:hands { lr:this lr:expert ?expert }
      ?expert lr:trust ?score }""" .       # the state's trust, if any
 
-# the user (an edit), an operation, or a derivation:
+# the user (an edit), an operation, or a judge:
 ar:repairExpert lr:trust 5 .              # in the sheet: trust repair now
 ```
 

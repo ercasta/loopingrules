@@ -3,7 +3,7 @@
 > **Design note** — proposed.
 
 *Design note, 2026-12-12. Not built — a planned step, not a sheet artifact. Related: D54
-([`derivations.md`](derivations.md)), [`patterns.md`](patterns.md) §2/§3/§6, [`slm.md`](slm.md)
+([`judges.md`](judges.md)), [`patterns.md`](patterns.md) §2/§3/§6, [`slm.md`](slm.md)
 §2–3, [`orchestration.md`](orchestration.md) §5.*
 
 The question: can we have a *map* of the vocabulary — "review" and "security" standing to
@@ -20,19 +20,19 @@ sheet.
 
 ## 1. The model graph
 
-Nodes: **terms** (types, predicates) and **definitions** (operations, derivations, controllers,
+Nodes: **terms** (types, predicates) and **definitions** (operations, judges, controllers,
 shapes, proposers/experts). Edges, every one of them already parseable:
 
 | definition | reads | writes / constrains |
 |---|---|---|
 | operation | its `lr:where`, guards, and step `where`s (D33's `reads`) | its `lr:delete` / `lr:insert` template predicates |
-| derivation | `readsets` over `lr:query` | its template predicates (`Derivation.predicates`) |
+| judge | `readsets` over `lr:query` | its template predicates (`Judge.predicates`) |
 | shape | — | the terms along its `sh:path`s |
 | controller | its query's predicates | — |
 | proposer / expert | trigger, `lr:reads` / `lr:owns` | the operations it owns |
 
 Plus the **domain**: the terms actually declared and used in knowledge and the sheet. Nothing
-is authored and nothing is stored — it is the same parsing `readsets.py`, `derivations.py` and
+is authored and nothing is stored — it is the same parsing `readsets.py`, `judges.py` and
 `lint.py` already do, assembled once.
 
 ## 2. The checks it yields

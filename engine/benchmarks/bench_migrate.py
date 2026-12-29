@@ -7,6 +7,10 @@ on the *old* mechanism -- `examples/call-protocol`, three operations chosen by a
 operation controller -- and express the same decisions with **action proposers** (small changes that
 compete), the driver as a **consideration**, no two-level scoring. Then run both and compare.
 
+The example now *ships* the migrated form (order-of-work step 3), so the old mechanism is frozen
+here (`ORIGINAL_*`, verbatim from before the migration) and written over the copied project; the
+rest of the example (the sheet, the packages) still comes from disk.
+
   1. the original: operations + `req:pendingFirst`, selected by `pick` (D34);
   2. the migrated: the same three decisions as `lr:ActionProposer`, the driver as an `lr:consideration`;
   3. the run: the same sequence of applied changes and the same result;
@@ -44,6 +48,7 @@ PFX = ("@prefix lr:    <https://loopingrules.org/ns#> .\n"
        "@prefix req:   <https://loopingrules.org/request#> .\n"
        "@prefix adder: <https://example.org/adder#> .\n"
        "@prefix sh:    <http://www.w3.org/ns/shacl#> .\n"
+       "@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .\n"
        "@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .\n\n")
 
 # --- the migrated caller (model.ttl): each operation becomes an action proposer ------------------
@@ -102,6 +107,59 @@ req:RequestShape a sh:NodeShape ; sh:targetClass req:Request ;
   sh:property [ sh:path req:answer ] .
 '''
 
+# --- the original, frozen: the same example on the *old* mechanism (operation + controller) ------
+ORIGINAL_MODEL = PFX + '''
+cli:JobShape a sh:NodeShape ; sh:targetClass cli:Job ;
+  sh:property [ sh:path cli:x ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+  sh:property [ sh:path cli:y ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+  sh:property [ sh:path cli:total ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
+
+cli:Sum a req:Interface .
+
+cli:ask a lr:Operation ; rdfs:label "ask for the sum" ;
+  lr:params "job" ;
+  lr:where """ ?job a cli:Job ; cli:x ?x ; cli:y ?y .
+                FILTER NOT EXISTS { ?job cli:total ?t }
+                FILTER NOT EXISTS { ?r a req:Request ; req:over ?job } """ ;
+  lr:insert """ [] a req:Request ; req:wants cli:Sum ; req:over ?job ; req:caller ?job ;
+                  lr:status lr:Pending . """ .
+
+cli:adopt a lr:Operation ; rdfs:label "take the sum" ;
+  lr:params "job" ;
+  lr:where """ ?job a cli:Job .
+                ?r a req:Request ; req:over ?job ; req:wants cli:Sum ; lr:status lr:Done ;
+                   req:answer ?v .
+                FILTER NOT EXISTS { ?job cli:total ?t } """ ;
+  lr:insert "?job cli:total ?v ." .
+'''
+
+ORIGINAL_ADDER = PFX + '''
+cli:Sum req:servedBy adder:sum .
+
+adder:sum a lr:Operation ; rdfs:label "answer: sum" ;
+  lr:params "req" ;
+  lr:where """ ?req a req:Request ; req:wants cli:Sum ; req:over ?job ; lr:status lr:Pending .
+                ?job cli:x ?x ; cli:y ?y .
+                BIND(?x + ?y AS ?s) """ ;
+  lr:delete "?req lr:status lr:Pending ." ;
+  lr:insert "?req req:answer ?s ; lr:status lr:Done ." .
+'''
+
+ORIGINAL_REQUESTS = PFX + '''
+req:RequestShape a sh:NodeShape ; sh:targetClass req:Request ;
+  sh:property [ sh:path req:wants  ; sh:maxCount 1 ] ;
+  sh:property [ sh:path req:over   ; sh:maxCount 1 ] ;
+  sh:property [ sh:path req:caller ; sh:maxCount 1 ] ;
+  sh:property [ sh:path lr:status  ; sh:maxCount 1 ] ;
+  sh:property [ sh:path req:answer ] .
+
+req:pendingFirst a lr:OperationController ; rdfs:label "serve pending requests first" ;
+  lr:query """SELECT (5 AS ?score) WHERE {
+                GRAPH lr:action { lr:this lr:operation ?op }
+                ?r a req:Request ; lr:status lr:Pending ; req:wants ?i .
+                ?i req:servedBy ?op }""" .
+'''
+
 
 def _load(proj: Path, activity: Path) -> Engine:
     return Engine(Project.load(proj), approver=lambda call: True, activity_path=activity)
@@ -110,6 +168,9 @@ def _load(proj: Path, activity: Path) -> Engine:
 def original(tmp: Path) -> Engine:
     proj = Path(tempfile.mkdtemp(dir=tmp)) / "call-protocol"
     shutil.copytree(ORIGINAL, proj, ignore=shutil.ignore_patterns(".lr"))
+    (proj / "model.ttl").write_text(ORIGINAL_MODEL)
+    (proj / "layers" / "requests" / "requests.ttl").write_text(ORIGINAL_REQUESTS)
+    (proj / "layers" / "adder" / "adder.ttl").write_text(ORIGINAL_ADDER)
     return _load(proj, proj / "activity.jsonl")
 
 

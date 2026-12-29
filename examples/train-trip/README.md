@@ -29,7 +29,7 @@ Point the trip at a **reason** from another domain — `train:reason pur:Appoint
 be on time for), `pur:Holiday`, `pur:Commute` — and the net **asks** for the preference the reason
 implies, and an answerer replies, writing `train:riskAversion` or `train:preferFewChanges`. A
 reason is a plain **category**; the model never says what it means — the answerer is the bridge. It
-is an ask/answer between operations, not a derivation: see "Eliciting the why" in
+is an ask/answer between operations, not a judge: see "Eliciting the why" in
 `agent_net.md`. The reasons come from the `travel-reasons` pack (installed in `layers/`); add
 one there to extend the taxonomy.
 

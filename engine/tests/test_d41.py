@@ -91,7 +91,7 @@ def test_posts_aren_t_checked_when_off(tmp_path):
     eng.post("[] a ex:Msg .")
 
 
-DERIVED = '''ex:twice a lr:Derivation ;
+DERIVED = '''ex:twice a lr:Judge ;
   lr:query """CONSTRUCT { ex:d ex:twice ?t } WHERE { ex:c ex:n ?n BIND(?n * 2 AS ?t) }""" .
 ex:dShape a sh:NodeShape ; sh:targetNode ex:d ; sh:property [ sh:path ex:twice ; sh:maxInclusive 4 ] .'''
 TWICE = (URIRef(EX + "d"), URIRef(EX + "twice"))
@@ -103,10 +103,10 @@ def test_derived_triples_are_kept_while_off_and_rechecked_when_on(tmp_path):
     eng.run()
     eng._begin()
     assert list(eng.view.objects(*TWICE)) == [Literal(10)]  # kept: nothing checks it
-    assert eng.dropped_derivations() == []
+    assert eng.dropped_judges() == []
     eng.set_validation(True)
     assert list(eng.view.objects(*TWICE)) == []  # turning it on drops the invalid one
-    assert len(eng.dropped_derivations()) == 1
+    assert len(eng.dropped_judges()) == 1
 
 
 def test_lr_check_validates_at_the_end_either_way(tmp_path):

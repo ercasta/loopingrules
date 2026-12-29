@@ -91,8 +91,8 @@ Split the chain at its seam:
 So *reason from first principles* is best read as **epistemic, not ontological**: the demand is
 *don't accept an unexplained premise*, not *descend to the smallest parts*. "Late is bad" is an
 unexplained premise (too high). "The traveller is a quark field" explains nothing relevant (too
-low). The right move is the derivation that reaches a **projectible kind** — and then either the
-derivation continues (mechanical) or it stops at a value the user holds.
+low). The right move is the judge that reaches a **projectible kind** — and then either the
+judge continues (mechanical) or it stops at a value the user holds.
 
 And the primitive should be as *general* as possible, so it is shared: *"making someone I care
 about angry is bad"* is a better atom than *"being late is bad"*, because it recurs across
@@ -103,7 +103,7 @@ improves the features.
 
 **A skip is a compiled macro.** First-principles reasoning is the un-compiled form (composable,
 explainable, slow); a skip is a function call (fast, opaque, non-portable). It is *fine* iff the
-macro is **defined somewhere** — a derivation, an operation, a shared value — and *wrong* iff it
+macro is **defined somewhere** — a judge, an operation, a shared value — and *wrong* iff it
 is an **undefined gap**, which is precisely what the compressed trace hides.
 
 ## 4. Over-lowering is the other failure (Fodor)
@@ -158,7 +158,7 @@ The discipline that keeps this from becoming CYC:
 - **Extract, don't invent.** Promote a concept to a foundational pack only once **two or more
   domains** need it — the stance already set for app packs. An upper ontology designed up front
   is either vacuous (so abstract it constrains nothing) or wrong (it commits to a worldview).
-- **Two tiers, two rules.** Shared tier: vocabulary + *mechanical* derivations (time arithmetic,
+- **Two tiers, two rules.** Shared tier: vocabulary + *mechanical* judges (time arithmetic,
   money, commitments, waiting). Personal tier: values and the mappings that carry weight.
 - **Version it hard.** A foundational pack is a dependency of everything, and D49 pins learned
   weights to the model version — so bumping it invalidates trained rescorers. Keep it small and

@@ -113,18 +113,18 @@ def test_packs_are_read_only_and_new_definitions_need_a_type(tmp_path):
         ed.edit(add=[(EX.brandNew, RDFS.label, Literal("x"))])
 
 
-def test_new_derivations_and_controllers_go_to_their_files(tmp_path):
+def test_new_judges_and_controllers_go_to_their_files(tmp_path):
     eng = engine(tmp_path)
     ed = ModelEditor(eng)
     d = EX.fileCount
-    files = ed.edit(add=[(d, RDF.type, LR.Derivation), (d, LR.query, Literal(
+    files = ed.edit(add=[(d, RDF.type, LR.Judge), (d, LR.query, Literal(
         "CONSTRUCT { ?f ex:fileCount ?n } WHERE { SELECT ?f (COUNT(?x) AS ?n) WHERE { ?x ex:inFolder ?f } GROUP BY ?f }"))])
-    assert [f.name for f in files] == ["derivations.ttl"]
+    assert [f.name for f in files] == ["judges.ttl"]
     c = EX.likeClassifying
     files = ed.edit(add=[(c, RDF.type, LR.OperationController), (c, LR.query, Literal(
         "SELECT (1 AS ?score) WHERE { GRAPH lr:action { lr:this lr:operation ex:classifyFile } }"))])
     assert [f.name for f in files] == ["controllers.ttl"]
-    assert {x.name for x in eng.derivations} >= {"ex:fileCount"}
+    assert {x.name for x in eng.judges} >= {"ex:fileCount"}
 
 
 def test_removing_a_link_to_a_blank_node_removes_what_hangs_from_it(tmp_path):
@@ -169,7 +169,7 @@ def test_preview_shows_what_a_draft_would_do(tmp_path):
     assert out["kind"] == "operation" and out["count"] > 0 and out["applications"][0].inserts
     assert "error" in preview(eng, EX.classifyFile, LR.where, "?file a ex:File . { SELECT * WHERE { ?a ?b ?c } }")
     out = preview(eng, EX.txtFiles, LR.query, "CONSTRUCT { ?f ex:any 1 } WHERE { ?f a ex:Folder }")
-    assert out["kind"] == "derivation" and out["count"] == 1
+    assert out["kind"] == "judge" and out["count"] == 1
 
 
 # --- over HTTP ---------------------------------------------------------------------------

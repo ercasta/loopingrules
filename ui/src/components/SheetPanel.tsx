@@ -317,7 +317,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
         </h2>
         <label
           className="show-messages model-toggle"
-          title="Show and edit the model's own triples: operations, controllers, proposers, derivations, shapes (D39)"
+          title="Show and edit the model's own triples: operations, controllers, proposers, judges, shapes (D39)"
         >
           <input type="checkbox" checked={modelMode} onChange={(e) => setModelMode(e.target.checked)} />
           model
@@ -345,7 +345,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
               title={[
                 "Derived triples left out because they'd break a shape (D38):",
                 ...sheet.dropped.map(
-                  (d) => `${d.triple.s.short} ${d.triple.p.short} ${d.triple.o.short}: ${d.message} (${d.derivation})`,
+                  (d) => `${d.triple.s.short} ${d.triple.p.short} ${d.triple.o.short}: ${d.message} (${d.judge})`,
                 ),
               ].join(String.fromCharCode(10))}
             >
@@ -709,7 +709,7 @@ function definitionTemplate(s: string, type: string): string | null {
     case "lr:Controller":
     case "lr:OperationController":
       return `${head}  lr:query """\n    SELECT (0 AS ?score) WHERE { }\n  """ .\n`;
-    case "lr:Derivation":
+    case "lr:Judge":
       return `${head}  lr:query """\n    CONSTRUCT { } WHERE { }\n  """ .\n`;
     case "lr:Proposer":
       return `${head}  lr:input lr:builtinProposer ;\n  lr:query """\n    CONSTRUCT { } WHERE { }\n  """ .\n`;

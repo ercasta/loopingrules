@@ -83,7 +83,7 @@ the whole difference.
 | **Precondition + delta** | an operation is local; never a script | *wired order* — the procedure sequenced inside the operations |
 | **Conditions are operations** | we don't invent a condition language | *DSL* (`train_planner` §3) |
 | **Project, don't convert** | build the abstract view beside the source, scoped, and delete it | *convert in place* — the source is never edited by operations (`code_manipulation.md`) |
-| **Declarations by default, facts on demand** | heavy facts materialized by operations, not eager derivations | *derive everything* — too heavy (D38) |
+| **Declarations by default, facts on demand** | heavy facts materialized by operations, not eager judges | *derive everything* — too heavy (D38) |
 | **Validate your own inputs** | an operation building a command checks the values itself | *trust the shape* — shapes only flag the user's edits (`train_planner` §8) |
 
 **Control — the layer that arbitrates.**
@@ -111,7 +111,7 @@ the whole difference.
 
 | Pattern | Rule | Antipattern |
 |---|---|---|
-| **Derive mechanical, elicit judgement** | derivations for computed views; asks for inference | *deriving a judgement* — bakes the mapping and hides it (`agent_net` §6) |
+| **Derive mechanical, elicit judgement** | judges for computed views; asks for inference | *deriving a judgement* — bakes the mapping and hides it (`agent_net` §6) |
 | **Elicit the why** | preference is a triple; the chooser never reads the reason directly | *flat reason → choice* (M×N) (`grounding` §2) |
 | **Ask, don't refuse** | structural breakage is a lint; ambiguity is a request (§4) | *refuse-at-load* (can't see the data) and *silent pick* (hidden state) |
 | **Fill the gap** | each slot walks specified → default → ask → stop | *ask everything* (nag) and *silent default* (hidden state) |

@@ -14,7 +14,7 @@ export type Triple = {
   changed: boolean;
   /** read-only knowledge (D28): "knowledge" for the project's own, otherwise the pack's title */
   source?: string;
-  /** kept by a derivation (D38): its name. Read-only: it follows the state. */
+  /** kept by a judge (D38): its name. Read-only: it follows the state. */
   derived?: string;
 };
 
@@ -34,7 +34,7 @@ export type Sheet = {
   removed: Triple[];
   violations: Violation[];
   /** derived triples dropped because they'd break a shape (D38) */
-  dropped: { triple: Triple; derivation: string; message: string }[];
+  dropped: { triple: Triple; judge: string; message: string }[];
   /** D41: whether the shapes guard each step; when off, violations are found only on request */
   validation: boolean;
   /** whether `violations` is current (always when validation is on) */
@@ -48,7 +48,7 @@ export type ModelView = { triples: ModelTriple[]; undo: string | null };
 
 /** What a draft would do on the current state (D39). */
 export type Preview = {
-  kind?: "operation" | "derivation" | "proposer" | "controller" | "shape" | "other";
+  kind?: "operation" | "judge" | "proposer" | "controller" | "shape" | "other";
   scores?: { operation: string; bindings: Record<string, string>; score: number }[];
   violations?: Violation[];
   error?: string;

@@ -26,7 +26,7 @@ A **form** is knowledge too: what *shape* of answer a lens looks for. One line e
 
 ## Observe, then react: a typed observation
 
-A derivation emits **an observation**, not a finding — a typed node the readers match by
+A judge emits **an observation**, not a finding — a typed node the readers match by
 *shape*, never by predicate:
 
 ```turtle
@@ -50,14 +50,14 @@ budget?" files a finding when over budget (`rev:overBudget`) and **says so** whe
 
 Because the anchor is `a rev:Premise` (a *constant* read key), no reader ever writes `?p ?o`,
 so **no read set is `ALL`** — the pack is incrementally cheap (D33) even as forms are added
-([`derivations.md`../../../../doc/notes/derivations.md), D54). And because the reader sees only
+([`judges.md`../../../../doc/notes/judges.md), D54). And because the reader sees only
 the shape, an observation can move from a *view* to a *pull* (a tool, a person) with no reader
 change — the "declared → sensed" swap.
 
 ## A risk is a *kind* over a *shape*
 
 A `rev:RiskKind` says how bad it is (`rev:severity`, against the appetites) and which structural
-**shape** finds it (`rev:shape`). The shape is a derivation (`rev:noRedundancy`, `rev:highFanOut`);
+**shape** finds it (`rev:shape`). The shape is a judge (`rev:noRedundancy`, `rev:highFanOut`);
 the kind is knowledge, and `rev:reportRisk` reports whichever kind the lens named. That split is
 why "can it survive a zone outage?" is one knowledge line: `rev:ZonalOutage` is a *new name* for
 a risk the `rev:noRedundancy` shape already finds.
@@ -81,8 +81,8 @@ measure what each next question costs; the classification is in
 |---|---|---|---|
 | **reuse a form** | Q6 PCI-DSS, Q7 GDPR, Q8 MVP, Q9 operability | one `rev:Lens` line | none |
 | **a new kind of a known shape** | Q10 zone outage | one `rev:RiskKind` line + one lens line | none |
-| **a new shape of a known form** | Q12 evolution / fan-out | one derivation | one derivation |
-| **a new form of answer** | Q11 over budget | one derivation + one `rev:reaction` line | one derivation |
+| **a new shape of a known form** | Q12 evolution / fan-out | one judge | one judge |
+| **a new form of answer** | Q11 over budget | one judge + one `rev:reaction` line | one judge |
 
 | question | lens (knowledge) | form | reaction |
 |---|---|---|---|
@@ -100,9 +100,9 @@ measure what each next question costs; the classification is in
 | Q12 hard to evolve | `rev:Evolvable` | `rev:atRisk` (a fan-out) | judge (the ask) |
 
 Four of the seven new questions cost **no code**, a fifth costs one knowledge line, and the two
-that cost code are the honest boundaries (a new *shape*; a new *form*) — each one derivation, and
+that cost code are the honest boundaries (a new *shape*; a new *form*) — each one judge, and
 **not one operation**. What the observation shape changed: the four "report" forms share a
-*single* `rev:report`, so a new report form is a derivation plus a `rev:reaction` line.
+*single* `rev:report`, so a new report form is a judge plus a `rev:reaction` line.
 
 Each observation is keyed on the **review**, not the design: a review is an *occasion* (D45), so
 it sees only what its own lens names. (Key it on the design and two questions about one design

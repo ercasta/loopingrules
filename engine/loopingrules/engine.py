@@ -16,7 +16,7 @@ from .actions import (Candidate, bucket_thresholds, load_action_proposers, selec
 from .channels import Message, PostError, messages, mint_post, parse_post
 from .controllers import APPLICATION, OPERATION, Controller, load_controllers, operation_view, scoring_view
 from .definitions import Source, conflicts, source
-from .derivations import Derivation, Derived, Dropped, faults, is_derived_fault, load_derivations, order
+from .judges import Judge, Derived, Dropped, faults, is_derived_fault, load_judges, order
 from .experts import Pool, fires as hand_fires, load_experts, root_of
 from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
                          load_operations, match)
@@ -188,7 +188,7 @@ class Engine:
         self.controllers: list[Controller] = []
         self.proposers: list[Proposer] = []
         self.action_proposers: list = []
-        derivations: list[Derivation] = []
+        judges: list[Judge] = []
         experts, pools, pool_controllers = [], [], []
         folders = {None: self.project.path, **{layer.name: layer.path for layer in self.project.layers}}
         for src in self.sources:
@@ -199,7 +199,7 @@ class Engine:
             self.controllers += load_controllers(src.definitions, layer=src.layer)
             self.proposers += load_proposers(src.definitions, layer=src.layer, folder=folders.get(src.layer))
             self.action_proposers += load_action_proposers(src.definitions, layer=src.layer)
-            derivations += load_derivations(src.definitions, layer=src.layer)
+            judges += load_judges(src.definitions, layer=src.layer)
             e, p, pc = load_experts(src.definitions, layer=src.layer)
             experts += e.values()
             pools += p.values()
@@ -213,8 +213,8 @@ class Engine:
         # declaration is knowledge, so read it from the definitions and the knowledge together.
         buckets = self.model if not len(self.knowledge) else Union(self.model, self.knowledge)
         self._bucket_thresholds = bucket_thresholds(buckets)
-        derivations += self._compile_assemblies()  # the declared inputs become judges (domino.md)
-        self.derivations = order(derivations)  # D38: each after those it reads
+        judges += self._compile_assemblies()  # the declared inputs become judges (domino.md)
+        self.judges = order(judges)  # D38: each after those it reads
         self.derived = Derived()
         self._carry = ((set(), set()), (set(), set()))  # (sheet, derived) changes refresh() took early
         # D35: proposers, and the operations only they propose
@@ -314,18 +314,18 @@ class Engine:
         self._op_scores: dict = {}       # (operation IRI, operation controller IRI) -> weighted score
         self._matcher = None             # this tick's matcher (the synced mirror), set by _begin
         self.mirror = make_mirror(self.knowledge)  # None: patterns are matched by rdflib
-        # D38: a derivation's triples are checked against the shapes only if a shape could
+        # D38: a judge's triples are checked against the shapes only if a shape could
         # see them: its predicates appear in the shapes, it makes types, or some shape is
         # validated in full anyway (not a local one).
         named = set(self.shapes.objects()) | set(self.shapes.predicates())
-        self._derive_checked = {d.iri for d in self.derivations
+        self._derive_checked = {d.iri for d in self.judges
                                 if d.predicates & named or RDF.type in d.predicates or len(self.shape_split.other)}
-        self._derive(None)  # D38: every derivation, from the state as it is
+        self._derive(None)  # D38: every judge, from the state as it is
         self.lint = lint(self)  # warnings about how the model is written (lint.py)
 
-    def _compile_assemblies(self) -> list[Derivation]:
+    def _compile_assemblies(self) -> list[Judge]:
         """Turn an operation's declared inputs into **judges** (doc/notes/domino.md): for each
-        `lr:input`, a derivation writing `?subject lr:openInput <via>` while the subject lacks a
+        `lr:input`, a judge writing `?subject lr:openInput <via>` while the subject lacks a
         `<via>` of the input's class. An action proposer reads that fact and fills the slot; the
         operation's own `lr:where` then matches and it runs. Nothing is written for an operation
         with no declared inputs, so every existing model is unchanged."""
@@ -337,13 +337,13 @@ class Engine:
             s = op.subject.param
             for inp in op.inputs:
                 iri = URIRef(f"{op.iri}-input-{inp.param}")
-                g.add((iri, RDF.type, LR.Derivation))
+                g.add((iri, RDF.type, LR.Judge))
                 g.add((iri, RDFS.label, Literal(f"{op.name}: the input {inp.param} is open")))
                 g.add((iri, LR.query, Literal(
                     f"CONSTRUCT {{ ?{s} <{LR.openInput}> <{inp.via}> }} WHERE {{ "
                     f"?{s} a <{op.subject.cls}> . "
                     f"FILTER NOT EXISTS {{ ?{s} <{inp.via}> ?{inp.param} . ?{inp.param} a <{inp.cls}> }} }}")))
-        return load_derivations(g) if len(g) else []
+        return load_judges(g) if len(g) else []
 
     @property
     def sheet(self) -> Graph:
@@ -363,7 +363,7 @@ class Engine:
         checks the derived triples kept while it was off (an invalid one is dropped)."""
         was = self.validation
         self._validation_override = on
-        if self.validation and not was and self.derivations:
+        if self.validation and not was and self.judges:
             self.refresh()  # the mirror up to the sheet, the pending change carried
             d = self._derive(None, recheck=True)
             (cs, cd) = self._carry
@@ -387,9 +387,9 @@ class Engine:
             (change, derived), self._carry = self._carry, ((set(), set()), (set(), set()))
         else:
             change = None
-            if self.derivations and self.mirror:  # derivations query the mirror: sync it first
+            if self.judges and self.mirror:  # judges query the mirror: sync it first
                 self.mirror.sync(self.sheet, self.view, None)
-            derived = self._derive(None) if self.derivations else (set(), set())
+            derived = self._derive(None) if self.judges else (set(), set())
         self._matcher = self.mirror.sync(self.sheet, self.view, change) if self.mirror else None
         self._intensity_cache = {}  # hand intensities are recomputed each tick
         if change is not None and (derived[0] or derived[1]):  # a derived value changing is a change too
@@ -460,13 +460,13 @@ class Engine:
         """The sheet and the knowledge: what isn't derived."""
         return Union(self.sheet, self.knowledge) if len(self.knowledge) else self.sheet
 
-    # --- derivations (D38) -------------------------------------------------
+    # --- judges (D38) -------------------------------------------------
     def _derive(self, changed: set | None, recheck: bool = False) -> tuple[set, set]:
-        """Recompute the derivations a change touches (all of them when `changed` is None),
+        """Recompute the judges a change touches (all of them when `changed` is None),
         in order, dropping derived triples that break a shape (only while validation is on,
         D41). `recheck`: check every derived triple, not only those that changed. Returns
         the derived graph's (added, removed)."""
-        if not self.derivations:
+        if not self.judges:
             return set(), set()
         D, g = self.derived, self.derived.graph
         added, removed = set(), set()
@@ -499,12 +499,12 @@ class Engine:
 
         asserted = self.asserted
         prefixes = prologue(self.model, self.sheet)
-        forced: set = set()  # derivations to run again: they read a triple that was dropped
+        forced: set = set()  # judges to run again: they read a triple that was dropped
         for _round in range(4):
             # 1. run, in order, those the change touches: what they read, or their
             #    predicates (a stated value may now clash with a derived one)
             ran, check = [], set()
-            for d in self.derivations:
+            for d in self.judges:
                 if keys is not None and d.iri not in forced:
                     k = keys | touched(added | removed)
                     if not (affected(d.reads, k) or affected(d.writes, k)):
@@ -543,15 +543,15 @@ class Engine:
                     dropped_preds |= touched({x})
                 check = set(bad)
             # 3. those that read what was dropped run again (rare)
-            forced = {d.iri for d in self.derivations if dropped_preds and affected(d.reads, dropped_preds)}
+            forced = {d.iri for d in self.judges if dropped_preds and affected(d.reads, dropped_preds)}
             if not forced:
                 break
             keys = set()  # in the next round, only the forced ones run
-        D.source = {t: d.name for d in reversed(self.derivations) for t in D.outputs.get(d.iri, ())}
+        D.source = {t: d.name for d in reversed(self.judges) for t in D.outputs.get(d.iri, ())}
         return added, removed
 
     def _construct(self, text: str) -> set:
-        """A derivation's CONSTRUCT on the view: on the mirror when it's in sync (fast
+        """A judge's CONSTRUCT on the view: on the mirror when it's in sync (fast
         aggregates), else on rdflib."""
         if self.mirror and self.mirror.synced:
             out = self.mirror.construct(text)
@@ -568,15 +568,15 @@ class Engine:
             return
         ch = store.drain()
         d = (set(), set())
-        if self.derivations and (ch[0] or ch[1]):
-            if self.mirror:  # derivations query the mirror: bring it up to the sheet first
+        if self.judges and (ch[0] or ch[1]):
+            if self.mirror:  # judges query the mirror: bring it up to the sheet first
                 self.mirror.sync(self.sheet, self.view, ch)
             d = self._derive(ch[0] | ch[1])
         (cs, cd) = self._carry
         self._carry = (_compose(cs, ch), _compose(cd, d))
 
-    def dropped_derivations(self) -> list[Dropped]:
-        return [x for d in self.derivations for x in self.derived.dropped.get(d.iri, [])]
+    def dropped_judges(self) -> list[Dropped]:
+        return [x for d in self.judges for x in self.derived.dropped.get(d.iri, [])]
 
     def _protect_knowledge(self, apps: list[Application]) -> list[Application]:
         """An application that would delete knowledge is invalid (D28). Deleting a triple
@@ -609,7 +609,7 @@ class Engine:
     def blocking(self, found: list[dict]) -> list[dict]:
         """Violations without those a derived triple causes (D38: an invalid derived triple
         is dropped, it never blocks). `found` must have been validated with terms."""
-        if self.derivations and len(self.derived.graph):
+        if self.judges and len(self.derived.graph):
             asserted = self.asserted
             found = [v for v in found if not is_derived_fault(v, self.derived.graph, asserted)]
         for v in found:
@@ -1265,7 +1265,7 @@ class Engine:
         candidates (doc/notes/domino.md)."""
         if not self.assemble_operations:
             return []
-        if self.derivations:
+        if self.judges:
             self.refresh()  # the compiled judge (an open input) must be current before matching
         matcher, tick, out = RdflibMatcher(self.view), _Tick(self), []
         for op in self.assemble_operations:
@@ -1286,7 +1286,7 @@ class Engine:
         self._calls_applied = None
         for app in self._ready_assembled():
             self.apply(app, run_tools=False, kind="tick")
-            if self.derivations:
+            if self.judges:
                 self.refresh()
             self._calls_applied = app
         if self.approver is None:
@@ -1339,7 +1339,7 @@ class Engine:
         if best.noop:
             return StepResult("stopped", best, report)
         self.apply(best, run_tools=False, checked=checked)
-        if self.derivations:
+        if self.judges:
             self.refresh()  # so the view shows this tick's derived values (D38)
         return StepResult("applied", best, report)
 

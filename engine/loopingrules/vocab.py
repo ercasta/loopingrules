@@ -32,7 +32,7 @@ LR = Namespace("https://loopingrules.org/ns#")
 #              Engine.momentum_decay) — a controller scores it for inertia.
 #              Steer by slot: a controller reads the current state, so a sheet triple steers
 #              it — e.g. ?expert lr:trust ?w lifts a member's declared weight, written by a
-#              user edit, an operation or a derivation (no model or engine change).
+#              user edit, an operation or a judge (no model or engine change).
 #              With no pool the tick is exactly D34/D36.
 # Tool calls:  lr:ShellCall with lr:command, lr:status,
 #              lr:exitCode, lr:stdoutLine / lr:stderrLine -> [ lr:index ; lr:text ];
@@ -119,7 +119,7 @@ lr:ProposerVocab a sh:NodeShape ; sh:targetClass lr:Proposer ;
   sh:property [ sh:path lr:temperature ; sh:maxCount 1 ; sh:description "softmax temperature (0: argmax)" ] ;
   sh:property [ sh:path lr:weight ; sh:maxCount 1 ; sh:description "its weight in the mix (default 1)" ] .
 
-lr:DerivationVocab a sh:NodeShape ; sh:targetClass lr:Derivation ;
+lr:JudgeVocab a sh:NodeShape ; sh:targetClass lr:Judge ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
   sh:property [ sh:path lr:query ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
                 sh:description "a CONSTRUCT: the triples it derives (D38)" ] .

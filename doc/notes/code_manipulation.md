@@ -18,7 +18,7 @@ My idea is to have:
 
 ## Principles (agreed with the user)
 
-- **Facts are materialized by operations, on demand.** Not derivations (D38): a code model kept up to date by the engine would be too heavy. An operation asks a tool for the facts a goal needs, when it needs them, and the answer is stated in the sheet.
+- **Facts are materialized by operations, on demand.** Not judges (D38): a code model kept up to date by the engine would be too heavy. An operation asks a tool for the facts a goal needs, when it needs them, and the answer is stated in the sheet.
 - **Declarations by default, ASTs when needed, and only temporarily.** The usual level is modules, classes, functions, parameters, imports and calls. When a task needs statements and expressions, an operation loads that part of the AST as triples, the analysis runs, its results are kept and the AST is deleted.
 - **Source text is never edited by operations.** Analysis results are triples; changes, later, are change requests as triples that a tool (libcst, rope) applies, with approval (D10), after which the touched code is extracted again.
 - **Tools do what operations are bad at** (parsing Python, algebra); **operations do the structure** (what to load, linking, rewriting graphs, deciding what's next). Controllers and goals (D16) drive.

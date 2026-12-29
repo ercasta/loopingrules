@@ -45,7 +45,7 @@ that lets goal policies *factor* (`G + H`, not `G × S`). Going through a hub is
   norm stay the domain's ([`grounding.md`](../../doc/notes/grounding.md) §2/§5).
 - **The road must have the same shape.** A role binds a *predicate*; the rule also fixes the
   *join shape* it reads it in (here, budget and cost on the *same* node). A domain whose cost sits
-  on another node needs a bridge (a derivation) or a different rule — the role is not enough.
+  on another node needs a bridge (a judge) or a different rule — the role is not enough.
 - **Additive, never amended** ([`patterns.md`](../../doc/notes/patterns.md) §5): a role's meaning
   is fixed; a new one is a new term, so learned weights pinned to a role stay valid (D49).
 

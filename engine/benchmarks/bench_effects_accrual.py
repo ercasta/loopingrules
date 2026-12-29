@@ -5,7 +5,7 @@
 `bench_effects_coding.py` built the effects algebra on a synthetic graph. This one takes the
 next step the note asks for: the **real** code (`examples/accrual-check/code/loans.py`), parsed
 by the **real** `pyast` tool, with the effect derived by **model operations the engine runs** --
-no Python fold, no synthetic graph. Then the effect is turned from a derivation into a *decision
+no Python fold, no synthetic graph. Then the effect is turned from a judge into a *decision
 input*: a real edit is **priced** by the effect it produces -- and the **target is data**, read
 from the definition (`knowledge.ttl`), not a literal in this file.
 

@@ -19,9 +19,9 @@ rev:ReviewShape a sh:NodeShape ;
                 sh:description "true: the review applies its drops (a command), not just reports them" ] .
 
 # --- an observation is a typed node, matched by *shape*, never by predicate ---
-# A derivation (or, later, a pull: a tool, a person) emits a rev:Premise. The readers below
+# A judge (or, later, a pull: a tool, a person) emits a rev:Premise. The readers below
 # match only `?p a rev:Premise ; …` with constant predicates — never `?p ?o` — so every read
-# set is narrow (D54, no `ALL`), and a new *form* (a derivation + a rev:reaction line) needs
+# set is narrow (D54, no `ALL`), and a new *form* (a judge + a rev:reaction line) needs
 # no operation. rev:reaction (knowledge.ttl) says how a form is reacted to, so the reaction
 # set — file, judge, act — is fixed while the forms grow.
 

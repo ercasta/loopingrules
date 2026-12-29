@@ -4,18 +4,18 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 
-# Derivations (design D38): values computed from the state, kept up to date by the engine.
+# Judges (design D38): values computed from the state, kept up to date by the engine.
 # They're never stated in the sheet: as files are registered and counted, they follow.
 # Operations and controllers can read them like any triple.
 
-ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
+ex:txtFiles a lr:Judge ; rdfs:label "txt files per folder" ;
   lr:query """
     CONSTRUCT { ?folder ex:txtFiles ?n }
     WHERE { SELECT ?folder (COUNT(?f) AS ?n)
             WHERE { ?f ex:inFolder ?folder ; ex:extension "txt" } GROUP BY ?folder }
   """ .
 
-ex:totalLines a lr:Derivation ; rdfs:label "lines per folder" ;
+ex:totalLines a lr:Judge ; rdfs:label "lines per folder" ;
   lr:query """
     CONSTRUCT { ?folder ex:totalLines ?n }
     WHERE { SELECT ?folder (SUM(?lines) AS ?n)

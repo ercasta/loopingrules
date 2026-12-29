@@ -43,7 +43,7 @@ LoopingRules turns this around. The state is a knowledge graph with explicit sem
 | **Application** | One concrete match of an operation against the sheet. | — |
 | **Controller** | A query that **scores** an operation or an application, from the current state. | SPARQL `SELECT ?score` |
 | **Proposer** | Something that **proposes** applications: the engine's own matching, a query, or code such as a solver. The engine checks every proposal. | SPARQL `CONSTRUCT`, or approved code |
-| **Derivation** | Triples **computed from the state** (counts, sums, anything SPARQL can say) and kept up to date by the engine, like a spreadsheet's formulas. | SPARQL `CONSTRUCT` |
+| **Judge** | Triples **computed from the state** (counts, sums, anything SPARQL can say) and kept up to date by the engine, like a spreadsheet's formulas. | SPARQL `CONSTRUCT` |
 | **Tool** | A way to act on the outside world: the sheet requests a call, the engine runs it, the result becomes triples. | RDF |
 
 **Who decides what.** Operations say what *can* happen. Proposers say what *should* happen next: each proposes applications (an operation and its bindings), never effects. The engine is the only one that writes: it checks a proposal against the shapes, computes its effects and applies them. Controllers are preferences: they score operations and candidates.
@@ -153,28 +153,28 @@ rs:solver a lr:Proposer ; rdfs:label "solver" ;
 
 *The Rubik cube with the solver pack, mid-solve. The **Proposers** panel shows the solver's code, approved for this project, and the last tick: who was consulted, and each proposal that reached the selection with its probability and fate.*
 
-### Derivations: values that follow the state
+### Judges: values that follow the state
 
-Operations change the world; a **derivation** says what follows from it. It's a SPARQL `CONSTRUCT`, aggregates included, and the engine keeps its triples up to date as the sheet changes:
+Operations change the world; a **judge** says what follows from it. It's a SPARQL `CONSTRUCT`, aggregates included, and the engine keeps its triples up to date as the sheet changes:
 
 ```turtle
-ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
+ex:txtFiles a lr:Judge ; rdfs:label "txt files per folder" ;
   lr:query """CONSTRUCT { ?folder ex:txtFiles ?n }
               WHERE { SELECT ?folder (COUNT(?f) AS ?n)
                       WHERE { ?f ex:inFolder ?folder ; ex:extension "txt" } GROUP BY ?folder }""" .
 ```
 
 - **Derived triples are part of what everything reads:** operations, controllers, proposers and shapes see them like any triple. They're never saved: they're recomputed from the state, only when what they read changes.
-- **They follow the state, nothing else.** A derivation may read another's triples (they run in order), but not its own, even through others.
+- **They follow the state, nothing else.** A judge may read another's triples (they run in order), but not its own, even through others.
 - **A derived triple that breaks a shape simply disappears,** with the reason shown, and comes back when it's valid again. It never blocks an operation.
-- **No ownership:** an operation may state a triple a derivation also makes. Deleting it removes the stated copy; the derived one stays while the derivation makes it.
-- **A derivation is for a *view*** — a cheap, pure consequence you want always current. Something *acquired* (a tool's measurement, a person's judgement, an expensive comparison) belongs in an operation on an occasion, materialized on the sheet. See [`derivations.md`](doc/notes/derivations.md) (D54).
+- **No ownership:** an operation may state a triple a judge also makes. Deleting it removes the stated copy; the derived one stays while the judge makes it.
+- **A judge is for a *view*** — a cheap, pure consequence you want always current. Something *acquired* (a tool's measurement, a person's judgement, an expensive comparison) belongs in an operation on an occasion, materialized on the sheet. See [`judges.md`](doc/notes/judges.md) (D54).
 
 `examples/folder-scan` derives the number of `.txt` files and the total lines per folder.
 
 ### Live authoring: the model is triples too
 
-Tick **model** in the sheet and it shows the model's own triples: operations, controllers, proposers, derivations and shapes, each marked with its file. Edit them like any triple. A SPARQL literal (`lr:where`, `lr:query`...) opens an editor that shows, as you type, what the draft would do on the current sheet: the applications an operation would have, the triples a derivation would make.
+Tick **model** in the sheet and it shows the model's own triples: operations, controllers, proposers, judges and shapes, each marked with its file. Edit them like any triple. A SPARQL literal (`lr:where`, `lr:query`...) opens an editor that shows, as you type, what the draft would do on the current sheet: the applications an operation would have, the triples a judge would make.
 
 ![Editing an operation's lr:where: the live preview shows the application it has right now](doc/guide/assets/ui-authoring.png)
 
@@ -576,8 +576,8 @@ my-project/
 - [x] Proposer code declared by the project, given only what it reads, approved per project; proposals in the UI (D37)
 - [x] Experts: a hierarchical router over the *owners* of operations — pools, hand-raise, a pool controller that decides who to trust (see [`experts.md`](doc/notes/experts.md))
 - [ ] A WASM tier for proposer code that runs without approval
-- [x] Derivations: derived triples (aggregates included) kept up to date by the engine (D38)
-- [ ] Derivations, bounded: a *view* stays derived but demand-driven; an *acquisition* is pulled (D54; [`derivations.md`](doc/notes/derivations.md))
+- [x] Judges: derived triples (aggregates included) kept up to date by the engine (D38)
+- [ ] Judges, bounded: a *view* stays derived but demand-driven; an *acquisition* is pulled (D54; [`judges.md`](doc/notes/judges.md))
 - [x] Live authoring: the model edited in the sheet, written back to its files, with a live preview (D39)
 - [x] A SPARQL query box and Turtle paste; the `lr:` vocabulary in the model view (D40)
 - [x] Code checked against business definitions: tool output as Turtle, `pyast`, `accrual-check` (D42–D44)

@@ -1305,47 +1305,47 @@ rs:solver a lr:Proposer ;
 
 **Later: a WASM tier.** A pack's code compiled to WASM (C, Rust) could run without approval: no file, network or clock access unless granted, and fuel (counted instructions) gives deadlines that fail at the same point on every machine. With declared reads, the interface is already the one a module needs. Python compiled to WASM (Pyodide) is possible but slow to start.
 
-## D38. Derivations: derived triples, kept up to date by the engine
+## D38. Judges: derived triples, kept up to date by the engine
 
 **Status:** implemented
 
 *Built (2026-11-29).* The spreadsheet's other half. Operations change the world one tick at a time; nothing kept a value computed *from* the world up to date. Operation patterns can't aggregate (D23), and nothing retracted a derived value when what it was computed from changed. So "this folder has 12 `.txt` files" couldn't be said, or went stale.*
 
 ```turtle
-ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
+ex:txtFiles a lr:Judge ; rdfs:label "txt files per folder" ;
   lr:query """CONSTRUCT { ?folder ex:txtFiles ?n }
               WHERE { SELECT ?folder (COUNT(?f) AS ?n)
                       WHERE { ?f ex:inFolder ?folder ; ex:extension "txt" } GROUP BY ?folder }""" .
 ```
 
-**What a derivation is.** A SPARQL `CONSTRUCT` over the current state (sheet, knowledge, and other derivations' triples), with full SPARQL: aggregates, subqueries, `MINUS`, paths. Its result is the **derived** triples. Operations stay what they are, changes to the world; derivations are views on it (the spreadsheet's value/formula split, in SPO).
+**What a judge is.** A SPARQL `CONSTRUCT` over the current state (sheet, knowledge, and other judges' triples), with full SPARQL: aggregates, subqueries, `MINUS`, paths. Its result is the **derived** triples. Operations stay what they are, changes to the world; judges are views on it (the spreadsheet's value/formula split, in SPO).
 
 **How the engine keeps them.**
 - Derived triples live in their own graph, part of the view (`sheet + knowledge + derived`). They're never journaled or saved: they're computed on load, and after any change (`Engine.refresh`, called after each applied tick and by the API before it shows the sheet; the next tick still sees the change as its own, for D33's staleness, the triggers and the mirror).
-- A derivation runs again only if the change touched its read set (D33's `reads`) or its predicates. The difference in derived triples joins the tick's change, so operations, controllers and proposer triggers see a derived value change like any other change.
-- **Order:** a derivation that reads another's predicates runs after it. **No recursion:** a cycle, or a derivation reading its own predicates, is refused at load (stratified, so no fixpoint; transitive closure can still be written with a property path).
+- A judge runs again only if the change touched its read set (D33's `reads`) or its predicates. The difference in derived triples joins the tick's change, so operations, controllers and proposer triggers see a derived value change like any other change.
+- **Order:** a judge that reads another's predicates runs after it. **No recursion:** a cycle, or a judge reading its own predicates, is refused at load (stratified, so no fixpoint; transitive closure can still be written with a property path).
 - Template predicates must be constants (that's how the order is known), and templates make no blank nodes (derived nodes must stay the same nodes when recomputed).
 
 **What may touch them (the user: no restrictions beyond that).**
 - Operations and edits may write any predicate, derived or not: a triple can be both stated and derived, and the view shows it once. Deleting it removes only the sheet's copy, so deleting a triple that is *only* derived isn't an effect (an operation whose only effect it is changes nothing).
-- The UI marks derived triples (`ƒ` and the derivation's name) and offers no delete button for them.
+- The UI marks derived triples (`ƒ` and the judge's name) and offers no delete button for them.
 
-**An invalid derived triple disappears; it never blocks.** After a recomputation, the derived triples a shape violation is due to are dropped, with the reason (`Engine.dropped_derivations()`, the sheet's "ƒ n dropped" badge). A violation is due to a derived triple when its focus, path and value are that triple, or (no value, e.g. `sh:maxCount`) when the triple is a derived value at that focus and path; a triple also stated in the sheet or the knowledge is never the one dropped. When the state changes so that a dropped triple is valid again, it comes back. Since derived triples yield, checking a candidate ignores the violations they cause, and needs no recomputation (one SHACL call per tick for all derivations, before; none per candidate).
+**An invalid derived triple disappears; it never blocks.** After a recomputation, the derived triples a shape violation is due to are dropped, with the reason (`Engine.dropped_judges()`, the sheet's "ƒ n dropped" badge). A violation is due to a derived triple when its focus, path and value are that triple, or (no value, e.g. `sh:maxCount`) when the triple is a derived value at that focus and path; a triple also stated in the sheet or the knowledge is never the one dropped. When the state changes so that a dropped triple is valid again, it comes back. Since derived triples yield, checking a candidate ignores the violations they cause, and needs no recomputation (one SHACL call per tick for all judges, before; none per candidate).
 
 **As built:**
-- `derivations.py`: loading, order, `faults` (which derived triples a violation is due to). `Engine._derive` runs the touched derivations in order, then validates their changes once; drops; reruns those that read a dropped triple (rare).
-- A derivation's triples are validated only if a shape can see them: its predicates appear in the shapes, it makes types, or some shape isn't local (validated in full anyway).
-- Derivations run on the pyoxigraph mirror when it's in sync (aggregates are much faster there), else on rdflib. The mirror holds the derived triples too (`Mirror.sync_derived`).
+- `judges.py`: loading, order, `faults` (which derived triples a violation is due to). `Engine._derive` runs the touched judges in order, then validates their changes once; drops; reruns those that read a dropped triple (rare).
+- A judge's triples are validated only if a shape can see them: its predicates appear in the shapes, it makes types, or some shape isn't local (validated in full anyway).
+- Judges run on the pyoxigraph mirror when it's in sync (aggregates are much faster there), else on rdflib. The mirror holds the derived triples too (`Mirror.sync_derived`).
 - **Found on the way, a general fix:** incremental SHACL re-validated every node pointing to a changed node along an `sh:class` path, whatever the change. Only a change of that node's `rdf:type` can change a referrer's `sh:class` result, so the back-links are now followed only then. (A derived total on a folder had triggered validating all its 100 files.)
-- `examples/folder-scan` (0.5.0) has `derivations.ttl`: `.txt` files and lines per folder, with a shape. Its choices are unchanged, tick by tick (tested).
+- `examples/folder-scan` (0.5.0) has `judges.ttl`: `.txt` files and lines per folder, with a shape. Its choices are unchanged, tick by tick (tested).
 
-**Measured** (`survey_controllers.py folder`, 100 files): 7.6 ms/tick without derivations; with the two: 19.3 ms at first, then 10.6 ms (one validation for all; validate only what a shape can see; the `sh:class` fix; queries on the mirror). The remaining cost is the two aggregates over all files on each tick that changes a file, and validating the folder's totals. Per-group incremental maintenance is a later step if a workload needs it.
+**Measured** (`survey_controllers.py folder`, 100 files): 7.6 ms/tick without judges; with the two: 19.3 ms at first, then 10.6 ms (one validation for all; validate only what a shape can see; the `sh:class` fix; queries on the mirror). The remaining cost is the two aggregates over all files on each tick that changes a file, and validating the folder's totals. Per-group incremental maintenance is a later step if a workload needs it.
 
 ## D39. Live authoring: build the model where the data is
 
 **Status:** implemented
 
-*Built (2026-11-29). The user agreed to 1 and 2, and decided that **packs are read-only** (6).* Operations, controllers, proposers, derivations and shapes are triples, but today they can only be changed in the `.ttl` files, and `lr serve` must be restarted to see the change. A spreadsheet's power is the tight loop: write a formula, see its value. Here: write an operation, see what it matches.*
+*Built (2026-11-29). The user agreed to 1 and 2, and decided that **packs are read-only** (6).* Operations, controllers, proposers, judges and shapes are triples, but today they can only be changed in the `.ttl` files, and `lr serve` must be restarted to see the change. A spreadsheet's power is the tight loop: write a formula, see its value. Here: write an operation, see what it matches.*
 
 **1. Where you edit: in the sheet, as triples (recommended).**
 - A **model** toggle (like *known*) shows the definitions' triples in the sheet, grouped by subject, marked with their file (`model.ttl`, or the pack). They're added, edited and deleted like any triple, with autocomplete from a built-in shape of the `lr:` vocabulary (an operation has `lr:where`, `lr:insert`...).
@@ -1354,7 +1354,7 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 
 **2. Where an edit goes: into the file it came from, rewriting only that definition (recommended).**
 - The engine finds the definition's statement in its file (a small Turtle statement splitter: strings, `"""` literals, comments and IRIs respected) and replaces just that span with the new triples, pretty-printed in the files' style. Everything else in the file (other definitions, comments between them, prefixes) is byte-for-byte unchanged. Comments *inside* the edited statement are lost; that's the price.
-- A new definition is appended to the project's `model.ttl` (controllers to `controllers.ttl`, derivations to `derivations.ttl`, when those files exist).
+- A new definition is appended to the project's `model.ttl` (controllers to `controllers.ttl`, judges to `judges.ttl`, when those files exist).
 - **Undo:** each model edit is journaled in `.lr/` with the statement's text before and after, so *Undo* restores it (text, not triples: the comments come back too).
 - This changes "authored files are never rewritten by the engine" to "never rewritten except by an explicit model edit, and then only the edited statement".
 - *Rejected:* keeping model edits only in the journal, over unchanged files. The files would silently differ from the running model, `git diff` would show nothing, and an edit in a text editor would conflict with them.
@@ -1363,18 +1363,18 @@ ex:txtFiles a lr:Derivation ; rdfs:label "txt files per folder" ;
 
 **4. Live preview while you type, before saving.** The multi-line editor sends the draft to `/api/preview`, which answers without changing anything:
 - an operation's `lr:where` (or a whole draft operation): its applications against the current sheet, with their deltas, or the error (parse error, outside the D23 subset, `SERVICE`);
-- a derivation's `lr:query`: the triples it would derive;
+- a judge's `lr:query`: the triples it would derive;
 - a controller's `lr:query`: the score it gives each current candidate;
 - a shape: the violations it would report.
 
-**5. Reloading.** A saved edit reloads the model between ticks, under the session lock: candidates, scores and the net are rebuilt, derivations recomputed, the mirror kept (its knowledge is rebuilt if knowledge changed). A model that doesn't load (a conflict, a cycle, a bad query) isn't saved: the editor shows why, and the file keeps its last good text.
+**5. Reloading.** A saved edit reloads the model between ticks, under the session lock: candidates, scores and the net are rebuilt, judges recomputed, the mirror kept (its knowledge is rebuilt if knowledge changed). A model that doesn't load (a conflict, a cycle, a bad query) isn't saved: the editor shows why, and the file keeps its last good text.
 
 **6. Packs and app mode.**
 - **Packs are read-only** (the user's decision): their definitions show in the model view, marked with the pack, with no delete and no editor. To change what a pack does, change the project.
 - In app mode (`lr:directEdits false`, D25) model editing is off until unlocked, like the sheet.
 
 **As built:**
-- `authoring.py`: `statements` (the Turtle statement splitter), `render`/`rewrite` (one definition's statements replaced; rdflib's serializer for the block, prefix lines stripped), `ModelEditor` (edits grouped by definition, new definitions by type to `model.ttl`/`controllers.ttl`/`derivations.ttl`, `@prefix` lines added when a definition uses a namespace its file doesn't declare, blank nodes an edit detaches removed, rollback when the model doesn't load, `.lr/model-history.jsonl` for undo, `check_files` for edits made elsewhere), `preview`.
+- `authoring.py`: `statements` (the Turtle statement splitter), `render`/`rewrite` (one definition's statements replaced; rdflib's serializer for the block, prefix lines stripped), `ModelEditor` (edits grouped by definition, new definitions by type to `model.ttl`/`controllers.ttl`/`judges.ttl`, `@prefix` lines added when a definition uses a namespace its file doesn't declare, blank nodes an edit detaches removed, rollback when the model doesn't load, `.lr/model-history.jsonl` for undo, `check_files` for edits made elsewhere), `preview`.
 - The project keeps one graph per authored file (`Project.files`), so blank nodes keep their identity between what the UI shows and what is edited; the model is their union.
 - Checked on every example: each of the 440 definitions is found, and rewriting it unchanged gives back the same triples.
 - API: `GET /api/model`, `POST /api/model/edit`, `/api/model/undo`, `/api/model/preview`; `lr serve` polls the files every second.
@@ -1614,27 +1614,27 @@ No engine change (a library pack, D31). The example is lint-free; the recipe cho
 
 **A first slice, not the design.** The built `cr:ask`/`close`/`select`/`askElicit`/`answerElicit`/`request`/`stale` are direct generic operations; the fuller design — a recipe as a program interpreted by a fixed request/answer machine ([`patterns.md`](../notes/patterns.md) §4) — and the learned consolidation of recipes into rules ([`slm.md`](../notes/slm.md) §3) are not built. *(Update 2026-12-09: the program interpreter is built, additively, as [`examples/train-recipes/layers/core/program.ttl`](../../examples/train-recipes/layers/core/program.ttl) — the PC is a `req:Request`, with **sequence**, the **subgoal** `cr:Call` (a reentrant child run, [`orchestration.md`](../notes/orchestration.md) §8), and **roles** built: the recipe `cr:pickBest` is domain-free over `rc:` roles, a `cr:RecipeUse` binds them (`?use rc:option train:Train`), and the interpreter resolves each through the run's use — a second use drives it over another domain unchanged. **Branch** is built too (`cr:Branch`: a role-bound condition, then/else, tested over a controlled domain); **`repeat`/`until`** (which need the loop-breaker) remain.)* Open: the lookup supports the common command shape only — a project with an unusual one writes its own call; and a re-search re-resolves the recipe but leaves the stale results in the sheet unless **tidy up automatically** is on.
 
-## D54. Derivations are a policy, not a default: views vs acquisitions, demand-driven (2026-12-12)
+## D54. Judges are a policy, not a default: views vs acquisitions, demand-driven (2026-12-12)
 
 **Status:** proposed
 
-*Design, not built (2026-12-12). Design: [`derivations.md`](../notes/derivations.md). Extends D38; an engine change like D33 when built.*
+*Design, not built (2026-12-12). Design: [`judges.md`](../notes/judges.md). Extends D38; an engine change like D33 when built.*
 
-A pull can replace any derivation — a pull *is* a derivation with the trigger and the retraction written by hand — so the real choice is **automatic vs manual maintenance**, not derive vs materialize. We keep derivations: they are the one mechanism for **current consequences without truth maintenance** (a derived triple is correct by recomputation, so nothing must be retracted), and they are **acyclic by construction**, where a tower of pulls is a workflow that needs the loop-breaker.
+A pull can replace any judge — a pull *is* a judge with the trigger and the retraction written by hand — so the real choice is **automatic vs manual maintenance**, not derive vs materialize. We keep judges: they are the one mechanism for **current consequences without truth maintenance** (a derived triple is correct by recomputation, so nothing must be retracted), and they are **acyclic by construction**, where a tower of pulls is a workflow that needs the loop-breaker.
 
 The concern that a derived layer **compounds** (view size, recompute-on-touch, towers, silent disappearance) is answered by **bounding** it, not removing it:
 
-- **Source by a test.** A derivation is right only if the answer is a *pure*, *cheap*, *narrow-read*, *shallow* function of the state that should be *always current*; otherwise it is an **acquisition** and is **pulled** (an operation on an occasion, materialized, retracted explicitly). One line: a view answers from what you have; an acquisition obtains what is not there.
-- **Maintenance becomes demand-driven.** Keep the declaration; compute a derivation on **first read by a live consumer** (the union of the read sets of the operations, controllers, triggers and shapes in play — D33's `reads`, used one way up), cache it, invalidate it on a read-set change, and let its delta join the tick's change (D38's contract). An unread derivation is never run, so compounding stops costing.
-- **A budget, enforced.** A lint for a derivation that reads `ALL` (a variable predicate, a path, a variable class) or whose chain is too deep; a demand report — who reads what, and a derived predicate no one demands is dead weight.
+- **Source by a test.** A judge is right only if the answer is a *pure*, *cheap*, *narrow-read*, *shallow* function of the state that should be *always current*; otherwise it is an **acquisition** and is **pulled** (an operation on an occasion, materialized, retracted explicitly). One line: a view answers from what you have; an acquisition obtains what is not there.
+- **Maintenance becomes demand-driven.** Keep the declaration; compute a judge on **first read by a live consumer** (the union of the read sets of the operations, controllers, triggers and shapes in play — D33's `reads`, used one way up), cache it, invalidate it on a read-set change, and let its delta join the tick's change (D38's contract). An unread judge is never run, so compounding stops costing.
+- **A budget, enforced.** A lint for a judge that reads `ALL` (a variable predicate, a path, a variable class) or whose chain is too deep; a demand report — who reads what, and a derived predicate no one demands is dead weight.
 
-Applied: the review pack's `rev:missing`/`rev:excess`/`rev:overBudget`/`rev:noRedundancy`/`rev:highFanOut` stay *views* (now demand-driven); "what fails under load", when the load is *measured*, is an *acquisition* — a request answered by a tool (D42), written as a materialized observation. The **observation shape is the interface**, so a premise can move derived ↔ pulled as a source swap with no reader change (`slm.md` §2's "declared → sensed"; `code_manipulation.md`'s "materialized on demand, not derivations, too heavy").
+Applied: the review pack's `rev:missing`/`rev:excess`/`rev:overBudget`/`rev:noRedundancy`/`rev:highFanOut` stay *views* (now demand-driven); "what fails under load", when the load is *measured*, is an *acquisition* — a request answered by a tool (D42), written as a materialized observation. The **observation shape is the interface**, so a premise can move derived ↔ pulled as a source swap with no reader change (`slm.md` §2's "declared → sensed"; `code_manipulation.md`'s "materialized on demand, not judges, too heavy").
 
 ## D55. A hard constraint is a *dimension*: constraints as data, waived per dimension (2026-12-12)
 
 **Status:** implemented
 
-*Built (2026-12-12). Design: this entry; applied in [`examples/architect`](../../examples/architect) (the base `select`/`waive`/`resolve` and a second dimension, `ar:license`). Related: D28 (knowledge), D33 (read sets), D34 (two-level scoring), D38 (derivations), D54 (views vs acquisitions), [`patterns.md`](../notes/patterns.md) §1/§6, [`expert_cooperation.md`](../notes/expert_cooperation.md) §8.*
+*Built (2026-12-12). Design: this entry; applied in [`examples/architect`](../../examples/architect) (the base `select`/`waive`/`resolve` and a second dimension, `ar:license`). Related: D28 (knowledge), D33 (read sets), D34 (two-level scoring), D38 (judges), D54 (views vs acquisitions), [`patterns.md`](../notes/patterns.md) §1/§6, [`expert_cooperation.md`](../notes/expert_cooperation.md) §8.*
 
 A **dimension** is a declared hard constraint a design states a value on and a component declares its own value on the same predicate (`ar:hosting` in OnPrem/Cloud/Any; `ar:license` in OpenSource/Commercial/Any). Compatibility is the **join over every dimension** (`?d ?dim ?wanted . ?dim a ar:Dimension . ?c ?dim ?have . FILTER(mismatch)`), and the operations name no dimension — only `?dim` — so:
 
@@ -1643,10 +1643,10 @@ A **dimension** is a declared hard constraint a design states a value on and a c
 
 Two honest costs, both kept visible:
 
-- **Genericity costs the read set (D33).** The variable `?dim` makes the selection operations read `ALL`, so they are re-matched every tick rather than pruned when irrelevant. For a small catalog that is free; the alternative — a per-dimension clause — keeps constant predicates but re-introduces the fork (edit every decision). The fix is **D57**: a predicate bounded by a declared class (`?dim a ar:Dimension`) has a *finite* read set, so the generic operations need not read `ALL` (and the "factor it into a derivation" path is blocked regardless — D38 forbids variable predicates in derivations).
+- **Genericity costs the read set (D33).** The variable `?dim` makes the selection operations read `ALL`, so they are re-matched every tick rather than pruned when irrelevant. For a small catalog that is free; the alternative — a per-dimension clause — keeps constant predicates but re-introduces the fork (edit every decision). The fix is **D57**: a predicate bounded by a declared class (`?dim a ar:Dimension`) has a *finite* read set, so the generic operations need not read `ALL` (and the "factor it into a judge" path is blocked regardless — D38 forbids variable predicates in judges).
 - **A dimension is not entirely free.** It adds a matching dimension ([`patterns.md`](../notes/patterns.md) §6 ceiling 2), so its values must be stated or it is silently unconstrained; and a per-dimension *repair* is where the design work lives (the waiver had to become generic and scoped, not one `waive` per dimension).
 
-Applied: `examples/architect` gains `ar:license` (a second dimension) with **no operation, controller or derivation touched** — `select`, `resolve`, `waive` and `defaultDimension` are generic; `defaultHosting` generalized to `defaultDimension`. `test_architect.py` gains four tests (a second dimension is knowledge-only; a waiver relaxes only its own dimension; a licence-only mismatch waives only the licence; the generic filter's read set is `ALL`, the honest cost). 474 tests green.
+Applied: `examples/architect` gains `ar:license` (a second dimension) with **no operation, controller or judge touched** — `select`, `resolve`, `waive` and `defaultDimension` are generic; `defaultHosting` generalized to `defaultDimension`. `test_architect.py` gains four tests (a second dimension is knowledge-only; a waiver relaxes only its own dimension; a licence-only mismatch waives only the licence; the generic filter's read set is `ALL`, the honest cost). 474 tests green.
 
 ## D56. A hub: a shared vocabulary pack other packs bind to (2026-12-12)
 
@@ -1659,13 +1659,13 @@ A shared concept — a **budget**, a **cost**, a **deadline** — belongs to no 
 - **The rule names no domain word** — the adaptive half. `nl.py` already resolves a surface form against the available lexicon; a rule resolves a **role** against the available **binding**. The same move, two duals: runtime/lexical (input) and load/structural (rules).
 - **The walls.** *Extract, don't invent* (bind a role only when a second domain needs it, [`grounding.md`](../notes/grounding.md) §5); *share the word, never the value* ([`grounding.md`](../notes/grounding.md) §2/§5); **the road must have the same shape** — a role binds a predicate, but the rule also fixes the **join shape**, so `hub:overBudget` fits architect but not purchase, whose cost is on another node; a class bound twice to one role is a **lint**; and role resolution is a variable-predicate join, so the rule reads `ALL` (D33) — D55's cost again, fixed by **D57** (the role's universe is declared, so the read set is finite and the rule stays generic and pruned).
 - **Built:** `examples/hub` (`hub:budget`, `hub:cost`, `hub:overBudget`), installed as `examples/architect/layers/hub`; architect's own over-budget operation is removed (the hub provides it, one knowledge line binds the roles). `test_hub.py` drives the byte-identical pack over a **second synthetic domain** with only a binding line changed, and checks the rule text carries no domain word.
-- **Next:** purchase's **bridge** (a derivation putting the chosen quote's total on the request — the shape wall paid), the **role-aware lexicon** (`nl.py` follows the binding, so a hub word surfaces a slot in every domain), and the **`paired_twin`** so "one rule, many domains" is measured.
+- **Next:** purchase's **bridge** (a judge putting the chosen quote's total on the request — the shape wall paid), the **role-aware lexicon** (`nl.py` follows the binding, so a hub word surfaces a slot in every domain), and the **`paired_twin`** so "one rule, many domains" is measured.
 
 ## D57. A variable predicate bounded by a declared class has a finite read set (2026-12-12)
 
 **Status:** implemented (2026-12-27)
 
-*Design, not built. Design: [`readsets.md`](../notes/readsets.md). Extends D33 (read sets); explains the cost D55/D56 paid. Related: D38 (derivations forbid variable predicates), D23 (the pattern subset and its lint), D3 (sugar over SPARQL), [`patterns.md`](../notes/patterns.md) §6/§7, [`vocabulary.md`](../notes/vocabulary.md) §6.*
+*Design, not built. Design: [`readsets.md`](../notes/readsets.md). Extends D33 (read sets); explains the cost D55/D56 paid. Related: D38 (judges forbid variable predicates), D23 (the pattern subset and its lint), D3 (sugar over SPARQL), [`patterns.md`](../notes/patterns.md) §6/§7, [`vocabulary.md`](../notes/vocabulary.md) §6.*
 
 D33's read set returns `ALL` for a **variable predicate**, so a generic rule — `?d ?dim ?wanted` for dimensions (D55), `?x ?role ?value` for hub roles (D56) — is re-matched every tick. The finding: **this is the analysis, not the language.** `?p` is unbounded because **RDF is schemaless**; SPARQL is only where an unbounded name *appears*. Our dynamic names are in fact **bounded**: `?dim a ar:Dimension`, or `?role` the object of an immutable `hub:budget`, with the members in **knowledge** (immutable, D28). So the universe is finite at load, and the read set is a small set of keys:
 
@@ -1675,7 +1675,7 @@ It is **sound**: a change that adds/removes a member touches `(rdf:type, C)` (in
 
 - **It keeps D33's shape** (predicate keys, not `ALL`), keeps the generic rules *generic* **and** pruned, and keeps a new dimension/role knowledge-only.
 - **A different language does not help** except by *closing the universe* — Datalog/SQL by a schema, Rete/DBSP by plan order — which is the same effect by another route. The improvement is **sugar/analysis over SPARQL, not a new engine** (D3), and it is a step D23's incremental matching anticipates.
-- **It corrects D55/D56's "middle path."** Factoring the coupling into a derivation of `ar:compatible` **cannot** be generic: D38 forbids variable predicates in derivations, so the derivation would enumerate dimensions by hand. The operation-level domain-aware read set is strictly better.
+- **It corrects D55/D56's "middle path."** Factoring the coupling into a judge of `ar:compatible` **cannot** be generic: D38 forbids variable predicates in judges, so the judge would enumerate dimensions by hand. The operation-level domain-aware read set is strictly better.
 - **The residual, and a lint:** a genuinely open `?s ?p ?o` (a delete-by-name, `cr:close`) still reads `ALL`, correctly. The guidance is not *never a variable predicate* but **bound the universe** — a lint for a variable predicate not bounded by a declared class.
 - **First slice:** `readsets.py` resolves the universe at load (`reads(query, universe)`); the tests that today assert `ALL` for `ar:select`/`hub:overBudget` (D55/D56) flip to the small set; the D33 equivalence test (`pick()` with reuse == without) still holds on every example.
 - **Built (2026-12-27):** `reads(query, universe)` with the universe the **knowledge** graph; bounds by class membership, by binding, by **chaining** (a role resolved through a use) and by a **finite path**; `unbounded_names`/`lint_unbounded` (scoped to the project's own operations; a delete by name is exempt). `ar:select` and `hub:overBudget` now read their small sets, the recipe interpreter is bounded too, `test_reuse` and the whole suite are green. Result + residual: [`readsets.md`](../notes/readsets.md) §10.

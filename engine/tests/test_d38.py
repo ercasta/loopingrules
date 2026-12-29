@@ -1,4 +1,4 @@
-"""Design D38: derivations, triples derived from the state and kept up to date by the engine."""
+"""Design D38: judges, triples derived from the state and kept up to date by the engine."""
 
 import pytest
 from rdflib import Literal, URIRef
@@ -15,7 +15,7 @@ PFX = ("@prefix lr: <https://loopingrules.org/ns#> . @prefix ex: <https://exampl
 MODEL = PFX + '''
 ex:finish a lr:Operation ; rdfs:label "finish" ; lr:params "x" ;
   lr:where "?x a ex:Item . FILTER NOT EXISTS { ?x ex:done true }" ; lr:insert "?x ex:done true" .
-ex:count a lr:Derivation ; rdfs:label "done count" ;
+ex:count a lr:Judge ; rdfs:label "done count" ;
   lr:query """CONSTRUCT { ex:stats ex:doneCount ?n } WHERE { SELECT (COUNT(?x) AS ?n) WHERE { ?x ex:done true } }""" .
 '''
 SHEET = PFX + "ex:a a ex:Item . ex:b a ex:Item . ex:c a ex:Item ."
@@ -55,25 +55,25 @@ def test_operations_read_derived_values(tmp_path):
     assert names == ["finish", "finish", "finish", "celebrate"]
 
 
-def test_a_derivation_runs_after_those_it_reads(tmp_path):
-    eng = make(tmp_path, '''ex:aaTwice a lr:Derivation ;
+def test_a_judge_runs_after_those_it_reads(tmp_path):
+    eng = make(tmp_path, '''ex:aaTwice a lr:Judge ;
       lr:query """CONSTRUCT { ex:stats ex:twice ?t } WHERE { ex:stats ex:doneCount ?n BIND(?n * 2 AS ?t) }""" .''')
-    assert [d.name for d in eng.derivations] == ["done count", "ex:aaTwice"]
+    assert [d.name for d in eng.judges] == ["done count", "ex:aaTwice"]
     eng.run()
     eng._begin()
     assert [int(o) for o in eng.view.objects(URIRef(EX + "stats"), URIRef(EX + "twice"))] == [6]
 
 
 @pytest.mark.parametrize("ttl, problem", [
-    ('ex:p a lr:Derivation ; lr:query "CONSTRUCT { ex:s ex:q ?o } WHERE { ex:s ex:r ?o }" .\n'
-     'ex:r2 a lr:Derivation ; lr:query "CONSTRUCT { ex:s ex:r ?o } WHERE { ex:s ex:q ?o }" .', "cycle"),
-    ('ex:p a lr:Derivation ; lr:query "CONSTRUCT { ex:s ex:q ?n } WHERE { ex:s ex:q ?o BIND(1 AS ?n) }" .', "no recursion"),
-    ('ex:p a lr:Derivation ; lr:query "CONSTRUCT { ex:s ?p ?o } WHERE { ex:s ex:r ?o BIND(ex:q AS ?p) }" .', "constants"),
-    ('ex:p a lr:Derivation ; lr:query "CONSTRUCT { [] ex:q ?o } WHERE { ex:s ex:r ?o }" .', "blank nodes"),
-    ('ex:p a lr:Derivation ; lr:query "SELECT * WHERE { ?s ?p ?o }" .', "CONSTRUCT"),
-    ('ex:p a lr:Derivation .', "no lr:query"),
+    ('ex:p a lr:Judge ; lr:query "CONSTRUCT { ex:s ex:q ?o } WHERE { ex:s ex:r ?o }" .\n'
+     'ex:r2 a lr:Judge ; lr:query "CONSTRUCT { ex:s ex:r ?o } WHERE { ex:s ex:q ?o }" .', "cycle"),
+    ('ex:p a lr:Judge ; lr:query "CONSTRUCT { ex:s ex:q ?n } WHERE { ex:s ex:q ?o BIND(1 AS ?n) }" .', "no recursion"),
+    ('ex:p a lr:Judge ; lr:query "CONSTRUCT { ex:s ?p ?o } WHERE { ex:s ex:r ?o BIND(ex:q AS ?p) }" .', "constants"),
+    ('ex:p a lr:Judge ; lr:query "CONSTRUCT { [] ex:q ?o } WHERE { ex:s ex:r ?o }" .', "blank nodes"),
+    ('ex:p a lr:Judge ; lr:query "SELECT * WHERE { ?s ?p ?o }" .', "CONSTRUCT"),
+    ('ex:p a lr:Judge .', "no lr:query"),
 ])
-def test_bad_derivations_are_refused(tmp_path, ttl, problem):
+def test_bad_judges_are_refused(tmp_path, ttl, problem):
     with pytest.raises(ValueError, match=problem):
         make(tmp_path, ttl)
 
@@ -91,12 +91,12 @@ def test_an_invalid_derived_triple_disappears_without_blocking(tmp_path):
     assert r.status == "applied"
     eng._begin()
     assert count(eng) == []
-    [d] = eng.dropped_derivations()
-    assert d.triple == (*COUNT, Literal(2)) and d.message == "at most one done" and d.derivation == "done count"
+    [d] = eng.dropped_judges()
+    assert d.triple == (*COUNT, Literal(2)) and d.message == "at most one done" and d.judge == "done count"
     assert eng.sheet_violations() == []
     eng.project.undo()  # back to one: valid again, so it's derived again
     eng._begin()
-    assert count(eng) == [1] and eng.dropped_derivations() == []
+    assert count(eng) == [1] and eng.dropped_judges() == []
 
 
 def test_a_stated_value_and_a_derived_one_can_coexist_and_the_derived_one_yields(tmp_path):
@@ -119,22 +119,22 @@ def test_deleting_a_derived_only_triple_changes_nothing(tmp_path):
     assert count(eng) == [1]
 
 
-def test_without_derivations_nothing_changes(tmp_path):
-    (tmp_path / "model.ttl").write_text(MODEL.split("ex:count a lr:Derivation")[0])
+def test_without_judges_nothing_changes(tmp_path):
+    (tmp_path / "model.ttl").write_text(MODEL.split("ex:count a lr:Judge")[0])
     (tmp_path / "sheet.ttl").write_text(SHEET)
     eng = Engine(Project.load(tmp_path, persist=False))
-    assert eng.derivations == [] and len(eng.derived.graph) == 0 and eng.view is eng.sheet
+    assert eng.judges == [] and len(eng.derived.graph) == 0 and eng.view is eng.sheet
 
 
-def test_folder_scan_s_derivations_change_none_of_its_choices(tmp_path):
-    """Its derivations (per-folder totals) are read by no operation or controller: the
+def test_folder_scan_s_judges_change_none_of_its_choices(tmp_path):
+    """Its judges (per-folder totals) are read by no operation or controller: the
     run makes the same choices with and without them, and the totals match the files."""
     from test_d36 import trace
     from test_lazy_pick import project as folder_project, stub_shell
     plain = folder_project(tmp_path / "a", "folder-scan", False)
-    (plain.path / "derivations.ttl").unlink()
+    (plain.path / "judges.ttl").unlink()
     with_d = Engine(folder_project(tmp_path / "b", "folder-scan", False), shell=stub_shell(), approver=lambda c: True)
-    assert [d.name for d in with_d.derivations] == ["lines per folder", "txt files per folder"]
+    assert [d.name for d in with_d.judges] == ["lines per folder", "txt files per folder"]
     assert trace(with_d) == trace(Engine(Project.load(plain.path, persist=False), shell=stub_shell(),
                                          approver=lambda c: True))
     FS = "https://example.org/folderscan#"

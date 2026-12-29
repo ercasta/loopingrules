@@ -57,7 +57,7 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   (the lexicon flywheel).
 - [`slm.md`](notes/slm.md) — small language models: knowledge acquisition and NL input.
 - [`orchestration.md`](notes/orchestration.md) — requests and answers; the recipe program.
-- [`derivations.md`](notes/derivations.md) — derivations as a policy: views vs acquisitions (D54).
+- [`judges.md`](notes/judges.md) — judges as a policy: views vs acquisitions (D54).
 - [`code_manipulation.md`](notes/code_manipulation.md) — the code-manipulation plan (paused, not
   dropped).
 - [`train_planner.md`](notes/train_planner.md) — the train-trip author-side draft.

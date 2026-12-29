@@ -14,7 +14,7 @@ ACTBACK fix op *re-derives the comparison inside the controller*
 **once**, as a structured delta (`effx:on` / `effx:target` / `effx:got`), which every reader reads.
 
 Parts:
-  1. the judge: a derivation (not an operation) that writes the delta;
+  1. the judge: a judge (not an operation) that writes the delta;
   2. the readers: a report and two fixes, reading the delta -- with no comparison in them;
   3. the delta is the action's parameters (target from the spec, got from the code) -- it fixes;
   4. the ledger: grow a *judge* (a coordinate) -- a *bundle* reader is unchanged, an
@@ -23,12 +23,12 @@ Parts:
   6. a controller *over the deltas* (step 2): it reads the bundle and scores a fix that
      addresses an open delta -- so it composes with a new judge untouched;
   7. the ledger for the controller (the same reading, on the scoring side);
-  8. derivations over derivations (the stack, "hidden layers", D38): a layer over a layer.
+  8. judges over judges (the stack, "hidden layers", D38): a layer over a layer.
 
-Falsifier, in `--check`: the judge is not a derivation; the delta is not structured (no
+Falsifier, in `--check`: the judge is not a judge; the delta is not structured (no
 on/target/got); a reader still contains the comparison; the delta's target/got are not the
 fix's parameters; the bundle reader grows with the coordinate set; the controller does not
-navigate by the delta or does not compose; a cycle of derivations is not refused.
+navigate by the delta or does not compose; a cycle of judges is not refused.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ sys.path.insert(0, str(ENGINE))
 
 import bench_effects_accrual as ea  # noqa: E402
 import bench_frame_growth as fg  # noqa: E402  (the real embedded fix: ACTBACK)
-from loopingrules.derivations import load_derivations, order  # noqa: E402
+from loopingrules.judges import load_judges, order  # noqa: E402
 from loopingrules.vocab import LR  # noqa: E402
 
 EFFX = ea.EFFX
@@ -59,13 +59,13 @@ HEADER = '''@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 '''
 
-# --- the judge: one derivation per coordinate, writing the *delta* ---------------------------
-# A judge is a *derivation* (D38): a pure function of the state, so it never has to be applied,
+# --- the judge: one judge per coordinate, writing the *delta* ---------------------------
+# A judge is a *judge* (D38): a pure function of the state, so it never has to be applied,
 # and it is not an operation a controller could confuse with a move. It writes a *structured*
 # delta: which coordinate (`on`), the target (the spec's value) and the got (the code's value) --
 # the witness of the gap, and exactly the fix's parameters.
 JUDGE = HEADER + '''
-effx:judgeBasis a lr:Derivation ; rdfs:label "judge: the day-count" ;
+effx:judgeBasis a lr:Judge ; rdfs:label "judge: the day-count" ;
   lr:query """CONSTRUCT { ?f effx:delta ?d .
                          ?d effx:on effx:basis ; effx:target ?t ; effx:got ?g . }
              WHERE { ?def a math:Definition ; effx:basis ?t .
@@ -74,7 +74,7 @@ effx:judgeBasis a lr:Derivation ; rdfs:label "judge: the day-count" ;
                      FILTER(?t != ?g)
                      BIND(IRI(CONCAT(STR(?f), "-basis")) AS ?d) }""" .
 
-effx:judgeRounding a lr:Derivation ; rdfs:label "judge: the rounding" ;
+effx:judgeRounding a lr:Judge ; rdfs:label "judge: the rounding" ;
   lr:query """CONSTRUCT { ?f effx:delta ?d .
                          ?d effx:on effx:rounding ; effx:target "exact" ; effx:got "rounded" . }
              WHERE { ?def a math:Definition . FILTER NOT EXISTS { ?def effx:rounding ?any }
@@ -148,7 +148,7 @@ effx:scaleUp a lr:Operation ; rdfs:label "carry the scale up" ;
 '''
 
 SCALE_JUDGE = HEADER + '''
-effx:judgeScale a lr:Derivation ; rdfs:label "judge: the scale" ;
+effx:judgeScale a lr:Judge ; rdfs:label "judge: the scale" ;
   lr:query """CONSTRUCT { ?f effx:delta ?d .
                          ?d effx:on effx:scale ; effx:target "1" ; effx:got ?g . }
              WHERE { ?b a py:Body ; py:function ?f ; py:statement ?r .
@@ -179,7 +179,7 @@ effx:fixScale a lr:Operation ; rdfs:label "fix: the scale, from the delta" ;
 
 # --- step 2: a controller *over the deltas* -------------------------------------------------
 # The thin join -- which coordinate each fix addresses -- as *readable data*, not a model term:
-# a controller (like a derivation) sees the state and GRAPH lr:action, but **not** the model's
+# a controller (like a judge) sees the state and GRAPH lr:action, but **not** the model's
 # own triples, so the join has to live where a controller can read it. (Waists.md §14 calls it
 # the pack's *signature*: the thin join between its words and the shared coordinates.)
 JOIN = '''@prefix lr: <https://loopingrules.org/ns#> .
@@ -215,20 +215,20 @@ effx:preferKnownFixes a lr:OperationController ;
                 VALUES (?op ?score) { (effx:fixBasis 1) (effx:fixRounding 1) } }""" .
 '''
 
-# --- derivations over derivations: the stack ("hidden layers", D38) -------------------------
-# A derivation reading another's predicates runs *after* it (derivations.py `order`); a cycle is
-# refused ("no recursion, so no fixpoint"). So a **stack** of derivations -- a layer over a layer --
+# --- judges over judges: the stack ("hidden layers", D38) -------------------------
+# A judge reading another's predicates runs *after* it (judges.py `order`); a cycle is
+# refused ("no recursion, so no fixpoint"). So a **stack** of judges -- a layer over a layer --
 # is already allowed: AST facts -> coordinate -> delta -> a summary of the deltas -> ...
 STACK = HEADER + '''
-effx:deltaCount a lr:Derivation ; rdfs:label "how many deltas a frame has" ;
+effx:deltaCount a lr:Judge ; rdfs:label "how many deltas a frame has" ;
   lr:query """CONSTRUCT { ?f effx:hasDeltas ?n }
              WHERE { SELECT ?f (COUNT(?d) AS ?n) WHERE { ?f effx:delta ?d } GROUP BY ?f }""" .
 '''
 
 CYCLE = HEADER + '''
-effx:loopA a lr:Derivation ; rdfs:label "loop A" ;
+effx:loopA a lr:Judge ; rdfs:label "loop A" ;
   lr:query """CONSTRUCT { ?x effx:pa ?y } WHERE { ?x effx:pb ?y }""" .
-effx:loopB a lr:Derivation ; rdfs:label "loop B" ;
+effx:loopB a lr:Judge ; rdfs:label "loop B" ;
   lr:query """CONSTRUCT { ?x effx:pb ?y } WHERE { ?x effx:pa ?y }""" .
 '''
 
@@ -281,22 +281,22 @@ def deltas(eng, f_iri: str) -> dict:
 
 def kinds(eng) -> dict:
     return {
-        "judge (derivation)": sorted(str(s).rsplit("#", 1)[-1]
-                                     for s in eng.model.subjects(RDF.type, LR.Derivation)),
+        "judge (judge)": sorted(str(s).rsplit("#", 1)[-1]
+                                     for s in eng.model.subjects(RDF.type, LR.Judge)),
         "reader (operation)": sorted(str(s).rsplit("#", 1)[-1]
                                      for s in eng.model.subjects(RDF.type, LR.Operation)),
     }
 
 
 def run() -> bool:
-    print("Part 1 -- the judge is a *derivation*, and the delta is structured\n")
+    print("Part 1 -- the judge is a *judge*, and the delta is structured\n")
     loans = ea.parse(ea.LOANS, "Loan._daily_rate")
     eng = build(ea.MODEL + JUDGE + READERS_DELTA, loans)
     k = kinds(eng)
-    judge_ok = set(k["judge (derivation)"]) == {"judgeBasis", "judgeRounding"}
-    print(f"    judges (derivations): {', '.join(k['judge (derivation)'])}")
+    judge_ok = set(k["judge (judge)"]) == {"judgeBasis", "judgeRounding"}
+    print(f"    judges (judges): {', '.join(k['judge (judge)'])}")
     print(f"    readers (operations): {', '.join(k['reader (operation)'])}")
-    print(f"    -> the judge is a derivation, not an operation a controller could confuse "
+    print(f"    -> the judge is a judge, not an operation a controller could confuse "
           f"with a move: {judge_ok}\n")
 
     delta = deltas(eng, "urn:py:loans.Loan._daily_rate")
@@ -341,7 +341,7 @@ def run() -> bool:
     print(f"    with the coordinate set at 2, then 3 (a scale):")
     print(f"      the *bundle* report (`reportDelta`) is byte-identical: {bundle_unchanged}")
     print(f"      the *enumerating* reports grew to {emb_report_ops} operations (one per coordinate)")
-    print("    -> a new judge costs +1 derivation and *no* change to the bundle reader -- "
+    print("    -> a new judge costs +1 judge and *no* change to the bundle reader -- "
           f"{bundle_unchanged};")
     print(f"       the enumerating reader costs +1 operation per coordinate ({emb_report_ops} now)\n")
 
@@ -400,26 +400,26 @@ def run() -> bool:
     eng7.run(on_step=rec7)
     scale_score = sc.get("fixScale", {}).get(label, 0.0)
     print(f"    the *same* controller scores the new `fixScale` {scale_score} (it found the new delta).")
-    print(f"    -> a new judge costs +1 derivation + a join; the controller is untouched "
+    print(f"    -> a new judge costs +1 judge + a join; the controller is untouched "
           f"({bundle_same}), while the enumerating controller would be edited "
           f"({enum_edited != CONTROLLER_ENUM}).\n")
 
-    print("Part 8 -- derivations over derivations: the stack ('hidden layers', D38)\n")
+    print("Part 8 -- judges over judges: the stack ('hidden layers', D38)\n")
     eng8 = build(ea.MODEL + JUDGE + STACK, ea.parse(snippet_file(BOTH), "bad"))
     nd = eng8.view.value(URIRef("urn:py:loans.bad"), EFFX.hasDeltas)
     stacked = nd is not None and int(nd) >= 1
-    print(f"    a *summary* derivation reads the *delta* layer: `bad` has {nd} deltas")
-    print("    the derivations run in order (each after those it reads):")
-    for d in eng8.derivations:
+    print(f"    a *summary* judge reads the *delta* layer: `bad` has {nd} deltas")
+    print("    the judges run in order (each after those it reads):")
+    for d in eng8.judges:
         print(f"      {d.name}")
     g = Graph().parse(data=CYCLE, format="turtle")
     try:
-        order(load_derivations(g))
+        order(load_judges(g))
         cycle_refused = False
     except ValueError:
         cycle_refused = True
-    print(f"    a *cycle* of derivations is refused (no recursion, no fixpoint): {cycle_refused}")
-    print(f"    -> a derivation over a derivation (a hidden layer): {stacked and cycle_refused}\n")
+    print(f"    a *cycle* of judges is refused (no recursion, no fixpoint): {cycle_refused}")
+    print(f"    -> a judge over a judge (a hidden layer): {stacked and cycle_refused}\n")
 
     ok = (judge_ok and structured and (compares not in delta_readers and compares in emb_readers)
           and frm == "365" and to == "360" and fixed_basis and fixed_round
@@ -428,7 +428,7 @@ def run() -> bool:
           and first_fix is not None and first_rep is not None and first_fix < first_rep
           and bundle_same and enum_needs_edit and scale_score == 1.0
           and stacked and cycle_refused)
-    print("PASS: the judge is a separate derivation writing a structured delta; the readers read "
+    print("PASS: the judge is a separate judge writing a structured delta; the readers read "
           "it\n  without re-comparing; the delta *is* the fix's parameters; a new judge leaves the "
           "bundle\n  reader untouched while the enumerating reader grows; and a goal is the bundle."
           if ok else "FAIL: the reading does not hold.")

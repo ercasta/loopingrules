@@ -18,7 +18,7 @@ silently repaired.
 - `controllers.ttl`: the preferences — cheaper components first, open source (a second
   dimension), mature components, each off by default unless noted (a within-operation
   controller, D34).
-- `derivations.ttl`: the estimate, "settled", and the **unmet needs** (D38).
+- `judges.ttl`: the estimate, "settled", and the **unmet needs** (D38).
 - `layers/hub`: a shared **hub** pack ([`examples/hub`](../hub)) — its generic *over budget* rule
   runs here unchanged; `knowledge.ttl` binds its roles to architect's words
   (`ar:Design hub:budget ar:budget ; hub:cost ar:totalCost`). Over budget is not architect's code.
@@ -50,7 +50,7 @@ lr check examples/architect     # exits 1: the findings below
 
 The system keeps no store of "what is stale". There is no truth-maintenance layer. Instead:
 
-- **Drift is a derivation.** `ar:unmet` (a need with nothing providing it) and `ar:settled` are
+- **Drift is a judge.** `ar:unmet` (a need with nothing providing it) and `ar:settled` are
   *views*, recomputed from the state, never stored — so nothing has to be kept up to date.
 - **The sanity check is an operation, gated.** `ar:check` runs only once the design has **settled**
   ("after a few changes"), and only for a need that isn't already reported. It *reports*: it writes
@@ -85,7 +85,7 @@ decision that names one. That difference is the M+N bet
 The `review` pack answers **architecture-review questions** — "is this enterprise-grade?",
 "what fails under load?", "make me a prototype" — as data. A question is a `rev:Review`
 naming a `rev:Lens` (**the content of the question**: what it requires, the risk kinds it
-cares about, what it would drop). A derivation emits a **`rev:Premise` observation** — a typed
+cares about, what it would drop). A judge emits a **`rev:Premise` observation** — a typed
 node the readers match by *shape*, never by predicate — and one operation per **reaction**
 (files a finding, judges a risk, applies a command) consumes it; the one judgement (your risk
 appetite) is **asked**, not guessed. Observing is split from reacting, so the reader is blind
@@ -93,8 +93,8 @@ to the form and to the source (a view today, a tool or a person later).
 
 The sample the pack is measured against grew from five questions to **twelve**, to test what
 each next question costs: four reuse a form (a lens line, no code), a new risk *kind* of a
-known shape is a knowledge line, a new *shape* is one derivation, and a genuinely new *form*
-is one derivation and one `rev:reaction` line — and no operation. See the classification in
+known shape is a knowledge line, a new *shape* is one judge, and a genuinely new *form*
+is one judge and one `rev:reaction` line — and no operation. See the classification in
 [`architecture_pack_questions.md`](../../doc/notes/architecture_pack_questions.md),
 [`layers/review/README.md`](layers/review/README.md), and `engine/tests/test_arch_review.py`.
 

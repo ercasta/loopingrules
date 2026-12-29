@@ -49,7 +49,7 @@ is exactly what a hub names once. The `paired_twin` ([`expert_cooperation.md`](e
 A hub is a **library pack** (`lr:library true`, D31/D53) carrying:
 
 - **roles** — a term in the hub's namespace (`hub:budget a hub:Role`), the *words* a rule may name;
-- **rules** — operations/derivations that name only roles, never a domain predicate;
+- **rules** — operations/judges that name only roles, never a domain predicate;
 - (later) a **lexicon** — the surface forms the NL converter resolves to the roles.
 
 A domain **binds** each role to its own predicate, one line, in **knowledge** (D28):
@@ -86,7 +86,7 @@ only a binding line changed, and checks the rule text names no domain word.
   **join shape** it reads it in. `hub:overBudget` needs budget and cost on the **same node**; it
   fits architect (`ar:Design` carries both) but **not purchase**, whose chosen quote's `buy:total`
   sits on another node. Sharing the *word* is not enough if the *sentence* differs — the domain
-  needs a **bridge** (a derivation putting the quote's total on the request) or a different rule.
+  needs a **bridge** (a judge putting the quote's total on the request) or a different rule.
 - **Ambiguity → ask.** If two packs define "budget", which wins? `bench_nl_input` found the
   residual *was* ambiguity, answered by **asking**; a synonym must be **checked**, not appended
   (the shadowing bug). An adaptive rule binding needs the same: a *lint* for a class bound twice
@@ -128,7 +128,7 @@ converter adapt. Not built; a small change to `nl.py`/`suggest.py` (walk the bin
 
 ## 8. Next
 
-- **Purchase's bridge** — a derivation putting the chosen quote's `buy:total` on the request, so
+- **Purchase's bridge** — a judge putting the chosen quote's `buy:total` on the request, so
   the same `hub:overBudget` rule serves a second *real* app (the shape wall paid).
 - **The role-aware lexicon** (§6): `nl.py` follows the binding, so a hub word surfaces a slot in
   every domain; and the **double-binding lint**.

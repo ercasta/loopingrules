@@ -69,5 +69,5 @@ def test_an_open_name_reads_all_and_is_the_lint():
 
 
 def test_without_a_universe_a_variable_predicate_reads_all():
-    """Backward compatible: no universe (a derivation, say) keeps D33's blunt answer."""
+    """Backward compatible: no universe (a judge, say) keeps D33's blunt answer."""
     assert ALL in reads("SELECT * WHERE { ?s ?p ?o }")

@@ -42,7 +42,7 @@ reasoning is in [`../notes/`](../notes/).
 | D35 | Proposers: a proposal phase between ticks, triggered by the change | implemented |
 | D36 | Choosing reads only the current state; effects only for the winner; a net of proposers | implemented |
 | D37 | Proposer code: declared reads, approved per project, shown in the UI | implemented |
-| D38 | Derivations: derived triples, kept up to date by the engine | implemented |
+| D38 | Judges: derived triples, kept up to date by the engine | implemented |
 | D39 | Live authoring: build the model where the data is | implemented |
 | D40 | The query box and Turtle paste; the model view's vocabulary and previews | implemented |
 | D41 | Validation can be switched off; the shapes are then checked on request | implemented |
@@ -58,7 +58,7 @@ reasoning is in [`../notes/`](../notes/).
 | D51 | The first learner: a synthetic recovery test (2026-12-06) | implemented |
 | D52 | The context is rebuildable from the log (2026-12-06) | implemented |
 | D53 | A common vocabulary as a library pack: a recipe as data (2026-12-07) | partly implemented (first slice) |
-| D54 | Derivations are a policy, not a default: views vs acquisitions, demand-driven (2026-12-12) | proposed |
+| D54 | Judges are a policy, not a default: views vs acquisitions, demand-driven (2026-12-12) | proposed |
 | D55 | A hard constraint is a *dimension*: constraints as data, waived per dimension (2026-12-12) | implemented |
 | D56 | A hub: a shared vocabulary pack other packs bind to (2026-12-12) | partly implemented (first slice) |
 | D57 | A variable predicate bounded by a declared class has a finite read set (2026-12-12) | implemented (2026-12-27). |

@@ -95,7 +95,7 @@ The **audit** half of the book: what is actually working, what can scale, what i
 | `handoff.md` | 25 |
 | `notes/agent_net.md` | 7 |
 | `notes/code_manipulation.md` | 3 |
-| `notes/derivations.md` | 4 |
+| `notes/judges.md` | 4 |
 | `notes/expert_cooperation.md` | 9 |
 | `notes/experts.md` | 7 |
 | `notes/grounding.md` | 4 |

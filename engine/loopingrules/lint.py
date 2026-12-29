@@ -10,7 +10,7 @@ Warnings never refuse a model; `lr check`, `lr run` and `lr serve` print them.
 - Pools (doc/notes/experts.md): a pool controller that names no pool (it scores nobody), or one
   whose score can't vary across members (it doesn't read the expert it scores).
 - Action proposers (doc/notes/domino.md): one with no considerations never fires; one that names
-  a judge no derivation provides is woken by nobody.
+  a judge no judge provides is woken by nobody.
 """
 
 from __future__ import annotations
@@ -120,15 +120,15 @@ def lint_unbounded(operations, prefixes: str, knowledge) -> list[str]:
     return out
 
 
-def lint_action_proposers(action_proposers, derivation_iris) -> list[str]:
+def lint_action_proposers(action_proposers, judge_iris) -> list[str]:
     """doc/notes/domino.md: an action proposer with no considerations can never score above
-    the floor (it would never fire), and one that names a judge no derivation provides is
+    the floor (it would never fire), and one that names a judge no judge provides is
     woken by nobody."""
     out = [f"action proposer {p.name!r} has no lr:consideration, so its score is 0 and it "
            "never fires (domino.md)" for p in action_proposers if not p.considerations]
     out += [f"action proposer {p.name!r} listens to {', '.join(sorted(str(j) for j in p.listens_to))}, "
-            "which is not a lr:Derivation (a judge): it is never woken"
-            for p in action_proposers if p.listens_to - derivation_iris]
+            "which is not a lr:Judge (a judge): it is never woken"
+            for p in action_proposers if p.listens_to - judge_iris]
     return out
 
 
@@ -137,6 +137,6 @@ def lint(engine) -> list[str]:
     return (lint_controllers(engine.controllers, engine.operations, prefixes)
             + lint_proposers(engine.proposers, engine._net)
             + lint_operations(engine.operations, engine.proposers)
-            + lint_action_proposers(engine.action_proposers, {d.iri for d in engine.derivations})
+            + lint_action_proposers(engine.action_proposers, {d.iri for d in engine.judges})
             + lint_pools(engine.pools, engine.pool_controllers, prefixes)
             + lint_unbounded(engine.operations, prefixes, engine.knowledge))

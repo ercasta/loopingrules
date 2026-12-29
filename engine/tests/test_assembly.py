@@ -55,14 +55,14 @@ def make(tmp_path, model) -> Engine:
 
 def test_the_declaration_compiles_a_judge_per_input(tmp_path):
     eng = make(tmp_path, BOOK + FILLERS)
-    compiled = [d for d in eng.derivations if "-input-" in str(d.iri)]
+    compiled = [d for d in eng.judges if "-input-" in str(d.iri)]
     assert len(compiled) == 2
     assert eng.operations[0].inputs and eng.operations[0].subject.param == "b"
 
 
 def test_an_operation_without_declared_inputs_compiles_nothing(tmp_path):
     model = PFX + "ex:mark a lr:Operation ; lr:where '?x a ex:Thing' ; lr:insert '?x ex:done true' ."
-    assert not [d for d in make(tmp_path, model).derivations if "-input-" in str(d.iri)]
+    assert not [d for d in make(tmp_path, model).judges if "-input-" in str(d.iri)]
 
 
 def test_the_tick_builds_the_call_then_runs_it(tmp_path):

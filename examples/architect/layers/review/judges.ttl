@@ -3,7 +3,7 @@
 @prefix rev:  <https://example.org/review#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-# The *observations* (D38): each derivation emits a rev:Premise instead of a per-form triple,
+# The *observations* (D38): each judge emits a rev:Premise instead of a per-form triple,
 #
 #   ?p a rev:Premise ; rev:ofReview ?r ; rev:form ?form ; rev:target ?x ; rev:text ?text .
 #
@@ -12,14 +12,14 @@
 # knowledge.ttl), so a reader is blind to both the form and the source: a view today, a pull
 # (a tool, a person) later, behind the same shape.
 #
-# One derivation per *shape*. A new kind of a known shape (Q10) needs nothing here; a new
-# shape (Q12) is one derivation; a new *form* (Q11) is a derivation plus a rev:reaction line,
+# One judge per *shape*. A new kind of a known shape (Q10) needs nothing here; a new
+# shape (Q12) is one judge; a new *form* (Q11) is a judge plus a rev:reaction line,
 # and no operation. Each is keyed on the review (?r, an occasion, D45), so questions never leak.
 
 # A requirement the lens imposes that the design does not meet (Q2, Q5, Q6, Q7, Q9).
-# (The derivation's IRI is its own: a *form* is knowledge (rev:reaction), and a subject that
-# is a definition is not knowledge — D28 — so a form and a derivation may not share an IRI.)
-rev:deriveMissing a lr:Derivation ; rdfs:label "requirements a review leaves unmet" ;
+# (The judge's IRI is its own: a *form* is knowledge (rev:reaction), and a subject that
+# is a definition is not knowledge — D28 — so a form and a judge may not share an IRI.)
+rev:deriveMissing a lr:Judge ; rdfs:label "requirements a review leaves unmet" ;
   lr:query """CONSTRUCT {
       ?p a rev:Premise ; rev:ofReview ?r ; rev:form rev:missing ; rev:target ?cap ; rev:text ?text }
     WHERE {
@@ -32,7 +32,7 @@ rev:deriveMissing a lr:Derivation ; rdfs:label "requirements a review leaves unm
     }""" .
 
 # A component the design carries that this lens would drop and nothing depends on (Q1, Q3, Q8).
-rev:deriveExcess a lr:Derivation ; rdfs:label "components a review would drop" ;
+rev:deriveExcess a lr:Judge ; rdfs:label "components a review would drop" ;
   lr:query """CONSTRUCT {
       ?p a rev:Premise ; rev:ofReview ?r ; rev:form rev:excess ; rev:target ?c ; rev:text ?text }
     WHERE {
@@ -48,7 +48,7 @@ rev:deriveExcess a lr:Derivation ; rdfs:label "components a review would drop" ;
 # A structural risk *shape*: no redundancy, on a component something else relies on. The
 # *kind* comes from the lens (rev:concerns ?kind), so a new kind of this shape is one
 # knowledge line (Q4 resilience, Q10 zone outage).
-rev:noRedundancy a lr:Derivation ; rdfs:label "a dependency with no redundancy" ;
+rev:noRedundancy a lr:Judge ; rdfs:label "a dependency with no redundancy" ;
   lr:query """CONSTRUCT {
       ?p a rev:Premise ; rev:ofReview ?r ; rev:form rev:atRisk ; rev:target ?c ;
          rev:kind ?kind ; rev:text ?text }
@@ -66,7 +66,7 @@ rev:noRedundancy a lr:Derivation ; rdfs:label "a dependency with no redundancy" 
     }""" .
 
 # A second risk *shape*: a component with a large fan-out (two or more dependencies) (Q12).
-rev:highFanOut a lr:Derivation ; rdfs:label "a component with a large fan-out" ;
+rev:highFanOut a lr:Judge ; rdfs:label "a component with a large fan-out" ;
   lr:query """CONSTRUCT {
       ?p a rev:Premise ; rev:ofReview ?r ; rev:form rev:atRisk ; rev:target ?c ;
          rev:kind ?kind ; rev:text ?text }
@@ -81,11 +81,11 @@ rev:highFanOut a lr:Derivation ; rdfs:label "a component with a large fan-out" ;
     }""" .
 
 # A new *form* of answer: the budget. A comparison, not a gap, so no existing shape expresses
-# it. It reads the base's derived ar:totalCost (a derivation over a derivation: D38 orders
+# it. It reads the base's derived ar:totalCost (a judge over a judge: D38 orders
 # them). A yes/no question must answer **either way**, so the *outcome picks the form*: over
 # budget -> a finding (rev:overBudget, reaction report), within budget -> a message
-# (rev:withinBudget, reaction say). A new form is a derivation plus a rev:reaction line (Q11).
-rev:deriveBudget a lr:Derivation ; rdfs:label "whether a design is within its budget" ;
+# (rev:withinBudget, reaction say). A new form is a judge plus a rev:reaction line (Q11).
+rev:deriveBudget a lr:Judge ; rdfs:label "whether a design is within its budget" ;
   lr:query """CONSTRUCT {
       ?p a rev:Premise ; rev:ofReview ?r ; rev:form ?form ; rev:target ?d ; rev:text ?text }
     WHERE {

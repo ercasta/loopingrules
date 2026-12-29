@@ -11,7 +11,7 @@
 # A design states a value on a dimension (ar:hosting ar:OnPrem); a component declares its own
 # value on the same predicate. The selection operations read the **dimension** (?dim), never
 # its name, so a *new* constraint dimension is data: one line here, its values, and each
-# component's value — no operation, controller or derivation changes. (A hand-written designer
+# component's value — no operation, controller or judge changes. (A hand-written designer
 # would edit every decision that names a dimension — the M+N bet, expert_cooperation.md §8.)
 
 ar:hosting a ar:Dimension .

@@ -81,7 +81,7 @@ class Terms:
         if source:
             out["source"] = source  # read-only knowledge, from the project or a pack (D28)
         if derived:
-            out["derived"] = derived  # kept by a derivation (D38): the derivation's name
+            out["derived"] = derived  # kept by a judge (D38): the judge's name
         return out
 
     def parse(self, text: str):
@@ -525,8 +525,8 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
             "triples": [session.terms.triple(t, session.changed, None if t in g else known.get(t),
                                              None if t in g or t in known else derived.get(t))
                         for t in triples],
-            "dropped": [{"triple": session.terms.triple(d.triple), "derivation": d.derivation, "message": d.message}
-                        for d in engine.dropped_derivations()],
+            "dropped": [{"triple": session.terms.triple(d.triple), "judge": d.judge, "message": d.message}
+                        for d in engine.dropped_judges()],
             "removed": session.removed,
             "violations": [{**v, "focus": _short_n3(session, v["focus"])} for v in violations],
             "validation": engine.validation, "checked": checked,

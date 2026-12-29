@@ -69,7 +69,7 @@ fades (`experts.md`, *Inertia: damping the swap*).
 
 **Steering.** `ar:steered` (active, but inert until used) reads a slot in the **sheet**:
 `?expert lr:trust ?score`. So the pool is steerable live — the user adds a triple, or an
-operation or a derivation writes one:
+operation or a judge writes one:
 
 ```turtle
 ar:tidyExpert lr:trust 5 .     # in the sheet: trust tidy now (lifts its declared weight)

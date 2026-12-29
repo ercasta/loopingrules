@@ -107,7 +107,7 @@ function PreviewView({ p }: { p: Preview | null }) {
       </>
     );
   }
-  if (p.kind === "derivation") {
+  if (p.kind === "judge") {
     return (
       <>
         <div className="preview-head">{p.count} derived triple{p.count === 1 ? "" : "s"}</div>

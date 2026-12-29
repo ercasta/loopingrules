@@ -8,7 +8,7 @@ the docs map in [`README.md`](README.md).*
 
 - **action proposers & the miner — the [`domino.md`](notes/domino.md) direction; first slices built,
   green.** The settled model: **operations** are coarse **waypoints** (authored; assembled, then
-  executed like a tool call); **judges** are derivations (always on; the rename of "derivation");
+  executed like a tool call); **judges** are the always-on facts (the rename of the old "derivation");
   **action proposers** are small, self-scored moves that *compete* — highest **bucket** above its own
   **threshold**, best score within, `lr:Normal` / `lr:Override`. They are **not all hand-written**:
   the system **mines** them, an author **approves**, then the weights **tune**. The ground is the
@@ -68,13 +68,35 @@ the docs map in [`README.md`](README.md).*
   (applicability decides), so the migration drops it — a cleanup may remove only what a migration
   *proves* redundant, example by example (**not** wholesale: 41 controller uses, 25 `lr:steps`, 15
   experts, and the tools still run the old path).
-  **Next moves (pick one):** (1) delete what `call-protocol` proved redundant — rewrite the example
-  and drop the driver for real (small; the existing test keeps it honest); (2) migrate the next example
-  — `two-jobs`, or the `folder-scan` + `big-folders` pair, where the controller is *not* redundant and
-  must become a consideration (this is what tells us what genuinely needs the old mechanism);
-  (3) tidy the new code's temporary bridges (the coexistence fallback; `derivation` vs *judge* naming)
-  as a no-behaviour-change pass. Recommended order: (1), then (2). Falsifiers live in the benches and in
-  `domino.md`.
+  **Move (1) is done — the redundant deletion, shipped.** `examples/call-protocol` now *is* the
+  migrated form: `cli:ask`, `cli:adopt` and `adder:sum` are `lr:ActionProposer`s and `req:pendingFirst`
+  (the driver controller) is gone from its `layers/requests` copy. The run is unchanged
+  (`test_call_protocol.py` untouched, green); `bench_migrate` now freezes the old form (`ORIGINAL_*`)
+  so the gate still compares old against new. `cli:Sum req:servedBy adder:sum` stays — it is the
+  protocol's *capability declaration* (orchestration.md §5), not the driver's data, so the gate does
+  not license deleting it. The corpus moved with it (`bench_knowledge_cost`: 174 op instances / 152
+  distinct; the driver's copy group shrank to 3, `dup_ops` and references unchanged).
+  **Move (2) is done — the case where the controller is load-bearing.** `bench_migrate_folders.py
+  --check` migrates `folder-scan` + `big-folders` to action proposers with the run unchanged, and
+  nothing is deleted: it names what the old mechanism provided — **a judge** (a consideration can't
+  `COUNT`, so the pack's "big folder" test became the `ex:isBig` judge, and the *pack's successor
+  is that judge*: it signals, it does not score), **a floor below zero** (`D34` is a pure ranking, so
+  `lr:Normal lr:threshold -1`; a floor at 0 stalls the run), and **one sum** (the two-level score
+  collapses). So the "delete what a migration proves redundant" rule cuts both ways — a migration can
+  also prove something is *load-bearing*.
+  **Move (3), part 1 — the rename is done.** The role word is now **judge** everywhere: the term
+  `lr:Derivation` → `lr:Judge`; `derivations.py` → `judges.py` (`Derivation` → `Judge`,
+  `load_derivations` → `load_judges`, `engine.derivations` → `engine.judges`, `dropped_derivations` →
+  `dropped_judges`); the `derivations.ttl` files → `judges.ttl`; the authoring preview kind
+  `derivation` → `judge`; and the UI / API too — code, models, tests, benches and docs. The *output*
+  word stays: the triples are still **derived** (`Derived`, `engine.derived`, the API `derived`
+  field) — that names the result, not the role. Suite green (509 passed), benches green. Part 2,
+  still open: name / settle the **coexistence fallback**, and **wire the new mechanism into the
+  authoring surface** (an `lr:ActionProposerVocab`, an authoring preview, and the template check the
+  operations loader already has).
+  **Next moves (pick one):** (1) the two remaining tidy items above; (2) migrate `two-jobs` (Phase 2
+  negotiation — a per-requester weight and cross-operation arbitration). Falsifiers live in the benches
+  and in `domino.md`.
 - **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
   **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and
@@ -84,7 +106,7 @@ the docs map in [`README.md`](README.md).*
   rules against the sheet (local, bounded by read sets). **To measure:** the **reuse ledger** (the six
   joints) and **fork height** on the corpus — and whether today's controllers **embed** their judges
   (they do: the scoring reads operations, not deltas). **Built, in order:** (1) a **judge** as a
-  *separate* derivation — a structured **delta** on a waist; (2) a **controller over deltas** — score
+  *separate* judge — a structured **delta** on a waist; (2) a **controller over deltas** — score
   operation applications by the delta frames; (3) a **goal as a bundle of judges** — all three, green
   (see the result below); (4) the **closure rule** as a lint (a recurring cross-waist dependency ⇒ a new
   coordinate) — **next**. Falsifier: a definition that depends on the *context*, not the waist, or the
@@ -92,7 +114,7 @@ the docs map in [`README.md`](README.md).*
 
   **Result (2026-12-28) — steps 1–3, green.** `engine/benchmarks/bench_judge.py --check`, on the **real**
   substrate (`bench_effects_accrual`: real `loans.py` via `pyast`, the real definition). Reading:
-  - **a judge is a `lr:Derivation`** (not an operation — a controller can't confuse a judgement with a
+  - **a judge is a `lr:Judge`** (not an operation — a controller can't confuse a judgement with a
     move), writing a **structured delta**: `?f effx:delta ?d . ?d effx:on effx:basis ; effx:target 360 ;
     effx:got 365`;
   - **a reader reads the delta with no comparison in it** — today's fix (`bench_frame_growth`'s ACTBACK)
@@ -105,24 +127,24 @@ the docs map in [`README.md`](README.md).*
   - **a controller over the deltas** (`effx:preferAddressingTheDelta`, an `lr:OperationController`) reads
     the bundle and scores a fix that *addresses* an open delta 1, a report 0 — and **composes with a new
     judge untouched** (+1 judge + a join; the enumerating controller is edited);
-  - **derivations over derivations are already the DAG case of D38** (a *stack*, or "hidden layers"): a
+  - **judges over judges are already the DAG case of D38** (a *stack*, or "hidden layers"): a
     summary over the delta layer runs in order; a *cycle* is refused (no fixpoint). The *projection* could
-    be a derivation too — then the stack is facts → coordinate → delta.
+    be a judge too — then the stack is facts → coordinate → delta.
 
-  **Open (out of this slice):** a controller — and a derivation — **cannot read the model's own triples
+  **Open (out of this slice):** a controller — and a judge — **cannot read the model's own triples
   about an operation**: a fact whose subject is `a lr:Operation` is folded into the *model*, not the view.
   So the pack's **thin join** (`waists.md` §14: the operation↔coordinate mapping) has no home a controller
   can read, unless it is keyed on the *coordinate* (`effx:basis effx:addressedBy effx:fixBasis`, which
   stays knowledge) or the engine exposes the model to controllers. Also: the **meter** (the six joints on
   the corpus); the real `accrual-check` split (make `chk:compare` a judge/delta, its reporter a controller).
-- **purchase's bridge** — a derivation placing the chosen quote's `buy:total` on the request, so
+- **purchase's bridge** — a judge placing the chosen quote's `buy:total` on the request, so
   `hub:budget` gets a second real binder and the hub pays rent (the "road must have the same shape"
   wall).
 - **D57 — done.** `readsets.py` resolves the **bounded universe** at load (`reads(query, universe)`,
   knowledge as the universe): bounds by class membership, binding, **chaining** (a role through a
   use) and **finite paths**; `ar:select`/`hub:overBudget` and the recipe interpreter read their small
   sets, the lint names an unbounded dynamic name, `test_reuse` and the suite are green.
-  ([`readsets.md`](notes/readsets.md) §10, D57 **implemented**). Residual: a derivation-written
+  ([`readsets.md`](notes/readsets.md) §10, D57 **implemented**). Residual: a judge-written
   binding is out of scope (the universe is knowledge). Next: the **shape surface** (below) is now
   unblocked — but keep scaling it in **shape** terms first
   ([`shape_surface.md`](notes/shape_surface.md)): **the shape-transfer probe** (done) showed the

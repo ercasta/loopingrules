@@ -61,7 +61,7 @@ rev:Durable a rev:Lens ; rdfs:label "durable against a zone outage" ;
 rev:Evolvable a rev:Lens ; rdfs:label "easy to evolve" ;
   rev:concerns rev:HighCoupling .
 
-# ... and one is a new *form* of answer (a derivation and a report; Q11).
+# ... and one is a new *form* of answer (a judge and a report; Q11).
 rev:FiscallyFit a rev:Lens ; rdfs:label "within budget" ;
   rev:premise rev:overBudget .
 
@@ -69,7 +69,7 @@ rev:FiscallyFit a rev:Lens ; rdfs:label "within budget" ;
 # A form is knowledge, like a lens. It names the reaction (rev:reaction), which is what lets
 # the readers in model.ttl be blind to the form: `rev:report` files a finding, `rev:say`
 # states it as a message (an answer that is not a problem), `rev:reportRisk` judges a risk,
-# `rev:trim` acts on a command. So a new *form* is a derivation plus one line here — no op.
+# `rev:trim` acts on a command. So a new *form* is a judge plus one line here — no op.
 
 rev:missing      rev:reaction rev:report .
 rev:excess       rev:reaction rev:report , rev:act .
@@ -77,11 +77,11 @@ rev:overBudget   rev:reaction rev:report .
 rev:withinBudget rev:reaction rev:say .
 rev:atRisk       rev:reaction rev:judge .
 
-# --- risk kinds: a kind is knowledge; its *shape* is a derivation -------------
+# --- risk kinds: a kind is knowledge; its *shape* is a judge -------------
 # A risk question names a kind (rev:concerns). The kind says how bad it is
 # (rev:severity, against the appetites below) and which structural *shape* finds it
 # (rev:shape). A new kind of an existing shape is one line here; a new shape is one
-# derivation (rev:noRedundancy, rev:highFanOut). The verdict is a judgement: it is
+# judge (rev:noRedundancy, rev:highFanOut). The verdict is a judgement: it is
 # *elicited* (an ask), never derived; the appetite-to-limit mapping is data.
 
 rev:SinglePoint  a rev:RiskKind ; rdfs:label "a single point of failure" ;

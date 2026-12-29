@@ -1,6 +1,6 @@
 """The action proposer in the tick (doc/notes/domino.md).
 
-A judge (a derivation) writes a fact; an action proposer that listens to it proposes a small,
+A judge (a judge) writes a fact; an action proposer that listens to it proposes a small,
 scored change; the tick takes the highest bucket above its threshold, the best score within. The
 SHACL shapes do not gate an action, because reaching a valid state may mean passing through an
 invalid one. A model with no action proposers never enters this path, so it is unchanged.
@@ -30,7 +30,7 @@ PLAIN_SHEET = PFX + "ex:item a ex:Item ."
 
 # A judge writes a fact while an item is still to do; an action proposer listens to it.
 JUDGE = '''
-ex:judgeOpen a lr:Derivation ; rdfs:label "open items" ;
+ex:judgeOpen a lr:Judge ; rdfs:label "open items" ;
   lr:query """CONSTRUCT { ex:goal ex:open ?x } WHERE { ?x a ex:Item ; ex:state "todo" }""" .
 '''
 DO_IT = '''
@@ -76,7 +76,7 @@ FILTER NOT EXISTS { ?x ex:done true }""" ;
   lr:insert """?x ex:ready true""" .
 '''
 READY_JUDGE = '''
-ex:judgeReady a lr:Derivation ; rdfs:label "ready items" ;
+ex:judgeReady a lr:Judge ; rdfs:label "ready items" ;
   lr:query """CONSTRUCT { ex:goal ex:open ?x } WHERE { ?x a ex:Item ; ex:ready true }""" .
 '''
 FINISH = '''
@@ -166,7 +166,7 @@ ex:lost a lr:ActionProposer ; rdfs:label "lost" ;
   lr:where """ex:goal ex:open ?x""" ; lr:insert """?x ex:seen "yes" """ .
 '''
     eng = make(tmp_path, model, TODO_SHEET)
-    assert any("not a lr:Derivation" in w for w in eng.lint)
+    assert any("not a lr:Judge" in w for w in eng.lint)
 
 
 def test_operations_still_run_while_no_action_is_awake(tmp_path):

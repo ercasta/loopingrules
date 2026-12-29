@@ -8,7 +8,7 @@
 # (hosting, licence) is a *hard* constraint: the design states a value, the operations match it
 # against the component's, and compatibility is the join over *every* dimension — so a new
 # dimension is data, not code (knowledge.ttl). "Cheap" is a *soft* preference (a controller).
-# There is no truth maintenance: drift is a derivation, the sanity check reports it as findings
+# There is no truth maintenance: drift is a judge, the sanity check reports it as findings
 # on the sheet, and the repairs are operations triggered by those findings. Nothing is fixed or
 # retracted except by an operation.
 

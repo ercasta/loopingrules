@@ -4,16 +4,19 @@
 @prefix adder: <https://example.org/adder#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 
-# The callee model. It declares which interface it serves (knowledge, so the driver sees it)
-# and answers a pending frame: it reads the request and the job's inputs, never the caller's
-# operations. Answering consumes the frame by *status* — the frame is kept, not deleted.
+# The callee model. It declares which interface it serves (knowledge, so a coverage lint — or a
+# driver — can see it) and answers a pending frame: it reads the request and the job's inputs,
+# never the caller's operations. Answering consumes the frame by *status* — the frame is kept, not
+# deleted. The move is an **action proposer** (doc/notes/domino.md).
 
 cli:Sum req:servedBy adder:sum .
 
-adder:sum a lr:Operation ; rdfs:label "answer: sum" ;
+adder:sum a lr:ActionProposer ; rdfs:label "answer: sum" ;
+  lr:combine lr:Sum ;
+  lr:consideration [ lr:pattern """ ?req a req:Request ; req:wants cli:Sum ; req:over ?job ; lr:status lr:Pending .
+                                ?job cli:x ?x ; cli:y ?y .
+                                BIND(?x + ?y AS ?s) """
+                     ; lr:weight 1 ; lr:hard true ] ;
   lr:params "req" ;
-  lr:where """ ?req a req:Request ; req:wants cli:Sum ; req:over ?job ; lr:status lr:Pending .
-                ?job cli:x ?x ; cli:y ?y .
-                BIND(?x + ?y AS ?s) """ ;
   lr:delete "?req lr:status lr:Pending ." ;
   lr:insert "?req req:answer ?s ; lr:status lr:Done ." .

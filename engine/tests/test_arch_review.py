@@ -1,10 +1,10 @@
 """examples/architect/layers/review: answering architecture-review questions.
 
 A question is a rev:Review naming a rev:Lens — the *content* of the question (what it
-requires, the risks it cares about, what it would drop). A derivation emits a **rev:Premise**
+requires, the risks it cares about, what it would drop). A judge emits a **rev:Premise**
 observation; one operation per *reaction* (report / judge / act) consumes it. So a new question
-is a lens line, a new kind of a known shape is a knowledge line, a new shape is one derivation,
-and a new *form* is a derivation plus a rev:reaction line — no operation. The readers match the
+is a lens line, a new kind of a known shape is a knowledge line, a new shape is one judge,
+and a new *form* is a judge plus a rev:reaction line — no operation. The readers match the
 observation by **shape**, never by predicate, so no read set is ALL (D54).
 """
 
@@ -180,10 +180,10 @@ def test_a_new_risk_kind_reuses_the_ask_and_the_report(tmp_path):
     assert fs and (fs[0], REV.ofReview, REV.qZone) in eng.sheet
 
 
-# --- Q12: a new risk *shape* — one derivation, ask reused ----------------------
+# --- Q12: a new risk *shape* — one judge, ask reused ----------------------
 
 def test_a_new_risk_shape_reuses_the_ask(tmp_path):
-    """"Will it be hard to evolve" names a new shape (a large fan-out). One derivation,
+    """"Will it be hard to evolve" names a new shape (a large fan-out). One judge,
     and reportRisk plus the elicited appetite are reused unchanged."""
     eng = ask(copy(tmp_path), "rev:qEvol", "rev:Evolvable")
     assert list(eng.sheet.subjects(RDF.type, REV.Clarify))   # it asks, like any risk
@@ -193,7 +193,7 @@ def test_a_new_risk_shape_reuses_the_ask(tmp_path):
     assert fs and (fs[0], REV.ofReview, REV.qEvol) in eng.sheet
 
 
-# --- Q11: a new *form* of answer — a derivation and a knowledge line -----------
+# --- Q11: a new *form* of answer — a judge and a knowledge line -----------
 
 def test_an_over_budget_review_reports_a_comparison(tmp_path):
     """"Are we over budget" is a comparison, not a gap: a new observation and its wording,
@@ -216,13 +216,13 @@ def test_a_within_budget_review_says_so(tmp_path):
 
 def test_twelve_questions_share_one_backbone(tmp_path):
     """Twelve questions, seven added after the first five. Four reuse a form (a lens line
-    each); a new risk *kind* is a knowledge line; a new risk *shape* is one derivation (the
-    ask reused); a new *form* is a derivation and a rev:reaction line — and no operation.
+    each); a new risk *kind* is a knowledge line; a new risk *shape* is one judge (the
+    ask reused); a new *form* is a judge and a rev:reaction line — and no operation.
     So the reactions (report / judge / act / ask / close) are fixed while the forms grow."""
     eng = Engine(Project.load(copy(tmp_path), persist=False))
     assert len(set(eng.knowledge.subjects(RDF.type, REV.Lens))) == 12
     assert len([o for o in eng.operations if o.layer == "review"]) == 6
-    assert len([d for d in eng.derivations if d.layer == "review"]) == 5
+    assert len([d for d in eng.judges if d.layer == "review"]) == 5
 
 
 def test_the_observation_readers_are_form_blind_and_read_narrowly(tmp_path):

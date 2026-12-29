@@ -6,31 +6,37 @@
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 
 # The caller model. It *wants* a sum (cli:Sum) and never says how — another model answers.
-# The protocol is layers/requests (doc/notes/orchestration.md).
+# The protocol is layers/requests (doc/notes/orchestration.md). Each move is an **action
+# proposer** (doc/notes/domino.md): a hard consideration is the anchor (where it applies) and the
+# base score (it is worth doing).
 
 cli:JobShape a sh:NodeShape ; sh:targetClass cli:Job ;
   sh:property [ sh:path cli:x ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
   sh:property [ sh:path cli:y ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
   sh:property [ sh:path cli:total ; sh:maxCount 1 ; sh:datatype xsd:integer ] .
 
-# The interface: a named thing the caller wants. It is knowledge, so the driver can read it.
+# The interface: a named thing the caller wants.
 cli:Sum a req:Interface .
 
 # Post the request — one per job. The frame is kept (its lr:status changes, it is never
 # deleted), so it is not re-posted, and it is the continuation the caller resumes on.
-cli:ask a lr:Operation ; rdfs:label "ask for the sum" ;
+cli:ask a lr:ActionProposer ; rdfs:label "ask for the sum" ;
+  lr:combine lr:Sum ;
+  lr:consideration [ lr:pattern """ ?job a cli:Job ; cli:x ?x ; cli:y ?y .
+                                FILTER NOT EXISTS { ?job cli:total ?t }
+                                FILTER NOT EXISTS { ?r a req:Request ; req:over ?job } """
+                     ; lr:weight 1 ; lr:hard true ] ;
   lr:params "job" ;
-  lr:where """ ?job a cli:Job ; cli:x ?x ; cli:y ?y .
-                FILTER NOT EXISTS { ?job cli:total ?t }
-                FILTER NOT EXISTS { ?r a req:Request ; req:over ?job } """ ;
   lr:insert """ [] a req:Request ; req:wants cli:Sum ; req:over ?job ; req:caller ?job ;
                   lr:status lr:Pending . """ .
 
 # Resume: key on the answered frame (state drives the next step).
-cli:adopt a lr:Operation ; rdfs:label "take the sum" ;
+cli:adopt a lr:ActionProposer ; rdfs:label "take the sum" ;
+  lr:combine lr:Sum ;
+  lr:consideration [ lr:pattern """ ?job a cli:Job .
+                                ?r a req:Request ; req:over ?job ; req:wants cli:Sum ; lr:status lr:Done ;
+                                   req:answer ?v .
+                                FILTER NOT EXISTS { ?job cli:total ?t } """
+                     ; lr:weight 1 ; lr:hard true ] ;
   lr:params "job" ;
-  lr:where """ ?job a cli:Job .
-                ?r a req:Request ; req:over ?job ; req:wants cli:Sum ; lr:status lr:Done ;
-                   req:answer ?v .
-                FILTER NOT EXISTS { ?job cli:total ?t } """ ;
   lr:insert "?job cli:total ?v ." .

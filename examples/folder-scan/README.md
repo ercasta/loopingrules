@@ -13,4 +13,4 @@ The model offers two strategies for counting lines: one `wc -l < 'file'` call pe
 
 ## Totals that follow the files
 
-`derivations.ttl` holds two derivations (design D38): the number of `.txt` files and the total lines per folder. They're never stated in the sheet: the engine keeps them up to date as files are registered and counted, and the sheet shows them marked `ƒ`. No operation reads them, so the run makes the same choices with or without them.
+`judges.ttl` holds two judges (design D38): the number of `.txt` files and the total lines per folder. They're never stated in the sheet: the engine keeps them up to date as files are registered and counted, and the sheet shows them marked `ƒ`. No operation reads them, so the run makes the same choices with or without them.
