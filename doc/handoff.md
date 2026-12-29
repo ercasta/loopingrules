@@ -206,7 +206,11 @@ the docs map in [`README.md`](README.md).*
 ## Open points
 
 **Policy engine / markers ([`policy_engine.md`](notes/policy_engine.md), [`mvp_code_markers.md`](notes/mvp_code_markers.md))**
-- **The design hub is [`policy_engine.md`](notes/policy_engine.md)** (§1.1–1.18, P1–P14, Open 1–22):
+- **The design hub is [`policy_engine.md`](notes/policy_engine.md)** (§1.1–1.19, P1–P14, Open 1–23):
+  **§1.19** gives a judge a **second role** — truth (the view, never competes) vs **presence**
+  (fresh/stale/deferred, the *attention* budget); the rule: **a run with and without a UI observing is
+  byte-identical** (the engine reads; it must not cause), and the refresh priority is a **schedule
+  learned offline and pinned per run** (Open 23). The hub also covers
   leaves & combiners, growth by lift-to-name, *time as a pack*, the Utility AI companion (§1.7), the
   marker sections (§1.9–1.11), HRL lesson (§1.10), sensing (§1.12), the **effects** layer (§1.13), a
   marker as a partial *decision* (§1.14), the **roles of a decision** (§1.15), the **language
