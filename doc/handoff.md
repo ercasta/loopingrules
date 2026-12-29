@@ -32,6 +32,11 @@ the docs map in [`README.md`](README.md).*
   can't `COUNT`), a **floor below zero** (D34 is a pure ranking), one **sum**. (3) **two-jobs**
   migrated in a bench (Phase 2): the soft score *returns* (a real tie between competing frames) and
   is made **data** — a per-requester priority a consideration reads; the explicit stop op is dropped.
+  (4–6) the remaining *kinds*, one bench each: **architect**'s within-operation candidate rank
+  (`lr:Controller`, D36) → a **valued consideration** (two levels collapse to one sum;
+  `bench_migrate_rank`); **hello-channels**'s **`lr:steps`** → a **shared collect** reading the reply
+  fact (no new atom; `bench_migrate_steps`); the tutorial's **guard** (`lr:requires`) → a **hard
+  consideration** (its label the residue; `bench_migrate_guard`).
   **The rename derivation → judge** is done everywhere (the *output* word `derived` stays), and the
   **proposer net (D35–D37) is retired**: `proposers.py`, `proposer_code.py`, `Engine.decide`,
   `lr:Proposer`, the `rubik-show`/`rubik-solver` examples and `test_d35/36/37` are gone — an operation's
@@ -40,8 +45,9 @@ the docs map in [`README.md`](README.md).*
 
   **Next moves (pick one):** (1) the **ask** — elicit the atom the machine must not invent
   (`grounding.md` §2); (2) **marker invention** — mine the residual, classify its shape, emit a
-  bundle; (3) fold the rest of the old path — **controllers** (×60), **`lr:steps`** (×46), **guards**
-  — example by example. Falsifiers live in the benches and in `domino.md`; the full per-slice results
+  bundle; (3) the rest of the old path — the *kinds* are migrated (4–6 above, so we need not port every
+  example); the remaining **controller**, **`lr:steps`** and **guard** uses wait, example by example.
+  Falsifiers live in the benches and in `domino.md`; the full per-slice results
   are in [`domino.md`](notes/domino.md).
 - **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a

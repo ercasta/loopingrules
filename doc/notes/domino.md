@@ -754,10 +754,64 @@ The migrated run is unchanged in **moves and finish order** (naive A then B; ste
 machine slot throughout) — the only difference is the tail: `stopped` on `job:wait` becomes `done`.
 That difference *is* the last finding, so the bench asserts it rather than hiding it.
 
-**The three migrations, together.** `call-protocol` deleted a redundant driver; `folder-scan` kept a
+### Result (2026-12-29) — the fourth migration: architect's candidate rank (built)
+
+*The **within-operation candidate rank** (D36) — the one kind the first three left untouched.
+`bench_migrate_rank.py --check`, green, on architect's real catalog.*
+
+- **The rank is a consideration with a *value*.** `ar:cheap`'s `BIND(-?cost AS ?score)` becomes
+  `lr:consideration [ lr:pattern "?c ar:licenseCost ?cost" ; lr:value "-?cost" ; lr:weight 1 ]`. A
+  design that accepts any hosting leaves a genuine tie in the catalog (Keycloak 0 vs Auth0 20;
+  Postgres 0 vs RDS Postgres 30), so the rank does real work: the original picks the free components,
+  and the migration picks the same.
+- **Two levels collapse into one sum.** `ar:serve`'s operation score (3) is the anchor's hard weight;
+  `-cost` is the valued consideration; they add into one total, exactly as `folder-scan` found.
+- **The value is load-bearing.** Drop the consideration and the tie moves to the *expensive*
+  component (the enumeration order decides) — so the bench fails. The value is the numeric feature the
+  learner already fits (`bench_fit`), and it has a home.
+
+### Result (2026-12-29) — the fifth migration: the ordered steps (built)
+
+*`lr:steps`, which the table above puts on the throw list. `bench_migrate_steps.py --check`, green, on
+the real `hello-channels`.*
+
+- **A step is a for-all cleanup.** `hello-channels` states the idiom in a comment: *"the main pattern
+  answers once, and the step deletes the message, one row per triple."* The step is
+  `lr:where "?m ?p ?o" ; lr:delete "?m ?p ?o"` — it exists so the main pattern binds only `?m` (one
+  answer), and the enumeration lives in the step (D22, `decisions.md`).
+- **It becomes two small actions — and no new atom.** The answer stays a proposer; the cleanup becomes
+  one **shared** `ex:collect` reading the `lr:replyTo` the answer already wrote (the reply *fact* is the
+  marker). Each answer gains a `FILTER NOT EXISTS { ?out lr:replyTo ?m }` guard so it does not answer
+  twice while the collect catches up. The model takes two ticks where the operation took one —
+  interruptible, the point of a small step.
+- **The naive lift is idle.** Move the cleanup into the answer's *own* `lr:delete` and it changes
+  nothing — the anchor never binds `?m`'s triples — so the message is never consumed and the answer
+  loops on. The step's own `WHERE` was doing the enumeration; that is the control.
+
+### Result (2026-12-29) — the sixth migration: the guards (built)
+
+*The guard (`lr:requires`), the other refactor-list item. `bench_migrate_guard.py --check`, green, on
+the tutorial's real unlock.*
+
+- **A guard is a hard consideration.** `tut:introduce`'s
+  `lr:requires [ rdfs:label "unlocked in lesson 5" ; lr:ask "… ?k >= 5" ]` becomes
+  `lr:consideration [ lr:pattern "…" ; lr:hard true ]`, the anchor being `where` and guard joined —
+  exactly as D22 evaluates them together. Blocked in lesson 4, taken in lesson 5: unchanged.
+- **A guard with no join key is a cartesian join.** The tutorial's guard reads the lesson, the `where`
+  reads the people: the anchor is their product — a global precondition. Cheap here (both sides
+  small), but worth naming.
+- **The guard's *label* is lost.** The old path could list a matched-but-blocked application with its
+  named reason ("blocked by: unlocked in lesson 5"); a hard consideration that fails yields no
+  candidate, so the explanation has no home. That is the residue — the one thing to give a home (a
+  judge, or the router).
+
+**The migrations, together.** `call-protocol` deleted a redundant driver; `folder-scan` kept a
 load-bearing controller (a judge, a floor, a sum); `two-jobs` turned a hand-written priority into sheet
-data and dropped the stop op. The rule holds throughout: a migration names what the old mechanism
-provided, and removes only what it proves redundant.
+data and dropped the stop op; `architect`'s candidate rank became a valued consideration (two levels,
+one sum); `hello-channels`'s steps became a shared collect (no new atom); the tutorial's guard became a
+hard consideration (its label the residue). Only the *kinds* are covered; the remaining controller,
+`lr:steps` and guard uses wait — example by example. The rule holds throughout: a migration names what
+the old mechanism provided, and removes only what it proves redundant.
 
 ## The two side-notes from the seed
 
