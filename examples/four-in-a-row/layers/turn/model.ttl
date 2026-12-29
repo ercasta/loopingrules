@@ -47,7 +47,7 @@ tn:answerTurns a lr:ActionProposer ; rdfs:label "answer: how many turns" ;
   lr:where """?r a req:Request ; req:wants tn:turnsPlayed ; req:over ?g ; req:pending true .
               ?g tn:turns ?n .""" ;
   lr:consideration [ rdfs:label "the turn count is known" ;
-                     lr:pattern "?g tn:turns ?n" ; lr:weight 1 ] ;
+                     lr:pattern "?r req:over ?g . ?g tn:turns ?n" ; lr:weight 1 ] ;
   lr:combine lr:Sum ;
   lr:params "r" ;
   lr:insert "?r req:answer ?n ." .

@@ -3,7 +3,8 @@
 Warnings never refuse a model; `lr check`, `lr run` and `lr serve` print them.
 
 - Action proposers (doc/notes/domino.md): one with no considerations never fires; one that names
-  a judge no judge provides is woken by nobody.
+  a judge no judge provides is woken by nobody; one whose consideration reads no variable in
+  `lr:params` is scored from the state alone (its value may not be deterministic).
 - Operations (D57): a variable predicate with no declared bound reads ALL, so the operation is
   re-matched every tick.
 - Algorithm judges (D59): one whose code is not approved (or cannot be loaded) never runs.
@@ -48,6 +49,36 @@ def lint_action_proposers(action_proposers, judge_iris) -> list[str]:
     return out
 
 
+_CONS_VAR = re.compile(r"\?([A-Za-z_]\w*)")
+
+
+def lint_consideration_params(action_proposers) -> list[str]:
+    """A consideration is scored with only `lr:params` bound (doc/notes/domino.md): a pattern that
+    shares no variable with them is matched with nothing bound, so the value it reads comes from
+    *whichever* row the store returns first — the score is not deterministic, and if a variable was
+    meant to tie the consideration to the action it is missing from `lr:params`.
+
+    The m,n,k example hit this: `block`'s `?p gm:caution ?c` had the mover as an anchor variable, not
+    a param, so it read some player's caution (see doc/notes/mnk.md)."""
+    out = []
+    for p in action_proposers:
+        params = p.operation.params
+        if params is None:
+            continue  # the default: every variable of the solution identifies the action
+        bound = set(params)
+        for c in p.considerations:
+            if c.hard:
+                continue  # a hard consideration is folded into the anchor; it is not the risk
+            used = set(_CONS_VAR.findall(c.pattern)) | set(_CONS_VAR.findall(c.value or ""))
+            if not (used & bound):
+                label = f"the consideration {c.label!r}" if c.label else "a consideration"
+                out.append(f"action proposer {p.name!r}: {label} reads no variable in lr:params, so "
+                           "it is scored from the state alone and its value may not be deterministic "
+                           "— if it should depend on the action, add its variable to lr:params "
+                           "(doc/notes/domino.md)")
+    return out
+
+
 def lint_algorithms(judges, notes: dict) -> list[str]:
     """D59: an algorithm judge whose code is not approved (or cannot be loaded) never runs.
     The note is what `Engine._load_algorithms` recorded."""
@@ -59,5 +90,6 @@ def lint_algorithms(judges, notes: dict) -> list[str]:
 def lint(engine) -> list[str]:
     prefixes = prologue(engine.model, engine.sheet)
     return (lint_action_proposers(engine.action_proposers, {d.iri for d in engine.judges})
+            + lint_consideration_params(engine.action_proposers)
             + lint_unbounded(engine.operations, prefixes, engine.knowledge)
             + lint_algorithms(engine.judges, engine._algorithm_errors))

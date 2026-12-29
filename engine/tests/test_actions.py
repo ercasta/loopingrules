@@ -158,6 +158,36 @@ ex:empty a lr:ActionProposer ; rdfs:label "empty" ;
     assert any("no lr:consideration" in w for w in eng.lint)
 
 
+def test_lint_names_a_consideration_that_reads_a_non_param(tmp_path):
+    # a consideration is scored with only lr:params bound, so ?owner (in the anchor, not a param) is
+    # read free -- the m,n,k nondeterminism (doc/notes/mnk.md).
+    model = PFX + JUDGE + '''
+ex:loose a lr:ActionProposer ; rdfs:label "loose" ;
+  lr:listensTo ex:judgeOpen ;
+  lr:where """ex:goal ex:open ?x . ?x ex:owner ?owner .""" ;
+  lr:consideration [ lr:pattern "?owner ex:weight ?w" ; lr:value "?w" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "x" ;
+  lr:insert """?x ex:state "done" """ .
+'''
+    eng = make(tmp_path, model, TODO_SHEET)
+    assert any("lr:params" in w for w in eng.lint)
+
+
+def test_lint_is_quiet_when_a_consideration_shares_a_param(tmp_path):
+    model = PFX + JUDGE + '''
+ex:tied a lr:ActionProposer ; rdfs:label "tied" ;
+  lr:listensTo ex:judgeOpen ;
+  lr:where """ex:goal ex:open ?x . ?x ex:owner ?owner .""" ;
+  lr:consideration [ lr:pattern "?x ex:owner ?owner . ?owner ex:weight ?w" ; lr:value "?w" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "x" ;
+  lr:insert """?x ex:state "done" """ .
+'''
+    eng = make(tmp_path, model, TODO_SHEET)
+    assert not any("lr:params" in w for w in eng.lint)
+
+
 def test_lint_names_a_judge_that_does_not_exist(tmp_path):
     model = PFX + JUDGE + '''
 ex:lost a lr:ActionProposer ; rdfs:label "lost" ;

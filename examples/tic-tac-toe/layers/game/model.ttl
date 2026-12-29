@@ -97,7 +97,7 @@ gm:answerMostWins a lr:ActionProposer ; rdfs:label "answer: who is winning most"
               ?p gm:wins ?n .
               FILTER NOT EXISTS { ?p2 gm:wins ?n2 . FILTER(?n2 > ?n) }""" ;
   lr:consideration [ rdfs:label "the tally is known" ;
-                     lr:pattern "?p gm:wins ?n" ; lr:weight 1 ] ;
+                     lr:pattern "?r req:wants gm:mostWins . ?p gm:wins ?n" ; lr:weight 1 ] ;
   lr:combine lr:Sum ;
   lr:params "r" ;
   lr:insert "?r req:answer ?p ." .

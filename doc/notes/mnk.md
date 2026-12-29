@@ -100,8 +100,9 @@ byte.
 The first pass was **nondeterministic** (the tally changed across runs). The cause: a consideration
 is evaluated with only `lr:params` bound, and `block`'s `?p gm:caution ?c` had the mover `?p` as an
 *anchor* variable, not a param — so it read *some* player's caution (whichever the store returned
-first). The fix is one word (`lr:params "g cell p"`). A lint — *a consideration reads a variable
-that is not a param* — would have caught it, and is worth adding (`bench_actions` / `test_actions`).
+first). The fix is one word (`lr:params "g cell p"`). A lint — *a consideration reads no variable in
+`lr:params`, so it is scored from the state alone* — now catches it (`lint.py`,
+`test_actions.py`).
 
 ## Open points
 

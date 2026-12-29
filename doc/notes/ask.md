@@ -119,8 +119,8 @@ and `game` are two domains, the lifecycle is real (PENDING→DONE), and the answ
   it is authored, and how it grows. This is the load-bearing authorship.
 - **The route and the role resolution** — the hard half (`nl.py`, the lexicon, ambiguity → ask); keep
   it out of the protocol, which only needs the frame.
-- **A lint: a consideration reads a variable that is not a param.** The mnk first pass was
-  nondeterministic for exactly this ([`mnk.md`](mnk.md)); the check is mechanical.
+- **A lint: a consideration reads a variable that is not a param** — **done** (`lint.py`): the mnk
+  first pass was nondeterministic for exactly this ([`mnk.md`](mnk.md)).
 - **Announce by a judge or a proposer?** Here it is an action proposer (a message is an effect); a
   flow that only needs the answer as a fact does not announce at all.
 - **Reconcile with `call-protocol`**, whose `layers/requests` is a thinner copy of the protocol.
