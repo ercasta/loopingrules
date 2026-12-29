@@ -219,3 +219,20 @@ def test_the_squeeze_is_monotone_and_rests_at_zero(tmp_path):
     from loopingrules.actions import _squeeze
     assert _squeeze(0.0) == 0.0
     assert _squeeze(-3.0) < 0.0 < _squeeze(0.5) < _squeeze(3.0) < 1.0
+
+
+def test_the_tick_writes_an_acquisition_record(tmp_path):
+    import json
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "model.ttl").write_text(PFX + JUDGE + DO_IT)
+    (tmp_path / "sheet.ttl").write_text(TODO_SHEET)
+    log = tmp_path / "activity.jsonl"  # a persistent project: the tick records its decision
+    eng = Engine(Project.load(tmp_path), activity_path=log)
+    eng.step()
+    records = [json.loads(line) for line in log.read_text().splitlines() if line.strip()]
+    assert len(records) == 1
+    rec = records[0]
+    assert rec["source"] == "autopilot"
+    assert rec["choice"]["proposer"] == "do it"  # the choice carries who proposed it
+    assert rec["choice"]["operation"].endswith("doIt")
+    assert rec["support"]  # the full support: the competing actions (here its one)

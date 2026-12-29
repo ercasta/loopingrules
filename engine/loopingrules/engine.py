@@ -828,13 +828,16 @@ class Engine:
             return True
         return any(self.derived.outputs.get(j) for j in proposer.listens_to)
 
-    def decide_actions(self) -> tuple[Application | None, TickReport]:
+    def decide_actions(self, record: bool = False) -> tuple[Application | None, TickReport]:
         """One tick with action proposers: the highest bucket that has an applicable action
         wins, the best score within it, above that bucket's threshold (doc/notes/domino.md).
 
         An action is applicable when it builds and its postconditions hold; the SHACL shapes
         do **not** gate it, because reaching a valid state may mean passing through an invalid
         one. Nothing above the floor means the drive has decayed to rest: the run is done.
+
+        `record`: write the decision to the acquisition log (the choice and the full support),
+        which is what the tick does (`step`) and inspection does not.
         """
         self._begin()
         report = TickReport()
@@ -861,7 +864,26 @@ class Engine:
             report.records.append(Record(c.proposer.name, str(c.application.operation.iri),
                                          dict(c.application.bindings), c.score, 1.0,
                                          "chosen" if c is winner else "not checked"))
+        if record and winner is not None:
+            self.record_action(winner, candidates)  # the acquisition record (doc/notes/domino.md)
         return (winner.application if winner else None), report
+
+    def record_action(self, winner, candidates) -> dict | None:
+        """Append one action-proposer decision to the acquisition log (doc/notes/domino.md): the
+        state's reference, the choice with its utility, and the full **support** -- every competing
+        action. The miner reads the not-chosen side from the support; the replay re-runs the context
+        from the record alone. Nothing when the project isn't persistent (D29)."""
+        if not self.project.persist:
+            return None
+        rec = activity.record(self.project, winner.application, [c.application for c in candidates],
+                              source="autopilot")
+        rec["choice"]["proposer"] = winner.proposer.name
+        rec["choice"]["utility"] = float(winner.score)
+        for entry, c in zip(rec["support"], candidates):
+            entry["proposer"] = c.proposer.name
+            entry["utility"] = float(c.score)
+        activity.write(self.activity_path, rec)
+        return rec
 
     def _attach(self, pr: Proposer) -> None:
         """Give a proposer its code (D37): the host's, else its declared file if trusted."""
@@ -1247,7 +1269,7 @@ class Engine:
         checked = None
         best = None
         if self.action_proposers:  # the action-proposer model (doc/notes/domino.md)
-            best, report = self.decide_actions()
+            best, report = self.decide_actions(record=True)
             checked = False  # an action's change is not SHACL-checked, so journal it as unchecked
         if best is None:  # no action above the floor: the ordinary operations still run (coexist)
             if any(pr.active and pr.runnable for pr in self.proposers):

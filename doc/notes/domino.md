@@ -570,8 +570,9 @@ and `bench_actions` reads the new tick.*
   (The mined conditions are mutually exclusive on this corpus, so the weight is not yet load-bearing;
   it is the hook for overlapping conditions.)
 
-**Next, in order.** (a) the weight fit (`learn_recovery.Learner` + `emit`); (b) the acquisition
-record.
+**Next, in order.** (a) the operation-level fit (the miner's boolean conditions, their weights fit
+rather than contrasted); (b) the miner reading the acquisition log instead of capturing live; (c) the
+**ask** — elicit the atom the machine must not invent (`grounding.md` §2).
 
 **What would falsify it.** A proposed rule that does not transfer to a second corpus (memorisation,
 not abstraction); a proposed rule that needs an atom the machine cannot invent and does not ask for;
@@ -615,6 +616,23 @@ the real `train-trip` substrate (`learn_recovery`'s learner).*
   operator's train **0.95** (always-cheapest 0.68, chance 0.11); a fit on shuffled choices recovers
   **0.32**. The recovered weights have the right *directions* (all negative penalties), up to the
   scale softmax leaves free.
+
+### Result (2026-12-29) — the acquisition record (built)
+
+*The one object the loop shares. `bench_record.py --check`, green, on the real `train-trip` substrate.*
+
+- **The tick writes.** A model with action proposers records each autopilot decision
+  (`Engine.decide_actions(record=True)`, which `step` passes) to the activity log: the state's
+  reference, the choice with its utility, and the full **support** — every competing action. (Manual
+  decisions already wrote the same object, D50.)
+- **The miner reads.** From the operator's records **alone** — no live state — each context is
+  rebuilt from the journal (`activity.reconstruct`, hash-verified) and the candidate weights fit; the
+  support hands over the not-chosen side for free.
+- **The replay re-runs.** The fitted proposer, on the *reconstructed* context of each record,
+  reproduces the recorded choice **0.95** (a shuffled fit, 0.32).
+
+So the loop closes on the real substrate: a decision is captured once, and the same record feeds the
+miner and the replay — the shared object the seed asked for.
 
 ## The two side-notes from the seed
 
