@@ -100,9 +100,17 @@ the docs map in [`README.md`](README.md).*
   UI starter **template** for a new action proposer, and the **template check** at load — the parity
   with `load_operations` (`lr:insert`/`lr:delete` must parse; a DELETE may not make blank nodes).
   Suite green (**512 passed**); the action benches green; the UI typechecks.
-  **Next moves (pick one):** (1) migrate `two-jobs` (Phase 2 negotiation — a per-requester weight and
-  cross-operation arbitration); (2) the other open points in the domino direction (the **ask**; marker
-  invention). Falsifiers live in the benches and in `domino.md`.
+  **The two-jobs migration is done — Phase 2's negotiation, for real.** `bench_migrate_two_jobs.py
+  --check`: unlike `call-protocol`, the soft score *returns* — two actions apply each competition
+  (grant A's frame, grant B's), so the score decides; and the migration makes it **data**: the
+  per-requester priority is a fact (`job:B job:servePriority 2`) a consideration reads, replacing the
+  hand-written controller (`job:serveBFirst`), and the explicit stop op (`job:wait`, D21) is redundant
+  (the model stops on its own). Nothing in `examples/` changed — the bench is the gate. So all three
+  migrations are done; the engine still carries the old path for the rest.
+  **Next moves (pick one):** (1) the **ask** — elicit the atom the machine must not invent
+  (`grounding.md` §2); (2) **marker invention** (mine the residual, classify its shape, emit a bundle);
+  (3) fold the rest of the old path, example by example. Falsifiers live in the benches and in
+  `domino.md`.
 - **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
   **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and

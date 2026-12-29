@@ -37,3 +37,12 @@ Recorded in [`doc/handoff.md`](../../doc/handoff.md). The honest read:
   beyond summed operation scores. That is exactly the gap Phase 2 names.
 - Frame sharing (§9 Q3) is "one frame per job" here; two jobs wanting the *same* interface over
   the *same* subject would be a different (unprobed) case.
+
+## Migrated (the successor machinery)
+
+> **2026-12-29 — the migration bench.** [`bench_migrate_two_jobs.py`](../../engine/benchmarks/bench_migrate_two_jobs.py)
+> expresses the same competition with **action proposers** ([`domino.md`](../../doc/notes/domino.md)),
+> and the moves and finish order are unchanged (naive A→B; steered B→A). It shows the Phase 2 answer:
+> the per-requester priority is now a **sheet fact** the answerer reads (`job:B job:servePriority 2`),
+> not a hand-written controller; and the explicit stop op (`job:wait`) is gone — the action model stops
+> by itself. This example is not migrated in place; the bench is the gate.

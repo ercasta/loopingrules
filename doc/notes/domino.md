@@ -729,6 +729,36 @@ aggregate are real work. The honest read is that folder-scan needs **a judge, a 
 the old two-level controller is *expressed*, not thrown away. (So the "delete what a migration proves
 redundant" rule cuts both ways: a migration can also *prove* something is load-bearing.)
 
+### Result (2026-12-29) — the third migration: two-jobs, and the soft score returns (built)
+
+*The case the soft driver was kept for (orchestration.md §9, Phase 2).
+`engine/benchmarks/bench_migrate_two_jobs.py --check`, green.*
+
+`call-protocol`'s driver was redundant because only one action ever applied; here **two** apply each
+competition — `job:grant` of *A's* frame and of *B's* — so a soft score is what picks between them.
+That is the "genuinely returns": the score does load-bearing work, and the migration makes it **data**.
+
+- **The per-requester weight is a sheet fact.** The old model hard-coded the priority as a
+  within-operation controller (`job:serveBFirst`, keyed to B); the migration reads
+  `?job job:servePriority ?w` as a consideration's `lr:value` on the shared answerer, so "weigh
+  independent intentions" is a triple you *write* (`job:B job:servePriority 2`) — the Phase 2 successor
+  to *wrap, don't amend*. A third requester, or a new weight, is data, never an edit.
+- **The naive driver is a consideration.** `req:pendingFirst`'s `+5` becomes a consideration on the
+  answerer — a *constant* here (it only matters against a non-serving op), which is the next finding's
+  doing.
+- **The explicit stop op is redundant.** The old run ends `stopped` on the empty no-op `job:wait`
+  (D21); the action-proposer model stops on its own (nothing above the floor), so `job:wait` is gone.
+  This is "stopping is a threshold, not a condition met", made concrete.
+
+The migrated run is unchanged in **moves and finish order** (naive A then B; steered B then A; one
+machine slot throughout) — the only difference is the tail: `stopped` on `job:wait` becomes `done`.
+That difference *is* the last finding, so the bench asserts it rather than hiding it.
+
+**The three migrations, together.** `call-protocol` deleted a redundant driver; `folder-scan` kept a
+load-bearing controller (a judge, a floor, a sum); `two-jobs` turned a hand-written priority into sheet
+data and dropped the stop op. The rule holds throughout: a migration names what the old mechanism
+provided, and removes only what it proves redundant.
+
 ## The two side-notes from the seed
 
 **Boost recency.** When a judge produces a brand-new report, give the action proposer that would
@@ -788,7 +818,8 @@ That is not a rescorer, and it is worth deciding, but it is not required for the
 3. then delete what the migration proves redundant, and fold the rest; **started** — the
    `call-protocol` driver is deleted for real (the example ships the migrated form); `folder-scan` +
    `big-folders` is *migrated but not deleted* (the controller is load-bearing — a judge, a floor, a
-   sum). The rest is example by example, not wholesale;
+   sum); `two-jobs` is *migrated but not deleted* (the priority becomes sheet data, the stop op goes).
+   The rest is example by example, not wholesale;
 4. only then grow the training loop on top.
 
 ## What this borrows (so it is a synthesis, not an invention)
