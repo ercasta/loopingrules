@@ -6,8 +6,38 @@ the docs map in [`README.md`](README.md).*
 
 ## Current tasks (pick one)
 
-- **NEXT — the NL mapping prototype (runtime), then pack authoring, then a sweep.** The two authoring
-  problems are one move done twice: a **sentence is lowered onto a shape** drawn from the packs that
+- **NEXT — the pack bootstrap; then "rules as triples" + a search pack.** The runtime bridge is
+  **built and wired** (`engine/loopingrules/mapping.py`, `nl.py`), so the live thread is the **packs**
+  (the bootstrap: **`boolean`** done, below; **lists/todos** and **planning** next) and the direction
+  the games probes opened: make the **rule** first-class data — a graph pattern as **triples**, not a
+  SPARQL string — so a variation is a **graph edit** and a generator can **search** the space. **It is
+  not a general programming language: a rule is a *composition of waists*, each a *very limited
+  algebra*** (turn = alternation; boolean = and/or/not; a move = an offset; a win = a line), per
+  [`waists.md`](notes/waists.md). **The fixed part is *composition*; the growing part is the *waists*
+  (data): a programming language must grow until it can express *any* algebra, but here the language
+  never grows — you add a waist with its own tiny algebra, and it composes.** SPARQL becomes an
+  internal notation, and the F0–F2 fragment
+  (`fragments.py`) is the *check*, not the definition. Then a
+  **search pack**: an external tool (D59; randomness journaled, D52) proposes **typed mutations** (an offset, a
+  predicate, a clause), the engine **runs** each variant (the derived layer composes — `bench_slide` /
+  `bench_corners`), an **evaluator** (`lr check` / a probe) scores it, a **selector** promotes one.
+  Caveats: the **objective is authored** (the system reports *form*, not *fun* — the corners variant is
+  a forced draw); and the engine **does not self-modify or search** (the loop is a tool). Bounded **by
+  construction** — each waist's algebra is small — not by discipline. **First action: write
+  `doc/notes/rule_triples.md`** — the design is in the 2026-12-29 discussion, not yet a note. Read it
+  with [`waists.md`](notes/waists.md), [`rule_ir.md`](notes/rule_ir.md),
+  [`pack_authoring.md`](notes/pack_authoring.md) §1/§4, [`games.md`](notes/games.md) §5,
+  [`policy_engine.md`](notes/policy_engine.md) §1.3 and [`domino.md`](notes/domino.md) (the miner).
+
+- **the rest of the tidy — the README / guide / book pass, and a code pass.** Sweep batches 1–3 are done
+  (map complete, dead links de-linked, note banners + the dead notes, ADR statuses, note bodies), and
+  the runtime + pack work below is all uncommitted. What remains: the root `README.md` (still the
+  retired controller/proposer/net/tutorial world, eight dead links), `doc/guide/` and `book/`; the
+  layer-README link depth (a byte-identity artifact of the copy rule); and a short code pass (dead
+  modules, retired `lr:` terms, CLI test coverage).
+
+- **the authoring prototype — pack authoring from prose; the runtime bridge is built (below).** The two
+  authoring problems are one move done twice: a **sentence is lowered onto a shape** drawn from the packs that
   already exist, and only then does anything happen. That matcher now exists **once**, in the engine
   (`engine/loopingrules/semantic.py`), and the probe is green (`bench_authoring.py --check`), so the
   work left is to point it at two targets. Read [`pack_authoring.md`](notes/pack_authoring.md),
