@@ -578,11 +578,8 @@ and `bench_actions` reads the new tick.*
   (The mined conditions are mutually exclusive on this corpus, so the weight is not yet load-bearing;
   it is the hook for overlapping conditions.)
 
-**Next, in order.** (a) the **assembly** — compile the judges (and the slot-filling action proposers)
-from an operation's declaration, so an operation is *built* step by step and run when its inputs are
-complete (the seed's *"compile the judges"*; the open question of an opaque operation's declared
-shape); (b) the miner reading the acquisition log instead of capturing live; (c) the **ask** — elicit
-the atom the machine must not invent (`grounding.md` §2).
+**Next, in order.** (a) the miner reading the acquisition log instead of capturing live; (b) the
+**ask** — elicit the atom the machine must not invent (`grounding.md` §2).
 
 **What would falsify it.** A proposed rule that does not transfer to a second corpus (memorisation,
 not abstraction); a proposed rule that needs an atom the machine cannot invent and does not ask for;
@@ -643,6 +640,23 @@ the real `train-trip` substrate (`learn_recovery`'s learner).*
 
 So the loop closes on the real substrate: a decision is captured once, and the same record feeds the
 miner and the replay — the shared object the seed asked for.
+
+### Result (2026-12-29) — the assembly: an operation is built, then run (built)
+
+*The seed's "compile the judges from the operation declaration", and the answer to "no
+operation-level fit". `bench_assembly.py --check`, green.*
+
+- **The declaration.** An operation says what it needs, as structure: `lr:subject [ lr:param ;
+  lr:class ]` (the node it assembles) and `lr:input [ lr:param ; lr:class ; lr:via ]` (an input, the
+  kind it must be, and the property it rides on).
+- **The judges are compiled.** The engine turns each `lr:input` into a *derivation* the author did not
+  write: `?subject lr:openInput <via>` while the subject lacks a `<via>` of the input's class. Structure
+  in, judge out.
+- **The build.** Fine action proposers read that fact and fill one open input per tick; the operation's
+  own `lr:where` then matches and it **runs** — a booking built from a train and a seat, then run.
+- **The control.** With no fillers nothing is filled, nothing matches, and the operation never runs.
+- **No operation-level fit.** Nothing ranks the operation; it is built and run. This is the shape that
+  replaces the thrown two-level ranking — and it is why there is no operation-level score to fit.
 
 ## The two side-notes from the seed
 

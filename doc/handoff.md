@@ -56,11 +56,13 @@ the docs map in [`README.md`](README.md).*
   autopilot action decision (choice + full support) to the activity log; the miner rebuilds every
   context from the record and fits; the replay re-runs the *recorded* contexts and reproduces the
   choice (0.95, shuffled 0.32). So one captured decision feeds the miner and the replay.
-  **Next:** the **assembly** — compile the judges (and the slot-filling action proposers) from an
-  operation's declaration, so an operation is *built* step by step and run when complete (there is
-  **no operation-level fit**: the old two-level ranking is thrown, its job is activation-by-judge);
-  the miner reading the acquisition log instead of capturing live; the **ask** (elicit the atom the
-  machine must not invent). Falsifiers live in the benches and in `domino.md`.
+  **The assembly is built** (`bench_assembly.py --check`): an operation declares the node it
+  assembles (`lr:subject`) and the inputs it needs (`lr:input [ lr:param ; lr:class ; lr:via ]`); the
+  engine **compiles a judge** per input (`<subject> lr:openInput <via>` while it is absent); fine
+  action proposers fill one per tick; the operation's own `lr:where` then matches and it runs. With no
+  fillers it never runs. **No operation-level fit** — an operation is built and run, not ranked.
+  **Next:** the miner reading the acquisition log instead of capturing live; the **ask** (elicit the
+  atom the machine must not invent). Falsifiers live in the benches and in `domino.md`.
 - **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
   **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and

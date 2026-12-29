@@ -46,6 +46,18 @@ class Step:
 
 
 @dataclass(frozen=True)
+class Slot:
+    """A declared input of an *assembled* operation: the variable `param`, the class it must be
+    (its value is `a <cls>`), and the property `via` it rides on from the operation's subject.
+    From these the engine compiles a judge writing `<subject> lr:openInput <via>` while the input
+    is absent (doc/notes/domino.md: "compile the judges from the operation declaration")."""
+
+    param: str
+    cls: str
+    via: str = ""
+
+
+@dataclass(frozen=True)
 class Operation:
     iri: URIRef
     name: str
@@ -58,6 +70,8 @@ class Operation:
     steps: tuple[Step, ...] = ()
     layer: str | None = None  # the pack it comes from (D28), None for the project's own
     manual_only: bool = False  # never a candidate for an agent (D49); still offered in the UI
+    subject: Slot | None = None   # the node an assembled operation builds (its inputs hang on it)
+    inputs: tuple[Slot, ...] = ()  # the declared inputs, from which the engine compiles judges
 
     @property
     def noop(self) -> bool:
@@ -125,14 +139,28 @@ def load_operations(model: Graph, layer: str | None = None) -> list[Operation]:
             steps=_steps(model, iri, what),
             layer=layer,
             manual_only=bool(manual_only.toPython()) if manual_only is not None else False,
+            subject=_subject(model, iri, what),
+            inputs=_slots(model, iri, LR.input, what),
         )
         _check_pattern(op.where, prefixes, what)
+        visible = {str(v) for v in prepared(f"{prefixes}SELECT * WHERE {{ {op.where} }}").algebra.PV}
         if op.params is not None:
-            visible = {str(v) for v in prepared(f"{prefixes}SELECT * WHERE {{ {op.where} }}").algebra.PV}
             missing = [p for p in op.params if p not in visible]
             if missing:
                 raise ValueError(f"{what}: lr:params {', '.join('?' + p for p in missing)} "
                                  "not bound by lr:where")
+        if op.inputs:
+            if op.subject is None:
+                raise ValueError(f"{what}: it declares lr:input but no lr:subject")
+            for slot in (op.subject,) + op.inputs:
+                if slot.param not in visible:
+                    raise ValueError(f"{what}: {'subject' if slot is op.subject else 'input'} "
+                                     f"{slot.param} is not bound by lr:where")
+                if not slot.cls:
+                    raise ValueError(f"{what}: slot {slot.param} needs lr:class")
+            for slot in op.inputs:
+                if not slot.via:
+                    raise ValueError(f"{what}: input {slot.param} needs lr:via")
         for c in op.requires + op.ensures:
             _check_pattern(c.ask, prefixes, f"{what}, condition {c.label!r}")
         for step in (Step("", op.delete, op.insert),) + op.steps:
@@ -150,6 +178,27 @@ def load_operations(model: Graph, layer: str | None = None) -> list[Operation]:
 def _check_pattern(pattern: str, prefixes: str, what: str) -> None:
     check_query(f"{prefixes}SELECT * WHERE {{ {pattern} }}", what)
     check_pattern(pattern, prefixes, what)
+
+
+def _slots(model: Graph, iri: URIRef, prop: URIRef, what: str) -> tuple[Slot, ...]:
+    """`lr:subject` / `lr:input` nodes: [ lr:param "p" ; lr:class <C> ; lr:via <P> ]."""
+    out = []
+    for node in model.objects(iri, prop):
+        param = model.value(node, LR.param)
+        cls = model.value(node, LR["class"])
+        if param is None or cls is None:
+            label = "lr:subject" if prop == LR.subject else "lr:input"
+            raise ValueError(f"{what}: a {label} needs lr:param and lr:class")
+        via = model.value(node, LR.via)
+        out.append(Slot(str(param).lstrip("?"), str(cls), str(via) if via is not None else ""))
+    return tuple(sorted(out, key=lambda s: s.param))
+
+
+def _subject(model: Graph, iri: URIRef, what: str) -> Slot | None:
+    slots = _slots(model, iri, LR.subject, what)
+    if len(slots) > 1:
+        raise ValueError(f"{what}: it declares more than one lr:subject")
+    return slots[0] if slots else None
 
 
 def _params(model: Graph, iri: URIRef) -> tuple[str, ...] | None:

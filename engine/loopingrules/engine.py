@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Literal as Lit
 
-from rdflib import RDF, Graph, Literal, URIRef, Variable
+from rdflib import RDF, RDFS, Graph, Literal, URIRef, Variable
 
 from . import activity
 from .actions import (Candidate, bucket_thresholds, load_action_proposers, select as select_action)
@@ -212,6 +212,7 @@ class Engine:
         # declaration is knowledge, so read it from the definitions and the knowledge together.
         buckets = self.model if not len(self.knowledge) else Union(self.model, self.knowledge)
         self._bucket_thresholds = bucket_thresholds(buckets)
+        derivations += self._compile_assemblies()  # the declared inputs become judges (domino.md)
         self.derivations = order(derivations)  # D38: each after those it reads
         self.derived = Derived()
         self._carry = ((set(), set()), (set(), set()))  # (sheet, derived) changes refresh() took early
@@ -317,6 +318,28 @@ class Engine:
                                 if d.predicates & named or RDF.type in d.predicates or len(self.shape_split.other)}
         self._derive(None)  # D38: every derivation, from the state as it is
         self.lint = lint(self)  # warnings about how the model is written (lint.py)
+
+    def _compile_assemblies(self) -> list[Derivation]:
+        """Turn an operation's declared inputs into **judges** (doc/notes/domino.md): for each
+        `lr:input`, a derivation writing `?subject lr:openInput <via>` while the subject lacks a
+        `<via>` of the input's class. An action proposer reads that fact and fills the slot; the
+        operation's own `lr:where` then matches and it runs. Nothing is written for an operation
+        with no declared inputs, so every existing model is unchanged."""
+        g = Graph()
+        g.bind("lr", LR)
+        for op in self.operations:
+            if op.subject is None or not op.inputs:
+                continue
+            s = op.subject.param
+            for inp in op.inputs:
+                iri = URIRef(f"{op.iri}-input-{inp.param}")
+                g.add((iri, RDF.type, LR.Derivation))
+                g.add((iri, RDFS.label, Literal(f"{op.name}: the input {inp.param} is open")))
+                g.add((iri, LR.query, Literal(
+                    f"CONSTRUCT {{ ?{s} <{LR.openInput}> <{inp.via}> }} WHERE {{ "
+                    f"?{s} a <{op.subject.cls}> . "
+                    f"FILTER NOT EXISTS {{ ?{s} <{inp.via}> ?{inp.param} . ?{inp.param} a <{inp.cls}> }} }}")))
+        return load_derivations(g) if len(g) else []
 
     @property
     def sheet(self) -> Graph:
