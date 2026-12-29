@@ -426,7 +426,9 @@ existing judge or predicate; propose a new one only where it pays rent).
 traces — the *thin deviation*, not the rule. This is the part the repo has already built end to end:
 named features as data, a conditional logit that fits their weights, and the artifact emitted back as
 the engine's own score functions, all reconstructed from the journal alone. The authored rule is the
-skeleton; the fit is the deviation from it.
+skeleton; the fit is the deviation from it. Since the gap closed, the artifact is emitted as the
+**action proposer's considerations** too (`bench_fit`): each feature is an `lr:value`, each fitted
+weight an `lr:weight`.
 
 **Why the pieces fit together.** Every part of the loop exists in the repo, and they join here:
 
@@ -594,6 +596,25 @@ and tuned weights that overfit a handful of traces — which is exactly why the 
   valued one (`lr:value "?g - ?t" ; lr:weight 0.1`) contributes `0.5`. And the value *decides*: in
   `test_actions.py`, two items with gaps 10 and 60 — the boolean version ties and takes the first, the
   valued version takes the larger gap.
+
+### Result (2026-12-29) — the weight fit, emitted as considerations (built)
+
+*Tier 2's second half: the fitted weights land on considerations. `bench_fit.py --check`, green, on
+the real `train-trip` substrate (`learn_recovery`'s learner).*
+
+- **What it fits** is the *candidate* preference — among a trip's trains, which one — because that is
+  where a numeric value is needed (price, changes, hours late). The operation level (which operation
+  to head for) is the miner's boolean territory (`bench_miner`); together they are Tier 2 in the
+  action-proposer world.
+- **What it emits** is the fitted weights as an `lr:ActionProposer` whose considerations carry each
+  feature as an `lr:value` and the fitted weight as `lr:weight`, with `lr:combine lr:Sum` — so
+  `w_price·price + w_changes·changes + w_late·hours_late`, the learner's score exactly. The in-budget
+  filter is the anchor, and the proposer sets `lr:threshold -1`: its score is *relative* (it always
+  proposes its best candidate, the score only ranks).
+- **The reading.** The engine's own tick (`decide_actions`) on held-out contexts reproduces the
+  operator's train **0.95** (always-cheapest 0.68, chance 0.11); a fit on shuffled choices recovers
+  **0.32**. The recovered weights have the right *directions* (all negative penalties), up to the
+  scale softmax leaves free.
 
 ## The two side-notes from the seed
 

@@ -47,9 +47,13 @@ the docs map in [`README.md`](README.md).*
   `Σ wᵢ·fᵢ` is then exactly `lr:combine lr:Sum` over considerations `[ lr:value "fᵢ" ; lr:weight wᵢ ]`.
   Suite green (`pytest engine/tests`: 503 passed, 21 skipped); `bench_actions` Part 6 shows the gap
   flowing into the score.
-  **Next, in order:** (1) the **weight fit** (`learn_recovery.Learner` + `emit`), now that a
-  consideration can hold a feature. (2) the acquisition **record** — the shared object the tick
-  writes, the miner reads, the replay re-runs. Falsifiers live in the benches and in `domino.md`.
+  **The weight fit lands on considerations** (`bench_fit.py --check`): `learn_recovery`'s learner fits
+  the candidate weights (price, changes, late) on the real `train-trip` decisions, and they are
+  emitted as an `lr:ActionProposer` whose considerations carry each feature as an `lr:value` and the
+  fitted weight as `lr:weight`. The engine's own tick reproduces the operator's train **0.95**
+  (always-cheapest 0.68, chance 0.11); a shuffled-choice fit recovers 0.32.
+  **Next:** the acquisition **record** — the shared object the tick writes, the miner reads, the
+  replay re-runs. Falsifiers live in the benches and in `domino.md`.
 - **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
   **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and
