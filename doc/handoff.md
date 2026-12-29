@@ -6,6 +6,33 @@ the docs map in [`README.md`](README.md).*
 
 ## Current tasks (pick one)
 
+- **action proposers & the miner — the [`domino.md`](notes/domino.md) direction; first slices built,
+  green.** The settled model: **operations** are coarse **waypoints** (authored; assembled, then
+  executed like a tool call); **judges** are derivations (always on; the rename of "derivation");
+  **action proposers** are small, self-scored moves that *compete* — highest **bucket** above its own
+  **threshold**, best score within, `lr:Normal` / `lr:Override`. They are **not all hand-written**:
+  the system **mines** them, an author **approves**, then the weights **tune**. The ground is the
+  **vocabulary** alone; the **transformations** are discovered. **No LLM** — the system composes a
+  **template library** (condition fragments + change fragments), never free SPARQL. Learning is
+  **hop-by-hop**: the episode is *state at a waypoint → the operation taken* (a direct edit is a
+  modelling signal, not a label).
+  **Built:** `engine/loopingrules/actions.py` (load + score an `lr:ActionProposer`); action proposers
+  are first-class definitions the engine loads (`definitions.py` `DEFINITION_TYPES`,
+  `Engine.reload_model` → `engine.action_proposers`); `bench_actions.py --check` (load, score by
+  considerations, activation by judge, buckets/preemption); `bench_miner.py --check` (mine a waypoint
+  rule per operation from real `train-trip` episodes — contrast +1.00 — emits a draft the engine
+  loads, shuffled control not recovered); `bench_changes.py --check` (anti-unify observed diffs into a
+  change template — shared predicate, typed variables, the recovered join — emits a draft, refuses
+  shapeless diffs). Suite green (`pytest engine/tests`: 491 passed, 21 skipped). **The tick does not
+  use action proposers yet**, so every existing model is byte-for-byte unchanged.
+  **Next, in order:** (1) **wire the tick** — activation by judge, the bucket/threshold selection,
+  guarded so a model without proposers is unchanged; then the miner's held-out number becomes an
+  engine-**replay** check. (2) the **change library** on real edit traces (the change miner is
+  synthetic for now). (3) close the **representational gap** — the miner's conditions are boolean
+  *patterns*; `learn_recovery.py`'s learner uses numeric *expressions*, so a consideration needs a
+  *value* (or the miner discretises). (4) the **weight fit** (`learn_recovery.Learner` + `emit`).
+  (5) the acquisition **record** — the shared object the tick writes, the miner reads, the replay
+  re-runs. Falsifiers live in the benches and in `domino.md`.
 - **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
   **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and

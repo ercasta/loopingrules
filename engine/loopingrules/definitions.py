@@ -18,6 +18,7 @@ from .vocab import LR
 SH = Namespace("http://www.w3.org/ns/shacl#")
 
 DEFINITION_TYPES = {LR.Package, LR.Operation, LR.Controller, LR.OperationController, LR.Proposer, LR.Derivation,
+                    LR.ActionProposer,
                     LR.Expert, LR.Pool, LR.PoolController, SH.NodeShape, SH.PropertyShape}
 SHAPE_PROPERTIES = {SH.targetClass, SH.targetNode, SH.targetSubjectsOf, SH.targetObjectsOf, SH.property, SH.path}
 

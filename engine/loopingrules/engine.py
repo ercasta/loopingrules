@@ -12,6 +12,7 @@ from typing import Callable, Literal as Lit
 from rdflib import RDF, Graph, Literal, URIRef, Variable
 
 from . import activity
+from .actions import load_action_proposers
 from .channels import Message, PostError, messages, mint_post, parse_post
 from .controllers import APPLICATION, OPERATION, Controller, load_controllers, operation_view, scoring_view
 from .definitions import Source, conflicts, source
@@ -178,6 +179,7 @@ class Engine:
         self.operations: list[Operation] = []
         self.controllers: list[Controller] = []
         self.proposers: list[Proposer] = []
+        self.action_proposers: list = []
         derivations: list[Derivation] = []
         experts, pools, pool_controllers = [], [], []
         folders = {None: self.project.path, **{layer.name: layer.path for layer in self.project.layers}}
@@ -188,6 +190,7 @@ class Engine:
             self.operations += load_operations(src.definitions, layer=src.layer)
             self.controllers += load_controllers(src.definitions, layer=src.layer)
             self.proposers += load_proposers(src.definitions, layer=src.layer, folder=folders.get(src.layer))
+            self.action_proposers += load_action_proposers(src.definitions, layer=src.layer)
             derivations += load_derivations(src.definitions, layer=src.layer)
             e, p, pc = load_experts(src.definitions, layer=src.layer)
             experts += e.values()
@@ -197,6 +200,7 @@ class Engine:
                 self.knowledge.add(t)
                 self.knowledge_source.setdefault(t, "knowledge" if src.layer is None else src.name)
         self.operations.sort(key=lambda o: str(o.iri))
+        self.action_proposers.sort(key=lambda p: str(p.iri))
         self.derivations = order(derivations)  # D38: each after those it reads
         self.derived = Derived()
         self._carry = ((set(), set()), (set(), set()))  # (sheet, derived) changes refresh() took early
