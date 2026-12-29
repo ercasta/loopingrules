@@ -1,0 +1,33 @@
+@prefix ttt: <https://example.org/ttt#> .
+@prefix gd: <https://loopingrules.org/grid#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ttt:board a gd:Board ; rdfs:label "3 by 3, 3 in a row" .
+
+ttt:c_0_0 a gd:Cell ; gd:x 0 ; gd:y 0 .
+ttt:board gd:cell ttt:c_0_0 .
+ttt:c_0_1 a gd:Cell ; gd:x 0 ; gd:y 1 .
+ttt:board gd:cell ttt:c_0_1 .
+ttt:c_0_2 a gd:Cell ; gd:x 0 ; gd:y 2 .
+ttt:board gd:cell ttt:c_0_2 .
+ttt:c_1_0 a gd:Cell ; gd:x 1 ; gd:y 0 .
+ttt:board gd:cell ttt:c_1_0 .
+ttt:c_1_1 a gd:Cell ; gd:x 1 ; gd:y 1 .
+ttt:board gd:cell ttt:c_1_1 .
+ttt:c_1_2 a gd:Cell ; gd:x 1 ; gd:y 2 .
+ttt:board gd:cell ttt:c_1_2 .
+ttt:c_2_0 a gd:Cell ; gd:x 2 ; gd:y 0 .
+ttt:board gd:cell ttt:c_2_0 .
+ttt:c_2_1 a gd:Cell ; gd:x 2 ; gd:y 1 .
+ttt:board gd:cell ttt:c_2_1 .
+ttt:c_2_2 a gd:Cell ; gd:x 2 ; gd:y 2 .
+ttt:board gd:cell ttt:c_2_2 .
+
+ttt:line_E_0_0 a gd:Line ; gd:onBoard ttt:board ; gd:hasCell ttt:c_0_0 , ttt:c_1_0 , ttt:c_2_0 .
+ttt:line_E_0_1 a gd:Line ; gd:onBoard ttt:board ; gd:hasCell ttt:c_0_1 , ttt:c_1_1 , ttt:c_2_1 .
+ttt:line_E_0_2 a gd:Line ; gd:onBoard ttt:board ; gd:hasCell ttt:c_0_2 , ttt:c_1_2 , ttt:c_2_2 .
+ttt:line_N_0_0 a gd:Line ; gd:onBoard ttt:board ; gd:hasCell ttt:c_0_0 , ttt:c_0_1 , ttt:c_0_2 .
+ttt:line_N_1_0 a gd:Line ; gd:onBoard ttt:board ; gd:hasCell ttt:c_1_0 , ttt:c_1_1 , ttt:c_1_2 .
+ttt:line_N_2_0 a gd:Line ; gd:onBoard ttt:board ; gd:hasCell ttt:c_2_0 , ttt:c_2_1 , ttt:c_2_2 .
+ttt:line_NE_0_0 a gd:Line ; gd:onBoard ttt:board ; gd:hasCell ttt:c_0_0 , ttt:c_1_1 , ttt:c_2_2 .
+ttt:line_SE_0_2 a gd:Line ; gd:onBoard ttt:board ; gd:hasCell ttt:c_0_2 , ttt:c_1_1 , ttt:c_2_0 .

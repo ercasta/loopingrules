@@ -38,8 +38,7 @@ LoopingRules is a working "semantic spreadsheet".
   time (D39).
 - **Sharing:** `.lr.zip` with manifests, plus controller and library packs.
 
-**66 tests green** after the old-path removal (2026-12-29); the suite wants rebuilding against
-small inline models (many tests used a retired example as their fixture).
+**96 tests green** (2026-12-29; the m,n,k example, `test_mnk.py`, added 12).
 
 ## How to run
 
@@ -77,7 +76,7 @@ cd ui && npm install && npm run build                   # served by `lr serve`; 
 | `suggest.py` / `api.py` / `cli.py` | SHACL-driven autocomplete; FastAPI + WebSocket; `apps`/`run`/`serve`/`export`/`import`/`add-layer` |
 | `tools/` | `shell.py` (D42 Turtle output), `pyast.py` (D43), `sympy_eq.py` (D44) |
 | `ui/src/` | `App.tsx`, `components/` (Sheet, Applications, Sidebar, ApprovalBanner, Combobox, TermView) |
-| `examples/` | `call-protocol` (the new form) and the library packs `hub`, `travel-reasons`; the rest were retired on the old-path removal — see `doc/notes/example_traces.md` |
+| `examples/` | `call-protocol` (the new form), the library packs `hub`, `travel-reasons`, `turn`, `grid`, `game`, and the games `tic-tac-toe`, `four-in-a-row` (the m,n,k family — [`mnk.md`](../notes/mnk.md)); the rest were retired on the old-path removal — see `doc/notes/example_traces.md` |
 | `engine/benchmarks/` | `bench_assembly.py`, `bench_effects_coding.py`, `bench_bootstrap.py`, `bench_gil.py`, `bench_paired_twin.py`, `bench_authoring.py` (the rest retired with the examples) |
 | `scripts/dev/` | `drive.py` (drives a running server), `shot.py` (headless Edge → PNG) |
 

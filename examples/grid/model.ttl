@@ -1,0 +1,15 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix gd:   <https://loopingrules.org/grid#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The geometry of a rectangular board: cells at whole-number coordinates, and LINES — every
+# straight run of k cells in one of the four directions. A "line" is what "k in a row" means, so a
+# game's win and threat judges read lines and never count k themselves; only the board (m, n, k)
+# is a game's, and it is generated (gen_board.py), not authored.
+
+# How central a cell is: how many lines pass through it. This is the geometry's own measure, and it
+# is the whole of the "develop" heuristic any game can read.
+gd:judgeDegree a lr:Judge ; rdfs:label "lines through a cell" ;
+  lr:query """CONSTRUCT { ?cell gd:degree ?n }
+             WHERE { { SELECT ?cell (COUNT(?line) AS ?n)
+                       WHERE { ?line gd:hasCell ?cell } GROUP BY ?cell } }""" .

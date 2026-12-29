@@ -1,0 +1,37 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix tn:   <https://loopingrules.org/turn#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# "Taking turns": a generic alternation, with no game in it.
+#
+# A move belongs to a round (tn:game) and is made by a player (tn:by). Nothing stores a toggle for
+# "whose turn it is": the turn is DERIVED from how many moves have been played, so the state the
+# engine keeps is only the moves themselves. Two players, who start in a declared order
+# (tn:startWith). Any round-robin — a game, a committee, a pair of relays — reuses this.
+
+# How many turns have been played (one count per round).
+tn:judgeTurns a lr:Judge ; rdfs:label "turns played" ;
+  lr:query """CONSTRUCT { ?g tn:turns ?n }
+             WHERE { { SELECT ?g (COUNT(?m) AS ?n)
+                       WHERE { ?g tn:startWith ?s . OPTIONAL { ?m tn:game ?g } }
+                       GROUP BY ?g } }""" .
+
+# Whose turn it is: the players alternate, so an even number of moves played means the player who
+# started, an odd number means the other. (It reads the turns count above, so a judge is ordered
+# after the one it reads; and tn:startWith fixes one row per round even before the first move.)
+# SPARQL has no modulo operator, so the parity is computed with FLOOR.
+tn:judgeTurn a lr:Judge ; rdfs:label "whose turn" ;
+  lr:query """CONSTRUCT { ?g tn:turnOf ?p }
+             WHERE {
+               ?g tn:player ?p ; tn:startWith ?start ; tn:turns ?n .
+               BIND(?n - 2 * FLOOR(?n / 2) AS ?odd)
+               FILTER( (?odd = 0 && ?p = ?start) || (?odd = 1 && ?p != ?start) )
+             }""" .
+
+# A move is one turn: it belongs to a round and is made by a player. (A game adds what the move
+# was *about* — its cell — in the game pack.)
+tn:MoveShape a sh:NodeShape ; sh:targetClass tn:Move ;
+  rdfs:label "a turn" ;
+  sh:property [ sh:path tn:game ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path tn:by ; sh:minCount 1 ; sh:maxCount 1 ] .

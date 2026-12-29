@@ -1,0 +1,29 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix c4:   <https://example.org/c4#> .
+@prefix gm:   <https://loopingrules.org/game#> .
+@prefix tn:   <https://loopingrules.org/turn#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The same two players, three games, on a 7 by 6 board with four in a row. Nothing here is
+# tic-tac-toe's: the layers are the shared packs, and only the board (in knowledge.ttl) and the
+# playable rule (in model.ttl) are this app's.
+
+c4:alice a tn:Player ; rdfs:label "Alice" ;
+  gm:caution 1 ;
+  gm:likes c4:c_3_0 , c4:c_3_1 , c4:c_3_2 , c4:c_3_3 , c4:c_3_4 , c4:c_3_5 .
+c4:bob   a tn:Player ; rdfs:label "Bob" ;
+  gm:caution 1 ;
+  gm:likes c4:c_3_0 , c4:c_3_1 , c4:c_3_2 , c4:c_3_3 , c4:c_3_4 , c4:c_3_5 .
+
+c4:g1 a gm:Game ; gm:board c4:board ; tn:player c4:alice , c4:bob ; tn:startWith c4:alice .
+c4:g2 a gm:Game ; gm:board c4:board ; tn:player c4:alice , c4:bob ; tn:startWith c4:bob .
+c4:g3 a gm:Game ; gm:board c4:board ; tn:player c4:alice , c4:bob ; tn:startWith c4:alice .
+
+c4:q1 a gm:Question ; gm:asks gm:TurnsPlayed ; gm:of c4:g1 .
+c4:q2 a gm:Question ; gm:asks gm:MostWins .
+
+c4:welcome lr:channel lr:out ; a lr:Say ; lr:text """Four in a row: the same packs as tic-tac-toe, a different board.
+
+The geometry (grid), taking turns (turn) and playing a game (game) are shared unchanged; this app
+adds a 7 by 6 board and one rule — a piece falls, so a cell is playable only when all cells below it
+are taken. Press autopilot to play the games out.""" .

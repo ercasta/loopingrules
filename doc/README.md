@@ -38,6 +38,8 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   learning from traces.
 - [`intent.md`](notes/intent.md) — intent as data: wants, a base scorer, a net over wants.
 - [`patterns.md`](notes/patterns.md) — patterns and antipatterns; the recipe language (§4).
+- [`mnk.md`](notes/mnk.md) — the m,n,k family: tic-tac-toe and four-in-a-row lowered onto three
+  inner packs (`turn`, `grid`, `game`); questions as goals that gate the moves.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.

@@ -1,0 +1,10 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<urn:lr:package:grid> a lr:Package ;
+  dcterms:title "grid" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "The geometry of a rectangular board: cells at coordinates, and the lines of k in a row. Angles, not a game." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" .

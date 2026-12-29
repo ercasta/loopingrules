@@ -1,0 +1,21 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix c4:   <https://example.org/c4#> .
+@prefix gm:   <https://loopingrules.org/game#> .
+@prefix tn:   <https://loopingrules.org/turn#> .
+@prefix gd:   <https://loopingrules.org/grid#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# Four in a row, on a 7 by 6 board. The packs turn, grid and game are the tic-tac-toe app's, copied
+# in unchanged — this app adds only its board (generated) and the one thing that differs: with
+# pieces falling, a cell is playable only when every cell below it in its column is already taken.
+c4:playable a lr:Judge ; rdfs:label "cells you may drop into" ;
+  lr:query """CONSTRUCT { ?g gm:playable ?cell }
+             WHERE {
+               ?g a gm:Game ; gm:board ?b . ?b gd:cell ?cell . ?cell gd:x ?x ; gd:y ?y .
+               FILTER NOT EXISTS { ?g gm:over true }
+               FILTER NOT EXISTS { ?m tn:game ?g ; gm:cell ?cell }
+               FILTER NOT EXISTS {
+                 ?b gd:cell ?below . ?below gd:x ?x ; gd:y ?y2 . FILTER(?y2 < ?y)
+                 FILTER NOT EXISTS { ?m2 tn:game ?g ; gm:cell ?below }
+               }
+             }""" .

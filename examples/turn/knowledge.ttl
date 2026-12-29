@@ -1,0 +1,8 @@
+@prefix tn:   <https://loopingrules.org/turn#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The words of alternation, as knowledge: a round robin is played by players, in an order.
+tn:Player a rdfs:Class ; rdfs:label "player" ;
+  rdfs:comment "one of the agents that take turns" .
+tn:Move a rdfs:Class ; rdfs:label "turn" ;
+  rdfs:comment "one move: a player, in a round" .

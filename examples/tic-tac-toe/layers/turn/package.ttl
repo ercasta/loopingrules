@@ -1,0 +1,10 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<urn:lr:package:turn> a lr:Package ;
+  dcterms:title "turn" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "Taking turns: alternation derived from how many moves have been played. No game in it." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" .

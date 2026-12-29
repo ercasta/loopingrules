@@ -1,0 +1,10 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<urn:lr:package:game> a lr:Package ;
+  dcterms:title "game" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "Playing games: win, draw and threats derived from the moves, questions answered by judges, and three competing moves (win now, block, develop). Any line-wins game shares it." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" .
