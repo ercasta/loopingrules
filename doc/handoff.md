@@ -6,119 +6,43 @@ the docs map in [`README.md`](README.md).*
 
 ## Current tasks (pick one)
 
-- **action proposers & the miner — the [`domino.md`](notes/domino.md) direction; first slices built,
-  green.** The settled model: **operations** are coarse **waypoints** (authored; assembled, then
-  executed like a tool call); **judges** are the always-on facts (the rename of the old "derivation");
-  **action proposers** are small, self-scored moves that *compete* — highest **bucket** above its own
-  **threshold**, best score within, `lr:Normal` / `lr:Override`. They are **not all hand-written**:
-  the system **mines** them, an author **approves**, then the weights **tune**. The ground is the
-  **vocabulary** alone; the **transformations** are discovered. **No LLM** — the system composes a
-  **template library** (condition fragments + change fragments), never free SPARQL. Learning is
-  **hop-by-hop**: the episode is *state at a waypoint → the operation taken* (a direct edit is a
-  modelling signal, not a label).
-  **Built:** `engine/loopingrules/actions.py` (load + score an `lr:ActionProposer`); action proposers
-  are first-class definitions the engine loads (`definitions.py` `DEFINITION_TYPES`,
-  `Engine.reload_model` → `engine.action_proposers`); `bench_actions.py --check` (load, score by
-  considerations, activation by judge, buckets/preemption); `bench_miner.py --check` (mine a waypoint
-  rule per operation from real `train-trip` episodes — contrast +1.00 — emits a draft the engine
-  loads, shuffled control not recovered); `bench_changes.py --check` (anti-unify observed diffs into a
-  change template — shared predicate, typed variables, the recovered join — emits a draft, refuses
-  shapeless diffs). **The tick drives action proposers now** (`Engine.step` → `decide_actions`):
-  a judge's report wakes the proposers that name it, the highest bucket above its threshold wins,
-  the best score within; **the SHACL shapes do not gate an action** (reaching a valid state may mean
-  passing through an invalid one; the change is journalled `validated false`); a model with no action
-  proposer is byte-for-byte unchanged, and when both exist the ordinary operations still run while no
-  action is awake (the "alongside" slice). Suite green (`pytest engine/tests`: 500 passed, 21
-  skipped); `bench_actions` prepares the board with the operations, then reads the proposers.
-  **The miner's held-out number is an engine-replay check now** (`bench_miner.py --check`, Part 6):
-  the mined `lr:ActionProposer`s — with the contrast carried as the `lr:weight` — are loaded and run
-  through `Engine.decide_actions` on the held-out waypoints; the engine's own pick reproduces the
-  standalone number (1.00; the shuffled control 0.25 through the engine too).
-  **The change library runs on real edit traces** (`bench_changes.py --check`): it reads a real
-  journal (`examples/architect/.lr`), groups each `edit` transaction by the shape of its change, and
-  anti-unifies the recurring one — *creating a review* — into a template (`?sub a rev:Review ;
-  rev:about ar:proj ; rev:lens ?lens`, with `?lens` typed `rev:Lens` by the before state, layers
-  included). The mixed shapes of the session, a single observation, and train-trip's non-recurring
-  edits are all refused. (Caveat: `ar:proj` stays constant because every observed review was about
-  it — a template is only as general as its observations.)
-  **A consideration carries a value now** (the representational gap, closed): `lr:value` is a numeric
-  expression over what the consideration's pattern binds, so it contributes `weight * value`, and the
-  final squeeze is order-preserving (`s / (1 + |s|)`) instead of a clamp. The learner's score
-  `Σ wᵢ·fᵢ` is then exactly `lr:combine lr:Sum` over considerations `[ lr:value "fᵢ" ; lr:weight wᵢ ]`.
-  Suite green (`pytest engine/tests`: 503 passed, 21 skipped); `bench_actions` Part 6 shows the gap
-  flowing into the score.
-  **The weight fit lands on considerations** (`bench_fit.py --check`): `learn_recovery`'s learner fits
-  the candidate weights (price, changes, late) on the real `train-trip` decisions, and they are
-  emitted as an `lr:ActionProposer` whose considerations carry each feature as an `lr:value` and the
-  fitted weight as `lr:weight`. The engine's own tick reproduces the operator's train **0.95**
-  (always-cheapest 0.68, chance 0.11); a shuffled-choice fit recovers 0.32.
-  **The acquisition record closes the loop** (`bench_record.py --check`): the tick writes each
-  autopilot action decision (choice + full support) to the activity log; the miner rebuilds every
-  context from the record and fits; the replay re-runs the *recorded* contexts and reproduces the
-  choice (0.95, shuffled 0.32). So one captured decision feeds the miner and the replay.
-  **The assembly is built** (`bench_assembly.py --check`): an operation declares the node it
-  assembles (`lr:subject`) and the inputs it needs (`lr:input [ lr:param ; lr:class ; lr:via ]`); the
-  engine **compiles a judge** per input (`<subject> lr:openInput <via>` while it is absent); fine
-  action proposers fill one per tick; the operation then **runs in the tool phase** — the same place and
-  timing as a tool call (a call is a call), and it is *not* a D34 candidate (`pick` never selects it).
-  With no fillers it never runs. **No operation-level fit** — an operation is built and run, not ranked.
-  **The migration gate is passed** (`bench_migrate.py --check`): `examples/call-protocol` (three
-  operations + a driver controller, D34) is expressed with action proposers and the run is unchanged
-  (the existing test untouched). The finding: the driver's soft score was **redundant** there
-  (applicability decides), so the migration drops it — a cleanup may remove only what a migration
-  *proves* redundant, example by example (**not** wholesale: 41 controller uses, 25 `lr:steps`, 15
-  experts, and the tools still run the old path).
-  **Move (1) is done — the redundant deletion, shipped.** `examples/call-protocol` now *is* the
-  migrated form: `cli:ask`, `cli:adopt` and `adder:sum` are `lr:ActionProposer`s and `req:pendingFirst`
-  (the driver controller) is gone from its `layers/requests` copy. The run is unchanged
-  (`test_call_protocol.py` untouched, green); `bench_migrate` now freezes the old form (`ORIGINAL_*`)
-  so the gate still compares old against new. `cli:Sum req:servedBy adder:sum` stays — it is the
-  protocol's *capability declaration* (orchestration.md §5), not the driver's data, so the gate does
-  not license deleting it. The corpus moved with it (`bench_knowledge_cost`: 174 op instances / 152
-  distinct; the driver's copy group shrank to 3, `dup_ops` and references unchanged).
-  **Move (2) is done — the case where the controller is load-bearing.** `bench_migrate_folders.py
-  --check` migrates `folder-scan` + `big-folders` to action proposers with the run unchanged, and
-  nothing is deleted: it names what the old mechanism provided — **a judge** (a consideration can't
-  `COUNT`, so the pack's "big folder" test became the `ex:isBig` judge, and the *pack's successor
-  is that judge*: it signals, it does not score), **a floor below zero** (`D34` is a pure ranking, so
-  `lr:Normal lr:threshold -1`; a floor at 0 stalls the run), and **one sum** (the two-level score
-  collapses). So the "delete what a migration proves redundant" rule cuts both ways — a migration can
-  also prove something is *load-bearing*.
-  **Move (3), part 1 — the rename is done.** The role word is now **judge** everywhere: the term
-  `lr:Derivation` → `lr:Judge`; `derivations.py` → `judges.py` (`Derivation` → `Judge`,
-  `load_derivations` → `load_judges`, `engine.derivations` → `engine.judges`, `dropped_derivations` →
-  `dropped_judges`); the `derivations.ttl` files → `judges.ttl`; the authoring preview kind
-  `derivation` → `judge`; and the UI / API too — code, models, tests, benches and docs. The *output*
-  word stays: the triples are still **derived** (`Derived`, `engine.derived`, the API `derived`
-  field) — that names the result, not the role. Suite green (509 passed), benches green.
-  **Move (3), part 2 — the bridges are settled.** The coexistence fallback is now one named place —
-  `Engine._ordinary_tick`, with the honest comment (the original D34 path, until every move is an
-  action proposer) — so it reads as deliberate, not accidental. And the new mechanism is wired into
-  the authoring surface: an **`lr:ActionProposerVocab`** (the model view now autocompletes
-  `lr:consideration` / `lr:combine` / `lr:listensTo` / `lr:priority` / `lr:threshold`), an authoring
-  **preview** (kind `action`: its candidates and each one's utility, like the controller preview), a
-  UI starter **template** for a new action proposer, and the **template check** at load — the parity
-  with `load_operations` (`lr:insert`/`lr:delete` must parse; a DELETE may not make blank nodes).
-  Suite green (**512 passed**); the action benches green; the UI typechecks.
-  **The two-jobs migration is done — Phase 2's negotiation, for real.** `bench_migrate_two_jobs.py
-  --check`: unlike `call-protocol`, the soft score *returns* — two actions apply each competition
-  (grant A's frame, grant B's), so the score decides; and the migration makes it **data**: the
-  per-requester priority is a fact (`job:B job:servePriority 2`) a consideration reads, replacing the
-  hand-written controller (`job:serveBFirst`), and the explicit stop op (`job:wait`, D21) is redundant
-  (the model stops on its own). Nothing in `examples/` changed — the bench is the gate. So all three
-  migrations are done; the engine still carries the old path for the rest.
-  **Move (3), part 3 — the proposer net is retired (D35–D37).** Its only users were the `rubik-show`/
-  `rubik-solver` packs (the solver was the engine's one in-process code proposer), so those examples
-  are gone and the net is deleted: `proposers.py`, `proposer_code.py`, `Engine.decide` and the D35/D36
-  wiring, `lr:Proposer`/`lr:ProposerVocab`, `lint_proposers`, the authoring preview, the API/CLI
-  code-trust (`--trust-code`, proposer-code approvals in `trust.py`), and `test_d35/36/37`.
-  `Record`/`TickReport` moved to `reports.py` (the action tick uses them); the shared `Trigger` moved
-  into `experts.py`. The engine's only tool is a `lr:ShellCall` — external code no longer has an
-  in-process role. Suite green (**458 passed**); the UI typechecks. (D35–D37 retired; `adr/README.md`.)
+- **action proposers & the miner — the [`domino.md`](notes/domino.md) direction; built and green,
+  the engine's mechanism.** The settled model: **operations** are coarse **waypoints** (authored;
+  assembled, then executed like a tool call); **judges** are the always-on facts (renamed from
+  "derivation"); **action proposers** are small, self-scored moves that *compete* — highest
+  **bucket** above its own **threshold**, best score within, `lr:Normal` / `lr:Override`. They are
+  **mined** (an author approves), then the weights **tune**; the ground is the **vocabulary** alone,
+  so the moves are discovered — **no LLM**, a composed **template library** (condition + change
+  fragments). Learning is **hop-by-hop**: the episode is *state at a waypoint → the operation*.
+
+  **Built (all `--check` green):** `actions.py` (load + score an `lr:ActionProposer`); the tick
+  (`Engine.step` → `decide_actions`: activation by judge, buckets/thresholds; the shapes do not gate
+  an action); `bench_actions`, `bench_miner` (mine a rule per operation from `train-trip`; held-out
+  **1.00**, shuffled control 0.25), `bench_changes` (anti-unify real edit traces), `bench_fit` (the
+  weights as `lr:value`/`lr:weight`; engine tick **0.95** vs 0.68/0.11), `bench_record` (one captured
+  decision feeds the miner *and* the replay), `bench_assembly` (an operation is assembled, then run
+  in the tool phase; **no operation-level fit**). The mechanism is first-class in the engine:
+  `lr:ActionProposerVocab`, an authoring preview, a UI starter template, and a load-time template
+  check. Suite green (**458 passed, 15 skipped**).
+
+  **The migrations (order-of-work step 3), done:** (1) **call-protocol shipped** the migrated form —
+  its soft driver was redundant (applicability decided), so it is gone; `bench_migrate` freezes the
+  old form so the gate still compares old and new. (2) **folder-scan + big-folders** migrated in a
+  bench — there the controller is *load-bearing*: a **judge** for the aggregate (a consideration
+  can't `COUNT`), a **floor below zero** (D34 is a pure ranking), one **sum**. (3) **two-jobs**
+  migrated in a bench (Phase 2): the soft score *returns* (a real tie between competing frames) and
+  is made **data** — a per-requester priority a consideration reads; the explicit stop op is dropped.
+  **The rename derivation → judge** is done everywhere (the *output* word `derived` stays), and the
+  **proposer net (D35–D37) is retired**: `proposers.py`, `proposer_code.py`, `Engine.decide`,
+  `lr:Proposer`, the `rubik-show`/`rubik-solver` examples and `test_d35/36/37` are gone — an operation's
+  moves are action proposers, and the engine's only tool is a `lr:ShellCall`. ([`adr/README.md`](adr/README.md).)
+  Rule throughout: a migration removes only what it *proves* redundant; the rest is example by example.
+
   **Next moves (pick one):** (1) the **ask** — elicit the atom the machine must not invent
-  (`grounding.md` §2); (2) **marker invention** (mine the residual, classify its shape, emit a bundle);
-  (3) fold the rest of the old path (controllers, `lr:steps`, guards), example by example. Falsifiers
-  live in the benches and in `domino.md`.
+  (`grounding.md` §2); (2) **marker invention** — mine the residual, classify its shape, emit a
+  bundle; (3) fold the rest of the old path — **controllers** (×60), **`lr:steps`** (×46), **guards**
+  — example by example. Falsifiers live in the benches and in `domino.md`; the full per-slice results
+  are in [`domino.md`](notes/domino.md).
 - **the map, the judges, and the reuse ledger — steps 1–3 built, green** ([`reuse.md`](notes/reuse.md)).
   The design that maximizes reuse: the sheet's state space is a **map** (states + rules); a request is a
   **goal-condition**; the system **navigates** by **judges** (structured deltas on waists) and
@@ -297,7 +221,7 @@ the docs map in [`README.md`](README.md).*
   the smaller **rest**/**withdraw** generalization.
 - **negotiation (Phase 2)** — probed once (`examples/two-jobs`), not solved: a per-requester/per-agent
   weight and cross-operation arbitration. `intent.md` (below) is the answer in progress.
-- **a recipe tie-break** for a select that ties (D36 merges tied solutions; `train:chosen maxCount 1`
+- **a recipe tie-break** for a select that ties (the engine merges tied solutions; `train:chosen maxCount 1`
   then fails at Adopt).
 - **the shape surface** — designed, **deferred** ([`shape_surface.md`](notes/shape_surface.md)): a
   shapes-first authoring surface (shape + rule + binding) that unifies the **hub roles**, the
@@ -343,8 +267,6 @@ the docs map in [`README.md`](README.md).*
   unknown `lr:`/`sh:` terms and malformed shapes; warn about unbound variables).
 - a **genuinely differently-shaped** app (a message deliverable; a non-ordinal choice; an iteration)
   or a two-agent competition — `purchase` confirms transfer but is the same shape as train's.
-- D37 proposer UX: the UI doesn't show the net's inner outputs; proposals aren't journaled; a WASM
-  tier for proposer code.
 - filtering applications in the backend (~1.8 ms each, ~1 s at 600); a "start empty" page; tutorial
   lessons that write a model; export chosen definitions as a pack; `.lr.zip` doesn't carry scripts
   and trust should pin a project tool's hash before it does; `lr serve .` shows a blank project name;
@@ -359,8 +281,8 @@ the docs map in [`README.md`](README.md).*
 - **SHACL's cost** — a native checker for the local subset `split_shapes` already identifies; pySHACL
   stays the reference. A candidate, not the focus.
 - query time limits for shared models (D18); `lr:extends` **version pinning** (D28 lets packs extend
-  packs; installing/disabling a layer is the real gap); loop detection as a warning (D8); the D36
-  temperature of operation preferences at the selection; forbidding variable predicates in
+  packs; installing/disabling a layer is the real gap); loop detection as a warning (D8);
+  forbidding variable predicates in
   `lr:where`/guards; a non-cube example; **rubik**: re-map the cube onto a **3d-geometry waist** (a
   geometric coordinate) rather than the facelet encoding (noted 2026-12-28); named graphs (full SPOG)
   and learned controllers — later.
