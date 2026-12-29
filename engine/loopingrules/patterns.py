@@ -6,7 +6,7 @@ subset can later be compiled to incremental matching (Rete-style), so the
 engine can update matches from a delta instead of re-running every WHERE every
 tick. Subqueries, aggregates, MINUS, property paths and GRAPH are refused.
 
-Controllers are not restricted: they are full SPARQL.
+Judges and action proposers are not restricted: their queries are full SPARQL.
 """
 
 from __future__ import annotations

@@ -4,8 +4,8 @@ rdflib evaluates SPARQL in pure Python, and operation patterns (D23) with nested
 FILTER NOT EXISTS over knowledge are where autopilot spends most of its time.
 pyoxigraph evaluates the same patterns natively, 8-15x faster on the benchmarks.
 
-- Only operation WHEREs and guards (lr:requires) run here. Steps, postconditions,
-  controllers and SHACL read per-application overlays and stay on rdflib.
+- Only operation WHEREs run here. Postconditions (lr:ensures) and SHACL read
+  per-application overlays and stay on rdflib.
 - The mirror holds the knowledge, loaded once, and is synced with the sheet before
   each enumeration by diffing it against the last snapshot. That's O(sheet), but it
   can't miss a write path (edits, tools, undo, acks).

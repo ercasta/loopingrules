@@ -6,14 +6,15 @@ An export is a flat zip:
                       lr:mayRun (the command templates it may ask to run), lr:extends,
                       lr:library, lr:listen
     *.ttl             definitions and knowledge, sorted by type (design D28):
-                      usually model.ttl, controllers.ttl, knowledge.ttl
+                      usually model.ttl, judges.ttl, knowledge.ttl
     sheet.ttl         optional: a seed sheet (never in a pack)
     README.md         optional
 
 Never included: the runtime state (.lr/) and trusted templates (they belong to the user).
 
 A *pack* declares lr:extends "<title>" (the base project's, or an installed pack's).
-It may carry anything but a sheet: operations, shapes, controllers, knowledge. It
+It may carry anything but a sheet: operations, action proposers, judges, shapes,
+knowledge. It
 is installed into an existing project with add_layer, into layers/<title>/, and
 refused if it conflicts with what is already there.
 

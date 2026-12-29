@@ -1,13 +1,11 @@
-"""Read sets: what a pattern or a controller can read in the sheet (design D33).
+"""Read sets: what a pattern or a judge can read in the sheet (design D33).
 
 A read set is a set of keys:
 - a constant predicate `p` reads key `p`;
 - `?x a C`, with a constant class, reads `(rdf:type, C)`; `?x a ?c` reads key rdf:type;
 - a variable predicate, or a property path, reads everything (ALL).
 Every triple pattern counts, wherever it is: in FILTER (NOT) EXISTS, OPTIONAL, UNION,
-subqueries. For controllers, patterns inside GRAPH lr:inserted / lr:deleted / lr:action
-read the application, not the sheet, and don't count (GRAPH lr:before, or a variable
-graph, reads the sheet).
+subqueries (a pattern inside a named GRAPH reads that graph, not the sheet).
 
 A changed triple `(s, p, o)` touches key `p`, and `(rdf:type, o)` when `p` is rdf:type.
 If a change touches nothing in a read set, whatever was computed from that read set

@@ -1,4 +1,4 @@
-"""Keep models and controllers pure data (design D9).
+"""Keep models pure data (design D9).
 
 SPARQL can reach the network: `SERVICE <url> { ... }` makes rdflib call a remote
 endpoint, and `FROM <url>` can make it load a remote graph. Either would let a

@@ -416,7 +416,7 @@ class ModelEditor:
             return ""
         except Exception as e:
             self.project.files, self.project.layers = files, layers
-            self.project.model = self.project.controllers = model
+            self.project.model = model
             self.engine.reload_model()
             return f"the model files don't load: {e}"
 

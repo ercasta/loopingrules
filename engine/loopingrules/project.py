@@ -3,9 +3,9 @@
 Authored (rewritten only by an explicit model edit, and then only the edited
 statements: design D39):
     sheet.ttl         the seed state
-    *.ttl             everything else: operations, shapes, controllers, the manifest
-                      (package.ttl) and knowledge, sorted by type (design D28). The
-                      usual files are model.ttl, controllers.ttl and knowledge.ttl.
+    *.ttl             everything else: operations, action proposers, judges, shapes,
+                      the manifest (package.ttl) and knowledge, sorted by type (D28).
+                      The usual files are model.ttl, judges.ttl and knowledge.ttl.
 
 Packs (layers), each in layers/<name>/ with any *.ttl files (design D28):
     their definitions and knowledge are added to the project's (see package.add_layer)
@@ -154,7 +154,6 @@ class Project:
     path: Path
     sheet: Graph
     model: Graph  # every authored *.ttl but sheet.ttl: definitions and knowledge (D28)
-    controllers: Graph  # the same graph as `model`, kept for older callers
     journal: list[Transaction] = field(default_factory=list)
     layers: list[Layer] = field(default_factory=list)
     snapshot_tx: int = 0
@@ -182,7 +181,7 @@ class Project:
             for prefix, ns in g.namespaces():
                 model.bind(prefix, ns, override=False)
             model += g
-        self.model = self.controllers = model
+        self.model = model
 
     def reload_layers(self) -> None:
         self.layers = []
@@ -195,7 +194,7 @@ class Project:
     @classmethod
     def load(cls, path: str | Path, persist: bool = True) -> "Project":
         p = Path(path)
-        proj = cls(p, _load(p / "sheet.ttl"), Graph(), Graph(), persist=persist)
+        proj = cls(p, _load(p / "sheet.ttl"), Graph(), persist=persist)
         proj.read_files()
         proj.reload_layers()
         proj._restore()

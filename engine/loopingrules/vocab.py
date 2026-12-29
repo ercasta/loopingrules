@@ -5,33 +5,16 @@ from rdflib import Namespace
 LR = Namespace("https://loopingrules.org/ns#")
 
 # Operation:   lr:where / lr:delete / lr:insert  (SPARQL fragments as strings),
-#              lr:params, lr:requires / lr:ensures ([ rdfs:label ; lr:ask ] or a string),
-#              lr:steps ( [ lr:where ; lr:delete ; lr:insert ] ... )  -- see operations.py, D22
+#              lr:params, lr:ensures ([ rdfs:label ; lr:ask ] or a string),
 #              lr:subject [ lr:param ; lr:class ] / lr:input [ lr:param ; lr:class ; lr:via ]:
 #              an *assembled* operation -- the engine compiles a judge per input (domino.md)
 #              lr:manualOnly true = never a candidate for an agent; the UI still offers it (D49)
-# Controllers (D34): lr:OperationController ranks operations (reads the current state
-#              and lr:action's lr:operation); lr:Controller ranks the applications of the
-#              winning operation (the current state, and GRAPH lr:action for the
-#              candidate, D36). Both have
-#              lr:query (SPARQL SELECT returning ?score), lr:active (boolean),
-#              lr:weight (number, default 1; total = sum of weight * score)
-# Experts (doc/notes/experts.md): a lr:Expert owns operations (lr:owns) and raises a hand
-#              (lr:handRaise, a trigger-shaped rule); a lr:Pool has lr:member (experts or
-#              pools). Each pool's controllers name the pool (lr:pool) and their weighted
-#              scores are summed (D34 one level up): a lr:PoolController has lr:query
-#              (SELECT ?expert ?score over the state and GRAPH lr:hands — the pool, its
-#              raised members, their manifests), lr:weight (default 1) and lr:active.
-#              A controller may also SELECT ?intensity, the intensity a member's hand
-#              contributes; lr:intensity is a node's declared hand intensity (default 1),
-#              and a pool's is the loudest raised member — it propagates up to the parent.
-#              The engine injects each member's lr:momentum too (a decaying count of recent
-#              wins: the winning path gains 1 each applied tick, all decay by
-#              Engine.momentum_decay) — a controller scores it for inertia.
-#              Steer by slot: a controller reads the current state, so a sheet triple steers
-#              it — e.g. ?expert lr:trust ?w lifts a member's declared weight, written by a
-#              user edit, an operation or a judge (no model or engine change).
-#              With no pool the tick is exactly D34/D36.
+# Action proposer (doc/notes/domino.md): the scored change that competes each tick --
+#              lr:consideration [ lr:pattern ; lr:weight ; lr:hard ; lr:value ],
+#              lr:combine (sum/avg/product/min/max), lr:listensTo (a judge, by name),
+#              lr:priority (lr:Normal | lr:Override) and lr:threshold, plus the change
+#              (lr:params / lr:delete / lr:insert). A proposer competes; a judge never does.
+# Judge (D38): lr:query (SPARQL CONSTRUCT) -- the derived triples it keeps current.
 # Tool calls:  lr:ShellCall with lr:command, lr:status,
 #              lr:exitCode, lr:stdoutLine / lr:stderrLine -> [ lr:index ; lr:text ];
 #              lr:stdoutFormat lr:Turtle: stdout added as triples, lr:produced n (D42)
