@@ -24,7 +24,7 @@ ar:Design hub:budget ar:budget ; hub:cost ar:totalCost .
 buy:Request hub:budget buy:budget ; hub:cost buy:total .
 ```
 
-This is the `cr:RecipeUse` idea from [`layers/core`](../train-recipes/layers/core) — a **role**
+This is the `cr:RecipeUse` idea (from the retired `train-recipes` example) - a **role**
 is a predicate whose object is the domain's term (`?use rc:option train:Train`) — one level *down*:
 not a recipe but a single rule, and not just verbs but shared **attributes** (`budget`, `cost`).
 

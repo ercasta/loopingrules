@@ -24,7 +24,7 @@ from loopingrules.project import Project
 EX = Path(__file__).resolve().parents[2] / "examples"
 TTT = EX / "tic-tac-toe"
 C4 = EX / "four-in-a-row"
-PACKS = ("turn", "grid", "game", "requests")
+PACKS = ("turn", "grid", "game", "requests", "boolean")
 RESOLVERS = {"answer: how many turns", "answer: who is winning most", "answer: no wins yet"}
 MOVES = {"win now", "block", "develop"}
 

@@ -18,6 +18,8 @@ from .judges import Judge, Derived, Dropped, faults, is_derived_fault, load_judg
 from . import memory as memory_mod
 from . import fragments as fragments_mod
 from . import translations as translations_mod
+from . import taxonomy
+from . import boolean as boolean_mod
 from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
                          load_operations, match)
 from .reports import Record, TickReport
@@ -147,6 +149,8 @@ class Engine:
         buckets = self.model if not len(self.knowledge) else Union(self.model, self.knowledge)
         self._bucket_thresholds = bucket_thresholds(buckets)
         judges += self._compile_assemblies()  # the declared inputs become judges (domino.md)
+        judges += self._compile_subsumption(buckets)  # the safe translation (subsumption.md)
+        judges += self._compile_boolean(buckets)  # and/or/not over predicates (boolean.md)
         self.judges = order(judges)  # D38: each after those it reads
         # translations -- a shape read as another shape, only in a stalled tick's fallback
         # overlay (doc/notes/translations.md). A flat depth, recency order, never merged.
@@ -277,6 +281,21 @@ class Engine:
                     f"CONSTRUCT {{ ?{s} <{LR.openInput}> <{inp.via}> }} WHERE {{ "
                     f"?{s} a <{op.subject.cls}> . "
                     f"FILTER NOT EXISTS {{ ?{s} <{inp.via}> ?{inp.param} . ?{inp.param} a <{inp.cls}> }} }}")))
+        return load_judges(g) if len(g) else []
+
+    def _compile_subsumption(self, graph) -> list[Judge]:
+        """The **safe translation** (doc/notes/subsumption.md): `rdfs:subClassOf` / `subPropertyOf`
+        are always on, so their closure is materialized as derived triples by ordinary judges, and
+        everything that reads the view subsumes with no change to matching. A model with no hierarchy
+        emits none, so every existing model is unchanged."""
+        g = taxonomy.judges(graph)
+        return load_judges(g) if len(g) else []
+
+    def _compile_boolean(self, graph) -> list[Judge]:
+        """Boolean algebra (doc/notes/boolean.md): each declared expression (`bool:And` / `bool:Or` /
+        `bool:Not`) becomes a judge writing `?s <expr> true` when it holds. Constant predicates keep
+        the read set bounded. A model with no expression compiles none, so it is unchanged."""
+        g = boolean_mod.judges(graph)
         return load_judges(g) if len(g) else []
 
     @property

@@ -69,6 +69,8 @@ cd ui && npm install && npm run build                   # served by `lr serve`; 
 | `memory.py` | D58: a ring of the most recent changes, kept current from the journal |
 | `fragments.py` | which tier of SPARQL a rule is written in, F0–F4 (doc/notes/rule_ir.md) |
 | `translations.py` | `lr:Translation`: read a shape as another shape, only when the tick would stall |
+| `taxonomy.py` | the safe translation: `rdfs:subClassOf`/`subPropertyOf` compiled into derived triples (doc/notes/subsumption.md) |
+| `boolean.py` | boolean algebra: `bool:And`/`Or`/`Not` expressions over predicates, compiled into derived booleans (doc/notes/boolean.md) |
 | `authoring.py` | D39: statement splitter, rewriting one definition in its file, `ModelEditor`, `preview` |
 | `readsets.py` | read sets (D33, D57): what a pattern or judge reads, `unbounded_names` |
 | `lint.py` / `validation.py` | model warnings (D57, domino.md); the pySHACL wrapper (a violation only if an application *adds* one) |
@@ -89,8 +91,8 @@ cd ui && npm install && npm run build                   # served by `lr serve`; 
 | `suggest.py` / `api.py` / `cli.py` | SHACL-driven autocomplete; FastAPI + WebSocket; `apps`/`run`/`serve`/`export`/`import`/`add-layer` |
 | `tools/` | `shell.py` (D42 Turtle output), `pyast.py` (D43), `sympy_eq.py` (D44) |
 | `ui/src/` | `App.tsx`, `components/` (Sheet, Applications, Sidebar, ApprovalBanner, Combobox, TermView) |
-| `examples/` | `call-protocol` (the new form), the library packs `hub`, `travel-reasons`, `turn`, `grid`, `game`, `requests`, and the games `tic-tac-toe`, `four-in-a-row` (the m,n,k family — [`mnk.md`](../notes/mnk.md), [`ask.md`](../notes/ask.md)); the rest were retired on the old-path removal — see `doc/notes/example_traces.md` |
-| `engine/benchmarks/` | `bench_authoring.py`, `bench_fragments.py`, `bench_mapping.py`, `bench_translation_compile.py`, `bench_effects_coding.py`, `bench_algorithms.py`, `bench_memory.py`, `bench_assembly.py`, `bench_bootstrap.py`, `bench_paired_twin.py`, `bench_gil.py` (each with `--check`; the rest retired with the examples) |
+| `examples/` | `call-protocol` (the new form), the library packs `hub`, `travel-reasons`, `boolean`, `turn`, `grid`, `game`, `requests`, and the games `tic-tac-toe`, `four-in-a-row` (the m,n,k family — [`mnk.md`](../notes/mnk.md), [`ask.md`](../notes/ask.md)); the rest were retired on the old-path removal — see `doc/notes/example_traces.md` |
+| `engine/benchmarks/` | `bench_authoring.py`, `bench_fragments.py`, `bench_mapping.py`, `bench_translation_compile.py`, `bench_subsumption.py`, `bench_boolean.py`, `bench_slide.py`, `bench_corners.py`, `bench_effects_coding.py`, `bench_algorithms.py`, `bench_memory.py`, `bench_assembly.py`, `bench_bootstrap.py`, `bench_paired_twin.py`, `bench_gil.py` (each with `--check`; the rest retired with the examples) |
 | `scripts/dev/` | `drive.py` (drives a running server), `shot.py` (headless Edge → PNG) |
 
 ## Performance (summary; measure with a benchmark)

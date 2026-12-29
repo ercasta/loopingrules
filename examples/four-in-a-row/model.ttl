@@ -3,19 +3,26 @@
 @prefix gm:   <https://loopingrules.org/game#> .
 @prefix tn:   <https://loopingrules.org/turn#> .
 @prefix gd:   <https://loopingrules.org/grid#> .
+@prefix bool: <https://loopingrules.org/bool#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 # Four in a row, on a 7 by 6 board. The packs turn, grid and game are the tic-tac-toe app's, copied
 # in unchanged — this app adds only its board (generated) and the one thing that differs: with
-# pieces falling, a cell is playable only when every cell below it in its column is already taken.
+# pieces falling, a cell is playable only when the game is live (the boolean pack) and every cell
+# below it in its column is already taken.
 c4:playable a lr:Judge ; rdfs:label "cells you may drop into" ;
   lr:query """CONSTRUCT { ?g gm:playable ?cell }
              WHERE {
                ?g a gm:Game ; gm:board ?b . ?b gd:cell ?cell . ?cell gd:x ?x ; gd:y ?y .
-               FILTER NOT EXISTS { ?g gm:over true }
+               ?g c4:live true
                FILTER NOT EXISTS { ?m tn:game ?g ; gm:cell ?cell }
                FILTER NOT EXISTS {
                  ?b gd:cell ?below . ?below gd:x ?x ; gd:y ?y2 . FILTER(?y2 < ?y)
                  FILTER NOT EXISTS { ?m2 tn:game ?g ; gm:cell ?below }
                }
              }""" .
+
+# The same two booleans as tic-tac-toe, through the shared `boolean` pack: *live* is not over, *open*
+# is live and still droppable. The pack is reused byte for byte; the app declares its own words.
+c4:live a bool:Not ; bool:subject gm:Game ; bool:operand gm:over .
+c4:open a bool:And ; bool:operand c4:live , gm:playable .

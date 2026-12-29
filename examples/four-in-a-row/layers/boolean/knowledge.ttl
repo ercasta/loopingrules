@@ -1,0 +1,25 @@
+@prefix bool: <https://loopingrules.org/bool#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# Boolean algebra: and / or / not over *predicates* of a subject. A domain declares an expression, and
+# the engine compiles it into a judge -- `?s <the expression> true` when it holds
+# (doc/notes/boolean.md). An operand is any predicate: "works with everything".
+#
+#   ex:live a bool:Not ; bool:subject ex:Thing ; bool:operand ex:over .
+#   ex:open a bool:And ; bool:operand ex:live , ex:busy .
+
+bool:Boolean a rdfs:Class ; rdfs:label "boolean" ;
+  rdfs:comment "a thing whose truth is yes or no" .
+
+bool:And a rdfs:Class ; rdfs:label "and" ;
+  rdfs:comment "true when every bool:operand predicate holds of the subject" .
+bool:Or a rdfs:Class ; rdfs:label "or" ;
+  rdfs:comment "true when any bool:operand predicate holds" .
+bool:Not a rdfs:Class ; rdfs:label "not" ;
+  rdfs:comment "true when its operand holds nowhere on the subject (needs bool:subject to bound it)" .
+
+bool:operand a rdf:Property ; rdfs:label "operand" ;
+  rdfs:comment "a predicate; true of a subject when that subject has some value for it" .
+bool:subject a rdf:Property ; rdfs:label "the subject class" ;
+  rdfs:comment "the class the expression ranges over -- it bounds a bool:Not" .

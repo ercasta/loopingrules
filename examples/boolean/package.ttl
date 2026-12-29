@@ -1,0 +1,10 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+
+<urn:lr:package:boolean> a lr:Package ;
+  dcterms:title "boolean" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "Boolean algebra over predicates: declare a bool:And / bool:Or / bool:Not expression and the engine derives it. An operand is any predicate, so the pack works over every domain." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" .

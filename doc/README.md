@@ -44,6 +44,9 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   always-on facts, action proposers as self-scored competing moves; the miner and the template library.
 - [`mnk.md`](notes/mnk.md) — the m,n,k family: tic-tac-toe and four-in-a-row lowered onto three
   inner packs (`turn`, `grid`, `game`); questions as goals that gate the moves.
+- [`games.md`](notes/games.md) — games as the system's testbed: what it adds over a game-engine
+  library, the "taking turns" waist, and the place-or-move probe (a slide composes over the derived
+  layer; a *restricted* variant forks the `game` pack — the factoring lever).
 - [`ask.md`](notes/ask.md) — question answering as a waist: judges pull, a winning action proposer
   commits the answer; the request/answer ports; a sentence's transformations to awaken the protocol.
 - [`pack_authoring.md`](notes/pack_authoring.md) — authoring a pack from prose: the sectioned front
@@ -63,6 +66,10 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   the paired twin.
 - [`experts.md`](notes/experts.md) — a hierarchical router over the owners of operations.
 - [`hubs.md`](notes/hubs.md) — shared vocabulary packs, and the highways through them.
+- [`subsumption.md`](notes/subsumption.md) — subsumption as the **safe translation** (`rdfs:subClassOf` /
+  `subPropertyOf`, always on), compiled into derived triples; the operand ladder for the first packs.
+- [`boolean.md`](notes/boolean.md) — the first **pack**: boolean algebra (`and` / `or` / `not`) over
+  predicates, compiled into derived booleans; the worked case on tic-tac-toe.
 - [`shape_surface.md`](notes/shape_surface.md) — a shapes-first authoring surface over RDF (designed,
   deferred): NL, roles and paths as one "resolve-late, bound-the-universe" move; what decides it.
 - [`waists.md`](notes/waists.md) — the waist as a **facet lattice** between business and code: facets

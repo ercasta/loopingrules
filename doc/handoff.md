@@ -56,6 +56,48 @@ the docs map in [`README.md`](README.md).*
   (dead cross-refs: `examples/train-recipes`, `layers/core`, `bench_nl_input.py`,
   `learn_vocabulary.py`, `info.md`, the removed controllers/experts), then the task list and dead code.
 
+- **subsumption, the safe translation — done (2026-12-29, uncommitted).** `rdfs:subClassOf` /
+  `rdfs:subPropertyOf` are the **lossless** translation — an OOP subclass: always on, no invented
+  facts, unlike the lossy `lr:Translation` lens ([`subsumption.md`](notes/subsumption.md)). Built
+  `taxonomy.py`: the transitive closure of the two relations, compiled into one ordinary `lr:Judge`
+  per `(sub, super)` pair, so the **derived layer** carries `?x a Super` / `?s SuperP ?o` and
+  everything that reads the view (operations, action proposers, the mirror, read sets) subsumes with
+  **no change to matching**. A model with no hierarchy compiles no judge, so every existing model is
+  unchanged. Green: `test_subsumption.py` (6), `bench_subsumption.py --check`, suite **134 passed**;
+  the five `--check` benches; `lr check` both apps. **Next:** verify the read-set soundness as a test,
+  wire the hierarchy into the matcher ([`matching.md`](notes/matching.md) §3), then build the first
+  **packs** on the operand ladder (roles → property subsumption → reified propositions).
+
+- **the boolean pack — and/or/not over predicates — done (2026-12-29, uncommitted).** The first pack of
+  the bootstrap ([`boolean.md`](notes/boolean.md)). A domain declares a `bool:And` / `Or` / `Not`
+  expression over **predicates** (`bool:operand`); the engine compiles one ordinary `lr:Judge` per
+  expression writing `?s <expr> true` when it holds — constant predicates, so read sets stay bounded,
+  and the result joins the derived layer with **no change to matching** (like subsumption). An operand
+  is any predicate ("works with everything"); **absence is false**; a `Not` needs `bool:subject` to
+  bound the closed world. The pack is `examples/boolean`, installed **byte for byte** in **both**
+  `examples/tic-tac-toe` and `examples/four-in-a-row`; each app declares `live` / `open` and its
+  playable rule **uses** `live` (load-bearing). The two packs **compose**: a predicate reached by
+  `rdfs:subPropertyOf` satisfies a general operand. Green: `test_boolean.py` (5),
+  `bench_boolean.py --check` (the truth table; both games; the ladder), suite **139 passed**; the six
+  `--check` benches; `lr check` both apps. **Next:** the rest of the packs (lists/todos, planning) and reified
+  propositions as the general operand.
+
+- **games: the place-or-move probe, and what the system adds — done (2026-12-29, uncommitted).**
+  `bench_slide.py --check` plays a **slide** (move one of your tokens into the cell that completes a
+  line) on the real m,n,k packs, with the ordinary *place* as a control: the **same `gm:judgeWin`**
+  fires both times, `gm:winningCell` is reused unmodified, and the move is **one `lr:ActionProposer`
+  node** — the derived layer composes over a move-semantics change. The **finding**: "place or slide"
+  is *degenerate* (placing dominates), and a *restricted* variant **forks the `game` pack**, because it
+  bundles its judges with its moves — the lever is to **factor the pack** (`game-judges` / `game-moves`).
+  **And the cost of a rule change, measured:** `bench_corners.py --check` builds "place on a corner,
+  then slide" in **four data edits** (mark the corners; restrict `playable`; a `slide`; and the
+  `ttt:legalMove` judge that answers *"where can I put my next token?"* by reusing `playable`), packs
+  reused byte for byte — and surfaces the *design* consequences (four corners ÷ two players = a
+  guaranteed draw; a slide always applies, so it never rests). Design: [`games.md`](notes/games.md)
+  (the system-vs-library split, the "taking turns" waist, the corners count). Green: `bench_slide.py`,
+  `bench_corners.py`; suite **139 passed**; the eight `--check` benches; `lr check` both apps.
+  **Next if the axis matters:** split the `game` pack.
+
 - **the bridge — a loaded model → the matcher's inputs, wired into `nl.py` — done (2026-12-29,
   uncommitted).** The shared matcher (`semantic.py`) is pure: it turns a sentence into shapes and knows
   nothing about where they come from. The **bridge** ([`nl_mapping.md`](notes/nl_mapping.md)) reads a
