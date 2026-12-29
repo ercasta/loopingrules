@@ -101,6 +101,38 @@ class TrustStore:
                 return
         raise KeyError(rule_id)
 
+    # --- algorithm code (D59) ---------------------------------------------
+    def _code(self) -> set:
+        out = set()
+        for r in self.graph.subjects(LR.project, Literal(self.project)):
+            if (r, RDF.type, LR.TrustCode) not in self.graph:
+                continue
+            path, sha = self.graph.value(r, LR.path), self.graph.value(r, LR.sha256)
+            if path is not None and sha is not None:
+                out.add((str(path), str(sha)))
+        return out
+
+    def code_rules(self) -> list[tuple[str, str]]:
+        return sorted(self._code())
+
+    def code_trusted(self, path, digest: str) -> bool:
+        """Has the user approved this exact file (its bytes) for this project?"""
+        return (str(Path(path).resolve()), digest) in self._code()
+
+    def trust_code(self, path, digest: str) -> None:
+        """Approve a file's bytes for this project. Changing the file changes its digest,
+        so the approval is withdrawn and the engine asks again."""
+        resolved = str(Path(path).resolve())
+        if (resolved, digest) in self._code():
+            return
+        iri = URIRef("urn:lr:trust-code:" + hashlib.sha1(
+            (self.project + "|" + resolved + "|" + digest).encode()).hexdigest()[:16])
+        self.graph.add((iri, RDF.type, LR.TrustCode))
+        self.graph.add((iri, LR.project, Literal(self.project)))
+        self.graph.add((iri, LR.path, Literal(resolved)))
+        self.graph.add((iri, LR.sha256, Literal(digest)))
+        self._save()
+
     def _save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.graph.serialize(self.path, format="turtle")

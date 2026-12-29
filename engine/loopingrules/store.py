@@ -141,15 +141,18 @@ class Overlay(Graph):
 
 
 class Union(Graph):
-    """A read-only view of `first` plus `second`, without copying either (D28: sheet + knowledge).
+    """A read-only view of any number of graphs, without copying them (D28: sheet + knowledge;
+    D38 derived; D58 memory). Matching, scoring and validation read through it.
 
-    Matching, scoring and validation read through it; writes go to `first` directly.
+    Flattened rather than nested, because the engine reads through this view constantly and a
+    chain of two-graph unions made every lookup walk the whole chain.
     """
 
-    def __init__(self, first: Graph, second: Graph):
+    def __init__(self, *graphs: Graph):
         super().__init__()
-        self.namespace_manager = first.namespace_manager
-        self.first, self.second = first, second
+        self.graphs = [g for g in graphs if g is not None]
+        self.namespace_manager = (self.graphs[0].namespace_manager if self.graphs
+                                  else Graph().namespace_manager)
 
     def triples(self, pattern):  # type: ignore[override]
         s, p, o = pattern
@@ -157,22 +160,26 @@ class Union(Graph):
             for _s, _o in p.eval(self, s, o):
                 yield _s, p, _o
             return
-        yield from self.first.triples(pattern)
-        first = self.first
-        for t in self.second.triples(pattern):
-            if t not in first:
-                yield t
+        seen: set = set()
+        for g in self.graphs:
+            for t in g.triples(pattern):
+                if t not in seen:
+                    seen.add(t)
+                    yield t
 
     def __contains__(self, triple) -> bool:
         if None in triple:
             return any(True for _ in self.triples(triple))
-        return triple in self.first or triple in self.second
+        return any(triple in g for g in self.graphs)
 
     def __len__(self) -> int:
-        return len(self.first) + sum(1 for t in self.second if t not in self.first)
+        seen: set = set()
+        for g in self.graphs:
+            seen.update(g.triples((None, None, None)))
+        return len(seen)
 
-    def __bool__(self) -> bool:  # see Overlay.__bool__: len() is O(second) here
-        return bool(len(self.first)) or bool(len(self.second))
+    def __bool__(self) -> bool:  # see Overlay.__bool__: len() of a big graph is costly
+        return any(len(g) for g in self.graphs)
 
     def add(self, triple):  # type: ignore[override]
         raise TypeError("the combined view is read-only: write to the sheet")

@@ -6,6 +6,30 @@ the docs map in [`README.md`](README.md).*
 
 ## Current tasks (pick one)
 
+- **algorithm judges — done (D59), the first slice of the second piece.** A judge may be **code**
+  instead of a query: `lr:algorithm "file.py#name"` (in the `.ttl`'s folder) + `lr:reads` (the
+  slice it may see) + `lr:derives` (the predicates it writes). The engine gives it the slice as a
+  **set of triples** and takes back a **set of triples**; the facts join the **derived** layer and
+  are kept current like a CONSTRUCT judge's (D33 read sets; declared `lr:derives` gives the order).
+  **Not shape-checked** (the user's call: an algorithm may build through facts a shape would
+  refuse) — the *effect* is bounded, not the content. Output must be well-formed: no blank nodes,
+  and only declared predicates. **Approved per project, hash-pinned** (`trust.py`; exports carry no
+  `.py`); `lr run`/`lr check --trust-code`, `Engine.trust_algorithms`. Green: `test_algorithms.py`
+  (10), `bench_algorithms.py --check` (a 60-node chain's full closure in one evaluation; inert
+  until approved; not shape-checked; deterministic); suite **84 passed**. The substrate stays
+  deferred (Python reference now; our own safe DSL later — better than WASM for D9; see
+  [`algorithm_tools.md`](notes/algorithm_tools.md) §9). **Next:** the **loop-breaker** (over the
+  memory, D58) and algorithm **controllers** (a code-computed score — facts first).
+- **memory — done (D58), first of the two pieces.** A ring of recent changes, materialized as
+  triples in the view (off unless the model declares `lr:memory a lr:Memory ; lr:size 64`), so a
+  judge, an action proposer or an operation can read *what just happened*. It is a projection of
+  the journal tail — never in the sheet, never journaled, correct under undo and replay — with
+  fixed reused slots, a cursor (`lr:memory lr:head`), `lr:seq`/`lr:index`/`lr:kind`
+  (Added/Removed/Modified/Changed) and the changed triples restated by RDF reification (so a
+  removed triple survives — the backup). `Engine._sync_memory` updates it incrementally and syncs
+  the mirror; `store.Union` was flattened to any number of graphs. Green: `test_memory.py` (8),
+  `bench_memory.py --check` (run identical off→on; ~3 ms/tick, flat in size); suite **74 passed**.
+  Next: the **loop-breaker** (a recurrence of *state*) is its first reader — see the second piece.
 - **the old path is gone — the action-proposer engine is the only engine (2026-12-29).** Removed:
   `controllers.py` (D34), `experts.py` (D41), the two-level `pick`/`choose` path, D33 controller
   reuse, `lr:steps`, `lr:requires`, and the UI/API/CLI controller surfaces. `Engine.step` now *is*

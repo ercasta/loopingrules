@@ -73,6 +73,7 @@ class Mirror:
         self.scope: dict[str, set[str]] = {}  # pattern -> its in-scope variables
         self._fallback: RdflibMatcher | None = None
         self.derived: set = set()  # the derived triples it holds (D38)
+        self.memory: set = set()  # the memory triples it holds (D58)
 
     # --- terms ---------------------------------------------------------------
     def _to(self, t: Node):
@@ -132,7 +133,7 @@ class Mirror:
         for t in added:
             self.store.add(ox.Quad(*map(self._to, t)))
         for t in removed:
-            if t not in self.knowledge and t not in self.derived:
+            if t not in self.knowledge and t not in self.derived and t not in self.memory:
                 self.store.remove(ox.Quad(*map(self._to, t)))
         self.synced = True
         self._fallback = RdflibMatcher(view)
@@ -146,7 +147,18 @@ class Mirror:
             self.store.add(ox.Quad(*map(self._to, t)))
         for t in removed:
             self.derived.discard(t)
-            if t not in self.knowledge and t not in self.snapshot:
+            if t not in self.knowledge and t not in self.snapshot and t not in self.memory:
+                self.store.remove(ox.Quad(*map(self._to, t)))
+
+    def sync_memory(self, added: set, removed: set) -> None:
+        """Memory triples that appeared or disappeared (D58). Like the derived ones, but from
+        the journal rather than a query; a triple the sheet or a judge also holds stays."""
+        for t in added:
+            self.memory.add(t)
+            self.store.add(ox.Quad(*map(self._to, t)))
+        for t in removed:
+            self.memory.discard(t)
+            if t not in self.knowledge and t not in self.snapshot and t not in self.derived:
                 self.store.remove(ox.Quad(*map(self._to, t)))
 
     def construct(self, text: str) -> set | None:

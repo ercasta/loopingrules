@@ -75,6 +75,8 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
   // Messages (D25) are shown in the Messages panel, so the sheet hides them unless asked.
   const [showMessages, setShowMessages] = useState(false);
   const [showKnowledge, setShowKnowledge] = useState(true);
+  // D58: the ring of recent changes is engine-level detail, kept out of the way unless asked.
+  const [showMemory, setShowMemory] = useState(false);
   const [draft, setDraft] = useState({ s: "", p: "", o: "" });
   // D39: the model's own triples, edited where the data is
   const [modelMode, setModelMode] = useState(false);
@@ -124,6 +126,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
   );
 
   const knowledgeCount = useMemo(() => (sheet?.triples ?? []).filter((t) => t.source).length, [sheet]);
+  const memoryCount = useMemo(() => (sheet?.triples ?? []).filter((t) => t.memory).length, [sheet]);
 
   // A triple matches when every filled box matches its part (by readable name or by IRI) and
   // the free text matches any part. A subject with a matching triple is shown whole: all its
@@ -132,6 +135,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
     let all: ModelTriple[] = modelMode ? (model?.triples ?? []) : (sheet?.triples ?? []);
     if (!modelMode && !showMessages) all = all.filter((t) => !messageSubjects.has(t.s.n3));
     if (!modelMode && !showKnowledge) all = all.filter((t) => !t.source);
+    if (!modelMode && !showMemory) all = all.filter((t) => !t.memory);
     const has = (term: Term, q: string) =>
       !q || `${term.short} ${term.value ?? ""} ${term.n3}`.toLowerCase().includes(q);
     const q = { text: find.text.trim().toLowerCase(), s: find.s.trim().toLowerCase(), p: find.p.trim().toLowerCase(), o: find.o.trim().toLowerCase() };
@@ -141,7 +145,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
     const hits = new Set(all.filter(hit).map((t) => t.key));
     const subjects = new Set(all.filter((t) => hits.has(t.key)).map((t) => t.s.n3));
     return { rows: all.filter((t) => subjects.has(t.s.n3)), hits };
-  }, [sheet, model, modelMode, find, showMessages, showKnowledge, messageSubjects]);
+  }, [sheet, model, modelMode, find, showMessages, showKnowledge, showMemory, messageSubjects]);
   const subjectsShown = useMemo(() => new Set(rows.map((t) => t.s.n3)).size, [rows]);
 
   const things = useMemo(() => thingsIn(sheet?.triples ?? []), [sheet]);
@@ -195,8 +199,8 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
     }
   };
 
-  const canEdit = (t: ModelTriple) => !modelMode && !locked && !t.source && !t.derived;
-  const canDelete = (t: ModelTriple) => !locked && !t.source && !t.derived && !t.pack;
+  const canEdit = (t: ModelTriple) => !modelMode && !locked && !t.source && !t.derived && !t.memory;
+  const canDelete = (t: ModelTriple) => !locked && !t.source && !t.derived && !t.memory && !t.pack;
   const edit = (t: ModelTriple, focus: Col) => {
     if (modelMode) {
       if (!t.pack && !locked && t.o.kind === "literal") setEditing(t);
@@ -391,6 +395,12 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
             {knowledgeCount} known
           </label>
         )}
+        {!modelMode && memoryCount > 0 && (
+          <label className="show-messages" title="The ring of recent changes, a read-only projection of the journal (D58)">
+            <input type="checkbox" checked={showMemory} onChange={(e) => setShowMemory(e.target.checked)} />
+            {memoryCount} memory
+          </label>
+        )}
         {!modelMode && messageSubjects.size > 0 && (
           <label className="show-messages" title="Messages on lr:in / lr:out are shown in the Messages panel">
             <input type="checkbox" checked={showMessages} onChange={(e) => setShowMessages(e.target.checked)} />
@@ -464,6 +474,7 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                     problems ? "invalid" : "",
                     t.source ? "knowledge" : "",
                     t.derived ? "derived" : "",
+                    t.memory ? "memory" : "",
                     here ? "selected" : "",
                     finding && hits.has(t.key) ? "hit" : "",
                   ].join(" ")}
@@ -505,6 +516,11 @@ export function SheetPanel({ sheet, onError, appMode = false, unlocked = false, 
                     {t.source && (
                       <span className="known-tag" title="read-only knowledge: edit its file, or the pack, to change it">
                         ⧉ {t.source}
+                      </span>
+                    )}
+                    {t.memory && (
+                      <span className="derived-tag" title="the ring of recent changes: a projection of the journal (D58)">
+                        ↺ {t.memory}
                       </span>
                     )}
                   </td>

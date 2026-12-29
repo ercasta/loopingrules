@@ -1688,3 +1688,48 @@ It is **sound**: a change that adds/removes a member touches `(rdf:type, C)` (in
 - **The residual, and a lint:** a genuinely open `?s ?p ?o` (a delete-by-name, `cr:close`) still reads `ALL`, correctly. The guidance is not *never a variable predicate* but **bound the universe** — a lint for a variable predicate not bounded by a declared class.
 - **First slice:** `readsets.py` resolves the universe at load (`reads(query, universe)`); the tests that today assert `ALL` for `ar:select`/`hub:overBudget` (D55/D56) flip to the small set; the D33 equivalence test (`pick()` with reuse == without) still holds on every example.
 - **Built (2026-12-27):** `reads(query, universe)` with the universe the **knowledge** graph; bounds by class membership, by binding, by **chaining** (a role resolved through a use) and by a **finite path**; `unbounded_names`/`lint_unbounded` (scoped to the project's own operations; a delete by name is exempt). `ar:select` and `hub:overBudget` now read their small sets, the recipe interpreter is bounded too, `test_reuse` and the whole suite are green. Result + residual: [`readsets.md`](../notes/readsets.md) §10.
+
+## D58. Memory: a ring of recent changes, kept current from the journal
+
+**Status:** implemented
+
+*Built (2026-12-29). Code: `engine/loopingrules/memory.py`, `Engine._sync_memory`; the mirror holds it (`Mirror.sync_memory`); tests: `test_memory.py`; bench: `bench_memory.py --check`. First of the two pieces agreed with the user (`orchestration.md` §5's *memory*, `agent_net.md` §7's durable memory).*
+
+A judge is a *pure function of the current state* (D38), so it cannot say what *just happened*. Most decisions want that anyway — "the last change was a commit", "this state repeats" (the loop-breaker, [`orchestration.md`](../notes/orchestration.md) §5) — and the journal already records every change. **Memory** materializes the last handful of journal transactions as triples in the view, so judges, action proposers and operations can *read* them, and nothing new has to be invented for the read: it is ordinary SPO.
+
+- **It is a projection of the journal, not state.** It is rebuilt from `project.journal` (the tick, edit, tool, ack and undo transactions), never journaled, and it lives beside the knowledge and the derived triples as a **read-only part of `Engine.view`** — not in the sheet. Putting it in the sheet would journal the memory itself (the journal grows with it), make `undo` revert memory writes, and corrupt replay; as a projection it is correct under undo and replay by construction (D52), and the observer rule holds.
+- **A circular buffer.** A fixed pool of `lr:size` slots, reused as it wraps, with a cursor (`lr:memory lr:head`) pointing at the newest. A slot holds `lr:seq` (the journal position: monotone, so readers can order and age slots), `lr:index` (its position in the ring), `lr:kind` (`lr:Added` / `lr:Removed` / `lr:Modified` / `lr:Changed`), the transaction's own `lr:source`/`lr:label`, `lr:about` (the subjects touched) and the changed triples restated with **RDF's own reification** (`rdf:Statement` / `rdf:subject` / `rdf:predicate` / `rdf:object`) under `lr:added` / `lr:removed`. So a **removed** triple survives in its slot — the *backup* the board no longer holds.
+- **Off unless declared.** A model turns it on in knowledge: `lr:memory a lr:Memory ; lr:size 64`. Undeclared, the engine produces nothing and the view is byte-for-byte what it was — every existing model is unchanged (the discipline of D38's migrations). Default size 32.
+- **Kept current incrementally.** The engine updates only the new transactions and the slot each evicts (`_sync_memory`), so the cost is what changed, not the ring's size; and it **syncs the mirror** (`Mirror.sync_memory`), because a rule's `lr:where` is matched there (D30). A memory change joins the tick's change, so a rule that reads `mem:` is woken like any other reader.
+- **The `Union` was flattened.** Adding a fourth layer to the view exposed a cost: the nested two-graph union made `len()` and every lookup walk the chain. `store.Union` now takes any number of graphs (`Union(sheet, knowledge, derived, memory)`), which also cut the per-tick overhead of the ring from ~0.2 ms *per slot* to ~3 ms flat.
+- **Measured** (`bench_memory.py --check`; a 200-item run, memory off → on): the run is **identical** (ticks and sheet), a judge reads the change, the ring stays bounded, and the overhead is **~3 ms/tick, flat in `lr:size`** (16 / 64 / 256).
+- **Read beside the UI.** Memory triples are marked in `/api/sheet` and shown with a "memory" toggle in the sheet (like knowledge, D28), read-only.
+- **Next:** the **loop-breaker** is the natural first reader — a recurrence of *state*, not of operation, is a computation awkward in SPARQL (canonicalize minted `gen:` names, compare states) and is exactly the *algorithm judge* of the second agreed piece ([`algorithm_tools.md`](../notes/algorithm_tools.md)): the memory is the data, the algorithm is the compute. The request ladder's count (`orchestration.md` §5) reads the same ring.
+
+## D59. Algorithm judges: a judge whose query is code
+
+**Status:** implemented
+
+*Built (2026-12-29). Code: `engine/loopingrules/code.py` (load + hash), `judges.py` (loading), `Engine._algorithm`/`_load_algorithms`/`trust_algorithms`, `trust.py` (approval), `lint.py`; tests: `test_algorithms.py`; bench: `bench_algorithms.py --check`. Second of the two pieces agreed with the user; the contract is [`algorithm_tools.md`](../notes/algorithm_tools.md) §2 and the decisions are its §9. The first reader is meant to be the loop-breaker over the memory (D58).*
+
+A judge is a pure function of the state (D38). For a **traversal, a fixpoint, a matching, a betweenness** that function is awkward or impossible to write as one SPARQL CONSTRUCT. An **algorithm judge** is the same role with *code instead of a query*:
+
+```turtle
+ex:reach a lr:Judge ; rdfs:label "reachable" ;
+  lr:algorithm "graph.py#reachable" ;    # a function in the folder of the .ttl
+  lr:reads  [ lr:predicate ex:link ] ;   # the slice it may see
+  lr:derives ex:reachable .              # the predicates it writes
+```
+
+The engine gives the function the **declared slice as a set of triples** and takes back a **set of triples** — no string is parsed and no query runs for it. Its facts join the **derived** layer and are kept current exactly like a CONSTRUCT judge's (D33's read sets; a judge that reads another's predicates runs after it; a cycle is refused), because the declared `lr:derives` gives the predicates the order and the staleness need.
+
+The load-bearing choices:
+
+- **The effect is bounded, not the content — no shape check.** This is the user's call. An algorithm may build through facts no shape would accept; **its output is kept as it is** (contrast D38, where a CONSTRUCT judge's invalid triple is dropped). The engine still bounds the *effect*: the facts go to the derived layer, never the sheet, and never the journal; a run's bad output yields nothing rather than breaking the tick.
+- **The output is a set of triples, well-formed.** Real three-part facts; **no blank nodes** (they would not stay the same node across recomputation, so a reader would see churn); and only the predicates the judge declared (`lr:derives`) — anything else is refused, so the declaration stays honest. This is D42's spirit without D42's parsing; a `lr:query` and an `lr:algorithm` on one judge is a load error.
+- **Approved per project, hash-pinned.** The code is the author's own — exports carry no `.py`, so it arrives only by a copy or a clone — and it runs only once the user approves the file's **bytes** (`trust.TrustStore`, user-level, scoped to the project). Change the file and the approval is withdrawn. `lr run`/`lr check --trust-code` approve and store; `lr check` without it reports the run **incomplete** rather than running a model dishonestly. **This is not a sandbox:** it isolates the *effect*, not the *compute*.
+- **The substrate is deferred.** Python in-process is the reference. The dreamed substrate is our **own declarative language** — pure data, checkable at load (D23's posture) and fast (it can compile to the mirror), which fits D9 better than WASM; WASM stays the option for general/imperative code, behind the same loader seam ([`algorithm_tools.md`](../notes/algorithm_tools.md) §9).
+
+**Measured** (`bench_algorithms.py --check`): over a chain of 60 nodes it derives the **full closure (1830 facts) in one evaluation**, where a tick-per-step SPARQL fixpoint would take ~60 ticks; it is **inert until approved**, **not shape-checked** (a shape forbidding the predicate does not drop the facts), and **deterministic** across loads.
+
+**Not yet:** algorithm **controllers** (a code-computed *score* on an action proposer) — facts first (the agreement); the **loop-breaker**; and a UI surface for approving code (the engine method and `--trust-code` are the first cut).

@@ -5,6 +5,14 @@
                   WHERE { SELECT ?folder (COUNT(?f) AS ?n)
                           WHERE { ?f ex:inFolder ?folder ; ex:extension "txt" } GROUP BY ?folder }\"\"\" .
 
+An **algorithm judge** (design D59) is the same role with code instead of a query: it names a
+function and the slice it may read, and returns a set of triples.
+
+    ex:reach a lr:Judge ; rdfs:label "reachable" ;
+      lr:algorithm "graph.py#reachable" ;
+      lr:reads  [ lr:predicate ex:link ] ;
+      lr:derives ex:reachable .
+
 - A judge is a SPARQL CONSTRUCT over the current state (the sheet, the knowledge, and
   the other judges' triples), with full SPARQL: aggregates, subqueries, paths.
 - Its triples live in their own graph, part of what everything reads (Engine.view). They're
@@ -17,7 +25,11 @@
   it removes only the sheet's copy.
 - A derived triple that breaks a shape simply isn't derived: it's dropped, with the reason
   (`Derived.dropped`). Violations a derived triple causes never block an operation.
+- **An algorithm judge is not shape-checked** (D59): what it derives is kept as it is. An
+  algorithm may build through facts that no shape would accept -- the engine bounds its
+  *effect* (facts go to the derived layer), not its *content*.
 """
+
 
 from __future__ import annotations
 
@@ -41,33 +53,80 @@ class Judge:
     reads: frozenset = frozenset()
     writes: frozenset = frozenset()  # read-set keys its triples touch: p, or (rdf:type, C)
     predicates: frozenset = frozenset()
+    # Algorithm judges (D59): code instead of a query, and a declared read slice.
+    algorithm: bool = False
+    code: str = ""                     # "file.py#name"
+    root: object = None                # the folder of the .ttl that declared it (Path | None)
+    slice: tuple = ()                  # ((s, p, o), ...) the slice the function may see
 
 
-def load_judges(g: Graph, layer: str | None = None) -> list[Judge]:
+def _read_slice(g: Graph, iri: URIRef) -> tuple:
+    """An algorithm judge's declared reads: [ lr:subject ?s ; lr:predicate ?p ; lr:object ?o ],
+    any part omitted or variable (a variable predicate then reads everything -- the declared-reads
+    rule)."""
+    def part(node, prop):
+        value = g.value(node, prop)
+        return None if value is None or isinstance(value, Variable) else value
+    out = []
+    for node in g.objects(iri, LR.reads):
+        out.append((part(node, LR.subject), part(node, LR.predicate), part(node, LR.object)))
+    return tuple(out)
+
+
+def _slice_keys(slice_: tuple) -> frozenset:
+    """The D33 read-set keys of a declared slice: a constant predicate reads its key, a variable
+    predicate reads ALL."""
+    keys: set = set()
+    for _s, p, o in slice_:
+        if not isinstance(p, URIRef):
+            keys.add(ALL)
+        elif p == RDF.type and isinstance(o, URIRef):
+            keys.add((RDF.type, o))
+        else:
+            keys.add(p)
+    return frozenset(keys)
+
+
+def load_judges(g: Graph, layer: str | None = None, root=None) -> list[Judge]:
     out = []
     for iri in sorted(set(g.subjects(RDF.type, LR.Judge)), key=str):
         label = g.value(iri, RDFS.label)
         name = str(label) if label else g.namespace_manager.normalizeUri(iri)
         query = g.value(iri, LR.query)
-        if query is None:
+        algorithm = g.value(iri, LR.algorithm)
+        if query is not None and algorithm is not None:
+            raise ValueError(f"judge {name}: it has both lr:query and lr:algorithm; keep one")
+        if query is not None:
+            text = prologue(g) + str(query)
+            check_query(text, f"judge {name}")
+            q = prepared(text)
+            if q.algebra.name != "ConstructQuery":
+                raise ValueError(f"judge {name}: lr:query must be a CONSTRUCT")
+            writes, preds = set(), set()
+            for s, p, o in q.algebra.template or ():  # an empty CONSTRUCT { } has none
+                if not isinstance(p, URIRef):
+                    raise ValueError(f"judge {name}: the template's predicates must be constants")
+                if isinstance(s, BNode) or isinstance(o, BNode):
+                    raise ValueError(f"judge {name}: the template can't make blank nodes "
+                                     "(derived values must stay the same nodes when recomputed)")
+                preds.add(p)
+                writes.add(p)
+                if p == RDF.type:
+                    writes.add((RDF.type, o) if not isinstance(o, Variable) else ALL)
+            out.append(Judge(iri, name, str(query), layer, reads(text), frozenset(writes), frozenset(preds)))
+            continue
+        if algorithm is None:
             raise ValueError(f"judge {name} has no lr:query")
-        text = prologue(g) + str(query)
-        check_query(text, f"judge {name}")
-        q = prepared(text)
-        if q.algebra.name != "ConstructQuery":
-            raise ValueError(f"judge {name}: lr:query must be a CONSTRUCT")
-        writes, preds = set(), set()
-        for s, p, o in q.algebra.template or ():  # an empty CONSTRUCT { } has none
-            if not isinstance(p, URIRef):
-                raise ValueError(f"judge {name}: the template's predicates must be constants")
-            if isinstance(s, BNode) or isinstance(o, BNode):
-                raise ValueError(f"judge {name}: the template can't make blank nodes "
-                                 "(derived values must stay the same nodes when recomputed)")
-            preds.add(p)
-            writes.add(p)
-            if p == RDF.type:
-                writes.add((RDF.type, o) if not isinstance(o, Variable) else ALL)
-        out.append(Judge(iri, name, str(query), layer, reads(text), frozenset(writes), frozenset(preds)))
+        slice_ = _read_slice(g, iri)
+        derives = frozenset(g.objects(iri, LR.derives))
+        if not derives:
+            raise ValueError(f"judge {name}: an algorithm judge must declare lr:derives (the "
+                             "predicates it writes: the order and the staleness need them)")
+        if not all(isinstance(d, URIRef) for d in derives):
+            raise ValueError(f"judge {name}: lr:derives must be predicates")
+        writes = frozenset(ALL if d == RDF.type else d for d in derives)
+        out.append(Judge(iri, name, "", layer, _slice_keys(slice_), writes, derives,
+                         algorithm=True, code=str(algorithm), root=root, slice=slice_))
     return out
 
 

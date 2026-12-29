@@ -59,7 +59,7 @@ def _severity(v: dict) -> str:
 
 def check(project: str | Path, trust_declared: bool = False, max_ticks: int = 1000,
           trust_path: str | Path | None = None, shell: ShellTool | None = None,
-          on_step=None, validate: bool | None = None) -> CheckResult:
+          on_step=None, validate: bool | None = None, trust_code: bool = False) -> CheckResult:
     result = CheckResult()
     try:
         proj = Project.load(project, persist=False)
@@ -72,9 +72,14 @@ def check(project: str | Path, trust_declared: bool = False, max_ticks: int = 10
             result.refused.append(call.command)
             return False
 
-        eng = Engine(proj, shell=shell, approver=approver)
+        eng = Engine(proj, shell=shell, approver=approver, trust=trust)
+        if trust_code:
+            eng.trust_algorithms()  # D59: approve and load the declared algorithm code
         eng.set_validation(validate)  # D41: the guard; the sheet is checked at the end either way
         result.lint = list(eng.lint)
+        if eng.algorithm_notes():  # code that is not approved: the run would be dishonest
+            result.incomplete = ("algorithm code is not approved (use --trust-code): "
+                                 + "; ".join(sorted(eng.algorithm_notes().values())))
     except (ValueError, OSError) as e:
         result.incomplete = f"the project did not load: {e}"
         return result

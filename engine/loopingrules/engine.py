@@ -7,13 +7,15 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Literal as Lit
 
-from rdflib import RDF, RDFS, Graph, Literal, URIRef
+from rdflib import RDF, RDFS, BNode, Graph, Literal, URIRef
 
 from . import activity
+from . import code as code_mod
 from .actions import (Candidate, bucket_thresholds, load_action_proposers, select as select_action)
 from .channels import Message, PostError, messages, mint_post, parse_post
 from .definitions import Source, conflicts, source
 from .judges import Judge, Derived, Dropped, faults, is_derived_fault, load_judges, order
+from . import memory as memory_mod
 from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
                          load_operations, match)
 from .reports import Record, TickReport
@@ -24,6 +26,7 @@ from .readsets import affected, pattern_reads, touched
 from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, apply_delta, prepared, prologue,
                     recording_copy, select)
 from .tools.shell import PendingCall, ShellTool, subprocess_executor
+from .trust import TrustStore
 from .validation import split_shapes, validate, validate_change, violation_key
 from .vocab import BUILTIN_SHAPES, DONE, LR, PENDING
 
@@ -90,10 +93,12 @@ class _Tick:
 
 class Engine:
     def __init__(self, project: Project, shell: ShellTool | None = None, approver: Approver | None = None,
-                 activity_path: str | Path | None = None):
+                 activity_path: str | Path | None = None, trust: TrustStore | None = None):
         self.project = project
         # D49/D50: the activity log lives beside trust (per user), not in the project
         self.activity_path = Path(activity_path) if activity_path else activity.default_path()
+        # D59: algorithm code runs only once the user approves its bytes, per project (D37's shape)
+        self.trust = trust if trust is not None else TrustStore(project.path)
         if not isinstance(project.sheet.store, RecordingStore):  # see every change (D33)
             project.sheet = recording_copy(project.sheet)
         # D46: commands find the project's own tools through $LR_PROJECT
@@ -123,7 +128,10 @@ class Engine:
             self.model += src.definitions
             self.operations += load_operations(src.definitions, layer=src.layer)
             self.action_proposers += load_action_proposers(src.definitions, layer=src.layer)
-            judges += load_judges(src.definitions, layer=src.layer)
+            # D59: algorithm code is named relative to the folder of the .ttl that declares it
+            root = self.project.path if src.layer is None else next(
+                (layer.path for layer in self.project.layers if layer.name == src.layer), self.project.path)
+            judges += load_judges(src.definitions, layer=src.layer, root=root)
             for t in src.knowledge:
                 self.knowledge.add(t)
                 self.knowledge_source.setdefault(t, "knowledge" if src.layer is None else src.name)
@@ -172,14 +180,72 @@ class Engine:
         self._stale: set = set()         # operations to match again before their candidates are used
         self._matcher = None             # this tick's matcher (the synced mirror), set by _begin
         self.mirror = make_mirror(self.knowledge)  # None: patterns are matched by rdflib
+        # D58: the memory -- the ring of recent changes, a projection of the journal tail. Off
+        # unless the model declares lr:memory (so every existing model is unchanged).
+        self.memory_size = memory_mod.size(buckets)
+        self.memory = memory_mod.build(self.project.journal, self.memory_size)
+        self._memory_tx = len(self.project.journal)
+        self._mem_slots = ({tx.n % self.memory_size: tx.n
+                            for tx in self.project.journal[-self.memory_size:]} if self.memory_size else {})
+        if self.memory_size:
+            self.sheet.bind("mem", memory_mod.MEMORY_NS, override=False)
+        if self.mirror and len(self.memory):
+            self.mirror.sync_memory(set(self.memory), set())
         # D38: a judge's triples are checked against the shapes only if a shape could
         # see them: its predicates appear in the shapes, it makes types, or some shape is
-        # validated in full anyway (not a local one).
+        # validated in full anyway (not a local one). D59: an *algorithm* judge is never
+        # checked -- it may build through facts a shape would refuse.
         named = set(self.shapes.objects()) | set(self.shapes.predicates())
         self._derive_checked = {d.iri for d in self.judges
-                                if d.predicates & named or RDF.type in d.predicates or len(self.shape_split.other)}
+                                if not d.algorithm
+                                and (d.predicates & named or RDF.type in d.predicates
+                                     or len(self.shape_split.other))}
+        self._load_algorithms()  # D59: resolve the code; only approved files are run
         self._derive(None)  # D38: every judge, from the state as it is
         self.lint = lint(self)  # warnings about how the model is written (lint.py)
+
+    def _load_algorithms(self) -> None:
+        """Resolve each algorithm judge's code (D59). A file whose bytes the user has approved
+        for this project is imported; anything else stays inert, with the reason kept."""
+        self._algorithm_fns: dict = {}
+        self._algorithm_errors: dict = {}
+        for d in self.judges:
+            if not d.algorithm:
+                continue
+            try:
+                file, name = code_mod.parse(d.code)
+                path = (Path(d.root or self.project.path) / file).resolve()
+                digest = code_mod.digest(path)
+                if not self.trust.code_trusted(path, digest):
+                    self._algorithm_errors[d.iri] = (
+                        f"needs approval: {path.name} ({digest[:12]})")
+                    continue
+                self._algorithm_fns[d.iri] = code_mod.load(path, name)
+            except Exception as e:  # a missing file, a syntax error, a bad name ...
+                self._algorithm_errors[d.iri] = str(e)
+
+    def trust_algorithms(self) -> list[str]:
+        """Approve the code files the model declares (their bytes, now) for this project, and
+        load them. `lr run` and `lr check` call this with `--trust-code`."""
+        approved = []
+        for d in self.judges:
+            if not d.algorithm:
+                continue
+            file, _ = code_mod.parse(d.code)
+            path = (Path(d.root or self.project.path) / file).resolve()
+            self.trust.trust_code(path, code_mod.digest(path))
+            approved.append(str(path))
+        self._load_algorithms()
+        if self.judges:  # recompute so the newly-approved judges' facts appear now
+            d = self._derive(None)
+            (cs, cd) = self._carry
+            self._carry = (cs, _compose(cd, d))
+        self.lint = lint(self)  # the "needs approval" warnings are gone
+        return approved
+
+    def algorithm_notes(self) -> dict:
+        """The algorithm judges that are not running, and why (needs approval, a bad file, ...)."""
+        return dict(self._algorithm_errors)
 
     def _compile_assemblies(self) -> list[Judge]:
         """Turn an operation's declared inputs into **judges** (doc/notes/domino.md): for each
@@ -241,6 +307,7 @@ class Engine:
             (change, derived), self._carry = self._carry, ((set(), set()), (set(), set()))
         else:
             change = None
+            self._sync_memory()  # D58: the memory, from the journal
             if self.judges and self.mirror:  # judges query the mirror: sync it first
                 self.mirror.sync(self.sheet, self.view, None)
             derived = self._derive(None) if self.judges else (set(), set())
@@ -289,12 +356,10 @@ class Engine:
 
     @property
     def view(self) -> Graph:
-        """What everything reads: the sheet, the knowledge (D28) and the derived triples
-        (D38). Write to `sheet`."""
-        fixed = self.knowledge
-        if len(self.derived.graph):
-            fixed = Union(self.knowledge, self.derived.graph) if len(self.knowledge) else self.derived.graph
-        return Union(self.sheet, fixed) if len(fixed) else self.sheet
+        """What everything reads: the sheet, the knowledge (D28), the derived triples
+        (D38) and the memory (D58). Write to `sheet`."""
+        layers = [g for g in (self.knowledge, self.derived.graph, self.memory) if len(g)]
+        return Union(self.sheet, *layers) if layers else self.sheet
 
     @property
     def asserted(self) -> Graph:
@@ -351,7 +416,7 @@ class Engine:
                     if not (affected(d.reads, k) or affected(d.writes, k)):
                         continue
                 old = D.outputs.get(d.iri, set())
-                new = self._construct(prefixes + d.query)
+                new = self._algorithm(d) if d.algorithm else self._construct(prefixes + d.query)
                 D.outputs[d.iri] = new
                 for t in old - new:
                     take(t, d.iri)
@@ -400,21 +465,111 @@ class Engine:
                 return out
         return set(self.view.query(prepared(text)).graph)
 
+    def _read_slice(self, slice_: tuple) -> set:
+        """The declared slice an algorithm judge may see: the matching triples of the view."""
+        view = self.view
+        out: set = set()
+        for pattern in slice_:
+            out |= set(view.triples(pattern))
+        return out
+
+    def _algorithm(self, d: Judge) -> set:
+        """Run an algorithm judge (D59): give it the declared read slice, take back a set of
+        triples. The *effect* is bounded, not the content: the facts go to the derived layer and
+        are **not shape-checked**, and a bad run yields nothing rather than breaking the tick."""
+        fn = self._algorithm_fns.get(d.iri)
+        if fn is None:
+            return set()
+        try:
+            out = fn(self._read_slice(d.slice))
+            return self._checked_output(d, out)
+        except Exception as e:
+            self._algorithm_errors[d.iri] = str(e)
+            return set()
+
+    @staticmethod
+    def _checked_output(d: Judge, out) -> set:
+        """The triples an algorithm judge returned, kept only if they are well formed: real
+        three-part facts, no blank nodes (they would not stay the same across recomputation),
+        and only the predicates the judge declared (`lr:derives`: the order and staleness)."""
+        triples: set = set()
+        for t in out:
+            if not (isinstance(t, tuple) and len(t) == 3):
+                raise ValueError("an algorithm must return three-part facts")
+            s, p, o = t
+            if isinstance(s, BNode) or isinstance(o, BNode):
+                raise ValueError("an algorithm may not return blank nodes: derived values must "
+                                 "stay the same nodes when recomputed")
+            if not isinstance(s, URIRef) or not isinstance(p, URIRef):
+                raise ValueError("an algorithm returned an invalid subject or predicate")
+            if p not in d.predicates:
+                raise ValueError(f"an algorithm judge derives only its declared predicates "
+                                 f"(lr:derives); got {p.n3()}")
+            triples.add(t)
+        return triples
+
+    def _sync_memory(self) -> tuple[set, set]:
+        """Bring the memory (the ring of recent changes, D58) up to the journal. Returns its
+        (added, removed). Incremental: only the new transactions (and the slot each evicts) are
+        touched, so the cost is what changed, not the ring's size."""
+        if not self.memory_size:
+            return set(), set()
+        n = len(self.project.journal)
+        if n == self._memory_tx:
+            return set(), set()
+        size = self.memory_size
+        added: set = set()
+        removed: set = set()
+
+        def take(t):
+            if t in self.memory:
+                self.memory.remove(t)
+                removed.add(t)
+
+        def put(t):
+            if t not in self.memory:
+                self.memory.add(t)
+                added.add(t)
+
+        for tx in self.project.journal[self._memory_tx:n]:
+            idx = tx.n % size
+            old = self._mem_slots.get(idx)
+            if old is not None:  # the slot this transaction overwrites
+                for t in memory_mod.commit(self.project.journal[old], size):
+                    take(t)
+            for t in memory_mod.commit(tx, size):
+                put(t)
+            self._mem_slots[idx] = tx.n
+        for t in list(self.memory.triples((LR.memory, LR.head, None))) + \
+                list(self.memory.triples((LR.memory, LR.seq, None))):
+            take(t)  # the cursor moves
+        for t in memory_mod.cursor(self.project.journal[n - 1].n, size):
+            put(t)
+        self._memory_tx = n
+        if self.mirror and (added or removed):
+            self.mirror.sync_memory(added, removed)
+        return added, removed
+
     def refresh(self) -> None:
-        """Bring the derived triples up to date with the sheet now (D38), e.g. after an
-        edit, so the view is current between ticks. What it takes from the store's change
-        record is carried to the next tick (_begin), which still sees it as that tick's change."""
+        """Bring the derived triples (D38) and the memory (D58) up to date with the sheet now,
+        e.g. after an edit, so the view is current between ticks. What it takes from the store's
+        change record is carried to the next tick (_begin), which still sees it as that tick's
+        change."""
         store = self.sheet.store
         if not isinstance(store, RecordingStore):
+            self._sync_memory()  # the memory still follows the journal
             return
         ch = store.drain()
+        mem = self._sync_memory()
         d = (set(), set())
-        if self.judges and (ch[0] or ch[1]):
+        changed = ch[0] | ch[1] | mem[0] | mem[1]
+        if self.judges and changed:
             if self.mirror:  # judges query the mirror: bring it up to the sheet first
                 self.mirror.sync(self.sheet, self.view, ch)
-            d = self._derive(ch[0] | ch[1])
+            d = self._derive(changed)
         (cs, cd) = self._carry
-        self._carry = (_compose(cs, ch), _compose(cd, d))
+        # a memory change is a change like a derived one: it joins the tick's change (D58)
+        self._carry = (_compose(cs, ch), _compose(_compose(cd, d), mem))
 
     def dropped_judges(self) -> list[Dropped]:
         return [x for d in self.judges for x in self.derived.dropped.get(d.iri, [])]

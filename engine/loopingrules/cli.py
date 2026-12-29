@@ -74,7 +74,10 @@ def cmd_run(args, console: Console) -> int:
             return True
         return Confirm.ask("     approve?", console=console)
 
-    eng = Engine(project, approver=approver)
+    eng = Engine(project, approver=approver, trust=trust)
+    if getattr(args, "trust_code", False):
+        for path in eng.trust_algorithms():  # D59: approve and load the declared algorithm code
+            console.print(f"[green]trusted code[/] {path}")
     eng.set_validation(args.validate)
     for w in eng.lint:
         console.print(f"[yellow]lint[/] {w}")
@@ -196,7 +199,10 @@ def cmd_listen(args, console: Console) -> int:
         log.print(f"[red]⚙ refused[/] {call.command} [dim](not in the allowlist)[/]")
         return False
 
-    eng = Engine(Project.load(args.project), approver=approver)
+    eng = Engine(Project.load(args.project), approver=approver, trust=trust)
+    if getattr(args, "trust_code", False):
+        for path in eng.trust_algorithms():
+            log.print(f"[green]trusted code[/] {path}")
     eng.set_validation(args.validate)
     log.print(f"[bold magenta]LoopingRules[/] listening · project [cyan]{args.project}[/] "
               "[dim](messages on stdin, a blank line ends each one)[/]")
@@ -224,7 +230,7 @@ def cmd_check(args, console: Console) -> int:
     from .check import check
 
     r = check(args.project, trust_declared=args.trust_declared, max_ticks=args.max_ticks,
-              validate=args.validate)
+              validate=args.validate, trust_code=args.trust_code)
     if args.json:
         print(json.dumps(r.as_dict(), indent=2, ensure_ascii=False))
         return r.exit_code
@@ -339,6 +345,8 @@ def main(argv: list[str] | None = None) -> int:
                        help="read lr:in messages from stdin and print lr:out messages (D25)")
     p_run.add_argument("--validate", action=argparse.BooleanOptionalAction, default=None,
                        help="whether the shapes guard each step (default: as the model says, lr:validate; D41)")
+    p_run.add_argument("--trust-code", action="store_true",
+                       help="approve (and store) the algorithm code the project declares (D59)")
     p_serve = sub.add_parser("serve", help="serve the API and web UI")
     p_serve.add_argument("project")
     p_serve.add_argument("--validate", action=argparse.BooleanOptionalAction, default=None,
@@ -349,6 +357,8 @@ def main(argv: list[str] | None = None) -> int:
     p_chk.add_argument("project")
     p_chk.add_argument("--trust-declared", action="store_true",
                        help="also run the commands the project and its packs declare (lr:mayRun)")
+    p_chk.add_argument("--trust-code", action="store_true",
+                       help="approve (and store) the algorithm code the project declares (D59)")
     p_chk.add_argument("--max-ticks", type=int, default=1000)
     p_chk.add_argument("--validate", action=argparse.BooleanOptionalAction, default=None,
                        help="whether the shapes guard each step (default: as the model says, lr:validate; D41)")

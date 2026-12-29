@@ -74,7 +74,8 @@ class Terms:
                 return json.dumps(str(t), ensure_ascii=False)
         return self.short(t)
 
-    def triple(self, t, changed: set | None = None, source: str | None = None, derived: str | None = None) -> dict:
+    def triple(self, t, changed: set | None = None, source: str | None = None, derived: str | None = None,
+               memory: str | None = None) -> dict:
         k = key(t)
         out = {"key": k, "s": self.term(t[0]), "p": self.term(t[1]), "o": self.term(t[2]),
                "changed": bool(changed and k in changed)}
@@ -82,6 +83,8 @@ class Terms:
             out["source"] = source  # read-only knowledge, from the project or a pack (D28)
         if derived:
             out["derived"] = derived  # kept by a judge (D38): the judge's name
+        if memory:
+            out["memory"] = memory  # the ring of recent changes, read-only (D58)
         return out
 
     def parse(self, text: str):
@@ -413,7 +416,7 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
     elsewhere (D39); None: never. `validate`: whether the shapes guard each step (D41);
     None: as the model says."""
     trust = TrustStore(project_path, trust_path)
-    engine = Engine(Project.load(project_path),
+    engine = Engine(Project.load(project_path), trust=trust,  # D59: algorithm code, approved
                     activity_path=activity_path or default_activity_path(trust.path))  # D49
     engine.set_validation(validate)
     session = Session(engine)
@@ -513,12 +516,16 @@ def create_app(project_path: str | Path, trust_path: str | Path | None = None,
         nsm = g.namespace_manager
         known = engine.knowledge_source
         derived = engine.derived.source
+        memory = set(engine.memory)  # D58: the ring of recent changes, read-only
         return {
             "version": session.version,
             "prefixes": {p: str(ns) for p, ns in nsm.namespaces() if p != "xml"},
-            "triples": [session.terms.triple(t, session.changed, None if t in g else known.get(t),
-                                             None if t in g or t in known else derived.get(t))
-                        for t in triples],
+            "triples": [session.terms.triple(
+                t, session.changed,
+                None if t in g else known.get(t),
+                None if t in g or t in known else derived.get(t),
+                None if t in g or t in known or t in derived else ("memory" if t in memory else None))
+                for t in triples],
             "dropped": [{"triple": session.terms.triple(d.triple), "judge": d.judge, "message": d.message}
                         for d in engine.dropped_judges()],
             "removed": session.removed,

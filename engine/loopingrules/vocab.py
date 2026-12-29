@@ -15,6 +15,9 @@ LR = Namespace("https://loopingrules.org/ns#")
 #              lr:priority (lr:Normal | lr:Override) and lr:threshold, plus the change
 #              (lr:params / lr:delete / lr:insert). A proposer competes; a judge never does.
 # Judge (D38): lr:query (SPARQL CONSTRUCT) -- the derived triples it keeps current.
+#              Or an *algorithm* (D59): lr:algorithm "file.py#name" in the .ttl's folder,
+#              lr:reads [ lr:subject/lr:predicate/lr:object ] (the slice it may see) and
+#              lr:derives <p>... (the predicates it writes). Not shape-checked.
 # Tool calls:  lr:ShellCall with lr:command, lr:status,
 #              lr:exitCode, lr:stdoutLine / lr:stderrLine -> [ lr:index ; lr:text ];
 #              lr:stdoutFormat lr:Turtle: stdout added as triples, lr:produced n (D42)
@@ -81,8 +84,12 @@ lr:OperationVocab a sh:NodeShape ; sh:targetClass lr:Operation ;
 
 lr:JudgeVocab a sh:NodeShape ; sh:targetClass lr:Judge ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
-  sh:property [ sh:path lr:query ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
-                sh:description "a CONSTRUCT: the triples it derives (D38)" ] .
+  sh:property [ sh:path lr:query ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "a CONSTRUCT: the triples it derives (D38)" ] ;
+  sh:property [ sh:path lr:algorithm ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                sh:description "instead of lr:query: file.py#name, in the .ttl's folder (D59)" ] ;
+  sh:property [ sh:path lr:reads ; sh:description "an algorithm judge's read slice: [ lr:subject ; lr:predicate ; lr:object ] (D59)" ] ;
+  sh:property [ sh:path lr:derives ; sh:description "the predicates an algorithm judge writes (D59)" ] .
 
 lr:ActionProposerVocab a sh:NodeShape ; sh:targetClass lr:ActionProposer ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;

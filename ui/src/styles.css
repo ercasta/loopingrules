@@ -672,6 +672,10 @@ tr:hover .icon { opacity: 1; }
 tr.derived td { font-style: italic; }
 .stat.warn { color: var(--warn); border-color: var(--warn-line); background: var(--warn-bg); cursor: help; }
 
+/* ---- D58: memory (the ring of recent changes) ---- */
+tr.memory td { color: var(--muted); }
+tr.memory td .term { opacity: 0.85; }
+
 /* ---- D39: live authoring ---- */
 .model-toggle { margin-left: 4px; }
 .file-tag {

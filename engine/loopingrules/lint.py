@@ -6,6 +6,7 @@ Warnings never refuse a model; `lr check`, `lr run` and `lr serve` print them.
   a judge no judge provides is woken by nobody.
 - Operations (D57): a variable predicate with no declared bound reads ALL, so the operation is
   re-matched every tick.
+- Algorithm judges (D59): one whose code is not approved (or cannot be loaded) never runs.
 """
 
 from __future__ import annotations
@@ -47,7 +48,16 @@ def lint_action_proposers(action_proposers, judge_iris) -> list[str]:
     return out
 
 
+def lint_algorithms(judges, notes: dict) -> list[str]:
+    """D59: an algorithm judge whose code is not approved (or cannot be loaded) never runs.
+    The note is what `Engine._load_algorithms` recorded."""
+    names = {d.iri: d.name for d in judges}
+    return [f"algorithm judge {names.get(iri, iri.n3())!r}: {reason}"
+            for iri, reason in sorted(notes.items(), key=lambda kv: str(kv[0]))]
+
+
 def lint(engine) -> list[str]:
     prefixes = prologue(engine.model, engine.sheet)
     return (lint_action_proposers(engine.action_proposers, {d.iri for d in engine.judges})
-            + lint_unbounded(engine.operations, prefixes, engine.knowledge))
+            + lint_unbounded(engine.operations, prefixes, engine.knowledge)
+            + lint_algorithms(engine.judges, engine._algorithm_errors))

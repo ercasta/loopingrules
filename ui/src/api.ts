@@ -16,6 +16,8 @@ export type Triple = {
   source?: string;
   /** kept by a judge (D38): its name. Read-only: it follows the state. */
   derived?: string;
+  /** the ring of recent changes (D58): "memory". Read-only: a projection of the journal. */
+  memory?: string;
 };
 
 export type Violation = {

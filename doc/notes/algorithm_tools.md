@@ -120,3 +120,33 @@ share.
 5. **When a tool's output must be *incremental*** — a flow that only changes a little per tick wants
    delta, not recompute (the RETE/DBSP question, `patterns.md` §6) — is that the tool's job or the
    engine's?
+
+## 9. Decisions taken (2026-12-29)
+
+Agreed with the user, after the memory piece (D58) was built first:
+
+- **The contract, before the substrate.** The load-bearing part is the boundary of §2 (declared
+  reads; triples or a score out, under D42's rules; deterministic; provenance; a purity class), and
+  it is the same for every substrate. Build it once.
+- **A controller writes facts; a score is read.** The first form is an **algorithm judge**: a judge
+  whose "query" is code, whose output joins the **derived** layer and is maintained by read-set
+  staleness exactly like a `CONSTRUCT` (D38). A traversal / fixpoint / matching / betweenness is a
+  *fact about the graph*, and an existing consideration reads it, so the action-proposer model
+  ([`domino.md`](domino.md)) is untouched. A code-computed **score** on a proposer is a later,
+  optional extension; do not start there.
+- **Python in-process now, behind per-project trust.** The reference is a Python function in the
+  `.ttl`'s own folder (the D37 shape: `lr:algorithm "file.py#name"`, `lr:reads`, approved per
+  project, hash-pinned; exports carry no `.py`, so code arrives only by a copy or a clone). This is
+  **not a sandbox**, and does not pretend to be: it isolates the *effect* (the engine parses and
+  checks the output, §2), not the *compute*.
+- **The dreamed substrate is a safe DSL, not WASM.** The user's direction: **our own declarative
+  language** that is pure data, so it can travel in packs and be checked at load (exactly D23's
+  posture), and fast — it compiles to the mirror rather than spawning a guest. This is *more*
+  aligned with D9 than WASM is: a model stays pure data, and sharing stays safe. WASM remains the
+  option for general *imperative* code, and the loader seam keeps it a drop-in. Pick a substrate
+  only when a trigger of §4 bites — and the first trigger, for a declarative graph algorithm, is
+  served by the DSL, not by WASM.
+- **The first algorithm is the loop-breaker.** The state-recurrence detector of
+  [`orchestration.md`](orchestration.md) §5 (canonicalize minted names; "this operation leads back
+  to a seen state"; damp the closing edge, never a hard stop) reads the **memory** of D58 and is
+  awkward in SPARQL — the honest first case for an algorithm judge.
