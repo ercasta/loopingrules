@@ -55,8 +55,12 @@ the docs map in [`README.md`](README.md).*
   fold, an aggregate — out to a *tool / assembled operation* (the step-by-step kind), which may lean on
   an in-engine general language.** So the graph-edit language stays small and composable, and the
   general language lives where the engine already runs code (a D59 tool), not in the rule surface.
-  **First action: write
-  `doc/notes/rule_triples.md`** — the design is in the 2026-12-29 discussion, not yet a note. Read it
+  **Done (2026-12-30): [`rule_triples.md`](notes/rule_triples.md) is written** — a rule is a
+  **pattern, a delta, and a law**; the fixed part is *composition*, the growing part the *waists*; one
+  loop, N algebras (M + N); a leaf (a `COUNT`) is a **tool**, not a rule; the driving packs are
+  lists/todos and planning. **Next: the first slice** — pick one rule (a judge, say) and author it as
+  triples, differential-tested against the SPARQL it replaces, with the F0–F2 check by construction.
+  Read it with
   with [`waists.md`](notes/waists.md), [`rule_ir.md`](notes/rule_ir.md),
   [`pack_authoring.md`](notes/pack_authoring.md) §1/§4, [`games.md`](notes/games.md) §5,
   [`policy_engine.md`](notes/policy_engine.md) §1.3 and [`domino.md`](notes/domino.md) (the miner).
