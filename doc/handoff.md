@@ -59,7 +59,12 @@ the docs map in [`README.md`](README.md).*
   `bench_search_engine.py --check` covers the tick (suite **145 passed**). **Remaining:** add `lr:cost`
   / `lr:fidelity` to a translation (today every reading is exact, so the ask threshold has nothing to
   bite on); and the **pack signature** — provides/requires, so "does this pack fit?" is a lint (a pack
-  can already declare `lr:Translation`; only the *signature* is missing).
+  can already declare `lr:Translation`; only the *signature* is missing). **And the cache is
+  iterative** (`engine/benchmarks/bench_search_rounds.py --check`, green): promote a found chain to an
+  *atomic* translation and search again — the **multiround** search — so a per-round budget R becomes a
+  *step size* (reach grows `R**k`, O(log_R L) rounds), **but** only if each round promotes the macros
+  for *every anchor* (the full pair set); promoting just the longest chain from the origin grows only
+  *linearly*. The library (O(L²) macros) is the cost, so it stays demand-driven.
 
 - **the rest of the tidy — the README / guide / book pass, and a code pass.** Sweep batches 1–3 are done
   (map complete, dead links de-linked, note banners + the dead notes, ADR statuses, note bodies), and

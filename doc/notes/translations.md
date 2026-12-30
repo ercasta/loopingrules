@@ -161,6 +161,15 @@ into six derived translations — including one whose target is a chain's **inte
 confirms each derives exactly what its **seeded** chain derives, and **catches a mangled macro** (so
 the test is not vacuous); the direct authored edge beats the longer chain, so it is not re-emitted.
 
+And `engine/benchmarks/bench_search_rounds.py --check` makes the cache **iterative** — the
+**multiround** search: promote a found chain to an *atomic* translation, search again. On a 32-pass
+chain with a step budget R = 2, the reach grows **geometrically** (`R**k`: 2, 4, 8, 16, 32 in five
+rounds), so the per-round budget is a *step size*, not a wall. The catch it measures: this holds only
+if each round promotes the macros for **every anchor** (the full pair set); promote only the *longest
+chain from the origin* and the growth is **linear** (2, 3, 4, … — the macro is anchored and cannot
+chain with itself). So the **library is the cost** (O(L²) macros), which is why the trade above stays
+*demand-driven*; the differential test keeps every promoted macro honest.
+
 The **fragment** that makes a composition sound — why full SPARQL resists it, and what to borrow from
 Datalog and compilers — is [`rule_ir.md`](rule_ir.md).
 
