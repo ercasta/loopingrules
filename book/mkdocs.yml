@@ -56,10 +56,11 @@ markdown_extensions:
 nav:
   - Home: index.md
   - "Part I — The promise": part-1-the-promise.md
-  - "Earlier edition (to fold into the book)":
-      - How a decision is made: the-decision.md
-      - The forces: forces.md
-      - "F1 — reasoning with no hidden state": f1-markov.md
-      - "F2 — decisions are scored, not allowed": f2-scored-decisions.md
-      - "F3 — the combinatorics of op × bindings": pilot-binding-combinatorics.md
-      - State of the machine: state-of-the-machine.md
+  - "Part II — The board": part-2-the-board.md
+  - "Part III — The society of moves": part-3-the-society-of-moves.md
+  - "Part IV — The judges": part-4-the-judges.md
+  - "Part V — Memory and time": part-5-memory-and-time.md
+  - "Part VI — Reading the world": part-6-reading-the-world.md
+  - "Part VII — Growing": part-7-growing.md
+  - "Part VIII — The honest edge": part-8-the-honest-edge.md
+  - "Appendix — the evidence": state-of-the-machine.md

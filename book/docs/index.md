@@ -25,26 +25,25 @@ out.
 - **The frontier is marked.** The book covers what is built today, and then goes on, clearly labelled,
   to the parts that are still being worked out. Nothing unbuilt is described as if it shipped.
 
-## The shape of the book
+## The book
 
 | Part | What it introduces |
 |---|---|
 | **[I · The promise](part-1-the-promise.md)** | Why a crowd of small rules at all: the sheet, the smallest move, and the rule that nothing is hidden. |
-| **II · The board** | The shared ground the rules read and write, and where the world outside it enters. |
-| **III · The society of moves** | What *can* happen, what *should* happen, and how one voice wins each step. |
-| **IV · The judges** | Statements that are *consequences*, kept current by the machine. |
-| **V · Memory and time** | What just happened, the journal, and taking a step back. |
-| **VI · Reading the world** | One sentence meeting many domains, reading one shape as another, and when to ask. |
-| **VII · Growing** | Learning a move from watching, and the vocabulary that grows with use. |
-| **VIII · The honest edge** | Where this machine ends and the metaphor begins. |
+| **[II · The board](part-2-the-board.md)** | The shared ground the rules read and write — state and knowledge — and how the world outside gets onto it. |
+| **[III · The society of moves](part-3-the-society-of-moves.md)** | What *can* happen, what *should* happen, and how one voice wins each step. |
+| **[IV · The judges](part-4-the-judges.md)** | Rules that only report: statements that are *consequences*, kept current by the machine. |
+| **[V · Memory and time](part-5-memory-and-time.md)** | What just happened, and the journal that loses nothing. |
+| **[VI · Reading the world](part-6-reading-the-world.md)** | One sentence meeting many domains, reading one shape as another, and when to ask. |
+| **[VII · Growing](part-7-growing.md)** | Learning a rule from watching, and the vocabulary that grows with use. |
+| **[VIII · The honest edge](part-8-the-honest-edge.md)** | Where this machine ends and the metaphor begins. |
 
-Only the first part is written so far. The book grows a part at a time, and each part is finished — with
-its real runs — before the next begins.
+There is also an [appendix](state-of-the-machine.md): the re-runnable evidence behind the book's claims.
 
 ## How to read it
 
-Read it front to back, once. The chapters are short on purpose. If you want the code and the proofs
-behind a chapter, they are anchored where the chapter leans on them; if you want the full record, the
-[evidence](state-of-the-machine.md) is re-runnable.
+Read it front to back, once. The chapters are short on purpose. If you want the evidence behind a chapter,
+the appendix is the re-runnable half; if you want the full record, every claim about *why* the machine is
+shaped as it is traces back to a written decision, and those stay canonical.
 
 *Start here: [Part I · The promise →](part-1-the-promise.md)*
