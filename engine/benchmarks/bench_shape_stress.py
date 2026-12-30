@@ -10,9 +10,10 @@ The toy `bench_shape_language.py` showed the wall on four hand-made domains. Thi
    so it should over-accept exactly on the off-axis class: that is the **false-positive rate** of the
    coarse check, and the reason the sample application is required.
 
-2. **What does scale cost?** The `vocab:refines` compile emits **both sides** per edge (position is
-   read at runtime, not compiled), so N refinements become 2N judges. How does the engine's derive
-   scale with N -- and does every read set stay bounded (D57, no `ALL`)?
+2. **What does scale cost?** The `vocab:refines` compile (now the engine's own, `taxonomy.py`, D61)
+   emits **both sides** per edge (position is read at runtime, not compiled), so N refinements become
+   2N judges. How does the engine's derive scale with N -- and does every read set stay bounded (D57,
+   no `ALL`)?
 
 3. **How far does a chain reach?** The load-time derive is *ordered* (D38, each judge after those it
    reads); the search's derive is a fixpoint with a **round count**. A refinement chain of length L
@@ -74,15 +75,6 @@ def _project(root: Path, model: str, sheet: str) -> Project:
     return Project.load(root, persist=False)
 
 
-def _judges(refs: list, jid: str) -> list:
-    """The `vocab:refines` compile: one judge per side, position-determined at runtime."""
-    out = []
-    for n, (sub, sup) in enumerate(refs, 1):
-        out.append(f'<{jid}{n}a> a lr:Judge ; lr:query "CONSTRUCT {{ ?x a <{sup}> }} WHERE {{ ?x a <{sub}> }}" .')
-        out.append(f'<{jid}{n}b> a lr:Judge ; lr:query "CONSTRUCT {{ ?x <{sup}> ?y }} WHERE {{ ?x <{sub}> ?y }}" .')
-    return out
-
-
 def _declared(concepts, refs) -> list:
     lines = [f"<{c}> a vocab:Vocabulary ." for c in concepts]
     lines += [f"<{sub}> vocab:refines <{sup}> ." for sub, sup in refs]
@@ -134,7 +126,6 @@ def _domain(i: int) -> dict:
 def _domain_model(dom: dict) -> str:
     refs, col = dom["refs"], dom["collapses"]
     lines = _declared(dom["have"] | {HUB.Thing, HUB.budget, HUB.spend}, refs)
-    lines += _judges(refs, "urn:stress:j")
     lines.append(RULE)
     for n, c in enumerate(col, 1):
         lines.append(f'<urn:stress:col{n}> a lr:Translation ; lr:query '
@@ -187,7 +178,7 @@ def part2(scales: list) -> dict:
                 x = Namespace(f"urn:stress:s{i}:").X
                 refs.append((x, HUB.Thing)); concepts.append(x)
                 sheet.append(f"<{STRESS[f'i{i}']}> a <{x}> .")
-            lines = _declared(concepts, refs) + _judges(refs, "urn:stress:k") + [RULE]
+            lines = _declared(concepts, refs) + [RULE]
             t = time.perf_counter()
             eng = Engine(_project(Path(d) / f"s{n}", "\n".join(lines) + "\n", " ".join(sheet)))
             elapsed = time.perf_counter() - t
@@ -212,7 +203,7 @@ def part3(lengths: list) -> dict:
             refs = [(CHAIN[f"c{j}"], CHAIN[f"c{j+1}"]) for j in range(L)]
             concepts = [CHAIN[f"c{j}"] for j in range(L + 1)]
             top, last = CHAIN.top, CHAIN[f"c{L}"]
-            lines = _declared(concepts, refs) + _judges(refs, "urn:chain:r")
+            lines = _declared(concepts, refs)
             lines.append(f'<urn:chain:top> a lr:Judge ; lr:query '
                          f'"CONSTRUCT {{ ?x <{top}> true }} WHERE {{ ?x a <{last}> }}" .')
             sheet = f"<urn:chain:x> a <{CHAIN.c0}> ."
@@ -238,7 +229,7 @@ def part4() -> dict:
     cy = Namespace("urn:stress:cy:")
     a, b = cy.A, cy.B
     refs = [(a, b), (b, a)]
-    lines = _declared([a, b], refs) + _judges(refs, "urn:stress:z")
+    lines = _declared([a, b], refs)
     sheet = f"<{STRESS.ax}> a <{a}> ."
     refused = False
     with tempfile.TemporaryDirectory() as d:
@@ -251,7 +242,7 @@ def part4() -> dict:
 
     pn = Namespace("urn:stress:pn:")
     p, q = pn.P, pn.Q
-    lines2 = _declared([p, q], [(p, q)]) + _judges([(p, q)], "urn:stress:w")
+    lines2 = _declared([p, q], [(p, q)])
     sheet2 = f"<{STRESS.ap}> a <{p}> ; <{p}> <{STRESS.av}> ."
     with tempfile.TemporaryDirectory() as d:
         eng = Engine(_project(Path(d) / "pun", "\n".join(lines2) + "\n", sheet2))

@@ -8,12 +8,13 @@ Two ideas, together.
 
 1. **One vocabulary.** Every concept -- a class-like thing and a token/predicate alike -- is a single
    node kind, `a vocab:Vocabulary`; there is no "class vocabulary" beside a "token vocabulary", and
-   *usage is position*, not kind. One relation refines them: `vocab:refines`. The compile below turns
-   each edge into entailment judges: the **type side** fires where the node is used as a type
-   (`?x a Y` from `?x a X`), the **property side** where it is used as a predicate (`?x Y ?y` from
-   `?x X ?y`). The entailment is thus **position-determined**, and because each judge is
-   *constant-predicate*, every read set stays bounded -- no `ALL` (D57). Emitting both sides needs no
-   usage scan; whichever side the position does not use is inert.
+   *usage is position*, not kind. One relation refines them: `vocab:refines`. The engine compiles it
+   **itself** now (taxonomy.py, D61), one judge per edge per side: the **type side** fires where the
+   node is used as a type (`?x a Y` from `?x a X`), the **property side** where it is used as a
+   predicate (`?x Y ?y` from `?x X ?y`). The entailment is thus **position-determined**, and because
+   each judge is *constant-predicate*, every read set stays bounded -- no `ALL` (D57). Emitting both
+   sides needs no usage scan; whichever side the position does not use is inert. The probe declares
+   the relation and lets the engine compile it -- no hand-emitted judges.
 
 2. **A translation language.** "Edit distance" only *means* something given a **fixed alphabet** of
    edits, each with a cost and a fidelity -- a waist. Two of its kinds are instantiated on the
@@ -106,26 +107,10 @@ RULE = ('hub:judgeOverBudget a lr:Judge ; rdfs:label "over budget" ;\n'
         '?t a hub:Thing . ?t hub:budget ?b . ?t hub:spend ?s . FILTER(?s > ?b) }" .')
 
 
-def _entailment_judges() -> list:
-    """Compile `vocab:refines` -> one judge per side. The entailment is **position-determined**:
-    the type side fires where the node is used as a type, the property side where it is used as a
-    predicate -- the other is inert. Emitting both needs no usage scan, and every judge is
-    constant-predicate, so every read set is bounded (no ALL, D57)."""
-    out = []
-    n = 0
-    for sub, sup in REFINES:
-        n += 1
-        out.append((f"urn:vocab:refines:{n}", f"CONSTRUCT {{ ?x a <{sup}> }} WHERE {{ ?x a <{sub}> }}"))
-        n += 1
-        out.append((f"urn:vocab:refines:{n}", f"CONSTRUCT {{ ?x <{sup}> ?y }} WHERE {{ ?x <{sub}> ?y }}"))
-    return out
-
-
 def _model() -> str:
     lines = [PREFIXES]
     lines += [f"<{c}> a vocab:Vocabulary ." for c in _CONCEPTS]
     lines += [f"<{sub}> vocab:refines <{sup}> ." for sub, sup in REFINES]
-    lines += [f'<{iri}> a lr:Judge ; lr:query "{q}" .' for iri, q in _entailment_judges()]
     lines.append(RULE)
     for c in COLLAPSES:
         lines.append(f'<{c["iri"]}> a lr:Translation ; rdfs:label "{c["label"]}" ; lr:query "{c["query"]}" .')
@@ -205,7 +190,6 @@ def _readset(q: str) -> str:
 
 def run() -> bool:
     ok = True
-    judges = _entailment_judges()
 
     print("Part 0 -- one vocabulary: a single node kind, a single relation\n")
     print("    every concept is  a vocab:Vocabulary  --  a class-like node and a token alike:")
@@ -213,16 +197,19 @@ def run() -> bool:
     print("    no 'class vocabulary' beside a 'token vocabulary'; usage is position, not kind, and")
     print("    one relation refines them:  ar:Design vocab:refines hub:Thing .\n")
     print(f"    the language: {len(KINDS)} edit kinds; the vocabulary: 1 class + 1 relation;")
-    print(f"    the compile: refines -> {len(judges)} entailment judges "
+    with tempfile.TemporaryDirectory() as d:
+        probe = Engine(_project(Path(d) / "probe", _model(), DOMAINS[0][1]))
+    refines = [j for j in probe.judges if str(j.iri).startswith("urn:lr:refines")]
+    print(f"    the engine compiles it: {len(refines)} entailment judges "
           f"({len(REFINES)} edges x 2 sides)\n")
 
     print("Part 1 -- the compile: position-determined, and D57 stays bounded\n")
     print("    each refines edge emits both sides; whichever position the node is *used* in fires,")
     print("    the other is inert -- and every judge is constant-predicate (a finite read set):")
-    for iri, q in judges[:4]:
-        where = q.split("WHERE", 1)[1].strip()
-        print(f"      {where:<48} reads {_readset(q)}")
-    print(f"    ... all {len(judges)} judges are constant-predicate -- none reads ALL (D57)\n")
+    for j in refines[:4]:
+        where = j.query.split("WHERE", 1)[1].strip()
+        print(f"      {where:<48} reads {_readset(j.query)}")
+    print(f"    ... all {len(refines)} judges are constant-predicate -- none reads ALL (D57)\n")
 
     print("Part 2 -- the shape wall on the single vocabulary (closure + sample)\n")
     print(f"    {'domain':<12} {'closure (declarations)':<52} {'engine (sample graph)':<20} verdict")
@@ -275,7 +262,7 @@ def run() -> bool:
     ok = ok and unr["closure"] is None and unr["found"] is None
     ok = ok and trap["closure"] is not None and trap["found"] is None   # the closure is fooled
     ok = ok and all(r["unchanged"] and r["no_composite"] for r in results.values())
-    ok = ok and all(ALL not in reads(q) for _iri, q in judges)          # D57: every judge is bounded
+    ok = ok and all(ALL not in j.reads for j in refines)               # D57: every judge is bounded
 
     print("PASS: one vocabulary (a single node kind, a single relation) carries the shape wall; the"
           if ok else "FAIL: an expected firing, refusal, bounded read set or unchanged sheet did not hold.")

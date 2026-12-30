@@ -284,10 +284,11 @@ class Engine:
         return load_judges(g) if len(g) else []
 
     def _compile_subsumption(self, graph) -> list[Judge]:
-        """The **safe translation** (doc/notes/subsumption.md): `rdfs:subClassOf` / `subPropertyOf`
-        are always on, so their closure is materialized as derived triples by ordinary judges, and
-        everything that reads the view subsumes with no change to matching. A model with no hierarchy
-        emits none, so every existing model is unchanged."""
+        """The **safe translation** (doc/notes/subsumption.md) and the **one-vocabulary** relation
+        (doc/notes/shape_surface.md, D61): `rdfs:subClassOf` / `subPropertyOf` are always on, and a
+        `vocab:refines` edge entails both sides (position-determined), so their closure is materialized
+        as derived triples by ordinary judges and everything that reads the view subsumes with no change
+        to matching. A model with neither emits none, so every existing model is unchanged."""
         g = taxonomy.judges(graph)
         return load_judges(g) if len(g) else []
 

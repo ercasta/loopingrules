@@ -1,6 +1,7 @@
 # The shape surface — shapes-first authoring over RDF
 
-> **Design note** — discussion, not a decision. **Deferred**: designed here, *not built*.
+> **Design note** — discussion, not a decision. **Deferred**: designed here, *not built* — except
+> the `vocab:refines` **compile**, now in the engine (`taxonomy.py`; D61's first slice).
 
 *Started 2026-12-27, out of the effects probe and the vocabulary delta
 ([`effects_scaling.md`](effects_scaling.md) §7, [`vocabulary_delta.md`](vocabulary_delta.md) §10).
@@ -168,7 +169,11 @@ edge), the load-time derive is **roughly linear**, and every read set stays boun
 **ordered** load-time derive reaches **any** chain length; the **search's** own derive is a fixpoint
 with a round budget and stops at **L = 7** — a real horizon (a long refinement chain is reached at
 load, but not by a stalled tick). A `refines` **cycle** is *refused at load* (D38, no fixpoint), and a
-**punned** node (used as a type and a predicate) gets **both** entailments.
+**punned** node (used as a type and a predicate) gets **both** entailments. **Lifted into the engine
+(2026-12-30):** `taxonomy.py` compiles `vocab:refines` itself now, so both probes **declare the
+relation and let the engine compile it** — one constant-predicate judge per side per edge (2N for N
+edges), the ordered derive chaining the edges, the cycle and the self-loop refused at load, the punned
+node uniform, every read set bounded (D57), and a model with no `vocab:refines` compiling none.
 
 ## 6. The constraints — the "right shapes/patterns" the surface must embody
 

@@ -16,9 +16,11 @@ the docs map in [`README.md`](README.md).*
   *offline*, apply at runtime: **look up** a compiled macro, else a **bounded walk**, **never promote**)
   and **D61** (one vocabulary: a single node kind, one relation `vocab:refines`, by position;
   *proposed*). **The three wires, in order:** (1) **lift `vocab:refines` into `taxonomy.py`** —
-  constant-predicate entailment (D57-safe; a model with none is unchanged), the first slice of D61;
-  (2) the **`L = 7` derive horizon** — the tick's search fixpoint does not reach a long *judge* chain;
-  give it the load-time **topological order** (or more rounds); (3) the **compiled lookup** for D60 — a
+  **done**: the engine compiles it (one constant-predicate judge per side per edge, the ordered derive
+  chaining the edges, a cycle and a self-loop refused at load, a model with none unchanged), both shape
+  probes repointed to rely on the compile, `test_refines.py` added; (2) the **`L = 7` derive horizon** —
+  the tick's search fixpoint does not reach a long *judge* chain; give it the load-time **topological
+  order** (or more rounds); (3) the **compiled lookup** for D60 — a
   small, hot macro table (the multiround as a build step) consulted before the walk. Still deferred:
   `lr:cost` / `lr:fidelity` + the ask threshold, and the **pack signature**. Read
   [`interpretations.md`](notes/interpretations.md), [`shape_surface.md`](notes/shape_surface.md),
