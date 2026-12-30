@@ -127,3 +127,50 @@ def test_the_rule_derives_the_same_facts_as_its_sparql_twin():
             "WHERE { ?c a ex:Cell . ?c ex:onLine ex:L1 }")
     via_sparql = set(_graph(SHEET).query(twin).graph)
     assert R.derive(_rule(), _graph(SHEET)) == via_sparql
+
+
+# --- the run verb: a fixpoint (flow is not a judge) -------------------------------------------
+
+FLOW_PACK = PFX + """
+ex:reacts a rl:Rule ; rl:law rl:Action ;
+  rl:when ( [ rl:s rl:v:m ; rl:p ex:has ; rl:o rl:v:a ]
+            [ rl:s rl:v:m ; rl:p ex:has ; rl:o rl:v:b ]
+            [ rl:s rl:v:r ; rl:p ex:of ; rl:o rl:v:a ]
+            [ rl:s rl:v:r ; rl:p ex:and ; rl:o rl:v:b ]
+            [ rl:s rl:v:r ; rl:p ex:gives ; rl:o rl:v:p ] ) ;
+  rl:then ( [ rl:remove [ rl:s rl:v:m ; rl:p ex:has ; rl:o rl:v:a ] ]
+            [ rl:remove [ rl:s rl:v:m ; rl:p ex:has ; rl:o rl:v:b ] ]
+            [ rl:add    [ rl:s rl:v:m ; rl:p ex:has ; rl:o rl:v:p ] ] ) .
+
+ex:flows a rl:Rule ; rl:law rl:Action ;
+  rl:when ( [ rl:s rl:v:x ; rl:p ex:pours ; rl:o rl:v:y ]
+            [ rl:s rl:v:x ; rl:p ex:has ; rl:o rl:v:m ] ) ;
+  rl:then ( [ rl:remove [ rl:s rl:v:x ; rl:p ex:has ; rl:o rl:v:m ] ]
+            [ rl:add    [ rl:s rl:v:y ; rl:p ex:has ; rl:o rl:v:m ] ] ) .
+"""
+
+FLOW_SHEET = PFX + """
+ex:A ex:pours ex:B . ex:C ex:pours ex:B .
+ex:A ex:has ex:h . ex:A ex:has ex:o . ex:C ex:has ex:d .
+ex:r1 ex:of ex:h ; ex:and ex:o ; ex:gives ex:w .
+ex:r2 ex:of ex:w ; ex:and ex:d ; ex:gives ex:mud .
+"""
+
+
+def _name(rule) -> str:
+    return str(rule.iri).rsplit(":", 1)[-1]
+
+
+def test_apply_gives_inserts_and_deletes():
+    reacts = next(r for r in R.load_rules(_graph(FLOW_PACK)) if _name(r) == "reacts")
+    inserts, deletes = R.apply(reacts, _graph(FLOW_SHEET))
+    assert (EX.A, EX.has, EX.w) in inserts          # hydrogen + oxygen -> water
+    assert (EX.A, EX.has, EX.h) in deletes
+
+
+def test_run_carries_a_flow_to_a_fixpoint():
+    """A flow reads `has` and writes `has` (not a judge, D38); the `run` verb iterates it."""
+    rules = R.load_rules(_graph(FLOW_PACK))
+    ordered = sorted(rules, key=lambda r: 0 if _name(r) == "reacts" else 1)
+    derived = R.run(ordered, _graph(FLOW_SHEET))
+    assert (EX.B, EX.has, EX.mud) in derived         # water + dirt = mud, through the flow

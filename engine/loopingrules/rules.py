@@ -181,14 +181,62 @@ def _instantiate(triple, binding) -> tuple | None:
 def derive(rule: Rule, graph: Graph) -> set:
     """The facts a rule derives: match the condition, then apply the `add` edits (the `remove` and
     shape edits are an action's -- a judge is add-only, doc/notes/rule_triples.md §6)."""
-    facts: set = set()
+    inserts, _deletes = apply(rule, graph)
+    return inserts
+
+
+def apply(rule: Rule, graph: Graph) -> tuple[set, set]:
+    """Every delta a rule would make on `graph`: `(inserts, deletes)`, over all its matches. A judge is
+    add-only; a rule with `remove` edits is an action (doc/notes/rule_triples.md §6)."""
+    inserts: set = set()
+    deletes: set = set()
     for binding in match(rule.when, graph):
         for e in rule.then:
+            t = _instantiate(e.triple, binding)
+            if t is None:
+                continue
             if e.op == "add":
-                t = _instantiate(e.triple, binding)
-                if t is not None:
-                    facts.add(t)
-    return facts
+                inserts.add(t)
+            elif e.op == "remove":
+                deletes.add(t)
+    return inserts, deletes
+
+
+def step(rules: list, facts) -> set:
+    """One **pass** over the rules, in order: each rule's deltas applied to the state as the previous
+    rule left it. The order is the **schedule** -- a machine reacts internally *before* it ships -- and
+    one pass is the **hour** of a timed run (doc/notes/assembly.md)."""
+    state = set(facts)
+    for rule in rules:
+        inserts, deletes = apply(rule, _graph(state))
+        state |= inserts
+        state -= deletes
+    return state
+
+
+def run(rules: list, facts, rounds: int = 64) -> set:
+    """The **run** verb: `step` to a **fixpoint**; returns the new triples.
+
+    A machine with **flow** -- one rule's output feeding another's input -- is a **fixpoint**, not a DAG;
+    the engine's ordered judge layer (D38) refuses a rule that reads what it writes (`has` -> `has`), so a
+    flow rule is not a judge. Where a flow must be exact and unbounded that is a **tool** (D59); where
+    *time* matters, the fixpoint is replaced by **N steps** (an hour each) -- the same rules, a different
+    run."""
+    original = set(facts)
+    state = set(facts)
+    for _ in range(rounds):
+        nxt = step(rules, state)
+        if nxt == state:
+            break
+        state = nxt
+    return state - original
+
+
+def _graph(triples) -> Graph:
+    g = Graph()
+    for t in triples:
+        g.add(t)
+    return g
 
 
 def tier(rule: Rule) -> str:
