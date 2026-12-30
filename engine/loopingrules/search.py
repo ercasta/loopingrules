@@ -69,9 +69,15 @@ def _graph(triples) -> Graph:
 
 
 def derive(base: Graph, judges, prefixes: str, rounds: int = 8) -> tuple[set, set]:
-    """The judges' derived facts over `base`, to a fixpoint -- the engine's derived layer, simply
-    (no mirror, no incremental check: a reading is exploratory). Algorithm judges are skipped, so
-    the fixpoint covers CONSTRUCT judges (and the compiled assemblies / subsumption / boolean).
+    """The judges' derived facts over `base` -- the engine's derived layer, simply (no mirror, no
+    incremental check: a reading is exploratory). Algorithm judges are skipped, so it covers CONSTRUCT
+    judges (and the compiled assemblies / subsumption / refinement / boolean).
+
+    The judges arrive **already ordered** (`Engine.judges` is `order(...)`, D38), so each runs after the
+    ones it reads. Like the engine's load-time derive, this pass is **incremental**: a judge's output is
+    added to the graph at once, so the *next* judge sees it -- one ordered pass therefore reaches a
+    chain of **any** length, not one link per round. `rounds` is only a safety net (a pass that adds
+    nothing ends it), never the reach.
 
     Returns (the derived triples, the IRIs of the judges that produced **output** in this state) --
     the second is what lets a reader tell *which* judges fired here, so a reading that wakes a judge
@@ -80,17 +86,21 @@ def derive(base: Graph, judges, prefixes: str, rounds: int = 8) -> tuple[set, se
     fired: set = set()
     for _ in range(rounds):
         g = _graph(known)
-        add: set = set()
+        grew = False
         for d in judges:
             if getattr(d, "algorithm", False):
                 continue
             out = set(g.query(prepared(prefixes + d.query)).graph)
             if out:
                 fired.add(d.iri)
-            add |= out
-        if add <= known:
+            new = out - known
+            if new:
+                for t in new:
+                    g.add(t)     # visible to the judges after this one, in this same pass
+                known |= new
+                grew = True
+        if not grew:
             break
-        known |= add
     return known - set(base), fired
 
 

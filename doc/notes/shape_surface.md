@@ -166,9 +166,10 @@ arrangements of the wall: the closure and the engine **agree 2/3** — the diver
 **off-axis** class (the value on a different node), so the coarse closure's false positives are named,
 and the sample application is what rejects them. At scale the compile is **2N judges** (both sides per
 edge), the load-time derive is **roughly linear**, and every read set stays bounded (D57). The
-**ordered** load-time derive reaches **any** chain length; the **search's** own derive is a fixpoint
-with a round budget and stops at **L = 7** — a real horizon (a long refinement chain is reached at
-load, but not by a stalled tick). A `refines` **cycle** is *refused at load* (D38, no fixpoint), and a
+**ordered** derive reaches **any** chain length: the load-time derive always did, and the **search's**
+own derive now does too — it was a fixpoint with a round budget that stopped at **L = 7**, and is now
+**incremental** (each ordered judge's output is added at once, visible to the next), so one pass reaches
+any length and the horizon is gone. A `refines` **cycle** is *refused at load* (D38, no fixpoint), and a
 **punned** node (used as a type and a predicate) gets **both** entailments. **Lifted into the engine
 (2026-12-30):** `taxonomy.py` compiles `vocab:refines` itself now, so both probes **declare the
 relation and let the engine compile it** — one constant-predicate judge per side per edge (2N for N

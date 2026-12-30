@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from rdflib import Graph, Namespace, URIRef
+from rdflib import Graph, Namespace, RDF, URIRef
 
 from loopingrules.engine import Engine
 from loopingrules.project import Project
-from loopingrules.store import DeltaStack
+from loopingrules.search import derive
+from loopingrules.store import DeltaStack, prologue
 
 EX = Namespace("urn:ex:")
 
@@ -93,6 +94,28 @@ def test_search_returns_the_honest_stall(tmp_path):
     assert eng.search(_goal, max_depth=1) is None   # too shallow to reach the goal
     eng.set_translations(False)
     assert eng.search(_goal, max_depth=2) is None    # no readings at all
+
+
+# --- the search's own derive reaches a chain of any length (wire 2, D61) ----------------------
+
+CHAIN_MODEL = ("@prefix ex: <urn:ex:> . @prefix lr: <https://loopingrules.org/ns#> . "
+               "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n"
+               + "\n".join(
+                   f'ex:c{i} a lr:Judge ; rdfs:label "chain {i}" ; '
+                   f'lr:query "CONSTRUCT {{ ?x a ex:c{i + 1} }} WHERE {{ ?x a ex:c{i} }}" .'
+                   for i in range(12)) + "\n")
+
+CHAIN_SHEET = "@prefix ex: <urn:ex:> .\nex:x a ex:c0 .\n"
+
+
+def test_the_search_derive_reaches_a_long_chain(tmp_path):
+    """The search's own derive adds each ordered judge's output at once, so a single pass reaches a
+    chain of any length. It was a fixpoint with a round budget that stopped at L = 7; a 12-link chain
+    pins that the horizon is gone."""
+    eng = _engine(tmp_path, CHAIN_MODEL, CHAIN_SHEET)
+    judges = [d for d in eng.judges if not d.algorithm]
+    derived, _fired = derive(eng.sheet, judges, prologue(eng.model, eng.sheet))
+    assert (EX.x, RDF.type, EX.c12) in derived
 
 
 # --- the search over moves (actions in the overlay) ------------------------------------------

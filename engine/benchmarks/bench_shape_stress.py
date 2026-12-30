@@ -15,9 +15,11 @@ The toy `bench_shape_language.py` showed the wall on four hand-made domains. Thi
    2N judges. How does the engine's derive scale with N -- and does every read set stay bounded (D57,
    no `ALL`)?
 
-3. **How far does a chain reach?** The load-time derive is *ordered* (D38, each judge after those it
-   reads); the search's derive is a fixpoint with a **round count**. A refinement chain of length L
-   probes both -- and finds the search's horizon.
+3. **How far does a chain reach?** Both the load-time derive and the search's own derive run the
+   *ordered* judges (D38, each after those it reads) **incrementally** -- a judge's output is visible
+   to the next in the same pass -- so both reach a chain of any length. A refinement chain of length L
+   probes both. (The search's derive was once a rounds-limited fixpoint that stopped at L = 7; the
+   incremental pass removed that horizon.)
 
 4. **Robustness:** a refinement *cycle* terminates; a *punned* node (used as a type and a predicate)
    gets both entailments.
@@ -192,11 +194,14 @@ def part2(scales: list) -> dict:
     return {"linear": linear, "bounded": all(r[3] for r in rows)}
 
 
-# --- part 3: the chain horizon ----------------------------------------------------------------
+# --- part 3: how far a chain reaches ----------------------------------------------------------
 
 def part3(lengths: list) -> dict:
-    print("Part 3 -- how far does a chain reach? (load-time derive vs the search's rounds)\n")
-    print(f"    {'chain L':<10}{'load-time (ordered)':<22}{'search (fixpoint): reaches'}")
+    print("Part 3 -- how far does a chain reach? (load-time derive vs the search's own derive)\n")
+    print("    both run the *ordered* judges **incrementally** -- a judge's output is visible to the")
+    print("    next, in the same pass -- so both should reach a chain of any length, one pass, not")
+    print("    one link per round (the search's derive was made incremental; wire 2, D61)\n")
+    print(f"    {'chain L':<10}{'load-time (ordered)':<22}{'search (ordered): reaches'}")
     rows = []
     with tempfile.TemporaryDirectory() as d:
         for L in lengths:
@@ -213,13 +218,13 @@ def part3(lengths: list) -> dict:
             goal = lambda v, x=x, top=top: any(True for _ in v.triples((x, top, None)))  # noqa: E731
             search = eng.search(goal, max_depth=1) is not None
             rows.append((L, load, search))
-            print(f"    {L:<10}{str(load):<22}{'yes' if search else 'no  (past its horizon)'}")
+            print(f"    {L:<10}{str(load):<22}{'yes' if search else 'no'}")
     load_all = all(r[1] for r in rows)
-    horizon = max((r[0] for r in rows if r[2]), default=0)
-    print(f"\n    the ordered load-time derive reaches every L: {load_all}; the search's own derive")
-    print(f"    is a *fixpoint with a round budget*, so it stops at L = {horizon} -- a real horizon")
-    print("    to name: a long refinement chain is reached at load, but not by a stalled tick\n")
-    return {"load_all": load_all, "search_finite": not all(r[2] for r in rows), "horizon": horizon}
+    search_all = all(r[2] for r in rows)
+    print(f"\n    both reach every L: load-time {load_all}, search {search_all} -- the search's own")
+    print("    derive is no longer a rounds-limited fixpoint; a long refinement chain is reached just")
+    print("    as well by a stalled tick as at load\n")
+    return {"load_all": load_all, "search_all": search_all}
 
 
 # --- part 4: robustness -----------------------------------------------------------------------
@@ -264,12 +269,12 @@ def run() -> bool:
 
     ok = (r1["agree"] == 2 and r1["trap_over"]   # 2/3 agree; the off-axis class diverges by design
           and r2["linear"] and r2["bounded"]
-          and r3["load_all"] and r3["search_finite"]
+          and r3["load_all"] and r3["search_all"]
           and r4["cycle_refused"] and r4["pun"])
     print("PASS: the closure over-accepts only the off-axis class (the sample app rejects it); the"
           if ok else "FAIL: an expected stress result did not hold.")
-    print("  compile stays bounded and roughly linear at scale; the ordered derive reaches any chain")
-    print("  the search's round budget does not; a cycle is refused at load and a punned node is uniform.")
+    print("  compile stays bounded and roughly linear at scale; the ordered incremental derive reaches")
+    print("  any chain, at load and in the search; a cycle is refused at load and a punned node is uniform.")
     return ok
 
 

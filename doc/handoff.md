@@ -19,8 +19,8 @@ the docs map in [`README.md`](README.md).*
   **done**: the engine compiles it (one constant-predicate judge per side per edge, the ordered derive
   chaining the edges, a cycle and a self-loop refused at load, a model with none unchanged), both shape
   probes repointed to rely on the compile, `test_refines.py` added; (2) the **`L = 7` derive horizon** —
-  the tick's search fixpoint does not reach a long *judge* chain; give it the load-time **topological
-  order** (or more rounds); (3) the **compiled lookup** for D60 — a
+  **done**: the search's own derive now adds each ordered judge's output at once, so one pass reaches a
+  chain of any length (the load-time behaviour; no horizon); (3) the **compiled lookup** for D60 — a
   small, hot macro table (the multiround as a build step) consulted before the walk. Still deferred:
   `lr:cost` / `lr:fidelity` + the ask threshold, and the **pack signature**. Read
   [`interpretations.md`](notes/interpretations.md), [`shape_surface.md`](notes/shape_surface.md),
@@ -519,8 +519,9 @@ the docs map in [`README.md`](README.md).*
   **arrangement trap** fools the coarse closure but not the sample. A **stress probe**
   (`engine/benchmarks/bench_shape_stress.py --check`, green) follows: the closure and the engine
   **agree 2/3** (the divergence is *exactly* the off-axis class), the compile is **2N judges** and
-  roughly linear (D57-bounded), the **ordered** load-time derive reaches *any* chain while the
-  **search's** fixpoint stops at **L = 7**, and a `refines` **cycle** is refused at load (D38).
+  roughly linear (D57-bounded), the **ordered** derive reaches *any* chain (at load **and** in the
+  search, now that the search's derive is incremental), and a `refines` **cycle** is refused at load
+  (D38).
 
 **Intent as data ([`intent.md`](notes/intent.md) §8, freshest direction)**
 - First slice: `lp:Want` + one per-source scorer + the floor controller; re-express
