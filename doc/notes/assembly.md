@@ -115,44 +115,110 @@ The `game` machine is not itself the bottom: it is assembled from **submachines*
 in tic-tac-toe *and* four-in-a-row), so the tower is a **DAG of assemblies**, not a tree.
 
 For the whole claim to be *finite and checkable* — "express anything as data" — the recursion must
-**bottom out**. It does, at a **basis** (§5). Any machine is then a *finite* assembly down to the leaves;
-nothing is circular.
+**bottom out**. It does, at the **machinery** (§5). Any machine is then a *finite* assembly down to the
+bottom; nothing is circular.
 
-## 5. The basis: the meet, the sum, and the tool
+## 5. The bottom: operations, not a taxonomy of algebras
 
-The basis has **two kinds of leaf**, and they are different in kind:
+The recursion bottoms out — but **not** at a set of "fundamental algebras". It bottoms out at the
+engine's **machinery**, which is very small:
 
-- **Primitive algebras** — concepts that do **not** decompose. *"Preferring"* is the exemplar: a
-  preference is **not a fact** (not true/false); it is a **readout** — a curve over a coordinate — so it
-  cannot be derived from hard facts, and trying to is the confident-wrong. It *is* a brick.
-- **Tools** — computations the language **cannot look inside**: a math expression, an aggregate, a count.
-  They are **opaque leaves**: the language matches and composes, it does not *compute*, so it **delegates**
-  and reads the result as a fact (a coordinate it writes). [`algorithm_tools.md`](algorithm_tools.md) §9.
+1. the **triple substrate** — a rule is a *pattern* (a match) and *edits* (a change);
+2. the **control** — derive → compete → check → apply, and the step / the search;
+3. the **tool seam** — an opaque computation that writes facts.
 
-The project already half-names the handful. [`waists.md`](waists.md) §3: the system is **one channel with
-two readouts** — the **hard algebra is a *meet*** (conjunction, absorbing: composition, the thing that
-makes the state *close*), and the **soft algebra is a *sum*** (a curve: preference, the thing that
-*orders* candidates). So the candidate basis is small:
+The engine runs **operations** — a **match**, a **join**, a **closure**, a **tool** — never **axioms**.
+So there is **no algebra in the engine**. A *meet*, a *lattice*, a *preference*, a *time* is a **machine**
+(rules over data) or a **tool**, not a primitive. (The "meet" one is tempted to reach for is really the
+engine's **own** monotone fixpoint — the truth lattice of the derived layer — an implementation detail,
+not a domain algebra.)
 
-1. **the meet** — the hard algebra ("and", "must", composition);
-2. **the sum** — the soft algebra ("preferring", a curve);
-3. **the tool boundary** — computation (math, aggregates, counts), opaque.
+**A machine is simpler than its concept.** Because the engine works with *operations*, *to a machine* a
+lattice is not a partially ordered set with meets and joins (a chapter) — it is a `below` relation and a
+closure (two or three lines). The **axioms** are *constraints the data happens to satisfy* — the author's
+concern, never the engine's. The concept is the **theory**; the machine is its **minimal operational
+shadow**. The abstraction is bigger than any instance, and only the instance runs.
 
-Order ("before / after", "more / less") reduces to the meet's lattice or to a tool; **change** is not a
-brick concept at all — it is the *language's* primitive (the edit, [`rule_triples.md`](rule_triples.md)
-§4).
+**The spectrum of a machine** — and the simplest is a **table**:
 
-**How the tower grows, and the meter.** New concepts are usually **assemblies** at the top (cheap: no new
-basis, no engine change — M+N), and only rarely a new **brick** at the bottom (real work, kept rare by
-**rent**, [`patterns.md`](patterns.md) §6). That gives the thesis its **falsifiable meter**: over a corpus
-of concepts the **assembly-to-brick ratio** should be **high**. If we keep needing new primitives, the
-"handful" is a fiction and the basis is secretly growing — *count the bricks against the machines*.
+| a machine is | what it is |
+|---|---|
+| a **table** | data + a read (a hardcoded answer *is* a machine) |
+| **rules** | data + rules + a closure |
+| a **tool** | an opaque computation |
 
-**The trap the split predicts:** *mixing the kinds* — deriving a soft readout from hard facts, or
-pretending a computation is a rule. That is a **bridge** where a **lift** was needed
-([`matching.md`](matching.md) §4); each leaf must be honestly typed: a meet, a sum, or a tool.
+So "how does this concept compose with that one" is never a question for the engine — it is whatever the
+table, the rules, or the tool say.
 
-## 6. The composition law as a waist (the missing piece)
+**The trap.** Deriving a *computation* from *facts* (or a soft readout from hard ones) is the confident-
+wrong — a **bridge** where a **lift** was needed ([`matching.md`](matching.md) §4). If it is a
+computation, it is a **tool**; the machine must say so.
+
+**Built (probes).** `bench_machine_flow.py --check` (a prompt assembles a flow/mix machine — water + dirt
+= mud — and answers), `bench_machine_energy.py --check` (the same flow **gated** on a *tool*: 2 kW powers
+A and C, B is left unpowered — **no mud**; 4 kW — mud), and `rules.py` (`step` = one pass in rule order,
+`run` = to a fixpoint).
+
+**The machines are Petri nets.** Structurally, a machine is a **high-level (colored / predicate–transition)
+Petri net**:
+
+| Petri net | here |
+|---|---|
+| a place | a **predicate** |
+| a token (colored) | a **triple** (`(subject, object)` is the token's colour at place `predicate`) |
+| a transition | a **rule** (its pattern = the input places + the binding; its edits = consume / produce) |
+| a marking | the **graph** (the set of triples) |
+| firing / a firing sequence | one rule's edits / **`step`** |
+| the reachability set | the **derived layer** to a fixpoint |
+| a transition fires when **enabled**, non-deterministically | the **competition** and the **search** |
+
+So "the state space **closes**" (`waists.md` §4, the effects probe) is just *"the net is **bounded**"* —
+finite reachability — and an unbounded facet (`scale`) is an **unbounded** net, which is why the name
+space explodes. **Composition is *place-sharing***: two machines compose by sharing a predicate — which is
+exactly the "shared coordinate" / the join. (The project already said so: [`vocabulary.md`](vocabulary.md)
+§6, *"writes enabling reads = a guarded Petri net … bounded reachability from a seed"*.)
+
+**The language is bounded; the tool is the Turing seam.** A classic Petri net is **not** Turing complete,
+and neither is the rule language *as designed*: a safe rule introduces **no new terms** (the head's
+variables are all bound by the body; no function symbols), so for a finite domain the **Herbrand base is
+finite** and the fixpoint terminates — it is Datalog-shaped, decidable, and deliberately so (D9, D56). But
+the **system** is Turing complete, and the reason is one line: **a tool is arbitrary code** (D59). A tool
+is a **black-box transition** — a Turing machine plugged in as a transition — so the *whole* is strictly
+more powerful than a Petri net, *by delegation*. The escapes that would make the **language** itself
+Turing complete are exactly the ones to watch, and each is a leaf we refuse or confine: **minted names**
+(fresh terms = function symbols, D8), an **unbounded** facet, and **unstratified negation**. The design
+stance: keep the rule surface **bounded and decidable**, and where you cross into Turing completeness,
+**say so** — it is a tool, isolated behind the seam (D9), not the language.
+
+## 6. A theory is a machine (the machine is the operational definition)
+
+The floor above §5: you can assemble a machine **over the theories themselves** — a machine whose elements
+are **algebras** and whose facts are their **axioms**. So the theory is not kept in the author's head; it
+is **data**, and reasoning over it is an operation.
+
+**"What if I take a group and remove associativity?"** — a machine over structures:
+
+```text
+has(group, associativity) ; has(group, identity) ; has(group, inverse) ; has(group, closure)   # axioms, as data
+minus(group, associativity) -> ?                                                                # an edge, or a table
+```
+
+and the answer is a **read** — a *loop*, or whatever the facts say. It can be a **hardcoded table**
+(`group − associativity = loop`); a table **is** a machine, the simplest kind. You do not have to *derive*
+it; you have to *declare* it. And this is the point: the machine **encodes the definitions**, so the
+answer is *declared*, not guessed — **the machine is the operational definition**. ("Is it a monoid? I'm
+not sure" is exactly why you build it.)
+
+**The circle of fifths.** The same one machine over keys: elements `C, G, D, A, E, B, F#`; an edge *add a
+sharp* (= up a fifth); the question *"C major + two sharps?"* is a **two-step walk** (or a table `+2` from
+C) → **D major**. A machine over music; the same verbs.
+
+So the tower **recurses upward** too: a machine over a domain · a machine over machines (the assembler) · a
+machine over the **theories** (whose facts are the axioms). The engine's operations are only the *how*; the
+*what* can be **anything** — including the theories. Which is why "a machine over the algebras" needs no
+special capability: it is the same one — assemble the domain (now structures and axioms), and read.
+
+## 7. The composition law as a waist (the missing piece)
 
 If assembly **recurses** — bricks → submachines → machines — then the **composition law is applied at
 every level**. A compiler can assemble *one* level; a recursive assembly needs the law to be **data**, so
@@ -165,7 +231,7 @@ is to lift it into the vocabulary — a **composition waist** whose algebra *is*
 - a **builder** is a pack (meta-rules that lower an assembly into the machine's rules),
 - and a machine can **assemble machines** — the closure that makes "assemble at runtime" real.
 
-## 7. Not a general language (the disciplines)
+## 8. Not a general language (the disciplines)
 
 - **No control flow in an assembly.** It selects, binds, regulates, points — the autonomy is the engine's.
   Add a loop and it has become code.
@@ -174,7 +240,7 @@ is to lift it into the vocabulary — a **composition waist** whose algebra *is*
 - **Regulate, don't reach in.** A machine orchestrates its submachines by *deriving the coordinates they
   score and gate on*, or by **preempting with its own move** — never by editing them.
 
-## 8. The LLM parallel
+## 9. The LLM parallel
 
 A prompt that states a game's rules and asks an LLM to play is *exactly* this architecture, with two
 things left implicit:
@@ -192,10 +258,10 @@ would do differently are the three the explicitness buys: **assemble once and ru
 every step), **check it** (form and meaning, not "looks like it's playing"), and **share it** (a pack, not
 fragile prose).
 
-## 9. Falsifiers
+## 10. Falsifiers
 
-- **The tower does not bottom out.** If expressing a corpus keeps needing new *primitives* (not
-  assemblies), the basis is growing and the "handful" fails — the meter of §5.
+- **The tower does not bottom out.** If expressing a corpus keeps needing new **engine** features (not
+  assemblies), the machinery is growing and the bet has failed — the meter of §5.
 - **A lift that is a bridge.** A pack that "assembles" by deriving a soft readout from hard facts, or a
   computation as a rule, is the confident-wrong — the *join* was never met.
 - **Assembly that is a program.** An assembly that needs a loop, a branch, or a computation to land is
@@ -206,17 +272,20 @@ fragile prose).
 - **Analysis that lies.** A "won" reported past the search's bound without saying so; the honest outcome
   is *unknown within N*, and a full solve is a **tool** that says so.
 
-## 10. Open
+## 11. Open
 
-1. **The composition waist's shape.** Is the law one waist, or a family (a meet-composition, a
-   sum-composition)? How it carries cost and fidelity ([`shape_surface.md`](shape_surface.md) §5).
+1. **The composition's home.** Is the composition law a **machine** (rules that join parts) or a **tool** —
+   and how it carries cost and fidelity ([`shape_surface.md`](shape_surface.md) §5).
 2. **The landing vocabulary.** How a *requirement* is written so a landing can match it, and how a piece
    is *emitted* as data (the "assemble at runtime" mechanics).
 3. **The regulation in an assembly.** Whether an assembly *declares* the gates / score coordinates /
-   priorities of its parts (§7), or leaves them to the parts.
+   priorities of its parts (§8), or leaves them to the parts.
 4. **The verbs' homes.** Are `assemble` / `analyze` / `query` *packs*, or faces of one "language" pack —
    and which are libraries (in-engine) rather than engine features (D16).
-5. **The basis, tested.** Run the meter (§5) over a real corpus (the [`games.md`](games.md) /
-   [`mnk.md`](mnk.md) family first): how many bricks, how many machines.
-6. **The first slice.** Lift **one** composition law out of code and into the vocabulary (e.g. re-express
-   `boolean` or `taxonomy` as rules *in the language*) — the premise of the whole assembly idea.
+5. **The machinery, tested.** Run the meter (§5) over a real corpus (the [`games.md`](games.md) /
+   [`mnk.md`](mnk.md) family first): how many *machines* vs how many *engine changes*.
+6. **Boundedness, checked.** The safety condition is *the net is **bounded*** (§5, a finite reachability,
+   D57). The lint that a model is a bounded net — and the honest report when it is not — is the sibling of
+   the read-set lint.
+7. **The first slice.** Lift **one** composition out of code and into the vocabulary — re-express
+   `boolean` or `taxonomy` as rules *in the language* (or as a **table**) — the premise of assembly-as-data.

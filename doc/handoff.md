@@ -74,19 +74,28 @@ the docs map in [`README.md`](README.md).*
   [`pack_authoring.md`](notes/pack_authoring.md) §1/§4, [`games.md`](notes/games.md) §5,
   [`policy_engine.md`](notes/policy_engine.md) §1.3 and [`domino.md`](notes/domino.md) (the miner).
 
-- **NEXT — the tower / assembly — design note written (2026-12-30).**
+- **NEXT — the tower / assembly — design note + probes (2026-12-30).**
   [`assembly.md`](notes/assembly.md): a **prompt assembles a machine out of waists and points it at a
   goal**, then it runs autonomously (the tick; and the same is true of an LLM prompt). A **pack has three
   faces** — the *machine* (run), the *assembler* (build from a description), and the *assembly language*
   (the shapes, and how a requirement *lands* into a piece) — and four **verbs** (run / assemble / analyze
   / query) over the same substrate. Worked case: **`game` (machine + assembler) and `tic-tac-toe` as a
-  description** (the machine is assembled for it; the description can arrive at runtime). **Assembly
-  recurses** (bricks → submachines → machines) to a small **basis** — the **meet** (hard), the **sum**
-  (soft / *preferring*), and the **tool boundary** (math) — and its falsifiable meter is the
-  **assembly-to-brick ratio**. The missing piece is the **composition law as a waist** (today it is code:
-  `taxonomy` / `boolean` / `compile`). **Next: the first slice** — lift **one** composition law out of
-  code into the language (re-express `boolean` or `taxonomy` as `when / then` rules), the premise of
-  assembly-as-data.
+  description** (assembled for it; the description can arrive at runtime). **Assembly recurses** (machines
+  → submachines → …). **The bottom is the *machinery*, not a taxonomy of algebras** — the triple
+  substrate, the control, and the **tool seam** (match · join · closure · tool); there is **no algebra in
+  the engine**, and a machine is *simpler than its concept* (a lattice is a `below` relation + a closure,
+  not a theory). The machine spectrum is **table → rules → tool** (a hardcoded table *is* a machine). **A
+  theory is a machine** (the axioms are data): "group − associativity = ?" and the **circle of fifths** are
+  the same one machine — so reasoning *over* the algebras needs no new capability. **The machines are
+  Petri nets** (places = predicates, tokens = triples, transitions = rules; composition = *place-sharing* =
+  the shared coordinate; "the state space closes" = the net is **bounded**). **The language is bounded /
+  Datalog-shaped (not Turing complete); the *system* is Turing complete by delegation — a tool is a
+  black-box transition** (D59); the escapes to watch are minted names, unbounded facets, unstratified
+  negation. **Probes:** `bench_machine_flow.py --check` (a prompt assembles a flow/mix machine — water +
+  dirt = mud), `bench_machine_energy.py --check` (the flow **gated** on a *tool* — 2 kW → no mud, 4 kW →
+  mud), `bench_rule_triples.py --check`, and `rules.py` (`apply` / `step` / `run`). **Next: the first
+  slice** — lift **one** composition out of code into the language (re-express `boolean` or `taxonomy` as
+  `when / then` rules, or as a table), the premise of assembly-as-data.
 
 - **the search over readings — design + probe, done (2026-12-30, uncommitted).** Three things the
   tic-tac-toe / cow-game conversation settled, in a new note [`interpretations.md`](notes/interpretations.md):
