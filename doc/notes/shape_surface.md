@@ -160,6 +160,16 @@ wrong node) fools the coarse closure but not the sample — which is why the clo
 "apply it to a sample graph". Open before it is a *lint*: the alphabet's completeness (does any real
 mismatch factor into the fixed kinds?), a canonical shape form, and the cost/fidelity threshold.
 
+**Stress (`engine/benchmarks/bench_shape_stress.py --check`, green).** A family of 15 domains on three
+arrangements of the wall: the closure and the engine **agree 2/3** — the divergence is *exactly* the
+**off-axis** class (the value on a different node), so the coarse closure's false positives are named,
+and the sample application is what rejects them. At scale the compile is **2N judges** (both sides per
+edge), the load-time derive is **roughly linear**, and every read set stays bounded (D57). The
+**ordered** load-time derive reaches **any** chain length; the **search's** own derive is a fixpoint
+with a round budget and stops at **L = 7** — a real horizon (a long refinement chain is reached at
+load, but not by a stalled tick). A `refines` **cycle** is *refused at load* (D38, no fixpoint), and a
+**punned** node (used as a type and a predicate) gets **both** entailments.
+
 ## 6. The constraints — the "right shapes/patterns" the surface must embody
 
 1. **A shape is the unit of sharing** (roles + arrangement), not a term, not a rule

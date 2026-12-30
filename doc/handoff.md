@@ -491,7 +491,11 @@ the docs map in [`README.md`](README.md).*
   `hub:overBudget` wall: a **closure over the declarations** finds the adaptation and its cost (the
   edit distance — *what we found*, not a proven minimum), and the **engine** confirms it on a sample
   graph (a *path*, never a synthesized composite). Controls: an unreachable domain refuses; an
-  **arrangement trap** fools the coarse closure but not the sample.
+  **arrangement trap** fools the coarse closure but not the sample. A **stress probe**
+  (`engine/benchmarks/bench_shape_stress.py --check`, green) follows: the closure and the engine
+  **agree 2/3** (the divergence is *exactly* the off-axis class), the compile is **2N judges** and
+  roughly linear (D57-bounded), the **ordered** load-time derive reaches *any* chain while the
+  **search's** fixpoint stops at **L = 7**, and a `refines` **cycle** is refused at load (D38).
 
 **Intent as data ([`intent.md`](notes/intent.md) §8, freshest direction)**
 - First slice: `lp:Want` + one per-source scorer + the floor controller; re-express
