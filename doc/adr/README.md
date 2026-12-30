@@ -64,6 +64,8 @@ reasoning is in [`../notes/`](../notes/).
 | D57 | A variable predicate bounded by a declared class has a finite read set (2026-12-12) | implemented (2026-12-27). |
 | D58 | Memory: a ring of recent changes, kept current from the journal | implemented |
 | D59 | Algorithm judges: a judge whose query is code | implemented |
+| D60 | Translations: discover offline, apply at runtime | confirmed (the walk is built; the compiled lookup is not) |
+| D61 | One vocabulary: a single node kind, one relation (`vocab:refines`) | proposed |
 
 ## Status legend
 

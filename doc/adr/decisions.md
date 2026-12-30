@@ -1752,4 +1752,30 @@ The load-bearing choices:
 
 **Measured** (`bench_algorithms.py --check`): over a chain of 60 nodes it derives the **full closure (1830 facts) in one evaluation**, where a tick-per-step SPARQL fixpoint would take ~60 ticks; it is **inert until approved**, **not shape-checked** (a shape forbidding the predicate does not drop the facts), and **deterministic** across loads.
 
-**Not yet:** algorithm **controllers** (a code-computed *score* on an action proposer) — facts first (the agreement); the **loop-breaker**; and a UI surface for approving code (the engine method and `--trust-code` are the first cut).
+**Not yet:** algorithm **controllers** (a code-computed *score* on an action proposer) - facts first (the agreement); the **loop-breaker**; and a UI surface for approving code (the engine method and `--trust-code` are the first cut).
+
+## D60. Translations: discover offline, apply at runtime
+
+**Status:** confirmed (2026-12-30). The bounded walk is built; the compiled lookup is not.
+
+A tick **never composes a *new* translation**. It **applies** the translations it already has - the authored `lr:Translation`s plus the **compiled** macros - and nothing more. **Discovery** (the *multiround*: promote a found chain to an atomic translation, verify it, search again) is an **offline build step**, alongside the compile: run on the traces, **demand-driven**, verified against its expansion (the differential test), and **pinned to the model version** (D52).
+
+At runtime the tick moves in three tiers, and only the third is forbidden:
+
+| runtime move | what it does | verdict |
+|---|---|---|
+| **lookup** | apply one **compiled macro** (a hot pair) | best -- cheapest |
+| **bounded walk** | apply up to N **already-enabled** translations (the search) | the fallback |
+| **promotion** | compose a *new* atomic translation | **offline only** |
+
+Why: **determinism/replay** (D52) - a tick that promoted would grow the enabled set mid-run, so a replay could not reproduce it; **"the engine reads; it must not cause"** ([`policy_engine.md`](../notes/policy_engine.md) §1.19) - promoting writes a translation, an authoring act; **bounded tick cost** - the multiround composes the whole pair set (O(L²)); and the **review boundary** - a promoted macro is a new declared thing to ratify, not to grow silently. The honest outcome when neither a macro nor a walk reaches the shape is the **stall** (and the ask), never an invented reading.
+
+**Built:** the tick's bounded walk - a stalled `Engine.decide_actions` searches the enabled readings and applies **one** winning action, recording the chain (`bab8a57`). **Probes:** `bench_translation_compile.py` (the offline compile + the differential test) and `bench_search_rounds.py` (the multiround, geometric reach `R**k`). **Notes:** [`translations.md`](../notes/translations.md) §6/§9, [`interpretations.md`](../notes/interpretations.md) §5.
+
+## D61. One vocabulary: a single node kind, one relation
+
+**Status:** proposed (2026-12-30; probed, not built).
+
+Every concept - a class-like node and a token/predicate alike - is a single node kind, `a vocab:Vocabulary`; there is no "class vocabulary" beside a "token vocabulary", and **usage is position**, not kind. One relation refines them, `vocab:refines`, whose **entailment is position-determined**: a node used as a `rdf:type` object entails `?x a Super`, a node used in the predicate slot entails `?s Super ?o`. The compile emits one **constant-predicate** judge per (edge, side), so every read set stays **bounded** (D57) and the side the position does not use is inert. It is the same move the design already walks - *facet = feature = port = signature* ([`waists.md`](../notes/waists.md) §3), *word → term* and *role → predicate* are one resolve-late move ([`hubs.md`](../notes/hubs.md) §1), a type is a coordinate ([`matching.md`](../notes/matching.md) §3) - taken one step further: the class/property split is itself a carve ([`reuse.md`](../notes/reuse.md) §7).
+
+**Probed** (`bench_shape_language.py` --check): a class-like and a token refinement are the **same** `swap` kind; a **closure over the declarations** finds the shape adaptation (the edit distance, *what we found*) and the engine confirms it on a **sample graph**, with no composite built. **Stressed** (`bench_shape_stress.py` --check): the closure over-accepts **exactly** the off-axis class (the sample rejects them), the compile stays bounded and roughly linear, a `refines` **cycle** is refused at load (D38), and a **punned** node gets both entailments. **Not built:** the engine still has the two-relation taxonomy (`rdfs:subClassOf`/`subPropertyOf`). **Next:** lift `vocab:refines` into `taxonomy.py` (constant-predicate; a model with none is unchanged) - the first slice. **Notes:** [`shape_surface.md`](../notes/shape_surface.md) §5.

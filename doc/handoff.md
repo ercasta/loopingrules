@@ -6,6 +6,24 @@ the docs map in [`README.md`](README.md).*
 
 ## Current tasks (pick one)
 
+- **NEXT (2026-12-30) — the search + shape story: the two decisions, and the three wires it left.**
+  The stated goal — *fully wire search and translations* — **landed**: a stalled tick **searches** the
+  enabled readings and applies **one** winning action, recording the chain (`bab8a57`), and **judges
+  run on the read state**, so a reading wakes a judge (the fix in `dabcdee`). Everything after is
+  **probes and notes**, `--check` green: the shape language on **one vocabulary**
+  (`bench_shape_language.py`), its **stress** (`bench_shape_stress.py`), and the **multiround** compile
+  (`bench_search_rounds.py`). Two decisions are now recorded — **D60** (discover translations
+  *offline*, apply at runtime: **look up** a compiled macro, else a **bounded walk**, **never promote**)
+  and **D61** (one vocabulary: a single node kind, one relation `vocab:refines`, by position;
+  *proposed*). **The three wires, in order:** (1) **lift `vocab:refines` into `taxonomy.py`** —
+  constant-predicate entailment (D57-safe; a model with none is unchanged), the first slice of D61;
+  (2) the **`L = 7` derive horizon** — the tick's search fixpoint does not reach a long *judge* chain;
+  give it the load-time **topological order** (or more rounds); (3) the **compiled lookup** for D60 — a
+  small, hot macro table (the multiround as a build step) consulted before the walk. Still deferred:
+  `lr:cost` / `lr:fidelity` + the ask threshold, and the **pack signature**. Read
+  [`interpretations.md`](notes/interpretations.md), [`shape_surface.md`](notes/shape_surface.md),
+  [`translations.md`](notes/translations.md) §6/§9, and D60/D61.
+
 - **NEXT — the pack bootstrap; then "rules as triples" + a search pack.** The runtime bridge is
   **built and wired** (`engine/loopingrules/mapping.py`, `nl.py`), so the live thread is the **packs**
   (the bootstrap: **`boolean`** done, below; **lists/todos** and **planning** next) and the direction
