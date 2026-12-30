@@ -68,6 +68,10 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   **`when / then`** pair — a declarative pattern *condition* and an imperative **graph-edit** *action*
   (`add` / `remove` / `swap` / `collapse` / `interpose`, each costed); SPARQL is dropped entirely and the
   pattern is matched directly; a computed value (a `COUNT`) is a **tool**, not a rule.
+- [`assembly.md`](notes/assembly.md) — **the tower**: a prompt *assembles* a machine from waists and
+  points it at a goal; a pack has three faces (machine / assembler / assembly-language) and four verbs
+  (run / assemble / analyze / query); assembly **recurses** to a small basis (the meet, the sum, a tool
+  boundary); the missing piece is the **composition law as a waist**.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.

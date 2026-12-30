@@ -8,7 +8,9 @@
 can search, not a string we edit?" It takes the composition law of [`rule_ir.md`](rule_ir.md) and the
 shape-edit language of [`shape_surface.md`](shape_surface.md) §5 (D61) one step further: **drop SPARQL
 entirely** and make a rule a **`when / then` pair** — a declarative **condition** (a pattern) and an
-imperative **action** (a bounded sequence of graph edits). Read it with [`waists.md`](waists.md) §3–§4
+imperative **action** (a bounded sequence of graph edits). **The companion [`assembly.md`](assembly.md)**
+takes this up a level — what a *pack* is (a machine, an assembler, and a set of verbs) and how the whole
+tower stacks. Read it with [`waists.md`](waists.md) §3–§4
 (facet = feature = port = signature; a shape is an arrangement of ports; a monoid with absorbers) and
 §14–§16 (a pack's signature; the circles), [`translations.md`](translations.md) §9 and
 [`rule_ir.md`](rule_ir.md) (composition, the F0–F2 fragment), [`games.md`](games.md) §5 (why the `game`

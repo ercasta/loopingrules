@@ -74,6 +74,20 @@ the docs map in [`README.md`](README.md).*
   [`pack_authoring.md`](notes/pack_authoring.md) §1/§4, [`games.md`](notes/games.md) §5,
   [`policy_engine.md`](notes/policy_engine.md) §1.3 and [`domino.md`](notes/domino.md) (the miner).
 
+- **NEXT — the tower / assembly — design note written (2026-12-30).**
+  [`assembly.md`](notes/assembly.md): a **prompt assembles a machine out of waists and points it at a
+  goal**, then it runs autonomously (the tick; and the same is true of an LLM prompt). A **pack has three
+  faces** — the *machine* (run), the *assembler* (build from a description), and the *assembly language*
+  (the shapes, and how a requirement *lands* into a piece) — and four **verbs** (run / assemble / analyze
+  / query) over the same substrate. Worked case: **`game` (machine + assembler) and `tic-tac-toe` as a
+  description** (the machine is assembled for it; the description can arrive at runtime). **Assembly
+  recurses** (bricks → submachines → machines) to a small **basis** — the **meet** (hard), the **sum**
+  (soft / *preferring*), and the **tool boundary** (math) — and its falsifiable meter is the
+  **assembly-to-brick ratio**. The missing piece is the **composition law as a waist** (today it is code:
+  `taxonomy` / `boolean` / `compile`). **Next: the first slice** — lift **one** composition law out of
+  code into the language (re-express `boolean` or `taxonomy` as `when / then` rules), the premise of
+  assembly-as-data.
+
 - **the search over readings — design + probe, done (2026-12-30, uncommitted).** Three things the
   tic-tac-toe / cow-game conversation settled, in a new note [`interpretations.md`](notes/interpretations.md):
   (1) **there are only packs** — a "domain" is a pack; (2) a pack's rules are stated over the concepts it
