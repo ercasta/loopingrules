@@ -45,7 +45,10 @@ A chain that cannot reach a match, or a lossy one past the threshold, raises a h
 - **The fallback.** `Engine.decide_actions` competes as before; **only when nothing matches exactly**
   does it read the view through the translations into an **overlay**, retry the competition against
   that overlay, and take the winner if one appears. The overlay is **never merged** — not the sheet,
-  not the derived view.
+  not the derived view. It is two steps now (doc/notes/interpretations.md §5): the cheap depth-1
+  greedy read (`Engine._translate`, recency order), then, if that does not unstall, the **search**
+  over the readings (`Engine._search_unstall`). The greedy pass is the search's depth-1,
+  no-backtracking special case, so a chain the single pass misses is still reachable.
 - **Non-competing.** A translation is never a candidate; it only *awakens* a judge or a proposer.
 - **Disableable.** `lr:enabled false` turns one off; `Engine.set_translations(False)` turns the whole
   system off for a session (**the hallucination lever**, D37's shape).
@@ -87,7 +90,7 @@ Split by *when*; the first slice builds the third:
 |---|---|---|
 | **load** | resolve a signature by lowering terms to inner circles (the D54 compile-or-interpret choice) | no |
 | **match** | a `within`/`lower` read that brings a read set into a shape a rule expects (part of the read-set closure, not a step — [`policy_engine.md`](policy_engine.md) §1.19) | no |
-| **tick** | the fallback: nothing matched exactly, read through the translations and retry | **yes** |
+| **tick** | the fallback: nothing matched exactly, **search** the readings for a state an action applies in | **yes** |
 | **authoring** | the semantic parse is itself a lowering ([`matching.md`](matching.md) §4, "a trooper" → `armed`) | via the probe |
 | **verify** | the lints (meet, shape-wall, round-trip — [`policy_engine.md`](policy_engine.md) Open 21) | no |
 

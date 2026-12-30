@@ -4,9 +4,10 @@
 
 The toy `bench_search.py` proved the mechanism standalone; this runs it through the **engine** --
 `Engine.search` over `store.DeltaStack` -- so it can be pointed at real models. It builds a small
-project whose goal needs a concept no judge derives: the tick's single fallback reads the view through
-the enabled translations **once** (a flat depth, greedy); the **search** instead forks over the
-readings, gets one that dead-ends, backs out, and finds the chain that carries the goal.
+project whose goal needs a concept no judge derives: the **search** forks over the readings, gets one
+that dead-ends, backs out, and finds the chain that carries the goal. Part 5 runs it through the
+**tick** itself (`Engine.decide_actions`): a stall the greedy single pass cannot unstall is reached
+by the search, and only the one winning action is applied (doc/notes/interpretations.md §6).
 
 Nothing is applied: the sheet is byte-for-byte what it was after the search (the tree is virtual).
 """
@@ -77,6 +78,20 @@ COUNTER_SHEET = """
 ex:c ex:steps 0 .
 """
 
+# A third model: the same readings, plus a **proposer** that needs the goal concept, and a flat depth
+# of 2. The tick stalls (no `ex:value` anywhere); the greedy single pass cannot chain the two
+# readings (in IRI order it looks at `ex:numberIsValue` before its prerequisite `ex:rawIsNumber`);
+# the **search** forks, gets the raw->number hop, then the number->value hop, and reaches the goal.
+TICK_MODEL = MODEL + """
+lr:translations lr:depth 2 .
+
+ex:take a lr:ActionProposer ; rdfs:label "take the doubled 42" ;
+  lr:where "?x ex:doubled ?d . FILTER(?d = 42)" ;
+  lr:consideration [ lr:pattern "?x ex:doubled ?d" ; lr:weight 1 ] ;
+  lr:params "x" ;
+  lr:insert "?x ex:taken true" .
+"""
+
 
 def _project(root: Path, model: str = MODEL, sheet: str = SHEET) -> Project:
     root.mkdir(parents=True, exist_ok=True)
@@ -139,8 +154,27 @@ def run() -> bool:
         ok = ok and plan is not None and [s.kind for s in plan.steps] == ["move", "move", "move"]
         ok = ok and set(counter.sheet) == before_counter and no_moves is None
 
+        print("\nPart 5 -- the tick searches (a stall the greedy single pass cannot unstall)\n")
+        tick = Engine(_project(Path(d) / "tick", TICK_MODEL, SHEET))
+        _read, used = tick._translate()
+        result = tick.step()
+        report = result.report
+        print(f"    greedy single pass    {[t.name for t in used]}  (reads a colour as a value first;")
+        print("                           it never chains the raw -> number -> value path)")
+        print(f"    tick status           {result.status}")
+        print(f"    found reading chain   {report.translated}")
+        print(f"    states                {report.explored} explored, {report.pruned} pruned")
+        print(f"    applied               "
+              f"{'; '.join(' '.join(x.n3() for x in t) for t in sorted(result.application.inserts, key=str))}")
+        print("    only the one winning action is applied: the reading chain itself is not merged")
+        ok = ok and result.status == "applied"
+        ok = ok and report.translated == ["a raw count is a number", "a number is a value"]
+        ok = ok and (EX.a, EX.taken, Literal(True)) in tick.sheet
+        ok = ok and not list(tick.sheet.triples((None, EX.value, None)))  # the reading stayed a reading
+
     print("\nPASS: through the engine, the search finds the two-reading chain by backtracking, leaves\n"
-          "  the sheet untouched, and returns the honest stall when it cannot reach the goal."
+          "  the sheet untouched, and returns the honest stall when it cannot reach the goal; and the\n"
+          "  tick itself searches a stall the greedy single pass cannot unstall."
           if ok else "FAIL: the chain was not found, the sheet changed, or a stall was not honest.")
     return ok
 

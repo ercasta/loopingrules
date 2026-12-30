@@ -50,12 +50,16 @@ the docs map in [`README.md`](README.md).*
   so a winning reading must be cost-bounded. **Built in the engine (2026-12-30):** `store.DeltaStack`
   (the delta stack) and `Engine.search(goal, depth, ...)` (`engine/loopingrules/search.py`) — a DFS
   over the engine's readings **and its moves** (action proposers, `include_moves=True`), with
-  `engine/benchmarks/bench_search_engine.py --check` and `engine/tests/test_search.py` (suite **143
-  passed**). **Remaining (to complete the design):** wire the search into the tick (a stalled tick
-  searching instead of the single fallback `_translate`) + the commit policy + recording the winning
-  chain (D52); add `lr:cost` / `lr:fidelity` to a translation (today every reading is exact, so the ask
-  threshold has nothing to bite on); and the **pack signature** — provides/requires, so "does this pack
-  fit?" is a lint (a pack can already declare `lr:Translation`; only the *signature* is missing).
+  `engine/benchmarks/bench_search_engine.py --check` and `engine/tests/test_search.py`. **Wired into
+  the tick (2026-12-30):** a stalled `decide_actions` now **searches** the readings
+  (`Engine._search_unstall`) for a state where a proposer applies — the greedy depth-1 `_translate` is
+  its fast path — and commits only the **one** winning action, never merging the reading. The winning
+  **chain** reaches the tick report (`TickReport.translated`, `explored`/`pruned`) and the activity
+  record (`choice.readings`, pinned with the flat depth, D52); the speculative tree is not kept.
+  `bench_search_engine.py --check` covers the tick (suite **145 passed**). **Remaining:** add `lr:cost`
+  / `lr:fidelity` to a translation (today every reading is exact, so the ask threshold has nothing to
+  bite on); and the **pack signature** — provides/requires, so "does this pack fit?" is a lint (a pack
+  can already declare `lr:Translation`; only the *signature* is missing).
 
 - **the rest of the tidy — the README / guide / book pass, and a code pass.** Sweep batches 1–3 are done
   (map complete, dead links de-linked, note banners + the dead notes, ADR statuses, note bodies), and

@@ -1,10 +1,11 @@
 """The search: explore readings (and moves) to reach a goal (doc/notes/interpretations.md).
 
-The engine's tick competes **once** at a state; when nothing applies (a stall) it reads the view
-through the enabled translations into **one** fallback overlay (recency order, a flat depth) and
-retries. The **search** generalises that fallback: from the current state it **forks** over the
-readings -- and, optionally, the **moves** (applications) -- explores each as a delta on a
-`store.DeltaStack`, and **backs out** of the ones that dead-end.
+The engine's tick competes **once** at a state; when nothing applies (a stall) it **searches** the
+readings -- the same depth-first walk -- for a state where a proposer applies, then commits the one
+winning action (doc/notes/interpretations.md §6). The search **forks** over the readings -- and,
+optionally, the **moves** (applications) -- explores each as a delta on a `store.DeltaStack`, and
+**backs out** of the ones that dead-end. (The single greedy pass, `Engine._translate`, is the
+depth-1, recency-ordered special case of this walk.)
 
 It is ordinary depth-first search with chronological backtracking:
 
@@ -85,15 +86,18 @@ def derive(base: Graph, judges, prefixes: str, rounds: int = 8) -> set:
 
 
 def readings(view: Graph, engine, prefixes: str) -> list[Step]:
-    """Every enabled translation that fires on `view` and says something new, as a delta. Honours
-    the session switch (`Engine.set_translations`): off, there are no readings."""
+    """Every enabled translation that fires on `view` and says something new, as a delta, in
+    **recency** order (the newest change's vocabulary first -- the same policy as the single
+    fallback, `translations.md` §3). Honours the session switch (`Engine.set_translations`): off,
+    there are no readings."""
     if not getattr(engine, "translations_on", True):
         return []
+    from .translations import rank
+    enabled = [t for t in engine.translations if t.enabled]
     out = []
     known = set(view)
-    for t in engine.translations:
-        if not t.enabled:
-            continue
+    journal = getattr(engine.project, "journal", [])
+    for t in rank(enabled, journal):
         fresh = set(view.query(prepared(prefixes + t.query)).graph) - known
         if fresh:
             out.append(Step("read", t.name, set(), fresh))
@@ -140,8 +144,9 @@ def search(engine, goal, *, max_depth: int = 4, include_moves: bool = False) -> 
         cs = readings(view, engine, prefixes)
         if include_moves:
             cs += moves(view, engine, prefixes)
-        # readings first (understand the state), then moves (best scored first): a deterministic order
-        return sorted(cs, key=lambda s: (s.cost, 0 if s.kind == "read" else 1, -s.score, s.name))
+        # a *stable* order: readings first (recency, from `readings`), then moves (best score first).
+        # Stability keeps the recency policy for reads while `-score` still ranks the moves.
+        return sorted(cs, key=lambda s: (s.cost, 0 if s.kind == "read" else 1, -s.score))
 
     def dfs(stack: DeltaStack, steps: list, depth: int) -> Found | None:
         stats["explored"] += 1

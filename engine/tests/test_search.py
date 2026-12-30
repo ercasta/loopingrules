@@ -130,3 +130,61 @@ def test_search_plans_with_moves(tmp_path):
     assert [s.kind for s in plan.steps] == ["move", "move", "move"]
     assert set(eng.sheet) == before                  # the plan is not applied
     assert eng.search(goal, max_depth=3, include_moves=False) is None   # readings alone cannot
+
+
+# --- the tick searches (a stalled tick, not one greedy pass) ---------------------------------
+
+# The order matters: a stalled tick first tries the greedy depth-1 read (recency, here IRI order),
+# which reads `ex:numberIsValue` before its prerequisite `ex:rawIsNumber` and so never chains them.
+# The search forks, gets the raw->number hop, then the number->value hop, and reaches the goal.
+TICK_MODEL = """
+@prefix ex:   <urn:ex:> .
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ex:doubled a lr:Judge ; rdfs:label "double the value" ;
+  lr:query "CONSTRUCT { ?x ex:doubled ?d } WHERE { ?x ex:value ?v . BIND(?v * 2 AS ?d) }" .
+
+ex:numberIsValue a lr:Translation ; rdfs:label "a number is a value" ;
+  lr:query "CONSTRUCT { ?x ex:value ?v } WHERE { ?x ex:number ?v }" .
+ex:rawIsNumber a lr:Translation ; rdfs:label "a raw count is a number" ;
+  lr:query "CONSTRUCT { ?x ex:number ?v } WHERE { ?x ex:raw ?v }" .
+
+ex:take a lr:ActionProposer ; rdfs:label "take the doubled 42" ;
+  lr:where "?x ex:doubled ?d . FILTER(?d = 42)" ;
+  lr:consideration [ lr:pattern "?x ex:doubled ?d" ; lr:weight 1 ] ;
+  lr:params "x" ;
+  lr:insert "?x ex:taken true" .
+
+lr:translations lr:depth 2 .
+"""
+
+TICK_SHEET = """
+@prefix ex: <urn:ex:> .
+ex:a ex:raw 21 .
+"""
+
+
+def test_a_stalled_tick_searches_the_readings(tmp_path):
+    eng = _engine(tmp_path, TICK_MODEL, TICK_SHEET)
+    # the greedy depth-1 read finds only the first hop -- and in IRI order it looks at
+    # `numberIsValue` before its prerequisite, so it can never chain them.
+    _read, used = eng._translate()
+    assert [t.name for t in used] == ["a raw count is a number"]
+    # the search (the tick's fallback) reaches the goal the greedy pass cannot.
+    best, report = eng.decide_actions()
+    assert best is not None and best.operation.name == "take the doubled 42"
+    assert report.translated == ["a raw count is a number", "a number is a value"]
+    assert report.explored > 0
+
+
+def test_the_winning_reading_chain_is_recorded(tmp_path):
+    (tmp_path / "package.ttl").write_text(PACKAGE, encoding="utf-8")
+    (tmp_path / "model.ttl").write_text(TICK_MODEL, encoding="utf-8")
+    (tmp_path / "sheet.ttl").write_text(TICK_SHEET, encoding="utf-8")
+    eng = Engine(Project.load(tmp_path, persist=True), activity_path=tmp_path / "activity.jsonl")
+    assert eng.step().status == "applied"
+    [rec] = eng.activity_log()
+    # D52: the chain the decision leaned on is durable, pinned with the flat depth (translations.md §4)
+    assert rec["choice"]["readings"] == ["a raw count is a number", "a number is a value"]
+    assert rec["readings"]["depth"] == 2

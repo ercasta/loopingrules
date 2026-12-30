@@ -37,3 +37,7 @@ class TickReport:
     # the fallback's chain (doc/notes/translations.md): the translations a stalled tick read through,
     # in order. Empty when the tick matched exactly. The decision's explanation, not a triple's.
     translated: list[str] = field(default_factory=list)
+    # the search that found that chain (doc/notes/interpretations.md §5): how many states it explored
+    # and pruned. The winning chain is kept; the speculative tree is not. Zero when no search ran.
+    explored: int = 0
+    pruned: int = 0

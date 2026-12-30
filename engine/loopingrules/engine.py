@@ -683,12 +683,13 @@ class Engine:
         self.translations_on = bool(on)
 
     def _translate(self) -> tuple[Graph, list]:
-        """The fallback: read the current view through the enabled translations, in **recency**
-        order, up to the flat **depth** (N), each pass seeing the previous one's triples. Returns
-        (the translated triples, the chain that fired). It is a **reading**: the triples are never
-        merged into the view or the sheet, only used to retry the competition once."""
+        """The greedy depth-1 read: read the current view through the enabled translations, in
+        **recency** order, up to the flat **depth** (N), each pass seeing the previous one's triples.
+        Returns (the translated triples, the chain that fired). It is a **reading**: the triples are
+        never merged into the view or the sheet. It is the fast path a stalled tick tries before the
+        **search** (`_search_unstall`), of which it is the depth-1, no-backtracking special case."""
         enabled = [t for t in self.translations if t.enabled]
-        if not enabled or self.translation_depth <= 0:
+        if not enabled or self.translation_depth <= 0 or not self.translations_on:
             return Graph(), []
         prefixes = prologue(self.model, self.sheet)
         out = Graph()
@@ -712,8 +713,8 @@ class Engine:
         """Explore readings (and, optionally, moves) to a state where `goal(view)` holds: a
         depth-first search with a per-node **cursor**, a **visited set** and a **one-step
         surrender** (doc/notes/interpretations.md §5). Nothing is applied -- the caller decides
-        whether to apply the winning path. The tick is unchanged; this is a tool the loop (or a
-        probe) may call, and it is what generalises the single fallback `_translate` reads."""
+        whether to apply the winning path. The tick uses it (`_search_unstall`) when it stalls; this
+        is the same tool a loop or a probe may call directly."""
         from . import search as search_mod
         return search_mod.search(self, goal, max_depth=max_depth, include_moves=include_moves)
 
@@ -728,9 +729,11 @@ class Engine:
         `record`: write the decision to the acquisition log (the choice and the full support),
         which is what the tick does (`step`) and inspection does not.
 
-        When nothing matches exactly, the tick **falls back** to the translations
-        (doc/notes/translations.md): it reads the view through them into an overlay (recency order,
-        a flat depth), retries the competition against that overlay, and never merges it.
+        When nothing matches exactly, the tick **falls back** (doc/notes/interpretations.md §5):
+        first the cheap depth-1 greedy read (`_translate`, recency order), then -- if that does not
+        unstall -- the **search** over the readings (depth-first to the flat depth N) for a state
+        where a proposer applies. The reading is a *reading*: never merged into the sheet or the
+        shared view, only used to reach the one winning action (which *is* applied).
         """
         self._begin()
         report = TickReport()
@@ -738,40 +741,32 @@ class Engine:
         prefixes = prologue(self.model, self.sheet)
         thresholds = self._bucket_thresholds
 
-        def compete(base: Graph, matcher) -> list[Candidate]:
-            out: list[Candidate] = []
-            for p in self.action_proposers:
-                if not self._awake(p):
-                    continue
-                report.consulted.append(p.name)
-                # why this proposer is awake: the judges it names that produced a report this tick
-                woken = tuple((d.name, d.comment) for d in self.judges
-                              if d.iri in p.listens_to and self.derived.outputs.get(d.iri))
-                for app in match(base, p.operation, self.model, matcher):
-                    build(app, base, self.model, matcher)
-                    self._protect_knowledge([app])
-                    if not app.valid or empty(app):
-                        continue
-                    # postconditions hold; the shapes don't gate an action (domino.md)
-                    if not tick.check(app, self.resulting_state(app, base), shacl=False):
-                        continue
-                    score = p.score(base, app.bindings, prefixes)
-                    reasons = tuple(p.breakdown(base, app.bindings, prefixes))
-                    out.append(Candidate(p, app, score, reasons, woken))
-            return out
-
-        candidates = compete(self.view, self._matcher or RdflibMatcher(self.view))
+        candidates = self._compete(self.view, self._matcher or RdflibMatcher(self.view),
+                                   report=report, tick=tick, prefixes=prefixes)
         winner = select_action(candidates, thresholds)
-        if winner is None and self.translations_on and self.translations:
-            read, used = self._translate()  # the fallback: a shape read as another shape
+        if winner is None:
+            # the fallback (doc/notes/interpretations.md §5): nothing matched exactly. First the
+            # cheap depth-1 greedy read (recency), then -- if that does not unstall -- the **search**
+            # over the readings for a state where a proposer applies. Neither merges the reading;
+            # only the one winning action is applied.
+            def take(base: Graph):
+                reached = self._compete(base, RdflibMatcher(base), report=report,
+                                        tick=tick, prefixes=prefixes)
+                return select_action(reached, thresholds), reached
+
+            read, used = self._translate()
             if used:
                 report.translated = [t.name for t in used]
                 graphs = list(self.view.graphs) if isinstance(self.view, Union) else [self.view]
-                base = Union(*graphs, read)
-                found = compete(base, RdflibMatcher(base))
-                fallback_winner = select_action(found, thresholds)
+                fallback_winner, reached = take(Union(*graphs, read))
                 if fallback_winner is not None:
-                    winner, candidates = fallback_winner, found
+                    winner, candidates = fallback_winner, reached
+            if winner is None:
+                found = self._search_unstall(report, tick, prefixes)
+                if found is not None:
+                    fallback_winner, reached = take(found.state)
+                    if fallback_winner is not None:
+                        winner, candidates = fallback_winner, reached
         report.consulted = list(dict.fromkeys(report.consulted))
         for c in candidates:
             report.records.append(Record(c.proposer.name, str(c.application.operation.iri),
@@ -780,10 +775,63 @@ class Engine:
                                          comment=c.proposer.comment, woken_by=list(c.woken_by),
                                          reasons=list(c.reasons)))
         if record and winner is not None:
-            self.record_action(winner, candidates)  # the acquisition record (doc/notes/domino.md)
+            self.record_action(winner, candidates, report)  # the acquisition record (domino.md)
         return (winner.application if winner else None), report
 
-    def record_action(self, winner, candidates) -> dict | None:
+    def _compete(self, base: Graph, matcher, report: TickReport | None = None,
+                 tick: "_Tick | None" = None, prefixes: str | None = None) -> list[Candidate]:
+        """The competition at one state: every **awake** proposer's applicable, built action, scored
+        (doc/notes/domino.md). The SHACL shapes do **not** gate an action, because reaching a valid
+        state may mean passing through an invalid one. `report`, when given, collects who was
+        consulted and why each proposer woke; the search's goal passes none, so a speculative node
+        never pollutes the tick's report."""
+        tick = tick or _Tick(self)
+        prefixes = prefixes if prefixes is not None else prologue(self.model, self.sheet)
+        out: list[Candidate] = []
+        for p in self.action_proposers:
+            if not self._awake(p):
+                continue
+            if report is not None:
+                report.consulted.append(p.name)
+            # why this proposer is awake: the judges it names that produced a report this tick
+            woken = tuple((d.name, d.comment) for d in self.judges
+                          if d.iri in p.listens_to and self.derived.outputs.get(d.iri))
+            for app in match(base, p.operation, self.model, matcher):
+                build(app, base, self.model, matcher)
+                self._protect_knowledge([app])
+                if not app.valid or empty(app):
+                    continue
+                # postconditions hold; the shapes don't gate an action (domino.md)
+                if not tick.check(app, self.resulting_state(app, base), shacl=False):
+                    continue
+                score = p.score(base, app.bindings, prefixes)
+                reasons = tuple(p.breakdown(base, app.bindings, prefixes))
+                out.append(Candidate(p, app, score, reasons, woken))
+        return out
+
+    def _search_unstall(self, report: TickReport, tick: _Tick, prefixes: str):
+        """The generalised fallback (doc/notes/interpretations.md §5): a stalled tick **searches** the
+        readings -- depth-first, to the flat depth N -- for a state where a proposer applies, and
+        returns that `Found` (nothing applied, the tree virtual). `Engine._translate` is the depth-1,
+        recency-ordered special case; the search **backtracks**, so a chain the single greedy pass
+        misses is still reachable. None when there is nothing to search."""
+        depth = self.translation_depth
+        if depth <= 0 or not self.translations_on or not self.translations:
+            return None
+        from . import search as search_mod
+        thresholds = self._bucket_thresholds
+
+        def applies(view: Graph) -> bool:
+            return select_action(self._compete(view, RdflibMatcher(view), tick=tick, prefixes=prefixes),
+                                 thresholds) is not None
+
+        found = search_mod.search(self, applies, max_depth=depth, include_moves=False)
+        if found is not None:
+            report.translated = [s.name for s in found.steps]  # the winning chain (an explanation)
+            report.explored, report.pruned = found.explored, found.pruned
+        return found
+
+    def record_action(self, winner, candidates, report: TickReport | None = None) -> dict | None:
         """Append one action-proposer decision to the acquisition log (doc/notes/domino.md): the
         state's reference, the choice with its utility, and the full **support** -- every competing
         action. The miner reads the not-chosen side from the support; the replay re-runs the context
@@ -798,6 +846,13 @@ class Engine:
         rec["choice"]["comment"] = winner.proposer.comment
         rec["choice"]["reasons"] = [{"reason": r, "contribution": float(v)} for r, v in winner.reasons]
         rec["choice"]["woken_by"] = [{"judge": n, "comment": c} for n, c in winner.woken_by]
+        if report is not None and report.translated:
+            # the reading chain the decision leaned on (doc/notes/translations.md §4, D52): the
+            # enabled set and the flat depth are pinned by the model version; the chain is *why* the
+            # action was reachable. The speculative tree is not kept -- only the winning path.
+            rec["choice"]["readings"] = list(report.translated)
+            rec["readings"] = {"chain": list(report.translated), "depth": self.translation_depth,
+                               "explored": report.explored, "pruned": report.pruned}
         for entry, c in zip(rec["support"], candidates):
             entry["proposer"] = c.proposer.name
             entry["utility"] = float(c.score)

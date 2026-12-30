@@ -1,6 +1,7 @@
 # Interpretations: searched readings over a free state
 
-> **Design note** — discussion, not a decision. Nothing here is built.
+> **Design note** — partly built: the delta stack (`store.DeltaStack`), `Engine.search`, and its
+> **wiring into the tick's fallback** (`Engine._search_unstall`). Discussion, not a decision.
 
 *Design note, 2026-12-30, out of the tic-tac-toe / cow-game conversation. It answers one question —
 **how does a pack's rule reach material it does not name?** — with: the state is free, a **meaning is
@@ -264,11 +265,16 @@ The reading, and the falsifiers:
    [`matching.md`](matching.md) §5's costs), are a benchmark.
 4. **The signature's budget.** Include the remaining N in the visited signature (complete but larger)
    or not (smaller, incomplete)?
-5. **The commit policy.** When the search stops and commits: a goal reached, a cost floor, or the
-   budget exhausted.
-6. **Where the search runs.** The mechanism is built (`Engine.search` + `store.DeltaStack`); the open
-   question is whether the *tick* ever calls it — a stalled tick searching instead of a single fallback
-   — or it stays a tool the loop drives.
-7. **Where an interpretation is recorded.** The winning chain is journaled (D52 needs the enabled set
-   and N pinned to the model version, [`translations.md`](translations.md) §4); the speculative tree is
-   not. Confirm that a lost exploration never needs replaying.
+5. **The commit policy.** *Built (2026-12-30).* A stalled tick first tries the cheap depth-1 greedy
+   read (`Engine._translate`), then the **search** (`Engine._search_unstall`); it stops and commits
+   only when a state where a proposer applies is reached, applies the **one** winning action, and
+   never merges the reading. A budget exhausted with no goal is the **honest stall** -- the ask is
+   the fallback, never a guess.
+6. **Where the search runs.** *Built (2026-12-30).* The tick calls it: a stalled `decide_actions`
+   searches the readings for a state where a proposer applies (`include_moves=False` -- the readings
+   carry the state, the one winning action is the commit). `Engine.search` stays the tool a loop or
+   a probe drives directly; a **move plan** (`include_moves=True`) is that tool's, not the tick's.
+7. **Where an interpretation is recorded.** *Built (2026-12-30).* The winning chain reaches the tick
+   **report** (`TickReport.translated`, with `explored`/`pruned`) and the durable **activity record**
+   (`choice.readings`, plus a `readings` block pinning the flat depth, D52; the model version already
+   pins the enabled set). The speculative tree is not kept -- a lost exploration never needs replaying.
