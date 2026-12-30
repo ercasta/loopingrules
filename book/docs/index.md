@@ -1,78 +1,50 @@
-# LoopingRules — how it works, and why
+# LoopingRules — a society of small rules
 
-**A machine that decides from declared data — and can say why.**
+**A machine that decides by a crowd of tiny rules, each of which knows almost nothing, reading and
+writing one shared board of statements — and able to show its work.**
 
-This is the *guided tour*. It explains **how the machine works** and **why it is shaped the way it
-is** — the forces it tames, and where the naive fix fails — and it doubles as a **review**: what is
-hardcoded, what actually works, what scales, and what cannot yet.
-
-It is not a reference guide (that is [`doc/`](https://github.com/ercasta/loopingrules/tree/main/doc))
-and not a decision log (that is
-[`doc/adr/`](https://github.com/ercasta/loopingrules/blob/main/doc/adr/README.md)).
+This is a book about that machine. It is written as a series of short chapters, in the spirit of Marvin
+Minsky's *The Society of Mind*: one idea to a chapter, each carried by a story or a real example, each
+resting on the one before. It is not a reference manual and not a decision log. It is an **explanation**
+— how the machine works, and, just as often, why it was built the way it was and where the idea runs
+out.
 
 !!! quote "The house rule"
-    Every number in this book is a **real run**, pasted verbatim. A claim with no run behind it is an
-    opinion, and it is marked as one.
+    **A story may be a story; a number must be a run.** Prose here is allowed to be prose. But every
+    claim about how the machine *behaves* is backed by a real run, pasted as it came out — and every
+    place the metaphor strains is marked, in a short note that closes each chapter: **"Where the story
+    stops."**
 
----
+## How this book is written
 
-## The unit: a force
+- **Short chapters, in order.** Each one introduces a single idea and assumes the ones before it. Start
+  at the beginning; the machine is easier to explain by building it up than by naming its parts.
+- **A recurring honesty beat.** The rule above is not decoration. This machine is small and real, and it
+  is easy to make it sound cleverer than it is. Each chapter ends by saying plainly where the story
+  stops and the mechanism begins.
+- **The frontier is marked.** The book covers what is built today, and then goes on, clearly labelled,
+  to the parts that are still being worked out. Nothing unbuilt is described as if it shipped.
 
-A chapter is one **force the design tames**, not a feature or a file — and every chapter has the same
-stops:
+## The shape of the book
 
-> **force → why the obvious fix fails → what we do → read the code → audit → references**
+| Part | What it introduces |
+|---|---|
+| **[I · The promise](part-1-the-promise.md)** | Why a crowd of small rules at all: the sheet, the smallest move, and the rule that nothing is hidden. |
+| **II · The board** | The shared ground the rules read and write, and where the world outside it enters. |
+| **III · The society of moves** | What *can* happen, what *should* happen, and how one voice wins each step. |
+| **IV · The judges** | Statements that are *consequences*, kept current by the machine. |
+| **V · Memory and time** | What just happened, the journal, and taking a step back. |
+| **VI · Reading the world** | One sentence meeting many domains, reading one shape as another, and when to ask. |
+| **VII · Growing** | Learning a move from watching, and the vocabulary that grows with use. |
+| **VIII · The honest edge** | Where this machine ends and the metaphor begins. |
 
-Four of the six stops are links or executables. The only owned prose is the two or three sentences
-that tie them together.
-
-<div class="grid cards" markdown>
-
-- :material-cog:{ .lg .middle } **How a decision is made**
-
-    ---
-
-    The anatomy of a tick: the five roles — **support, staging, selection, scoring, projection** —
-    and which language each is written in.
-
-    [:octicons-arrow-right-24: The anatomy](the-decision.md)
-
-- :material-table-large:{ .lg .middle } **The forces — the matrix**
-
-    ---
-
-    Thirteen forces in one spreadsheet: the ceiling, the naive thing that fails, the pattern, the
-    decision, **where to read the code**, and the honest **audit**.
-
-    [:octicons-arrow-right-24: The matrix](forces.md)
-
-- :material-numeric-3-circle:{ .lg .middle } **Pilot — `operation × bindings`**
-
-    ---
-
-    The template applied end to end. Why scoring every application is ruinous (slope `2.00`,
-    `3191×`), the two-level fix, and the exact methods to read.
-
-    [:octicons-arrow-right-24: The pilot](pilot-binding-combinatorics.md)
-
-- :material-clipboard-check:{ .lg .middle } **State of the machine**
-
-    ---
-
-    The **generated** audit: which benches pass, the test inventory, hardcoded *flags*, and every
-    recorded open point.
-
-    [:octicons-arrow-right-24: The audit](state-of-the-machine.md)
-
-</div>
+Only the first part is written so far. The book grows a part at a time, and each part is finished — with
+its real runs — before the next begins.
 
 ## How to read it
 
-- **Recapping or onboarding:** start with [how a decision is made](the-decision.md) — the anatomy —
-  then **F1 → F3** in [the matrix](forces.md) — what the machine *is* — then F4–F13 for the *why*. The
-  [pilot](pilot-binding-combinatorics.md) shows the full depth one chapter reaches.
-- **Reviewing the implementation:** the *Read the code* column is your reading path; the *audit* is
-  the finding, and [state of the machine](state-of-the-machine.md) is the re-runnable half.
+Read it front to back, once. The chapters are short on purpose. If you want the code and the proofs
+behind a chapter, they are anchored where the chapter leans on them; if you want the full record, the
+[evidence](state-of-the-machine.md) is re-runnable.
 
-!!! tip "It reads on a phone"
-    Every page is built to read comfortably on a small screen.
+*Start here: [Part I · The promise →](part-1-the-promise.md)*
