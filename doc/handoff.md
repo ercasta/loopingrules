@@ -34,6 +34,29 @@ the docs map in [`README.md`](README.md).*
   [`pack_authoring.md`](notes/pack_authoring.md) §1/§4, [`games.md`](notes/games.md) §5,
   [`policy_engine.md`](notes/policy_engine.md) §1.3 and [`domino.md`](notes/domino.md) (the miner).
 
+- **the search over readings — design + probe, done (2026-12-30, uncommitted).** Three things the
+  tic-tac-toe / cow-game conversation settled, in a new note [`interpretations.md`](notes/interpretations.md):
+  (1) **there are only packs** — a "domain" is a pack; (2) a pack's rules are stated over the concepts it
+  **requires**, and a pack supplies the **translations** that read its material onto them (a role binding
+  is the degenerate case, cost 0); (3) the engine **searches** the readings — fork, explore, back out —
+  instead of relying on a binding: a **delta stack** over an overlay, a **per-node cursor** (each
+  alternative tried once), a **visited set** (no state walked twice), a **one-step surrender** (the pop
+  that makes it a tree walk), bounded by forks × N, with a **consolidation cache** for reach. The probe
+  **`engine/benchmarks/bench_search.py --check`** is green: a `geometry` + `games` framework and two
+  instance packs (tic-tac-toe, cow-game) that share the concepts, readings only and **no bindings** — the
+  engine *finds* the reading by search alone (alice wins tic-tac-toe, bob the cow game); the cursor +
+  visited set walk the tree once (37 states vs 60 without); every reading is F0 and mints no names (the
+  check that keeps the space finite); and a *lossy* shortcut past the ask threshold fires a bogus winner,
+  so a winning reading must be cost-bounded. **Built in the engine (2026-12-30):** `store.DeltaStack`
+  (the delta stack) and `Engine.search(goal, depth, ...)` (`engine/loopingrules/search.py`) — a DFS
+  over the engine's readings **and its moves** (action proposers, `include_moves=True`), with
+  `engine/benchmarks/bench_search_engine.py --check` and `engine/tests/test_search.py` (suite **143
+  passed**). **Remaining (to complete the design):** wire the search into the tick (a stalled tick
+  searching instead of the single fallback `_translate`) + the commit policy + recording the winning
+  chain (D52); add `lr:cost` / `lr:fidelity` to a translation (today every reading is exact, so the ask
+  threshold has nothing to bite on); and the **pack signature** — provides/requires, so "does this pack
+  fit?" is a lint (a pack can already declare `lr:Translation`; only the *signature* is missing).
+
 - **the rest of the tidy — the README / guide / book pass, and a code pass.** Sweep batches 1–3 are done
   (map complete, dead links de-linked, note banners + the dead notes, ADR statuses, note bodies), and
   the runtime + pack work below is all uncommitted. What remains: the root `README.md` (still the

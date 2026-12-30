@@ -1,0 +1,132 @@
+"""The delta stack and the search over readings (doc/notes/interpretations.md)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from rdflib import Graph, Namespace, URIRef
+
+from loopingrules.engine import Engine
+from loopingrules.project import Project
+from loopingrules.store import DeltaStack
+
+EX = Namespace("urn:ex:")
+
+PACKAGE = """
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+<urn:lr:package:probe> a lr:Package ; dcterms:title "probe" ; lr:version "0.1.0" .
+"""
+
+MODEL = """
+@prefix ex:   <urn:ex:> .
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ex:doubled a lr:Judge ; rdfs:label "double the value" ;
+  lr:query "CONSTRUCT { ?x ex:doubled ?d } WHERE { ?x ex:value ?v . BIND(?v * 2 AS ?d) }" .
+
+ex:rawIsNumber a lr:Translation ; rdfs:label "a raw count is a number" ;
+  lr:query "CONSTRUCT { ?x ex:number ?v } WHERE { ?x ex:raw ?v }" .
+ex:numberIsValue a lr:Translation ; rdfs:label "a number is a value" ;
+  lr:query "CONSTRUCT { ?x ex:value ?v } WHERE { ?x ex:number ?v }" .
+ex:colorIsValue a lr:Translation ; rdfs:label "a colour is a value (a dead end)" ;
+  lr:query "CONSTRUCT { ?x ex:value ?c } WHERE { ?x ex:color ?c }" .
+"""
+
+SHEET = """
+@prefix ex: <urn:ex:> .
+ex:a ex:raw 21 .
+ex:a ex:color 7 .
+"""
+
+
+# --- the delta stack -------------------------------------------------------------------------
+
+def test_delta_stack_folds_and_pops():
+    base = Graph()
+    a, c = (EX.s, EX.p, URIRef("urn:ex:a")), (EX.s, EX.p, URIRef("urn:ex:c"))
+    base.add(a)
+    st = DeltaStack(base)
+    assert set(st.graph()) == {a}
+    st.push(set(), {c})                     # a reading: add a new triple
+    assert c in st.graph()
+    st.push({a}, set())                     # a move: delete a base triple
+    assert a not in st.graph()
+    st.push(set(), {a})                     # re-add it: the deltas cancel (the net)
+    assert a in st.graph()
+    assert st.changes() == (set(), {c})     # only net new is c
+    st.pop()
+    st.pop()                                # surrender twice: back to just {c} added
+    assert a in st.graph() and c in st.graph()
+    st.pop()
+    assert c not in st.graph()
+    assert set(st.graph()) == {a}
+    assert set(base) == {a}                 # the base was never touched
+
+
+# --- the search ------------------------------------------------------------------------------
+
+def _engine(root: Path, model: str = MODEL, sheet: str = SHEET) -> Engine:
+    (root / "package.ttl").write_text(PACKAGE, encoding="utf-8")
+    (root / "model.ttl").write_text(model, encoding="utf-8")
+    (root / "sheet.ttl").write_text(sheet, encoding="utf-8")
+    return Engine(Project.load(root, persist=False))
+
+
+def _goal(v) -> bool:  # `?v * 2` yields an xsd:decimal, so compare numerically
+    return any(float(o) == 42.0 for (_, _, o) in v.triples((EX.a, EX.doubled, None)))
+
+
+def test_search_finds_the_reading_without_touching_the_sheet(tmp_path):
+    eng = _engine(tmp_path)
+    before = set(eng.sheet)
+    found = eng.search(_goal, max_depth=2)
+    assert found is not None
+    assert [s.kind for s in found.steps] == ["read", "read"]
+    assert set(eng.sheet) == before            # the tree is virtual
+    assert found.steps[0].name == "a raw count is a number"
+
+
+def test_search_returns_the_honest_stall(tmp_path):
+    eng = _engine(tmp_path)
+    assert eng.search(_goal, max_depth=1) is None   # too shallow to reach the goal
+    eng.set_translations(False)
+    assert eng.search(_goal, max_depth=2) is None    # no readings at all
+
+
+# --- the search over moves (actions in the overlay) ------------------------------------------
+
+COUNTER_MODEL = """
+@prefix ex:   <urn:ex:> .
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ex:jump a lr:ActionProposer ; rdfs:label "jump to ten" ;
+  lr:where "?c ex:steps ?n" ;
+  lr:consideration [ lr:pattern "?c ex:steps ?n" ; lr:weight 5 ] ;
+  lr:params "c" ;
+  lr:delete "?c ex:steps ?n ." ; lr:insert "?c ex:steps 10 ." .
+
+ex:inc a lr:ActionProposer ; rdfs:label "add one" ;
+  lr:where "?c ex:steps ?n . BIND(?n + 1 AS ?m)" ;
+  lr:consideration [ lr:pattern "?c ex:steps ?n" ; lr:weight 1 ] ;
+  lr:params "c" ;
+  lr:delete "?c ex:steps ?n ." ; lr:insert "?c ex:steps ?m ." .
+"""
+
+COUNTER_SHEET = """
+@prefix ex: <urn:ex:> .
+ex:c ex:steps 0 .
+"""
+
+
+def test_search_plans_with_moves(tmp_path):
+    eng = _engine(tmp_path, COUNTER_MODEL, COUNTER_SHEET)
+    goal = lambda v: any(float(o) == 3.0 for (_, _, o) in v.triples((EX.c, EX.steps, None)))  # noqa: E731
+    before = set(eng.sheet)
+    plan = eng.search(goal, max_depth=3, include_moves=True)
+    assert plan is not None
+    assert [s.kind for s in plan.steps] == ["move", "move", "move"]
+    assert set(eng.sheet) == before                  # the plan is not applied
+    assert eng.search(goal, max_depth=3, include_moves=False) is None   # readings alone cannot

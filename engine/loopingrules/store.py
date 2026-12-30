@@ -140,6 +140,53 @@ class Overlay(Graph):
         return self
 
 
+class DeltaStack:
+    """A **stack of deltas** over a fixed base (doc/notes/interpretations.md §5).
+
+    A search step is a delta -- `(deletes, inserts)` -- whether it comes from a *reading* (a
+    translation) or from a *move* (an operation's application). The state at any depth is the base
+    with the whole stack folded in, as an `Overlay`; the search **pushes** a step and a **surrender
+    pops exactly the latest one** -- back to the immediate parent -- which is what makes the walk a
+    tree. Nothing is written to the base, so the tree is virtual.
+    """
+
+    def __init__(self, base: Graph):
+        self.base = base
+        self.deltas: list[tuple[set, set]] = []
+
+    def push(self, deletes=(), inserts=()) -> None:
+        self.deltas.append((set(deletes), set(inserts)))
+
+    def pop(self) -> None:
+        if self.deltas:
+            self.deltas.pop()
+
+    def __len__(self) -> int:
+        return len(self.deltas)
+
+    def changes(self) -> tuple[set, set]:
+        """The net (deleted, added) over the base, folding the stack in order."""
+        deleted: set[Triple] = set()
+        added: set[Triple] = set()
+        for deletes, inserts in self.deltas:
+            for t in deletes:
+                if t in added:
+                    added.discard(t)
+                elif t in self.base:
+                    deleted.add(t)
+            for t in inserts:
+                if t in deleted:
+                    deleted.discard(t)
+                elif t not in self.base:
+                    added.add(t)
+        return deleted, added
+
+    def graph(self) -> Overlay:
+        """The state now: an `Overlay` on the base, the base never copied."""
+        deleted, added = self.changes()
+        return Overlay(self.base, deleted, added)
+
+
 class Union(Graph):
     """A read-only view of any number of graphs, without copying them (D28: sheet + knowledge;
     D38 derived; D58 memory). Matching, scoring and validation read through it.

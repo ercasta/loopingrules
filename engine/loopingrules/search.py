@@ -1,0 +1,167 @@
+"""The search: explore readings (and moves) to reach a goal (doc/notes/interpretations.md).
+
+The engine's tick competes **once** at a state; when nothing applies (a stall) it reads the view
+through the enabled translations into **one** fallback overlay (recency order, a flat depth) and
+retries. The **search** generalises that fallback: from the current state it **forks** over the
+readings -- and, optionally, the **moves** (applications) -- explores each as a delta on a
+`store.DeltaStack`, and **backs out** of the ones that dead-end.
+
+It is ordinary depth-first search with chronological backtracking:
+
+    state      a stack of deltas over the sheet; the state at depth d is the sheet folded with
+               the stack (an Overlay -- nothing is written to the sheet)
+    step       a delta from a *reading* (a translation's CONSTRUCT) or a *move* (an application)
+    cursor     the applicable choices, ordered (cost, kind, name); each is taken once, so a path
+               is never re-chosen
+    surrender  a dead end pops **exactly the latest delta** -- back to the immediate parent -- so
+               the walk is a tree
+    visited    a state seen anywhere is pruned (reconvergent and cyclic paths collapse)
+
+A reading is not invented: it is an **authored** translation the search *attempts*. The winning
+path is returned; the caller decides whether to apply it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from rdflib import Graph
+
+from .store import DeltaStack, Union, prepared, prologue
+
+PASS_COST = 1   # a reading or a move, unranked (a per-step cost is a later field, matching.md §5)
+
+
+@dataclass
+class Step:
+    kind: str                    # "read" (a translation) or "move" (an action proposer)
+    name: str
+    deletes: set
+    inserts: set
+    cost: int = PASS_COST
+    score: float = 0.0           # a move's proposer score: it *orders* the step, never prunes it
+
+    def __str__(self) -> str:
+        return f"{self.kind}:{self.name}"
+
+
+@dataclass
+class Found:
+    """A winning path: the steps, the state at the goal (an overlay), and what the search measured."""
+
+    steps: list
+    state: Graph
+    explored: int
+    pruned: int
+    trials: int
+
+    @property
+    def path(self) -> list:
+        return [str(s) for s in self.steps]
+
+
+def _graph(triples) -> Graph:
+    g = Graph()
+    for t in triples:
+        g.add(t)
+    return g
+
+
+def derive(base: Graph, judges, prefixes: str, rounds: int = 8) -> set:
+    """The judges' derived facts over `base`, to a fixpoint -- the engine's derived layer, simply
+    (no mirror, no incremental check: a reading is exploratory). Algorithm judges are skipped."""
+    known = set(base)
+    for _ in range(rounds):
+        g = _graph(known)
+        add: set = set()
+        for d in judges:
+            if getattr(d, "algorithm", False):
+                continue
+            add |= set(g.query(prepared(prefixes + d.query)).graph)
+        if add <= known:
+            break
+        known |= add
+    return known - set(base)
+
+
+def readings(view: Graph, engine, prefixes: str) -> list[Step]:
+    """Every enabled translation that fires on `view` and says something new, as a delta. Honours
+    the session switch (`Engine.set_translations`): off, there are no readings."""
+    if not getattr(engine, "translations_on", True):
+        return []
+    out = []
+    known = set(view)
+    for t in engine.translations:
+        if not t.enabled:
+            continue
+        fresh = set(view.query(prepared(prefixes + t.query)).graph) - known
+        if fresh:
+            out.append(Step("read", t.name, set(), fresh))
+    return out
+
+
+def moves(view: Graph, engine, prefixes: str) -> list[Step]:
+    """Every applicable **move**: an action proposer's `where` matched, built, and non-empty, as a
+    delta. The proposer's own score *orders* them (best first) -- but the search explores them **all**,
+    not only the winner the tick would pick."""
+    from .mirror import RdflibMatcher
+    from .operations import build, empty, match
+    matcher = RdflibMatcher(view)
+    out = []
+    for p in engine.action_proposers:
+        for app in match(view, p.operation, engine.model, matcher):
+            build(app, view, engine.model, matcher)
+            if empty(app):
+                continue
+            out.append(Step("move", p.name, app.deletes, app.inserts,
+                            score=p.score(view, app.bindings, prefixes)))
+    return out
+
+
+def search(engine, goal, *, max_depth: int = 4, include_moves: bool = False) -> Found | None:
+    """Depth-first search over the engine's readings (and, optionally, its moves) to a state where
+    `goal(view)` holds. Returns the winning `Found` or None (the honest stall). Nothing is applied."""
+    prefixes = prologue(engine.model, engine.sheet)
+    judges = [d for d in engine.judges if not getattr(d, "algorithm", False)]
+    seen: set = set()
+    stats = {"explored": 0, "pruned": 0, "trials": 0}
+
+    def node(stack: DeltaStack) -> Graph:
+        graphs = [stack.graph()]
+        if len(engine.knowledge):
+            graphs.append(engine.knowledge)
+        if len(engine.memory):
+            graphs.append(engine.memory)
+        base = graphs[0] if len(graphs) == 1 else Union(*graphs)
+        derived = derive(base, judges, prefixes)
+        return Union(base, _graph(derived)) if derived else base
+
+    def choices(view: Graph) -> list[Step]:
+        cs = readings(view, engine, prefixes)
+        if include_moves:
+            cs += moves(view, engine, prefixes)
+        # readings first (understand the state), then moves (best scored first): a deterministic order
+        return sorted(cs, key=lambda s: (s.cost, 0 if s.kind == "read" else 1, -s.score, s.name))
+
+    def dfs(stack: DeltaStack, steps: list, depth: int) -> Found | None:
+        stats["explored"] += 1
+        view = node(stack)
+        key = frozenset(view)
+        if key in seen:
+            stats["pruned"] += 1
+            return None
+        seen.add(key)
+        if goal(view):
+            return Found(list(steps), view, stats["explored"], stats["pruned"], stats["trials"])
+        if depth >= max_depth:
+            return None
+        for step in choices(view):
+            stats["trials"] += 1
+            stack.push(step.deletes, step.inserts)
+            res = dfs(stack, steps + [step], depth + 1)
+            if res is not None:
+                return res
+            stack.pop()   # surrender: drop the latest delta, take the next alternative
+        return None
+
+    return dfs(DeltaStack(engine.sheet), [], 0)

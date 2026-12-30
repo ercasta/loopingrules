@@ -59,6 +59,9 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
 - [`translations.md`](notes/translations.md) — reading a shape as another shape: a judge-shaped pass
   that runs only in a **fallback overlay** when the tick would stall; the chain, its bounds, and the
   M+N it buys.
+- [`interpretations.md`](notes/interpretations.md) — the state is free and **meaning is a reading**: a
+  pack reaches material it does not name by **authored translations the engine searches** (not a role
+  binding); there are only packs; the search is a delta stack with a per-node cursor and a visited set.
 - [`rule_ir.md`](notes/rule_ir.md) — the **composable fragment** of a rule and its composition law:
   why full SPARQL resists composition, and what to borrow from Datalog and compilers.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.

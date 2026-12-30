@@ -707,6 +707,16 @@ class Engine:
                 used.append(t)
         return out, used
 
+    # --- the search (doc/notes/interpretations.md) ------------------------
+    def search(self, goal, *, max_depth: int = 4, include_moves: bool = False):
+        """Explore readings (and, optionally, moves) to a state where `goal(view)` holds: a
+        depth-first search with a per-node **cursor**, a **visited set** and a **one-step
+        surrender** (doc/notes/interpretations.md §5). Nothing is applied -- the caller decides
+        whether to apply the winning path. The tick is unchanged; this is a tool the loop (or a
+        probe) may call, and it is what generalises the single fallback `_translate` reads."""
+        from . import search as search_mod
+        return search_mod.search(self, goal, max_depth=max_depth, include_moves=include_moves)
+
     def decide_actions(self, record: bool = False) -> tuple[Application | None, TickReport]:
         """One tick with action proposers: the highest bucket that has an applicable action
         wins, the best score within it, above that bucket's threshold (doc/notes/domino.md).
