@@ -1,7 +1,8 @@
 # Rules as triples: a `when / then` rule, and the graph-edit language
 
-> **Design note** — discussion, not a decision. **Not built.** This is the note the handoff names as the
-> first action for the "rules as triples" thread.
+> **Design note** — partly built: the first slice (the `when / then` reader, the direct matcher, and the
+> `add` / `remove` edits) is in `engine/loopingrules/rules.py`, `engine/tests/test_rules.py`, and
+> `engine/benchmarks/bench_rule_triples.py --check`. Discussion, not a decision.
 
 *Started 2026-12-30, out of the games / shape-language probes and the question "can a rule be data we
 can search, not a string we edit?" It takes the composition law of [`rule_ir.md`](rule_ir.md) and the
@@ -59,6 +60,14 @@ ex:answer-request
 This is a **production rule** (an event-condition-action rule), and it is the shape the engine already
 has (`lr:where` + `lr:insert` / `lr:delete`). Two things change: the condition is a **triple pattern**
 (not a string), and the action is a **program of named edits** (not two raw templates).
+
+**Built (first slice, 2026-12-30).** `engine/loopingrules/rules.py` reads a `rl:Rule` (the condition a
+list of triple patterns, the action a list of edits), **matches the condition directly** (a nested-loop
+join -- no CONSTRUCT is rendered), and applies the `add` edits; `reads` is the D57 read set and the tier
+is F0 by construction. A variable predicate reads `ALL` and is refused, as is an unsafe head. The
+behavioural control (`bench_rule_triples.py --check`) checks the same facts as the SPARQL judge it
+replaces on a sample. The **shape edits** are read but not applied, and a **comparison** in the
+condition is the next slice.
 
 ## 3. Why the condition stays declarative
 

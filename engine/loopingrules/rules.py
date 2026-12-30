@@ -1,0 +1,198 @@
+"""Rules as data: a `when / then` pair (doc/notes/rule_triples.md).
+
+A rule is a **condition** (a pattern: triple patterns joined by shared variables) and an **action** (a
+bounded, flat sequence of graph edits). It is data, not a SPARQL string -- the pattern is a set of
+triples whose variables are IRIs in a reserved namespace, and the edits are `add` / `remove` (plain) or
+`swap` / `collapse` / `interpose` (the costed shape edits). The engine **matches** the condition
+directly (a nested-loop join) and **applies** the edits; no query is rendered.
+
+    @prefix rl: <https://loopingrules.org/rl#> .
+    ex:inLine a rl:Rule ; rl:law rl:Judge ;
+      rl:when ( [ rl:s rl:v:c ; rl:p rdf:type ; rl:o ex:Cell ]
+                [ rl:s rl:v:c ; rl:p ex:onLine ; rl:o ex:L1 ] ) ;
+      rl:then ( [ rl:add [ rl:s rl:v:c ; rl:p ex:inLine ; rl:o true ] ] ) .
+
+This is the first slice: the **reader**, the **direct matcher**, and the `add` / `remove` edits. The
+shape edits are read but not applied yet. The condition is **F0 by construction** (only triple
+patterns), so every read set is bounded (a constant predicate, D57).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from rdflib import Graph, Namespace, RDF, URIRef
+from rdflib.collection import Collection
+
+from .readsets import ALL
+
+RL = Namespace("https://loopingrules.org/rl#")
+_VAR_PREFIX = str(RL) + "v:"           # a variable IRI: rl:v:c  ->  <...#v:c>
+_PLAIN = ("add", "remove")
+_SHAPE = ("swap", "collapse", "interpose")
+
+
+def _is_var(term) -> bool:
+    return isinstance(term, URIRef) and str(term).startswith(_VAR_PREFIX)
+
+
+def var_name(term) -> str:
+    return str(term)[len(_VAR_PREFIX):]
+
+
+@dataclass(frozen=True)
+class Edit:
+    """One graph edit: `add` / `remove` carry a triple; `swap` / `collapse` / `interpose` carry a node
+    (their parameters are open -- this slice reads them but applies only the plain edits)."""
+
+    op: str
+    triple: tuple = None
+    node: object = None
+
+    def __str__(self) -> str:
+        if self.op in _PLAIN:
+            return f"{self.op} {' '.join(str(x) for x in self.triple)}"
+        return f"{self.op} {self.node}"
+
+
+@dataclass(frozen=True)
+class Pattern:
+    """A condition: triple patterns joined by shared variables. `reads` is its D57 read set."""
+
+    triples: tuple
+
+    @property
+    def variables(self) -> frozenset:
+        return frozenset(x for t in self.triples for x in t if _is_var(x))
+
+    @property
+    def reads(self) -> frozenset:
+        keys: set = set()
+        for _s, p, o in self.triples:
+            if _is_var(p):
+                keys.add(ALL)
+            elif p == RDF.type and not _is_var(o):
+                keys.add((RDF.type, o))
+            else:
+                keys.add(p)
+        return frozenset(keys)
+
+
+@dataclass(frozen=True)
+class Rule:
+    iri: URIRef
+    name: str
+    law: str
+    when: Pattern
+    then: tuple
+
+
+def _read_triple(g: Graph, node) -> tuple:
+    return (g.value(node, RL.s), g.value(node, RL.p), g.value(node, RL.o))
+
+
+def _sequence(g: Graph, head) -> list:
+    """The items of an RDF list (`rl:when ( ... )`). A bare node is a one-item list."""
+    if head is None:
+        return []
+    if (head, RDF.first, None) in g:
+        return list(Collection(g, head))
+    return [head]
+
+
+def load_rules(g: Graph) -> list[Rule]:
+    """Every `rl:Rule` in a graph, read into data. Refuses a malformed one (no condition, an unsafe
+    head: an `add` variable the condition never binds, or a variable predicate -- it would read ALL)."""
+    out = []
+    for iri in sorted(set(g.subjects(RDF.type, RL.Rule)), key=str):
+        label = g.value(iri, RL.label)
+        name = str(label) if label else g.namespace_manager.normalizeUri(iri)
+        law = g.value(iri, RL.law)
+        law = str(law).rsplit("#", 1)[-1] if law is not None else "Judge"
+        when = Pattern(tuple(sorted((_read_triple(g, n) for n in _sequence(g, g.value(iri, RL.when))),
+                                    key=lambda t: tuple(str(x) for x in t))))
+        if not when.triples:
+            raise ValueError(f"rule {name}: no rl:when condition")
+        if ALL in when.reads:
+            raise ValueError(f"rule {name}: a variable predicate reads everything (D57); name it")
+        then = []
+        for node in _sequence(g, g.value(iri, RL.then)):
+            for op in _PLAIN + _SHAPE:
+                value = g.value(node, RL[op])
+                if value is None:
+                    continue
+                then.append(Edit(op, triple=_read_triple(g, value)) if op in _PLAIN
+                            else Edit(op, node=value))
+        if not then:
+            raise ValueError(f"rule {name}: no rl:then edits")
+        for e in then:
+            if e.op == "add" and not {x for x in e.triple if _is_var(x)} <= when.variables:
+                raise ValueError(f"rule {name}: an `add` variable the condition never binds "
+                                 "(the head would not be safe)")
+        out.append(Rule(iri, name, law, when, tuple(then)))
+    return out
+
+
+# --- the direct matcher (a nested-loop join) ---------------------------------------------------
+
+def _wild(x, binding):
+    """A term for the graph pattern: a bound variable becomes its term, an unbound one `None`."""
+    return binding.get(x) if _is_var(x) else x
+
+
+def _bind(binding, pattern, term) -> bool:
+    if _is_var(pattern):
+        if pattern in binding and binding[pattern] != term:
+            return False
+        binding[pattern] = term
+        return True
+    return pattern == term
+
+
+def match(pattern: Pattern, graph: Graph) -> list[dict]:
+    """Every binding of the condition's variables to terms of `graph` (a nested-loop join, left to
+    right). No SPARQL: `graph.triples` with the bound parts, a check per component."""
+    solutions: list[dict] = [{}]
+    for (s, p, o) in pattern.triples:
+        nxt: list[dict] = []
+        for binding in solutions:
+            for t in graph.triples((_wild(s, binding), _wild(p, binding), _wild(o, binding))):
+                b = dict(binding)
+                if _bind(b, s, t[0]) and _bind(b, p, t[1]) and _bind(b, o, t[2]):
+                    nxt.append(b)
+        solutions = nxt
+        if not solutions:
+            break
+    return solutions
+
+
+def _instantiate(triple, binding) -> tuple | None:
+    out = []
+    for x in triple:
+        if _is_var(x):
+            if x not in binding:
+                return None
+            out.append(binding[x])
+        else:
+            out.append(x)
+    return tuple(out)
+
+
+def derive(rule: Rule, graph: Graph) -> set:
+    """The facts a rule derives: match the condition, then apply the `add` edits (the `remove` and
+    shape edits are an action's -- a judge is add-only, doc/notes/rule_triples.md §6)."""
+    facts: set = set()
+    for binding in match(rule.when, graph):
+        for e in rule.then:
+            if e.op == "add":
+                t = _instantiate(e.triple, binding)
+                if t is not None:
+                    facts.add(t)
+    return facts
+
+
+def tier(rule: Rule) -> str:
+    """The rule's composable fragment (doc/notes/rule_ir.md §3). A condition of plain triple patterns
+    is **F0** -- the whole point of building the rule from triples is that the tier is a property of the
+    pattern, not a guess about a string."""
+    return "F0"

@@ -60,9 +60,15 @@ the docs map in [`README.md`](README.md).*
   (a bounded graph-edit program: `add` / `remove` / `swap` / `collapse` / `interpose`, each costed);
   **SPARQL is dropped entirely** and the pattern matched directly; the fixed part is *composition* and
   the *match language*, the growing part the *waists* and the *edit vocabulary*; one loop, N algebras
-  (M + N); a comparison stays in the match, a computed value (a `COUNT`) is a **tool**, no loops. **Next:
-  the first slice** — one judge as a `when / then`, **matched directly** (not rendered to SPARQL), with a
-  **behavioural** test against the judge it replaces and the F0–F2 check by construction.
+  (M + N); a comparison stays in the match, a computed value (a `COUNT`) is a **tool**, no loops. **First
+  slice done (2026-12-30, [`rule_triples.md`](notes/rule_triples.md)):** a rule is `when / then` data
+  (notation A: the variables are `rl:v:*` IRIs), read by `engine/loopingrules/rules.py` and matched
+  **directly** (a nested-loop join -- no CONSTRUCT rendered), with the `add` / `remove` edits;
+  `engine/tests/test_rules.py` (9) and `engine/benchmarks/bench_rule_triples.py --check` (the reader, the
+  direct match, the D57 read set, F0 by construction, and the **behavioural control** against the SPARQL
+  judge it replaces). **Next: the second slice** -- wire a `when / then` judge into `Engine._derive` (a
+  `Judge` with a `Pattern` instead of a `lr:query`), add a **comparison** to the condition (the hub's
+  `?s > ?b`), and apply the **shape edits** (`swap` / `collapse` / `interpose`).
   Read it with
   [`waists.md`](notes/waists.md), [`rule_ir.md`](notes/rule_ir.md),
   [`pack_authoring.md`](notes/pack_authoring.md) §1/§4, [`games.md`](notes/games.md) §5,

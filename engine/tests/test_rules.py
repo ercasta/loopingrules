@@ -1,0 +1,129 @@
+"""Rules as data: the `when / then` reader, its direct matcher, and the edits (doc/notes/rule_triples.md).
+
+A condition is a pattern of triples (variables are `rl:v:*` IRIs); the engine matches it directly --
+no query is rendered -- and applies the `add` edits. F0 by construction, and bounded (D57).
+"""
+
+from __future__ import annotations
+
+import pytest
+from rdflib import Graph, Literal, Namespace, RDF
+
+from loopingrules import rules as R
+from loopingrules.readsets import ALL
+
+EX = Namespace("urn:ex:")
+PFX = ('@prefix rl: <https://loopingrules.org/rl#> . @prefix ex: <urn:ex:> . '
+       '@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n')
+
+IN_LINE = PFX + """
+ex:inLine a rl:Rule ; rl:law rl:Judge ;
+  rl:when ( [ rl:s rl:v:c ; rl:p rdf:type ; rl:o ex:Cell ]
+            [ rl:s rl:v:c ; rl:p ex:onLine ; rl:o ex:L1 ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:c ; rl:p ex:inLine ; rl:o true ] ] ) .
+"""
+
+SHEET = PFX + """
+ex:c1 a ex:Cell ; ex:onLine ex:L1 .
+ex:c2 a ex:Cell ; ex:onLine ex:L2 .
+ex:c3 ex:onLine ex:L1 .
+"""
+
+
+def _graph(ttl: str) -> Graph:
+    g = Graph()
+    g.parse(data=ttl, format="turtle")
+    return g
+
+
+def _rule(ttl: str = IN_LINE) -> R.Rule:
+    return R.load_rules(_graph(ttl))[0]
+
+
+# --- the reader -------------------------------------------------------------------------------
+
+def test_a_rule_reads_into_data():
+    r = _rule()
+    assert r.law == "Judge"
+    assert len(r.when.triples) == 2
+    assert r.when.variables == {R.RL["v:c"]}
+    assert [e.op for e in r.then] == ["add"]
+
+
+def test_the_read_set_is_bounded_and_f0():
+    r = _rule()
+    assert ALL not in r.when.reads                       # a constant predicate: bounded (D57)
+    assert (RDF.type, EX.Cell) in r.when.reads
+    assert EX.onLine in r.when.reads
+    assert R.tier(r) == "F0"                             # by construction
+
+
+# --- the direct match -------------------------------------------------------------------------
+
+def test_the_direct_match_derives_the_expected_facts():
+    r = _rule()
+    facts = R.derive(r, _graph(SHEET))
+    assert facts == {(EX.c1, EX.inLine, Literal(True))}   # only c1 is a Cell on L1
+
+
+def test_a_three_triple_join():
+    ttl = PFX + """
+ex:reachable a rl:Rule ; rl:law rl:Judge ;
+  rl:when ( [ rl:s rl:v:a ; rl:p ex:link ; rl:o rl:v:b ]
+            [ rl:s rl:v:b ; rl:p ex:link ; rl:o rl:v:c ]
+            [ rl:s rl:v:c ; rl:p ex:link ; rl:o rl:v:d ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:a ; rl:p ex:reaches ; rl:o rl:v:d ] ] ) .
+"""
+    sheet = PFX + "ex:n1 ex:link ex:n2 . ex:n2 ex:link ex:n3 . ex:n3 ex:link ex:n4 ."
+    assert R.derive(_rule(ttl), _graph(sheet)) == {(EX.n1, EX.reaches, EX.n4)}
+
+
+def test_the_match_binds_a_shared_variable_for_real():
+    """A pattern that shares a variable between two triples matches only when they agree."""
+    sheet = PFX + "ex:c1 a ex:Cell ; ex:onLine ex:L2 ."   # a Cell, but not on L1
+    assert R.derive(_rule(), _graph(sheet)) == set()
+
+
+# --- the refusals -----------------------------------------------------------------------------
+
+def test_a_variable_predicate_is_refused():
+    ttl = PFX + """
+ex:any a rl:Rule ; rl:law rl:Judge ;
+  rl:when ( [ rl:s rl:v:x ; rl:p rl:v:p ; rl:o rl:v:y ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:x ; rl:p ex:seen ; rl:o rl:v:y ] ] ) .
+"""
+    with pytest.raises(ValueError, match="variable predicate"):
+        R.load_rules(_graph(ttl))
+
+
+def test_an_unsafe_head_is_refused():
+    """An `add` variable the condition never binds would derive an unbound triple."""
+    ttl = PFX + """
+ex:bad a rl:Rule ; rl:law rl:Judge ;
+  rl:when ( [ rl:s rl:v:x ; rl:p rdf:type ; rl:o ex:Cell ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:x ; rl:p ex:has ; rl:o rl:v:unbound ] ] ) .
+"""
+    with pytest.raises(ValueError, match="never binds"):
+        R.load_rules(_graph(ttl))
+
+
+def test_an_action_reads_its_removes_too():
+    ttl = PFX + """
+ex:mark a rl:Rule ; rl:law rl:Action ;
+  rl:when ( [ rl:s rl:v:c ; rl:p ex:onLine ; rl:o ex:L1 ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:c ; rl:p ex:marked ; rl:o true ] ]
+            [ rl:remove [ rl:s rl:v:c ; rl:p ex:onLine ; rl:o ex:L1 ] ] ) .
+"""
+    r = _rule(ttl)
+    assert r.law == "Action"
+    assert [e.op for e in r.then] == ["add", "remove"]      # the program is ordered (an RDF list)
+
+
+# --- the behavioural control (the SPARQL twin) -------------------------------------------------
+
+def test_the_rule_derives_the_same_facts_as_its_sparql_twin():
+    """The point of the slice: a rule as data must mean the same as the judge it replaces."""
+    twin = ("PREFIX ex: <urn:ex:> CONSTRUCT { ?c ex:inLine true } "
+            "WHERE { ?c a ex:Cell . ?c ex:onLine ex:L1 }")
+    via_sparql = set(_graph(SHEET).query(twin).graph)
+    assert R.derive(_rule(), _graph(SHEET)) == via_sparql
