@@ -45,10 +45,11 @@ A chain that cannot reach a match, or a lossy one past the threshold, raises a h
 - **The fallback.** `Engine.decide_actions` competes as before; **only when nothing matches exactly**
   does it read the view through the translations into an **overlay**, retry the competition against
   that overlay, and take the winner if one appears. The overlay is **never merged** — not the sheet,
-  not the derived view. It is two steps now (doc/notes/interpretations.md §5): the cheap depth-1
-  greedy read (`Engine._translate`, recency order), then, if that does not unstall, the **search**
-  over the readings (`Engine._search_unstall`). The greedy pass is the search's depth-1,
-  no-backtracking special case, so a chain the single pass misses is still reachable.
+  not the derived view. It is **three tiers** now (D60): the **compiled lookup** (`Engine.macros`, one
+  hop per verified macro), then the greedy depth-N walk (`Engine._translate`, recency order), then —
+  if neither unstalls — the **search** over the readings (`Engine._search_unstall`). The greedy pass is
+  the search's depth-1, no-backtracking special case, so a chain the single pass misses is still
+  reachable.
 - **Non-competing.** A translation is never a candidate; it only *awakens* a judge or a proposer.
 - **Disableable.** `lr:enabled false` turns one off; `Engine.set_translations(False)` turns the whole
   system off for a session (**the hallucination lever**, D37's shape).
@@ -156,10 +157,19 @@ offline step must be **demand-driven** and **gated on a measured hot cost** — 
 a pair the traces show is looked up often and whose chain is longer than one hop ([`waists.md`](waists.md)
 §16's falsifier: *the search cost outrunning the saving*).
 
-**Built.** `engine/benchmarks/bench_translation_compile.py --check` compiles a toy set of nine passes
-into six derived translations — including one whose target is a chain's **intermediate** shape —
-confirms each derives exactly what its **seeded** chain derives, and **catches a mangled macro** (so
-the test is not vacuous); the direct authored edge beats the longer chain, so it is not re-emitted.
+**Built.** The engine **compiles the table itself** now (`engine/loopingrules/compile.py`, D60):
+`Engine.macros` is the composite of the authored translations, up to the flat depth N, and a stalled
+tick **looks it up first** (one hop), then the walk, then the search. A macro joins two translations at
+a shared predicate, produces the **intermediate** (never reads it) and writes only the **final** shape,
+so the intermediates get their own macros (the closure); the cheapest composite wins per (input shape,
+output shape) pair, and an authored **direct edge** beats a longer chain. Only the **conjunctive,
+BGP-only** subset composes — a body of plain triple patterns, no FILTER, UNION, OPTIONAL, path or
+aggregate — and anything else is **refused**, never guessed. Every macro is **verified against its
+chain** on a sample before it is kept (the differential test); off unless the model asks with
+`lr:translations lr:macros true`, so a model that does not opt in is unchanged.
+`engine/benchmarks/bench_translation_compile.py --check` now drives that engine compile (it used to
+re-implement a toy): it shows the macros, confirms each agrees with its chain, catches a **mangled**
+macro (so the test is not vacuous), and shows the authored direct edge is not re-emitted.
 
 And `engine/benchmarks/bench_search_rounds.py --check` makes the cache **iterative** — the
 **multiround** search: promote a found chain to an *atomic* translation, search again. On a 32-pass

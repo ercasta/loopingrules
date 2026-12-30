@@ -1756,7 +1756,7 @@ The load-bearing choices:
 
 ## D60. Translations: discover offline, apply at runtime
 
-**Status:** confirmed (2026-12-30). The bounded walk is built; the compiled lookup is not.
+**Status:** confirmed (2026-12-30). Both runtime tiers are built - the compiled lookup and the bounded walk.
 
 A tick **never composes a *new* translation**. It **applies** the translations it already has - the authored `lr:Translation`s plus the **compiled** macros - and nothing more. **Discovery** (the *multiround*: promote a found chain to an atomic translation, verify it, search again) is an **offline build step**, alongside the compile: run on the traces, **demand-driven**, verified against its expansion (the differential test), and **pinned to the model version** (D52).
 
@@ -1770,7 +1770,7 @@ At runtime the tick moves in three tiers, and only the third is forbidden:
 
 Why: **determinism/replay** (D52) - a tick that promoted would grow the enabled set mid-run, so a replay could not reproduce it; **"the engine reads; it must not cause"** ([`policy_engine.md`](../notes/policy_engine.md) §1.19) - promoting writes a translation, an authoring act; **bounded tick cost** - the multiround composes the whole pair set (O(L²)); and the **review boundary** - a promoted macro is a new declared thing to ratify, not to grow silently. The honest outcome when neither a macro nor a walk reaches the shape is the **stall** (and the ask), never an invented reading.
 
-**Built:** the tick's bounded walk - a stalled `Engine.decide_actions` searches the enabled readings and applies **one** winning action, recording the chain (`bab8a57`). **Probes:** `bench_translation_compile.py` (the offline compile + the differential test) and `bench_search_rounds.py` (the multiround, geometric reach `R**k`). **Notes:** [`translations.md`](../notes/translations.md) §6/§9, [`interpretations.md`](../notes/interpretations.md) §5.
+**Built.** The **compiled lookup** (`engine/loopingrules/compile.py`): the engine composes the authored translations, up to the flat depth N, into direct **macros** - joined on a shared predicate, the intermediate produced (never read), only the **final** shape written, the cheapest composite per (input shape, output shape) pair, an authored direct edge beating a longer chain. Only the **conjunctive, BGP-only** subset is composed (a subset of F0); anything else (a FILTER, UNION, path, aggregate) is **refused**, never guessed. Each macro is **verified against its chain** on a sample (the differential test; a wrong macro is dropped). Off unless the model asks (`lr:translations lr:macros true`), so every existing model is unchanged; `Engine.macros` is the table. At a stall the tick moves in the three tiers: the **lookup** (one hop per macro), then the **bounded walk** (the greedy depth-N read), then the **search**. The **bounded walk** - a stalled `Engine.decide_actions` searches the enabled readings and applies **one** winning action, recording the chain (`bab8a57`). **Probes:** `bench_translation_compile.py` now drives the engine's own compile; `bench_search_rounds.py` (the multiround, geometric reach `R**k`). **Notes:** [`translations.md`](../notes/translations.md) §6/§9, [`interpretations.md`](../notes/interpretations.md) §5.
 
 ## D61. One vocabulary: a single node kind, one relation
 

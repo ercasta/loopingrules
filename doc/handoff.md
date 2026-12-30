@@ -20,8 +20,10 @@ the docs map in [`README.md`](README.md).*
   chaining the edges, a cycle and a self-loop refused at load, a model with none unchanged), both shape
   probes repointed to rely on the compile, `test_refines.py` added; (2) the **`L = 7` derive horizon** —
   **done**: the search's own derive now adds each ordered judge's output at once, so one pass reaches a
-  chain of any length (the load-time behaviour; no horizon); (3) the **compiled lookup** for D60 — a
-  small, hot macro table (the multiround as a build step) consulted before the walk. Still deferred:
+  chain of any length (the load-time behaviour; no horizon); (3) the **compiled lookup** for D60 —
+  **done**: `engine/loopingrules/compile.py` composes the authored translations (BGP-only subsets) into
+  verified direct **macros** (`Engine.macros`, off unless `lr:translations lr:macros true`), and a
+  stalled tick **looks one up** before the walk and the search. Still deferred:
   `lr:cost` / `lr:fidelity` + the ask threshold, and the **pack signature**. Read
   [`interpretations.md`](notes/interpretations.md), [`shape_surface.md`](notes/shape_surface.md),
   [`translations.md`](notes/translations.md) §6/§9, and D60/D61.
@@ -48,7 +50,12 @@ the docs map in [`README.md`](README.md).*
   `bench_corners`), an **evaluator** (`lr check` / a probe) scores it, a **selector** promotes one.
   Caveats: the **objective is authored** (the system reports *form*, not *fun* — the corners variant is
   a forced draw); and the engine **does not self-modify or search** (the loop is a tool). Bounded **by
-  construction** — each waist's algebra is small — not by discipline. **First action: write
+  construction** — each waist's algebra is small — not by discipline. **The target shape (2026-12-30):
+  keep the graph-edit language as the *rule* surface, and push what it cannot express — a `COUNT`, a
+  fold, an aggregate — out to a *tool / assembled operation* (the step-by-step kind), which may lean on
+  an in-engine general language.** So the graph-edit language stays small and composable, and the
+  general language lives where the engine already runs code (a D59 tool), not in the rule surface.
+  **First action: write
   `doc/notes/rule_triples.md`** — the design is in the 2026-12-29 discussion, not yet a note. Read it
   with [`waists.md`](notes/waists.md), [`rule_ir.md`](notes/rule_ir.md),
   [`pack_authoring.md`](notes/pack_authoring.md) §1/§4, [`games.md`](notes/games.md) §5,

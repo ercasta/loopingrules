@@ -16,7 +16,8 @@ LR = Namespace("https://loopingrules.org/ns#")
 #              (lr:params / lr:delete / lr:insert). A proposer competes; a judge never does.
 # Translation: lr:query (a CONSTRUCT) read as another shape, computed into a fallback overlay only
 #              when the tick stalls -- never merged, never competing (doc/notes/translations.md).
-#              lr:enabled false turns one off; lr:translations lr:depth N sets the flat chain bound.
+#              lr:enabled false turns one off; lr:translations lr:depth N sets the flat chain bound;
+#              lr:translations lr:macros true compiles the chains into a lookup of direct macros (D60).
 # Judge (D38): lr:query (SPARQL CONSTRUCT) -- the derived triples it keeps current.
 #              Or an *algorithm* (D59): lr:algorithm "file.py#name" in the .ttl's folder,
 #              lr:reads [ lr:subject/lr:predicate/lr:object ] (the slice it may see) and

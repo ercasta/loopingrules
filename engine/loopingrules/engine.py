@@ -20,6 +20,7 @@ from . import fragments as fragments_mod
 from . import translations as translations_mod
 from . import taxonomy
 from . import boolean as boolean_mod
+from . import compile as compile_mod
 from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
                          load_operations, match)
 from .reports import Record, TickReport
@@ -194,6 +195,14 @@ class Engine:
         self._stale: set = set()         # operations to match again before their candidates are used
         self._matcher = None             # this tick's matcher (the synced mirror), set by _begin
         self.mirror = make_mirror(self.knowledge)  # None: patterns are matched by rdflib
+        # D60: the compiled lookup -- the translations' cheap composites, composed and verified up
+        # front, so a stalled tick applies one *hop* instead of searching a chain. Off unless the
+        # model asks (`lr:translations lr:macros true`), so every existing model is unchanged.
+        self.macros: list = []
+        self.macro_dropped: list = []
+        if compile_mod.enabled(buckets) and self.translations and self.translation_depth > 1:
+            self.macros, self.macro_dropped = compile_mod.build(
+                self.translations, self.translation_depth, prefixes)
         # D58: the memory -- the ring of recent changes, a projection of the journal tail. Off
         # unless the model declares lr:memory (so every existing model is unchanged).
         self.memory_size = memory_mod.size(buckets)
@@ -762,13 +771,30 @@ class Engine:
                                         tick=tick, prefixes=prefixes)
                 return select_action(reached, thresholds), reached
 
-            read, used = self._translate()
-            if used:
-                report.translated = [t.name for t in used]
-                graphs = list(self.view.graphs) if isinstance(self.view, Union) else [self.view]
-                fallback_winner, reached = take(Union(*graphs, read))
-                if fallback_winner is not None:
-                    winner, candidates = fallback_winner, reached
+            graphs = list(self.view.graphs) if isinstance(self.view, Union) else [self.view]
+            # tier 1 (D60): the compiled lookup -- one hop per macro, before the walk.
+            if winner is None and self.macros:
+                for macro in self.macros:
+                    got = set(self.view.query(prepared(prefixes + macro.query)).graph)
+                    if not got:
+                        continue
+                    forward = Graph()
+                    for triple in got:
+                        forward.add(triple)
+                    report.translated = [t.name for t in macro.chain]
+                    fallback_winner, reached = take(Union(*graphs, forward))
+                    if fallback_winner is not None:
+                        winner, candidates = fallback_winner, reached
+                        break
+            # tier 2 (D60): the bounded walk -- the greedy depth-N read of the authored translations.
+            if winner is None:
+                read, used = self._translate()
+                if used:
+                    report.translated = [t.name for t in used]
+                    fallback_winner, reached = take(Union(*graphs, read))
+                    if fallback_winner is not None:
+                        winner, candidates = fallback_winner, reached
+            # tier 3: the search over the readings (never a promotion -- D60).
             if winner is None:
                 found = self._search_unstall(report, tick, prefixes)
                 if found is not None:
