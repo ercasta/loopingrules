@@ -64,9 +64,10 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   binding); there are only packs; the search is a delta stack with a per-node cursor and a visited set.
 - [`rule_ir.md`](notes/rule_ir.md) — the **composable fragment** of a rule and its composition law:
   why full SPARQL resists composition, and what to borrow from Datalog and compilers.
-- [`rule_triples.md`](notes/rule_triples.md) — rules as **first-class data**: a rule is a pattern (a
-  small graph of triples), a delta, and a law; the fixed part is *composition*, the growing part is the
-  *waists* (data); SPARQL becomes an internal notation, and a leaf (a `COUNT`) is a **tool**, not a rule.
+- [`rule_triples.md`](notes/rule_triples.md) — rules as **first-class data**: a rule is a
+  **`when / then`** pair — a declarative pattern *condition* and an imperative **graph-edit** *action*
+  (`add` / `remove` / `swap` / `collapse` / `interpose`, each costed); SPARQL is dropped entirely and the
+  pattern is matched directly; a computed value (a `COUNT`) is a **tool**, not a rule.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.

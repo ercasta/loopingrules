@@ -56,12 +56,15 @@ the docs map in [`README.md`](README.md).*
   an in-engine general language.** So the graph-edit language stays small and composable, and the
   general language lives where the engine already runs code (a D59 tool), not in the rule surface.
   **Done (2026-12-30): [`rule_triples.md`](notes/rule_triples.md) is written** — a rule is a
-  **pattern, a delta, and a law**; the fixed part is *composition*, the growing part the *waists*; one
-  loop, N algebras (M + N); a leaf (a `COUNT`) is a **tool**, not a rule; the driving packs are
-  lists/todos and planning. **Next: the first slice** — pick one rule (a judge, say) and author it as
-  triples, differential-tested against the SPARQL it replaces, with the F0–F2 check by construction.
+  **`when / then` pair**: a declarative **condition** (a triple pattern) and an imperative **action**
+  (a bounded graph-edit program: `add` / `remove` / `swap` / `collapse` / `interpose`, each costed);
+  **SPARQL is dropped entirely** and the pattern matched directly; the fixed part is *composition* and
+  the *match language*, the growing part the *waists* and the *edit vocabulary*; one loop, N algebras
+  (M + N); a comparison stays in the match, a computed value (a `COUNT`) is a **tool**, no loops. **Next:
+  the first slice** — one judge as a `when / then`, **matched directly** (not rendered to SPARQL), with a
+  **behavioural** test against the judge it replaces and the F0–F2 check by construction.
   Read it with
-  with [`waists.md`](notes/waists.md), [`rule_ir.md`](notes/rule_ir.md),
+  [`waists.md`](notes/waists.md), [`rule_ir.md`](notes/rule_ir.md),
   [`pack_authoring.md`](notes/pack_authoring.md) §1/§4, [`games.md`](notes/games.md) §5,
   [`policy_engine.md`](notes/policy_engine.md) §1.3 and [`domino.md`](notes/domino.md) (the miner).
 
