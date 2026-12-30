@@ -188,3 +188,46 @@ def test_the_winning_reading_chain_is_recorded(tmp_path):
     # D52: the chain the decision leaned on is durable, pinned with the flat depth (translations.md §4)
     assert rec["choice"]["readings"] == ["a raw count is a number", "a number is a value"]
     assert rec["readings"]["depth"] == 2
+
+
+# --- the judges are based on the readings (doc/notes/interpretations.md §3) -------------------
+
+# A reading that wakes a **judge** (not the proposer directly): the translation reads `ex:raw` as
+# `ex:concept`; a judge turns that into `ex:ready`; the proposer listens to that judge and reads its
+# fact. The judges must be computed on the *read* state -- the tick's own pre-search judge outputs
+# would leave the proposer asleep, and the tick would stall.
+JUDGE_MODEL = """
+@prefix ex:   <urn:ex:> .
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ex:rawIsConcept a lr:Translation ; rdfs:label "a raw count is a concept" ;
+  lr:query "CONSTRUCT { ?x ex:concept ?v } WHERE { ?x ex:raw ?v }" .
+
+ex:ready a lr:Judge ; rdfs:label "a concept is ready" ;
+  lr:query "CONSTRUCT { ?x ex:ready true } WHERE { ?x ex:concept ?v }" .
+
+ex:do a lr:ActionProposer ; rdfs:label "do it" ;
+  lr:listensTo ex:ready ;
+  lr:where "?x ex:ready true" ;
+  lr:consideration [ lr:pattern "?x ex:ready true" ; lr:weight 1 ] ;
+  lr:params "x" ;
+  lr:insert "?x ex:done true" .
+
+lr:translations lr:depth 1 .
+"""
+
+JUDGE_SHEET = """
+@prefix ex: <urn:ex:> .
+ex:a ex:raw 1 .
+"""
+
+
+def test_a_reading_wakes_a_judge_that_wakes_the_proposer(tmp_path):
+    eng = _engine(tmp_path, JUDGE_MODEL, JUDGE_SHEET)
+    best, report = eng.decide_actions()
+    assert best is not None and best.operation.name == "do it"
+    assert report.translated == ["a raw count is a concept"]
+    chosen = next(r for r in report.records if r.status == "chosen")
+    # the judge the reading woke is named as the reason the proposer woke
+    assert [name for name, _ in chosen.woken_by] == ["a concept is ready"]

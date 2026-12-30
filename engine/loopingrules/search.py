@@ -68,21 +68,30 @@ def _graph(triples) -> Graph:
     return g
 
 
-def derive(base: Graph, judges, prefixes: str, rounds: int = 8) -> set:
+def derive(base: Graph, judges, prefixes: str, rounds: int = 8) -> tuple[set, set]:
     """The judges' derived facts over `base`, to a fixpoint -- the engine's derived layer, simply
-    (no mirror, no incremental check: a reading is exploratory). Algorithm judges are skipped."""
+    (no mirror, no incremental check: a reading is exploratory). Algorithm judges are skipped, so
+    the fixpoint covers CONSTRUCT judges (and the compiled assemblies / subsumption / boolean).
+
+    Returns (the derived triples, the IRIs of the judges that produced **output** in this state) --
+    the second is what lets a reader tell *which* judges fired here, so a reading that wakes a judge
+    wakes the proposer that listens to it (doc/notes/interpretations.md §3)."""
     known = set(base)
+    fired: set = set()
     for _ in range(rounds):
         g = _graph(known)
         add: set = set()
         for d in judges:
             if getattr(d, "algorithm", False):
                 continue
-            add |= set(g.query(prepared(prefixes + d.query)).graph)
+            out = set(g.query(prepared(prefixes + d.query)).graph)
+            if out:
+                fired.add(d.iri)
+            add |= out
         if add <= known:
             break
         known |= add
-    return known - set(base)
+    return known - set(base), fired
 
 
 def readings(view: Graph, engine, prefixes: str) -> list[Step]:
@@ -137,8 +146,13 @@ def search(engine, goal, *, max_depth: int = 4, include_moves: bool = False) -> 
         if len(engine.memory):
             graphs.append(engine.memory)
         base = graphs[0] if len(graphs) == 1 else Union(*graphs)
-        derived = derive(base, judges, prefixes)
-        return Union(base, _graph(derived)) if derived else base
+        derived, fired = derive(base, judges, prefixes)
+        view = Union(base, _graph(derived)) if derived else base
+        # the judges that fired in *this* state, carried on the view, so a reader that gates on judge
+        # output (an action proposer's lr:listensTo) sees this state's truth, not the tick's
+        # pre-search truth (doc/notes/interpretations.md §3). The engine's `_compete` reads it.
+        view.fired_judges = fired
+        return view
 
     def choices(view: Graph) -> list[Step]:
         cs = readings(view, engine, prefixes)

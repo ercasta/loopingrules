@@ -7,7 +7,9 @@ The toy `bench_search.py` proved the mechanism standalone; this runs it through 
 project whose goal needs a concept no judge derives: the **search** forks over the readings, gets one
 that dead-ends, backs out, and finds the chain that carries the goal. Part 5 runs it through the
 **tick** itself (`Engine.decide_actions`): a stall the greedy single pass cannot unstall is reached
-by the search, and only the one winning action is applied (doc/notes/interpretations.md §6).
+by the search, and only the one winning action is applied (doc/notes/interpretations.md §6). Part 6
+shows the **judges running on the read state**: a reading wakes a judge, and the judge wakes the
+proposer that listens to it (interpretations.md §3).
 
 Nothing is applied: the sheet is byte-for-byte what it was after the search (the tree is virtual).
 """
@@ -92,6 +94,33 @@ ex:take a lr:ActionProposer ; rdfs:label "take the doubled 42" ;
   lr:insert "?x ex:taken true" .
 """
 
+# A fourth model: the reading wakes a **judge** (not the proposer directly). The translation reads
+# `ex:raw` as `ex:concept`; a judge turns that into `ex:ready`; the proposer listens to that judge. The
+# judges must be computed on the *read* state -- the tick's own pre-search judge outputs would leave
+# the proposer asleep, and the tick would stall (doc/notes/interpretations.md §3).
+JUDGE_MODEL = """
+@prefix ex:   <urn:ex:> .
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+ex:rawIsConcept a lr:Translation ; rdfs:label "a raw count is a concept" ;
+  lr:query "CONSTRUCT { ?x ex:concept ?v } WHERE { ?x ex:raw ?v }" .
+ex:ready a lr:Judge ; rdfs:label "a concept is ready" ;
+  lr:query "CONSTRUCT { ?x ex:ready true } WHERE { ?x ex:concept ?v }" .
+ex:do a lr:ActionProposer ; rdfs:label "do it" ;
+  lr:listensTo ex:ready ;
+  lr:where "?x ex:ready true" ;
+  lr:consideration [ lr:pattern "?x ex:ready true" ; lr:weight 1 ] ;
+  lr:params "x" ;
+  lr:insert "?x ex:done true" .
+lr:translations lr:depth 1 .
+"""
+
+JUDGE_SHEET = """
+@prefix ex: <urn:ex:> .
+ex:a ex:raw 1 .
+"""
+
 
 def _project(root: Path, model: str = MODEL, sheet: str = SHEET) -> Project:
     root.mkdir(parents=True, exist_ok=True)
@@ -172,9 +201,24 @@ def run() -> bool:
         ok = ok and (EX.a, EX.taken, Literal(True)) in tick.sheet
         ok = ok and not list(tick.sheet.triples((None, EX.value, None)))  # the reading stayed a reading
 
+        print("\nPart 6 -- the judges are based on the readings (a reading wakes a judge)\n")
+        jm = Engine(_project(Path(d) / "judge", JUDGE_MODEL, JUDGE_SHEET))
+        best, report = jm.decide_actions()
+        chosen = next((r for r in report.records if r.status == "chosen"), None)
+        print("    the translation reads ex:raw as ex:concept; a judge turns that into ex:ready;")
+        print("    the proposer listens to that judge -- so the judges must run on the read state,")
+        print("    not the tick's pre-search state (doc/notes/interpretations.md §3)")
+        print(f"    tick winner         {best.operation.name if best else None}")
+        print(f"    reading chain       {report.translated}")
+        print(f"    woken by            {[n for n, _ in chosen.woken_by] if chosen else None}")
+        ok = ok and best is not None and best.operation.name == "do it"
+        ok = ok and report.translated == ["a raw count is a concept"]
+        ok = ok and chosen is not None and [n for n, _ in chosen.woken_by] == ["a concept is ready"]
+
     print("\nPASS: through the engine, the search finds the two-reading chain by backtracking, leaves\n"
-          "  the sheet untouched, and returns the honest stall when it cannot reach the goal; and the\n"
-          "  tick itself searches a stall the greedy single pass cannot unstall."
+          "  the sheet untouched, and returns the honest stall when it cannot reach the goal; the\n"
+          "  tick itself searches a stall the greedy single pass cannot unstall; and the judges run\n"
+          "  on the read state, so a reading that wakes a judge wakes the proposer too."
           if ok else "FAIL: the chain was not found, the sheet changed, or a stall was not honest.")
     return ok
 

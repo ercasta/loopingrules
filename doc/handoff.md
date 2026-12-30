@@ -482,7 +482,14 @@ the docs map in [`README.md`](README.md).*
   shapes-first authoring surface (shape + rule + binding) that unifies the **hub roles**, the
   `cr:RecipeUse`, and the **NL slot** layer (`nl.py`) into one *resolve-late, bound-the-universe*
   move, and makes **D57 intrinsic**. Build only if **the shape-transfer probe** (above) holds. Paths
-  are sugar over roles; finite paths must enter D57's read set.
+  are sugar over roles; finite paths must enter D57's read set. **A second probe is now built
+  (`engine/benchmarks/bench_shape_language.py --check`, green):** a small fixed **edit alphabet**
+  (`swap` cost 0/exact, `collapse` cost 1/lossy, `interpose` cost 1/invented) — the "translation
+  language" — a **closure over the declarations** that finds the shape adaptation and its cost (the
+  edit distance) on the `hub:overBudget` wall, and the **engine** confirming it on a sample graph
+  (the answer is a *path*, never a synthesized composite). Two controls: an unreachable domain
+  refuses; an **arrangement trap** fools the coarse closure but not the sample. Open: the alphabet's
+  completeness, the canonical form, and the cost/fidelity threshold.
 
 **Intent as data ([`intent.md`](notes/intent.md) §8, freshest direction)**
 - First slice: `lp:Want` + one per-source scorer + the floor controller; re-express

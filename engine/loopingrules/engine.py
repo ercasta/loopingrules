@@ -666,14 +666,21 @@ class Engine:
         return apps
 
     # --- action proposers (doc/notes/domino.md) --------------------------
-    def _awake(self, proposer) -> bool:
+    def _awake(self, proposer, fired=None) -> bool:
         """A proposer is awake when a judge it names has a current report.
 
         A proposer that names no judge is always awake; a judge that found nothing wakes
         nobody, and a proposer is only ever asked about the judges it named (domino.md).
+
+        `fired`: the judges that produced output **in the state being competed on** -- the search's
+        derived layer, carried on a searched view (`search.py`). It is what lets a reading that wakes
+        a judge wake the proposer that listens to it (doc/notes/interpretations.md §3). None: compete
+        on the base view, whose judge outputs are the tick's own (`self.derived.outputs`).
         """
         if not proposer.listens_to:
             return True
+        if fired is not None:
+            return bool(proposer.listens_to & fired)
         return any(self.derived.outputs.get(j) for j in proposer.listens_to)
 
     # --- translations (doc/notes/translations.md) ------------------------
@@ -787,15 +794,20 @@ class Engine:
         never pollutes the tick's report."""
         tick = tick or _Tick(self)
         prefixes = prefixes if prefixes is not None else prologue(self.model, self.sheet)
+        fired = getattr(base, "fired_judges", None)  # a searched state's judges (search.py), else None
         out: list[Candidate] = []
         for p in self.action_proposers:
-            if not self._awake(p):
+            if not self._awake(p, fired):
                 continue
             if report is not None:
                 report.consulted.append(p.name)
-            # why this proposer is awake: the judges it names that produced a report this tick
-            woken = tuple((d.name, d.comment) for d in self.judges
-                          if d.iri in p.listens_to and self.derived.outputs.get(d.iri))
+            # why this proposer is awake: the judges it names that produced a report *in this state*
+            if fired is not None:
+                woken = tuple((d.name, d.comment) for d in self.judges
+                              if d.iri in p.listens_to and d.iri in fired)
+            else:
+                woken = tuple((d.name, d.comment) for d in self.judges
+                              if d.iri in p.listens_to and self.derived.outputs.get(d.iri))
             for app in match(base, p.operation, self.model, matcher):
                 build(app, base, self.model, matcher)
                 self._protect_knowledge([app])

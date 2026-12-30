@@ -1,7 +1,8 @@
 # Interpretations: searched readings over a free state
 
-> **Design note** — partly built: the delta stack (`store.DeltaStack`), `Engine.search`, and its
-> **wiring into the tick's fallback** (`Engine._search_unstall`). Discussion, not a decision.
+> **Design note** — partly built: the delta stack (`store.DeltaStack`), `Engine.search`, its
+> **wiring into the tick's fallback** (`Engine._search_unstall`), and the judges running on the read
+> state (so a reading can wake a judge). Discussion, not a decision.
 
 *Design note, 2026-12-30, out of the tic-tac-toe / cow-game conversation. It answers one question —
 **how does a pack's rule reach material it does not name?** — with: the state is free, a **meaning is
@@ -218,7 +219,10 @@ the engine must **find** the reading on its own.
 It is built into the engine too: `store.DeltaStack` (the delta stack) and `Engine.search(goal, ...)`
 (`engine/loopingrules/search.py`) -- a DFS over the engine's readings and, optionally, its moves. A
 second probe, `engine/benchmarks/bench_search_engine.py --check`, runs it *through* the engine
-(`test_search.py` covers the stack and the search).
+(`test_search.py` covers the stack and the search). The tick calls it on a stall
+(`Engine._search_unstall`), and -- §3's point -- the **derived layer inside the search is computed on
+the read state**: each node carries the judges that fired *there*, so a reading that wakes a judge
+wakes the proposer that listens to that judge (a probe part and a test cover it).
 
 ### Result (2026-12-30) — green
 
