@@ -26,7 +26,7 @@ The engine's **tick** is the running; the prompt is the assembly. "Once set in m
 the whole behaviour: the tick drives to rest (nothing above the floor, or the goal holds), and nothing
 has to keep prompting it.
 
-This is not a property of *our* engine — it is what a prompt does to an LLM too (§8). What we would add
+This is not a property of *our* engine — it is what a prompt does to an LLM too (§10). What we would add
 is that the assembly be **explicit** (data), so it is checkable, durable, shareable, and small.
 
 And the missing piece is one thing: today the **composition law** lives in code (`taxonomy.py`,
@@ -218,20 +218,50 @@ machine over the **theories** (whose facts are the axioms). The engine's operati
 *what* can be **anything** — including the theories. Which is why "a machine over the algebras" needs no
 special capability: it is the same one — assemble the domain (now structures and axioms), and read.
 
-## 7. The composition law as a waist (the missing piece)
+## 7. Why very different machines compose (the substrate is uniform *and open*)
 
-If assembly **recurses** — bricks → submachines → machines — then the **composition law is applied at
-every level**. A compiler can assemble *one* level; a recursive assembly needs the law to be **data**, so
-the *same* law joins bricks into submachines and submachines into machines and **stops at the basis**.
+A game, a budget, a lattice, the circle of fifths are *very different things*, yet their machines compose.
+Not because they are alike — because of the **substrate**, which is two things:
 
-Today we *have* a composition law, in code (`taxonomy.py`, `boolean.py`, `compile.py`). The missing piece
-is to lift it into the vocabulary — a **composition waist** whose algebra *is* joining parts. Then:
+- **Uniform.** Every machine is triples + judges + action proposers, so any two are **connectable**: a
+  machine's output (a triple) can be another's input (a pattern) *without one knowing the other*. No type
+  wall, no pairwise wiring; communication is the state, not a call. In the Petri-net reading (§5),
+  composition is **place-sharing**.
+- **Open.** This is what buys *dissimilarity*: the **meeting** between two different machines is a
+  **coordinate you can add as data** — a binding, or a **reading** that projects one's material onto the
+  other's coordinate. Not an adapter in **code**.
+
+The second half is the whole difference. With a **fixed** type system, two very different machines compose
+only through an adapter someone *writes* — the integration tax, and it is N². Here the adapter is **data**,
+so **dissimilarity is cheap to bridge**, engine untouched. The substrate removes the N² *wiring*; the open
+vocabulary removes the N² *meaning*.
+
+But **connectable is not meaningful**: two machines that share a predicate but *mean* different things by it
+connect and run and produce nonsense — the confident-wrong, a **bridge** where a **lift** was needed
+([`matching.md`](matching.md) §4). A composition *works* only where the shared triple means the same to
+both, and it takes two more things beside the substrate: **the control drives it** (the competition and the
+search *find* the firing order, so no one writes the schedule), and **the check judges it** (cost and
+fidelity, the two verifiers, the ask) — or a spurious composition runs and lies.
+
+One line: **the substrate makes any two machines *connectable*; the open vocabulary makes very different
+ones *meetable*; the control makes the composite *run*; and the check makes it *true*.**
+
+## 8. The composition as a machine (the missing piece)
+
+If assembly **recurses** — machines → submachines → … — then the **composition is applied at every level**.
+A compiler can assemble *one* level; a recursive assembly needs the composition to be **data**, so the
+*same* composition joins parts into submachines and submachines into machines and **stops at the machinery**
+(§5).
+
+Today we *have* a composition, in code (`taxonomy.py`, `boolean.py`, `compile.py`). The missing piece is to
+lift it into the vocabulary — a **composition machine** (rules that join parts), or a **tool** where the
+join is a computation. Then:
 
 - an **assembly** is data (parts + wiring + regulation + goal),
 - a **builder** is a pack (meta-rules that lower an assembly into the machine's rules),
 - and a machine can **assemble machines** — the closure that makes "assemble at runtime" real.
 
-## 8. Not a general language (the disciplines)
+## 9. Not a general language (the disciplines)
 
 - **No control flow in an assembly.** It selects, binds, regulates, points — the autonomy is the engine's.
   Add a loop and it has become code.
@@ -240,7 +270,7 @@ is to lift it into the vocabulary — a **composition waist** whose algebra *is*
 - **Regulate, don't reach in.** A machine orchestrates its submachines by *deriving the coordinates they
   score and gate on*, or by **preempting with its own move** — never by editing them.
 
-## 9. The LLM parallel
+## 10. The LLM parallel
 
 A prompt that states a game's rules and asks an LLM to play is *exactly* this architecture, with two
 things left implicit:
@@ -258,7 +288,7 @@ would do differently are the three the explicitness buys: **assemble once and ru
 every step), **check it** (form and meaning, not "looks like it's playing"), and **share it** (a pack, not
 fragile prose).
 
-## 10. Falsifiers
+## 11. Falsifiers
 
 - **The tower does not bottom out.** If expressing a corpus keeps needing new **engine** features (not
   assemblies), the machinery is growing and the bet has failed — the meter of §5.
@@ -272,14 +302,14 @@ fragile prose).
 - **Analysis that lies.** A "won" reported past the search's bound without saying so; the honest outcome
   is *unknown within N*, and a full solve is a **tool** that says so.
 
-## 11. Open
+## 12. Open
 
 1. **The composition's home.** Is the composition law a **machine** (rules that join parts) or a **tool** —
    and how it carries cost and fidelity ([`shape_surface.md`](shape_surface.md) §5).
 2. **The landing vocabulary.** How a *requirement* is written so a landing can match it, and how a piece
    is *emitted* as data (the "assemble at runtime" mechanics).
 3. **The regulation in an assembly.** Whether an assembly *declares* the gates / score coordinates /
-   priorities of its parts (§8), or leaves them to the parts.
+   priorities of its parts (§9), or leaves them to the parts.
 4. **The verbs' homes.** Are `assemble` / `analyze` / `query` *packs*, or faces of one "language" pack —
    and which are libraries (in-engine) rather than engine features (D16).
 5. **The machinery, tested.** Run the meter (§5) over a real corpus (the [`games.md`](games.md) /

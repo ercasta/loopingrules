@@ -86,7 +86,10 @@ the docs map in [`README.md`](README.md).*
   the engine**, and a machine is *simpler than its concept* (a lattice is a `below` relation + a closure,
   not a theory). The machine spectrum is **table → rules → tool** (a hardcoded table *is* a machine). **A
   theory is a machine** (the axioms are data): "group − associativity = ?" and the **circle of fifths** are
-  the same one machine — so reasoning *over* the algebras needs no new capability. **The machines are
+  the same one machine — so reasoning *over* the algebras needs no new capability. **§7 — why very
+  different machines compose: the substrate is *uniform* (any two are connectable) *and open* (the meeting
+  is a coordinate you add as data — a reading — not an adapter in code; a fixed type system would need
+  code). Connectable is not meaningful, so it also takes the control and the check.** **The machines are
   Petri nets** (places = predicates, tokens = triples, transitions = rules; composition = *place-sharing* =
   the shared coordinate; "the state space closes" = the net is **bounded**). **The language is bounded /
   Datalog-shaped (not Turing complete); the *system* is Turing complete by delegation — a tool is a
