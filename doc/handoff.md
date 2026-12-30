@@ -483,13 +483,15 @@ the docs map in [`README.md`](README.md).*
   `cr:RecipeUse`, and the **NL slot** layer (`nl.py`) into one *resolve-late, bound-the-universe*
   move, and makes **D57 intrinsic**. Build only if **the shape-transfer probe** (above) holds. Paths
   are sugar over roles; finite paths must enter D57's read set. **A second probe is now built
-  (`engine/benchmarks/bench_shape_language.py --check`, green):** a small fixed **edit alphabet**
-  (`swap` cost 0/exact, `collapse` cost 1/lossy, `interpose` cost 1/invented) — the "translation
-  language" — a **closure over the declarations** that finds the shape adaptation and its cost (the
-  edit distance) on the `hub:overBudget` wall, and the **engine** confirming it on a sample graph
-  (the answer is a *path*, never a synthesized composite). Two controls: an unreachable domain
-  refuses; an **arrangement trap** fools the coarse closure but not the sample. Open: the alphabet's
-  completeness, the canonical form, and the cost/fidelity threshold.
+  (`engine/benchmarks/bench_shape_language.py --check`, green):** on **one vocabulary** (a single
+  node kind, `a vocab:Vocabulary`, so no "class vocabulary" beside a "token vocabulary"; one
+  relation, `vocab:refines`, compiled to **position-determined** entailment judges that stay
+  *constant-predicate* → D57-bounded), a small fixed **edit alphabet** (`swap` cost 0/exact,
+  `collapse` cost 1/lossy, `interpose` cost 1/invented) — the "translation language" — decides the
+  `hub:overBudget` wall: a **closure over the declarations** finds the adaptation and its cost (the
+  edit distance — *what we found*, not a proven minimum), and the **engine** confirms it on a sample
+  graph (a *path*, never a synthesized composite). Controls: an unreachable domain refuses; an
+  **arrangement trap** fools the coarse closure but not the sample.
 
 **Intent as data ([`intent.md`](notes/intent.md) §8, freshest direction)**
 - First slice: `lp:Want` + one per-source scorer + the floor controller; re-express

@@ -144,16 +144,21 @@ So **D57 must cover paths, not just variable predicates** ([`readsets.md`](reads
 *projection*, i.e. a shape. So *"the road must have the same shape becomes: can domain shape D be
 adapted to pack shape S by a chain of bindings/paths?"* — checkable, hence a lint.
 
-**Probe (`engine/benchmarks/bench_shape_language.py --check`).** A first cut, green. A **translation
-language** — a small fixed *edit alphabet* (`swap` cost 0/exact, `collapse` cost 1/lossy, `interpose`
-cost 1/invented) — on the `hub:overBudget` wall: a **closure over the declarations** finds the path
-and its cost (the edit distance), and the **engine**, on a sample graph, confirms the rule fires
-(`architect` 0 edits, `purchase` 1 collapse; the answer is a *path* of declared pieces, never a
-synthesized composite). Two controls: an unreachable domain refuses, and an **arrangement trap** (the
-*predicates* are reachable, the value is on the wrong node) fools the coarse closure but not the
-sample — which is why the closure is paired with "apply it to a sample graph". Open before it is a
-*lint*: the alphabet's completeness (does any real mismatch factor into the fixed kinds?), the
-canonical form, and the cost/fidelity threshold.
+**Probe (`engine/benchmarks/bench_shape_language.py --check`).** A first cut, green. On **one
+vocabulary** — a single node kind (`a vocab:Vocabulary`), so there is no "class vocabulary" beside a
+"token vocabulary" and *usage is position*, not kind — and one relation (`vocab:refines`). The compile
+turns each edge into entailment judges whose **entailment is position-determined** (the type side
+fires where the node is used as a type, the property side where it is used as a predicate; the other
+is inert); each judge is *constant-predicate*, so every read set is **bounded** — D57 stays finite (no
+`ALL`). On that, a **translation language** — a small fixed *edit alphabet* (`swap` cost 0/exact,
+`collapse` cost 1/lossy, `interpose` cost 1/invented) — decides the `hub:overBudget` wall: a
+**closure over the declarations** finds the path and its cost (the edit distance — *what we found*,
+not a proven minimum), and the **engine** confirms it on a sample graph (`architect` 0 edits,
+`purchase` 1 collapse; the answer is a *path* of declared pieces, never a composite). Two controls: an
+unreachable domain refuses; an **arrangement trap** (the nodes are reachable, the value is on the
+wrong node) fools the coarse closure but not the sample — which is why the closure is paired with
+"apply it to a sample graph". Open before it is a *lint*: the alphabet's completeness (does any real
+mismatch factor into the fixed kinds?), a canonical shape form, and the cost/fidelity threshold.
 
 ## 6. The constraints — the "right shapes/patterns" the surface must embody
 

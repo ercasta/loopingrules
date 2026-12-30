@@ -1,34 +1,41 @@
-"""bench_shape_language -- a "translation language" (a small shape-edit algebra), and the shape wall
-checked by a closure + a sample application (doc/notes/interpretations.md, shape_surface.md).
+"""bench_shape_language -- a "translation language" (a small shape-edit algebra) on ONE vocabulary,
+the shape wall checked by a closure + a sample application (doc/notes/shape_surface.md,
+doc/notes/interpretations.md).
 
     engine/.venv/Scripts/python engine/benchmarks/bench_shape_language.py --check
 
-The point. "Edit distance" only *means* something given a **fixed alphabet** of edits, each with a
-cost and a fidelity -- otherwise "one edit" could be "rewrite the whole shape" and the distance is
-vacuous. That alphabet is a **waist**: a shape-transformation algebra. This probe instantiates two of
-its kinds --
+Two ideas, together.
 
-    swap       rename a predicate                     cost 0   exact     (the subPropertyOf hint)
-    collapse   move a value up a link (drop a node)   cost 1   lossy
-    interpose  introduce a node (reify)               cost 1   invented  (collapse's inverse)
+1. **One vocabulary.** Every concept -- a class-like thing and a token/predicate alike -- is a single
+   node kind, `a vocab:Vocabulary`; there is no "class vocabulary" beside a "token vocabulary", and
+   *usage is position*, not kind. One relation refines them: `vocab:refines`. The compile below turns
+   each edge into entailment judges: the **type side** fires where the node is used as a type
+   (`?x a Y` from `?x a X`), the **property side** where it is used as a predicate (`?x Y ?y` from
+   `?x X ?y`). The entailment is thus **position-determined**, and because each judge is
+   *constant-predicate*, every read set stays bounded -- no `ALL` (D57). Emitting both sides needs no
+   usage scan; whichever side the position does not use is inert.
 
--- on the canonical **shape wall**: `hub:overBudget`, a rule that needs `budget` and `spend` on the
-**same node**. `architect` carries both on one node (0 edits); `purchase` carries the spend on the
-chosen quote (1 collapse). A **closure over the declarations** finds the path and its total cost (the
-edit distance) -- and the **engine**, on a sample graph, confirms the rule fires. No composite
-translation is ever computed: the answer is a **path of declared pieces**, applied and dropped.
+2. **A translation language.** "Edit distance" only *means* something given a **fixed alphabet** of
+   edits, each with a cost and a fidelity -- a waist. Two of its kinds are instantiated on the
+   canonical **shape wall** (`hub:overBudget`, which needs `budget` and `spend` on the same node):
 
-Two controls, the falsifiers:
+       swap       refine a vocabulary node (the vocab:refines hint)   cost 0   exact
+       collapse   move a value up a link (drop a node)                cost 1   lossy
+       interpose  introduce a node (reify)                            cost 1   invented
 
-  * **unreachable** -- no declared edit reaches it: the closure says *no*, and the engine honestly
-    stalls. Closures find only what is *declared*.
-  * **arrangement trap** -- the *predicates* are reachable, but the value sits on the wrong node: the
-    closure (predicate-level) says *yes*, the sample application says *no*. That is exactly why the
-    closure is paired with "apply it to a sample graph".
+   `architect` fits with swaps alone (0 edits); `purchase` needs one `collapse`. A **closure over the
+   declarations** finds the path and its cost; the **engine**, on a sample graph, confirms the rule
+   fires. No composite translation is built: the answer is a *path* of declared pieces, applied and
+   dropped.
 
-Read it with doc/notes/shape_surface.md §5 ("an adapter is a shape ... checkable, hence a lint"),
-doc/notes/hubs.md §5 (the shape wall), doc/notes/translations.md §9 (the compile), and
-doc/notes/rule_ir.md §3 (why each edit must be F0--F2 to compose).
+   The distance is **what we found**, not a proven minimum -- a cheap, deterministic fixpoint whose
+   cost is an upper bound, validated by the sample. Two controls: an **unreachable** domain refuses;
+   an **arrangement trap** (the predicates are reachable, the value is on the wrong node) fools the
+   coarse closure but not the sample -- which is why the closure is paired with "apply it to a sample
+   graph".
+
+Read it with doc/notes/shape_surface.md §5, doc/notes/hubs.md §5, doc/notes/waists.md §3 (the
+facet/feature/port/signature unification) and §14, and doc/notes/readsets.md (D57).
 """
 
 from __future__ import annotations
@@ -37,43 +44,19 @@ import sys
 import tempfile
 from pathlib import Path
 
-from rdflib import Graph, Literal, Namespace
+from rdflib import Graph, Literal, Namespace, RDF
 
 from loopingrules.engine import Engine
 from loopingrules.project import Project
+from loopingrules.readsets import ALL, reads
 
+VOCAB = Namespace("urn:vocab:")
 HUB = Namespace("urn:shape:hub:")
 AR = Namespace("urn:shape:ar:")
 BUY = Namespace("urn:shape:buy:")
 CTL = Namespace("urn:shape:ctl:")
 TRAP = Namespace("urn:shape:trap:")
-
-# --- the translation language: the edit kinds, each with a cost and a fidelity ------------------
-KINDS = [
-    ("swap", 0, "exact"),      # rename a predicate -- the subPropertyOf hint (lossless, always on)
-    ("collapse", 1, "lossy"),  # move a value up a link -- drop a node (purchase's spend)
-    ("interpose", 1, "invented"),  # introduce a node (reify) -- collapse's inverse
-]
-COST = {kind: cost for kind, cost, _ in KINDS}
-
-# --- instances: a swap is a declared hint (rdfs:subPropertyOf, lossless, always on) -------------
-SWAPS = [
-    (AR.budget, HUB.budget), (AR.totalCost, HUB.spend),
-    (BUY.budget, HUB.budget),
-    (CTL.budget, HUB.budget),
-    (TRAP.budget, HUB.budget), (TRAP.amount, HUB.spend),
-]
-
-# --- instances: a collapse is a declared translation (lossy, cost 1) ---------------------------
-COLLAPSES = [{
-    "iri": BUY.purchaseSpend,
-    "label": "the chosen quote's total is the request's spend",
-    "inputs": {BUY.chosen, BUY.total},
-    "output": HUB.spend,
-    "query": "CONSTRUCT { ?r hub:spend ?v } WHERE { ?r buy:chosen ?q . ?q buy:total ?v }",
-}]
-
-TARGET = {HUB.budget, HUB.spend}   # the canonical shape the rule reads
+EX = Namespace("urn:shape:ex:")
 
 PACKAGE = """
 @prefix lr:      <https://loopingrules.org/ns#> .
@@ -82,26 +65,70 @@ PACKAGE = """
 """
 
 PREFIXES = (
-    "@prefix lr:   <https://loopingrules.org/ns#> . "
-    "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . "
-    "@prefix hub:  <urn:shape:hub:> . @prefix ar: <urn:shape:ar:> . "
-    "@prefix buy:  <urn:shape:buy:> . @prefix ctl: <urn:shape:ctl:> . "
-    "@prefix trap: <urn:shape:trap:> .\n")
+    "@prefix lr:    <https://loopingrules.org/ns#> . "
+    "@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> . "
+    "@prefix vocab: <urn:vocab:> . @prefix hub: <urn:shape:hub:> . "
+    "@prefix ar:    <urn:shape:ar:> . @prefix buy: <urn:shape:buy:> . "
+    "@prefix ctl:   <urn:shape:ctl:> . @prefix trap: <urn:shape:trap:> . "
+    "@prefix ex:    <urn:shape:ex:> .\n")
 
-# The rule: the canonical shape -- budget and spend on the same node, spend > budget.
-JUDGE = ('hub:judgeOverBudget a lr:Judge ; rdfs:label "over budget" ;\n'
-         '  lr:query "CONSTRUCT { ?t hub:overBudget true } WHERE { '
-         '?t hub:budget ?b . ?t hub:spend ?s . FILTER(?s > ?b) }" .')
+# --- the translation language: the edit kinds, each with a cost and a fidelity ------------------
+KINDS = [("swap", 0, "exact"), ("collapse", 1, "lossy"), ("interpose", 1, "invented")]
+COST = {kind: cost for kind, cost, _ in KINDS}
+
+# --- the one vocabulary: every concept is a vocab:Vocabulary; one relation refines them ----------
+# the refinement edges (instances of `swap`): the domain's words refine the pack's
+REFINES = [
+    (AR.Design, HUB.Thing), (AR.budget, HUB.budget), (AR.totalCost, HUB.spend),
+    (BUY.Request, HUB.Thing), (BUY.budget, HUB.budget),
+    (CTL.Thing, HUB.Thing), (CTL.budget, HUB.budget),
+    (TRAP.Thing, HUB.Thing), (TRAP.budget, HUB.budget), (TRAP.amount, HUB.spend),
+]
+
+# the edit (a collapse) instances: move a value up a link
+COLLAPSES = [{
+    "iri": BUY.purchaseSpend,
+    "label": "the chosen quote's total is the request's spend",
+    "inputs": {BUY.chosen, BUY.total},
+    "output": HUB.spend,
+    "query": "CONSTRUCT { ?r hub:spend ?v } WHERE { ?r buy:chosen ?q . ?q buy:total ?v }",
+}]
+
+TARGET = {HUB.Thing, HUB.budget, HUB.spend}   # the canonical shape the rule reads
+
+# the model bodies: the vocabulary, the one relation, the rule, the edit
+_CONCEPTS = [AR.Design, AR.budget, AR.totalCost, BUY.Request, BUY.budget, BUY.chosen, BUY.total,
+             CTL.Thing, CTL.budget, CTL.amount, TRAP.Thing, TRAP.budget, TRAP.owner, TRAP.amount,
+             HUB.Thing, HUB.budget, HUB.spend]
+
+RULE = ('hub:judgeOverBudget a lr:Judge ; rdfs:label "over budget" ;\n'
+        '  lr:query "CONSTRUCT { ?t hub:overBudget true } WHERE { '
+        '?t a hub:Thing . ?t hub:budget ?b . ?t hub:spend ?s . FILTER(?s > ?b) }" .')
+
+
+def _entailment_judges() -> list:
+    """Compile `vocab:refines` -> one judge per side. The entailment is **position-determined**:
+    the type side fires where the node is used as a type, the property side where it is used as a
+    predicate -- the other is inert. Emitting both needs no usage scan, and every judge is
+    constant-predicate, so every read set is bounded (no ALL, D57)."""
+    out = []
+    n = 0
+    for sub, sup in REFINES:
+        n += 1
+        out.append((f"urn:vocab:refines:{n}", f"CONSTRUCT {{ ?x a <{sup}> }} WHERE {{ ?x a <{sub}> }}"))
+        n += 1
+        out.append((f"urn:vocab:refines:{n}", f"CONSTRUCT {{ ?x <{sup}> ?y }} WHERE {{ ?x <{sub}> ?y }}"))
+    return out
 
 
 def _model() -> str:
-    """The declared model: the rule, the swap hints, and the collapse instances."""
-    lines = [PREFIXES, JUDGE]
-    for sub, sup in SWAPS:
-        lines.append(f"<{sub}> rdfs:subPropertyOf <{sup}> .")
+    lines = [PREFIXES]
+    lines += [f"<{c}> a vocab:Vocabulary ." for c in _CONCEPTS]
+    lines += [f"<{sub}> vocab:refines <{sup}> ." for sub, sup in REFINES]
+    lines += [f'<{iri}> a lr:Judge ; lr:query "{q}" .' for iri, q in _entailment_judges()]
+    lines.append(RULE)
     for c in COLLAPSES:
-        lines.append(f'<{c["iri"]}> a lr:Translation ; rdfs:label "{c["label"]}" ; '
-                     f'lr:query "{c["query"]}" .')
+        lines.append(f'<{c["iri"]}> a lr:Translation ; rdfs:label "{c["label"]}" ; lr:query "{c["query"]}" .')
     lines.append("lr:translations lr:depth 3 .")
     return "\n".join(lines) + "\n"
 
@@ -114,30 +141,33 @@ def _project(root: Path, model: str, sheet: str) -> Project:
     return Project.load(root, persist=False)
 
 
-def _preds(sheet: str) -> set:
+def _concepts(sheet: str) -> set:
+    """The vocabulary nodes a domain *uses* -- its type(s) and its predicates (usage, not kind)."""
     g = Graph()
     g.parse(data=PREFIXES + sheet, format="turtle")
-    return {p for _, p, _ in g}
+    types = {o for _, _, o in g.triples((None, RDF.type, None))}
+    preds = {p for _, p, _ in g}
+    return (types | preds) - {RDF.type, VOCAB.Vocabulary}
 
 
-def closure(preds: set, target: set):
-    """The *declaration* check: from a domain's predicates, can we reach the rule's shape using the
-    declared edits? A monotone fixpoint over predicate keys -- cheap, no sheet, no run. Returns
-    (the path, the total cost -- the edit distance) when the target is reached, else (None, None).
+def closure(have: set, target: set):
+    """The *declaration* check: from a domain's vocabulary, can we reach the rule's shape using the
+    declared refinements (cost 0) and collapses (cost 1)? A monotone, deterministic fixpoint -- cheap,
+    no sheet, no run. Returns (the path, the total cost) when the target is reached, else (None, None).
 
-    Coarse by construction: it keys on *predicates*, not on which node carries them -- so a
-    predicate can be "reachable" while the *arrangement* is wrong (the trap). That is why it is
-    paired with the sample application, not trusted alone."""
-    have, used = set(preds), []
+    The cost is **what we found**, not a proven minimum -- an upper bound, validated by the sample.
+    Coarse by construction: it keys on *nodes*, not on which carries them, so a node can be
+    "reachable" while the *arrangement* is wrong (the trap)."""
+    have, used = set(have), []
     progress = True
     while progress:
         progress = False
-        for sub, sup in SWAPS:                       # cost 0
+        for sub, sup in REFINES:
             if sub in have and sup not in have:
                 have.add(sup)
                 used.append(("swap", sub, sup))
                 progress = True
-        for c in COLLAPSES:                          # cost 1
+        for c in COLLAPSES:
             if c["inputs"] <= have and c["output"] not in have:
                 have.add(c["output"])
                 used.append(("collapse", c["iri"], None))
@@ -148,99 +178,116 @@ def closure(preds: set, target: set):
 
 
 def _path(used) -> str:
-    if not used:
-        return "--"
-    return " + ".join(f"{k}:{str(a).rsplit(':', 1)[-1]}" for k, a, _ in used)
+    return " + ".join(f"{k}:{str(a).rsplit(':', 1)[-1]}" for k, a, _ in used) if used else "--"
 
 
-# name, sheet, a one-line note
 DOMAINS = [
-    ("architect", "ar:Design ar:budget 100 ; ar:totalCost 130 .",
-     "budget and spend on one node -- the shape already fits"),
-    ("purchase", "buy:Request buy:budget 100 ; buy:chosen buy:q1 . buy:q1 buy:total 130 .",
+    ("architect", "ex:a a ar:Design ; ar:budget 100 ; ar:totalCost 130 .",
+     "budget and spend on one node -- swaps alone"),
+    ("purchase", "ex:r a buy:Request ; buy:budget 100 ; buy:chosen ex:q1 . ex:q1 buy:total 130 .",
      "spend on the chosen quote -- one collapse"),
-    ("unreachable", "ctl:Thing ctl:budget 100 ; ctl:amount 130 .",
+    ("unreachable", "ex:c a ctl:Thing ; ctl:budget 100 ; ctl:amount 130 .",
      "no declared edit reaches it -- the honest refusal"),
-    ("trap", "trap:Thing trap:budget 100 ; trap:owner trap:Owner . trap:Owner trap:amount 130 .",
-     "the predicates are reachable, the arrangement is not"),
+    ("trap", "ex:t a trap:Thing ; trap:budget 100 ; trap:owner ex:o . ex:o trap:amount 130 .",
+     "the nodes are reachable, the arrangement is not"),
 ]
+
+
+def _readset(q: str) -> str:
+    parts = []
+    for k in sorted(reads(q), key=str):
+        if isinstance(k, tuple):
+            parts.append(f"type:{str(k[1]).rsplit(':', 1)[-1]}")
+        else:
+            parts.append(str(k).rsplit(":", 1)[-1])
+    return "{" + ", ".join(parts) + "}"
 
 
 def run() -> bool:
     ok = True
-    print("Part 0 -- the translation language (a small shape-edit algebra)\n")
-    for kind, cost, fid in KINDS:
-        print(f"    {kind:<10} cost {cost}  fidelity {fid}")
-    print(f"    the language is fixed ({len(KINDS)} kinds); a domain adds *instances*, not kinds")
-    print(f"    instances on this wall: {len(SWAPS)} swaps + {len(COLLAPSES)} collapse(s)\n")
+    judges = _entailment_judges()
 
-    print("Part 1 -- the shape wall: does each domain's shape reach the rule's shape?\n")
-    print(f"    {'domain':<12} {'closure (declarations)':<40} {'engine (sample graph)':<22} verdict")
+    print("Part 0 -- one vocabulary: a single node kind, a single relation\n")
+    print("    every concept is  a vocab:Vocabulary  --  a class-like node and a token alike:")
+    print("      ar:Design a vocab:Vocabulary .   ar:budget a vocab:Vocabulary .")
+    print("    no 'class vocabulary' beside a 'token vocabulary'; usage is position, not kind, and")
+    print("    one relation refines them:  ar:Design vocab:refines hub:Thing .\n")
+    print(f"    the language: {len(KINDS)} edit kinds; the vocabulary: 1 class + 1 relation;")
+    print(f"    the compile: refines -> {len(judges)} entailment judges "
+          f"({len(REFINES)} edges x 2 sides)\n")
+
+    print("Part 1 -- the compile: position-determined, and D57 stays bounded\n")
+    print("    each refines edge emits both sides; whichever position the node is *used* in fires,")
+    print("    the other is inert -- and every judge is constant-predicate (a finite read set):")
+    for iri, q in judges[:4]:
+        where = q.split("WHERE", 1)[1].strip()
+        print(f"      {where:<48} reads {_readset(q)}")
+    print(f"    ... all {len(judges)} judges are constant-predicate -- none reads ALL (D57)\n")
+
+    print("Part 2 -- the shape wall on the single vocabulary (closure + sample)\n")
+    print(f"    {'domain':<12} {'closure (declarations)':<52} {'engine (sample graph)':<20} verdict")
     results = {}
     with tempfile.TemporaryDirectory() as d:
         model = _model()
         for name, sheet, _note in DOMAINS:
             eng = Engine(_project(Path(d) / name, model, sheet))
             before = set(eng.sheet)
-            path, cost = closure(_preds(sheet), TARGET)
+            path, cost = closure(_concepts(sheet), TARGET)
             goal = lambda v: any(True for _ in v.triples((None, HUB.overBudget, None)))  # noqa: E731
             found = eng.search(goal, max_depth=4)
             steps = len(found.steps) if found else None
-            unchanged = set(eng.sheet) == before
-            no_composite = len(eng.translations) == len(COLLAPSES)
             cstr = _path(path) if path is not None else "-- (no path)"
             estr = f"{steps} reading(s)" if found else "-- (stall)"
             verdict = f"fires (cost {cost})" if found else "refuse (honest stall)"
-            print(f"    {name:<12} {cstr:<40} {estr:<22} {verdict}")
+            print(f"    {name:<12} {cstr:<52} {estr:<20} {verdict}")
             results[name] = {"closure": path, "cost": cost, "found": found, "steps": steps,
-                             "unchanged": unchanged, "no_composite": no_composite}
+                             "unchanged": set(eng.sheet) == before,
+                             "no_composite": len(eng.translations) == len(COLLAPSES)}
 
     arch, pur = results["architect"], results["purchase"]
     unr, trap = results["unreachable"], results["trap"]
-
-    print("\n    architect: 0 edits -- the swap hints alone put budget and spend on one node")
+    print("\n    architect: 0 edits -- the refinements alone put budget and spend on one hub:Thing")
     print("    purchase:  1 collapse -- the declared translation moves the quote's total up to the")
     print("               request; the closure finds it, and the engine confirms it fires\n")
 
-    print("Part 2 -- the sample application (the composite is never built)\n")
-    print("    in every case the sheet is byte-for-byte unchanged and no new translation exists:")
+    print("Part 3 -- the sample application (the composite is never built)\n")
     print(f"    sheet unchanged: {all(r['unchanged'] for r in results.values())}; "
-          f"translations still {len(COLLAPSES)} (the declared collapse) -- the answer is a *path* of")
-    print("    declared pieces, applied and dropped, never a synthesized 'resulting transformation'\n")
+          f"translations still {len(COLLAPSES)} -- the answer is a *path* of declared pieces,")
+    print("    applied and dropped, never a synthesized 'resulting transformation'\n")
 
-    print("Part 3 -- the falsifiers\n")
+    print("Part 4 -- the falsifiers\n")
     print(f"    unreachable: closure {_path(unr['closure']) if unr['closure'] is not None else '-- (no path)'}"
           f"  ->  engine {'-- (stall)' if not unr['found'] else 'FIRES (wrong!)'}")
     print("      a closure finds only *declared* edits; there is none, so the honest outcome is a stall")
     print(f"    trap:        closure {_path(trap['closure'])} (cost {trap['cost']})  ->  "
           f"engine {'-- (stall)' if not trap['found'] else 'FIRES (wrong!)'}")
-    print("      the *predicates* are reachable, but the value landed on the wrong node -- the coarse")
-    print("      closure is fooled, the sample application is not. That is why the closure is paired\n"
-          "      with 'apply it to a sample graph': it checks the arrangement the keys do not\n")
+    print("      the *nodes* are reachable, but the value landed on the wrong node -- the coarse")
+    print("      closure is fooled, the sample application is not\n")
 
-    print("Part 4 -- the ledger\n")
-    print(f"    language (kinds): {len(KINDS)}   instances (this wall): {len(SWAPS) + len(COLLAPSES)}"
-          f"   domains: {len(DOMAINS)}")
-    print("    a *bespoke* full translation per domain would be %d; here each domain is a sequence of"
-          % len(DOMAINS))
-    print("    shared kinds -- a new domain adds instances, a new kind serves every domain\n")
+    print("Part 5 -- the ledger\n")
+    print(f"    one vocabulary (1 node kind, 1 relation); {len(KINDS)} edit kinds; "
+          f"{len(REFINES)} refinements + {len(COLLAPSES)} collapse(s) as instances")
+    print("    a new domain adds instances, not kinds; one closure and one edit language serve")
+    print("    every domain, and a class-like and a token refinement are the *same* kind\n")
 
     ok = ok and arch["found"] is not None and arch["steps"] == 0
     ok = ok and pur["found"] is not None and pur["steps"] == 1 and pur["cost"] == 1
     ok = ok and unr["closure"] is None and unr["found"] is None
     ok = ok and trap["closure"] is not None and trap["found"] is None   # the closure is fooled
     ok = ok and all(r["unchanged"] and r["no_composite"] for r in results.values())
+    ok = ok and all(ALL not in reads(q) for _iri, q in judges)          # D57: every judge is bounded
 
-    print("PASS: a small fixed edit alphabet; the closure finds the adaptation from the declarations,"
-          if ok else "FAIL: an expected firing, refusal or unchanged sheet did not hold.")
-    print("  the engine confirms it on a sample graph, no composite translation is built, and the two")
-    print("  controls (unreachable, arrangement trap) do exactly what they should.")
+    print("PASS: one vocabulary (a single node kind, a single relation) carries the shape wall; the"
+          if ok else "FAIL: an expected firing, refusal, bounded read set or unchanged sheet did not hold.")
+    print("  compile is position-determined and D57-bounded; a small edit alphabet lets the closure")
+    print("  find the adaptation from the declarations; the engine confirms it on a sample graph; and")
+    print("  the two controls (unreachable, arrangement trap) do exactly what they should.")
     return ok
 
 
 def check() -> int:
-    print("bench_shape_language -- a shape-edit language, and the wall by closure + sample "
-          "(doc/notes/shape_surface.md)\n")
+    print("bench_shape_language -- a shape-edit language on ONE vocabulary, the wall by closure + "
+          "sample (doc/notes/shape_surface.md)\n")
     return 0 if run() else 1
 
 
