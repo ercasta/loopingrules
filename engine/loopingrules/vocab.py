@@ -125,6 +125,8 @@ lr:PackageVocab a sh:NodeShape ; sh:targetClass lr:Package ;
 
 lr:JudgeVocab a sh:NodeShape ; sh:targetClass lr:Judge ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
+  sh:property [ sh:path lr:enabled ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+                sh:description "false turns the judge off (default true); state, so a rule may flip it mid-run" ] ;
   sh:property [ sh:path lr:query ; sh:maxCount 1 ; sh:datatype xsd:string ;
                 sh:description "a CONSTRUCT: the triples it derives (D38)" ] ;
   sh:property [ sh:path lr:algorithm ; sh:maxCount 1 ; sh:datatype xsd:string ;
@@ -141,6 +143,8 @@ lr:TranslationVocab a sh:NodeShape ; sh:targetClass lr:Translation ;
 
 lr:ActionProposerVocab a sh:NodeShape ; sh:targetClass lr:ActionProposer ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;
+  sh:property [ sh:path lr:enabled ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
+                sh:description "false keeps it out of the competition (default true); state, so a rule may flip it mid-run" ] ;
   sh:property [ sh:path lr:consideration ; sh:description "a scored match: [ lr:pattern ; lr:weight ; lr:hard ; lr:value ] (the hard ones are the anchor)" ] ;
   sh:property [ sh:path lr:combine ; sh:maxCount 1 ; sh:in ( lr:Sum lr:Avg lr:Product lr:Min lr:Max ) ;
                 sh:description "how its considerations combine (default lr:Sum)" ] ;

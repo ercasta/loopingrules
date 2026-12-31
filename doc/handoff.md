@@ -55,10 +55,19 @@ the named gap (recap #12/#14), and the (negative) parallel measurement are in th
   slice is a **component vocabulary** — a **declared interface** (`lr:reads` / `lr:derives`, which the
   algorithm judge form already carries), a **declared attachment** (the place, not the name), and a
   **declared switch** — with the tower's verification: when nothing is declared, the shipping apps play
-  **identically**, tick for tick. **Steps after that:** the **call** component (a tool as a synchronization
-  point); the **loop-breaker** for a cyclic circuit; and — a migration — declaring the shipping games'
-  proposers as **picks** (`lr:pick true`), so the clocked mode can become the default (today the marker is
-  **inert**).
+  **identically**, tick for tick. **Landed (2027-01-01): the switch.** `lr:enabled` on a judge and on an
+  action proposer is **state**: read from the view each tick (`false` keeps it out — a judge withdraws
+  what it derived, a proposer leaves the competition), a change to `lr:enabled` makes a judge current,
+  and with none anywhere the lookup is **skipped** (`Engine._switches`), so every existing model is
+  unchanged. Because it is a place, a `when / then` **move** can flip it **mid-run** (the machine
+  switching off its own component, `assemble.md` §8), and the **assembler lands** it from a description
+  like any other value: `bench_switch.py --check` (5 falsifiers), `tests/test_switch.py` (5). **Next: a
+  *proposer*** — nothing lands an `lr:ActionProposer` today (the packs ship theirs), and its
+  **attachment** is by *name* (`lr:listensTo`), not by *place*; that is the piece that makes a judge's
+  output and the mover attached to it one assemblable machine. **Steps after that:** the **call**
+  component (a tool as a synchronization point); the **loop-breaker** for a cyclic circuit; and — a
+  migration — declaring the shipping games' proposers as **picks** (`lr:pick true`), so the clocked mode
+  can become the default (today the marker is **inert**).
   **The parallel half is measured and is *not* the lever** (`bench_parallel.py --check`): a tick is 8
   judge queries, very unevenly sized (4–12 ms, then a tenth of one), so a batch's floor is the *longest*
   query, not the sum over threads; a 4-thread pool wins **1.38x** on the whole tick and **loses** on one

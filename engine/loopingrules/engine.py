@@ -244,6 +244,11 @@ class Engine:
                                 if not d.algorithm
                                 and (d.predicates & named or RDF.type in d.predicates
                                      or len(self.shape_split.other))}
+        # A **switch** (`lr:enabled`) is opt-in: with none in the model, the knowledge or the sheet,
+        # `_enabled` is a constant True and no model pays for the lookup (a run that writes one starts
+        # reading them, `_derive`).
+        self._switches = any(next(g.triples((None, LR.enabled, None)), None) is not None
+                             for g in (self.model, self.knowledge, self.sheet))
         self._load_algorithms()  # D59: resolve the code; only approved files are run
         self._derive(None)  # D38: every judge, from the state as it is
         self.lint = lint(self)  # warnings about how the model is written (lint.py)
@@ -437,6 +442,8 @@ class Engine:
         D, g = self.derived, self.derived.graph
         added, removed = set(), set()
         keys = None if changed is None else touched(changed)
+        if keys and LR.enabled in keys:
+            self._switches = True  # a run wrote a switch: read them from now on (`_enabled`)
 
         def owned_elsewhere(t, iri):
             return any(t in out for k, out in D.outputs.items() if k != iri)
@@ -473,11 +480,14 @@ class Engine:
             for d in self.judges:
                 if keys is not None and d.iri not in forced:
                     k = keys | touched(added | removed)
-                    if not (affected(d.reads, k) or affected(d.writes, k)):
+                    # a change touches a component if it touches what it reads or writes -- or its
+                    # own switch (`lr:enabled`), which every component reads (the composability slice)
+                    if not (LR.enabled in k or affected(d.reads, k) or affected(d.writes, k)):
                         continue
                 old = D.outputs.get(d.iri, set())
-                new = self._rule_judge(d) if d.rule is not None else (
-                    self._algorithm(d) if d.algorithm else self._construct(prefixes + d.query))
+                new = set() if not self._enabled(d) else (  # a switched-off judge keeps nothing derived
+                    self._rule_judge(d) if d.rule is not None else (
+                        self._algorithm(d) if d.algorithm else self._construct(prefixes + d.query)))
                 D.outputs[d.iri] = new
                 for t in old - new:
                     take(t, d.iri)
@@ -516,6 +526,20 @@ class Engine:
             keys = set()  # in the next round, only the forced ones run
         D.source = {t: d.name for d in reversed(self.judges) for t in D.outputs.get(d.iri, ())}
         return added, removed
+
+    def _enabled(self, component) -> bool:
+        """A component's **switch** (`lr:enabled`): a judge or an action proposer runs unless the state
+        says otherwise (`false`; absent means on, so every existing model is unchanged).
+
+        It is a **place**, not code -- a `when / then` rule, a prompt or the assembler can flip it
+        **mid-run** (doc/notes/assemble.md §8: activation as data) -- so it is read from the view each
+        tick, and a change to `lr:enabled` makes a judge current (`_derive`). It is **opt-in**: with no
+        switch anywhere in the model or the state (`_switches`), this is a constant True and no model
+        pays for the lookup."""
+        if not self._switches:
+            return True
+        value = self.view.value(component.iri, LR.enabled)
+        return value is None or str(value).lower() != "false"
 
     def _construct(self, text: str) -> set:
         """A judge's CONSTRUCT on the view: on the mirror when it's in sync (fast
@@ -880,7 +904,7 @@ class Engine:
         fired = getattr(base, "fired_judges", None)  # a searched state's judges (search.py), else None
         out: list[Candidate] = []
         for p in self.action_proposers:
-            if not self._awake(p, fired):
+            if not self._enabled(p) or not self._awake(p, fired):  # the switch, then the wake
                 continue
             if report is not None:
                 report.consulted.append(p.name)
