@@ -26,9 +26,31 @@ question is answered by the tick's **mirror** instead of a fresh rdflib query, a
 longer pushes a shape out of incremental validation — so tic-tac-toe runs **0.46 → 0.28 s** and
 four-in-a-row **2.59 → 2.00 s** and the suite **40.6 → 37.8 s**; and `bench_profile.py` was rewritten to
 measure **by phase**, correcting the earlier reading: the wall is the **native judge queries**
-(72% of four-in-a-row), and rdflib is down to 14%. Read the PERF FIRST task. **And the tower closed:** `time`, the fifth and last core machine, is **built** — it makes a **period** first-class, the facet `waists.md` §13 refused ([`time.md`](notes/time.md)).
+(72% of four-in-a-row), and rdflib is down to 14%. Read the PERF FIRST task. **And the next session's
+task is the tick-based engine** — the clock as the tick, the call, the picks migration — whose spine and
+the (negative) parallel measurement are in [`circuit.md`](notes/circuit.md) §7. **And the tower closed:** `time`, the fifth and last core machine, is **built** — it makes a **period** first-class, the facet `waists.md` §13 refused ([`time.md`](notes/time.md)).
 
 ## Current tasks (pick one)
+
+- **NEXT (2027-01-01) — the tick-based engine: the clock as the tick, and the call — a migration, not an
+  addition.** The circuit's edge is built (`Engine.clock`, `bench_circuit.py --check`, `test_circuit.py`
+  8); the clock is not yet the engine's *default*. The **spine** — what the transition must not lose:
+  **no goals in the engine** (a goal is *lowered* to judges, and those judges must be **in the assembled
+  machine**: they ship in a pack or compile from declared data — a landing writes *data*, never a
+  judge); **a rule is a shape transducer, a machine a dataflow of shapes** (one driver per place, or a
+  declared lattice merge — the author's rule; the engine only **detects** the visible cases); **competition
+  is not the default** (the clock fires every enabled component; a **pick** holds a decision; a **call** —
+  a tool — is a synchronization point). **Steps:** (1) the **call** component; (2) the **loop-breaker**
+  for a cyclic circuit; (3) declaring the shipping games' proposers as **picks** (`lr:pick true`) so the
+  clocked mode can become the default — today the marker is **inert**, and the sequential engine competes
+  anyway. Step (3) is verified the way the tower's swaps were: the games must play **identically**, tick
+  for tick. **The parallel half is measured, and it is *not* the lever** (`bench_parallel.py --check`): a
+  tick is 8 judge queries, very unevenly sized (4–12 ms, then a tenth of one), so a batch's floor is the
+  *longest* query, not the sum over threads; a 4-thread pool wins **1.38x** on the whole tick and
+  **loses** on one dependency level (**0.73x**) — `bench_gil.py`'s x3.5 is seconds-a-query, and a tick's
+  queries are milliseconds. So the transition is **semantic**, not a throughput win; the throughput lever
+  stays PERF FIRST (a) — fewer / cheaper native judge queries per tick. Read
+  [`circuit.md`](notes/circuit.md) §6–§7.
 
 - **PERF FIRST: the pass, landed — measured by phase, and the reading corrected (2027-01-01).** The goal
   is *development* speed: the suite is ~40 s, a bench seconds-to-minutes. **Three wins landed**, each

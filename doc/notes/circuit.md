@@ -1,8 +1,10 @@
 # Circuit: a clocked engine, and one driver per place
 
 > **Design note** — the **rule**, the **detection**, the **clocked edge** (`Engine.clock`), and the
-> two-machine **probe** are in (`bench_circuit.py --check`, `test_circuit.py`); the clock is not yet the
-> engine's *default* (2026-12-31).
+> two-machine **probe** are in (`bench_circuit.py --check`, `test_circuit.py`); the clock is not yet
+> the engine's *default*. §7 (2027-01-01) records the **transition** — the spine, the migration —
+> and the measurement that says the **parallel batch is not the lever** at a tick's grain
+> (`bench_parallel.py --check`).
 
 *Added 2026-12-31, out of the recipe / trigger / judge discussion. Read with [`waists.md`](waists.md) §4
 (the algebra: idempotent + absorbing), [`assembly.md`](assembly.md) §5 (the Petri-net reading: places =
@@ -94,7 +96,52 @@ machines on it:
 
 `test_circuit.py` (8).
 
-**Remaining:** the **call** component (a tool as a synchronization point); the loop-breaker for a cyclic
-circuit; and — a **migration**, not an addition — declaring the shipping games' proposers as **picks**,
-so the clocked mode can become the default. Today the marker is **inert**: the sequential engine competes
-anyway, so a model that omits `lr:pick` behaves as before.
+## 7. The transition: the clock as the tick — and the parallel batch, measured
+
+*Added 2027-01-01, resuming the clocked edge. Read with [`handoff.md`](../handoff.md) (the
+tick-based task) and `bench_parallel.py --check`.*
+
+**The spine — what the tick-based engine must not lose:**
+
+- **No goals in the engine.** A goal is *lowered* to judges, and those judges must be **in the
+  assembled machine** — so they ship in a pack or compile from declared data (a landing writes
+  **data**, never a judge).
+- **A rule is a shape transducer; a machine is a dataflow of shapes.** A place has one driver per
+  clock, or its writers agree on a declared lattice merge — **the author's rule**; the engine only
+  **detects** the visible cases (§3, §4).
+- **Competition is not the default.** The clock fires every enabled component; a **pick** is the
+  special case that holds a decision; a **call** (a tool) is a synchronization point.
+
+**What the transition costs — a migration, not an addition.** `Engine.clock()` is the edge (§6); to
+make it the *tick*: (1) the **call** component (a tool as a synchronization point — the `ask` waist
+already has that shape); (2) the **loop-breaker** for a cyclic circuit (a damped feedback loop,
+§2); (3) declaring the shipping games' proposers as **picks** (`lr:pick true`), so the clocked mode
+can become the default — today the marker is **inert** and the sequential engine competes anyway.
+Step (3) is the one that touches the shipping models, and it is verifiable the way the tower's
+swaps were: the games must play **identically**, tick for tick.
+
+**The parallel batch — measured, and it is *not* the lever (`bench_parallel.py --check`).** The
+premise was strong: a judge's CONSTRUCT is **native** (pyoxigraph), and pyoxigraph **releases the
+GIL** while it queries (`bench_gil.py`: **x3.5** with 4 threads on a 200 000-triple store, where
+rdflib is x0.8). One edge fires every enabled component, so an edge is a batch of *independent*
+native queries. Measured on the real thing — the judge queries of one tick of `four-in-a-row` —
+the premise does not hold **at this grain**:
+
+- a tick is **8 queries, very unevenly sized**: four that cost 4–12 ms and four that cost a tenth
+  of one; so the batch's floor is the **longest query** (≈12 ms), not the sum divided by the
+  threads;
+- the pool wins **1.38x** on the whole tick — real (the GIL is released) but small — and it
+  **loses** on one dependency level (the widest level is four cheap judges: 3.55 ms sequential,
+  4.84 ms pooled, **0.73x**), because the pool's own cost is larger than what it parallelizes;
+- `bench_gil.py`'s x3.5 does not transfer: it measures *seconds-a-query*, where the Rust work
+  dominates; a tick's queries are *milliseconds*, where the Python around them (the pool, the
+  conversion of the results into rdflib terms) does.
+
+So the tick-based transition is a **semantic** move — one edge, every enabled component, a pick, a
+call — **not** a throughput one. The throughput lever stays what the performance pass found
+([`handoff.md`](../handoff.md), PERF FIRST): **fewer / cheaper native judge queries per tick** (an
+incremental match over the derived layer, or a model whose negation operand stays small). The probe
+is the record, and its falsifiers are the ways it would be overturned: a pool that wins >= 2x on a
+tick, or a level a pool beats by >= 1.5x (a faster machine, a bigger board or bigger queries would
+do it).
+
