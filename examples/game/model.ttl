@@ -20,6 +20,14 @@ gm:GameShape a sh:NodeShape ; sh:targetClass gm:Game ; rdfs:label "a game" ;
   sh:property [ sh:path gm:board ; sh:minCount 1 ; sh:maxCount 1 ] ;
   sh:property [ sh:path tn:startWith ; sh:minCount 1 ; sh:maxCount 1 ] .
 
+# What a person may **state** when they move: the cell. That is the machine's **input surface**
+# (`doc/notes/router.md` Finding 3): a command instantiates `tn:Move` and fills `gm:cell` from the
+# sentence; the turn and the game come from the machine (the context the router picked). A shape for
+# `tn:Move`, owned here because `gm:cell` is the game's word.
+gm:MoveShape a sh:NodeShape ; sh:targetClass tn:Move ; rdfs:label "a move" ;
+  sh:property [ sh:path gm:cell ; lr:input true ; sh:class gd:Cell ; sh:maxCount 1 ;
+                sh:description "the cell a person plays" ] .
+
 # --- who won, who drew, whose game is over --------------------------------
 
 # A line all of whose cells one player has taken: that player wins.

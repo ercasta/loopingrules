@@ -53,12 +53,19 @@ assembled.
         the words (labels, altLabels, local names) of the concepts the context *touches*
         — its nodes' types and predicates, followed transitively through the packs it uses (the
         **re-exposure** of the constituent packs)
-      + the words of the context's **own instances** (its board, its cells, its players, its games).
+      + the words of the context's **own instances** (its board, its cells, its games, its lines).
 
 For an assembled game that is: {`game`, `grid`, `turn`, `requests`, `boolean`} — the packs it uses,
-re-exposed at top level — plus {its board's label, its cells, its players}. (`mapping.surfaces` already
+re-exposed at top level — plus {its board's label, its cells, its games}. (`mapping.surfaces` already
 reads a term's words; `mapping.slot_surfaces` already folds in the hub roles bound to a slot, so the
 per-slot half of this exists.)
+
+**The walk is physical.** The derivation expands only to nodes of a **machine type** (the types of the
+context's anchors — a board, a cell, a game), so it **physically follows the machine's structure on the
+sheet** and never crosses a shared node: a player both games share is not a machine node, so the walk
+stops there (it would otherwise reach the *other* board's cells through `gm:likes`). That is what keeps
+two machines' contexts apart, and it is why the derivation is a walk over the **state**, not a
+declaration.
 
 ## 4. Coarse → fine, and the blessing of dimensionality
 
@@ -106,21 +113,24 @@ sheet), the **ask** (a question → the request waist), and the **assembler** (a
 lowers the command. Writes nothing (a read).
 
 **Built** (`loopingrules/router.py`: `contexts` / `route` / `verb`; `bench_router.py --check`, green;
-`test_router.py`, 13). On a sheet with **two machines** — four-in-a-row beside a tic-tac-toe board, the
+`test_router.py`, 16). On a sheet with **two machines** — four-in-a-row beside a tic-tac-toe board, the
 same packs, both assembled from data — the router derives four contexts and routes five utterances at
 **precision@1 5/5**; the two machines are separated by their **own** words (the board's label, the game's
-name), and a **shared** word ("place a piece in the game") is the honest **ask**. Three findings the cut
-forced, all recorded in the bench:
+name), and a **shared** word ("place a piece on the board") is the honest **ask** — a tie, or a gap. Three
+findings the cut forced, all recorded in the bench — all three now **fixed**:
 
-- the per-context walk must stay on the machine's **own structure** — following every edge bleeds the two
-  games together through a **shared player** (`gm:likes` points at both boards' cells);
-- the fixed **kind** cues must not contain a **domain** word — "in a row" is the game's, and as a
-  description cue it misrouted a command; the router's cues are its own;
-- **no shipped pack declares an input path** (`lr:input true`) yet — only tests do — so the router picks
-  the machine but a *command* has nowhere to land. So the **next slice** is the machine's **input shape**
-  (a move for a game, `wants` for the ask), which `nl.py` already reads; the slice after is the router
-  **as a pack** (the fixed routing vocabulary as data). The **machine-vs-machine** case is already in the
-  probe: two games on one sheet, and the shared words ask.
+- **the walk physically follows the machine's structure** (fixed): `vocabulary` expands only to nodes
+  of a **machine type** (a board, a cell, a game), so it never crosses a shared node — a player
+  both games share, whose `gm:likes` points at *both* boards' cells;
+- **the fixed kind cues are the router's own** (fixed): "in a row" is the game's word, and as a
+  description cue it misrouted a command. The cues carry no domain word now;
+- **the input surface is declared** (fixed): `requests` flags `req:wants` `lr:input true` (class
+  `req:Want`) and `game`'s `tn:Move` shape flags `gm:cell` — so a routed message **lands**:
+  `nl.create(engine, sentence, cls, scope=ctx.anchors)` instantiates the machine's **input class** and
+  fills the person's slot, **scoped to the chosen context** (the same cell words in the other machine's
+  scope land nothing). `nl.py` reads the declaration; the shapes live in the packs.
+
+The router **as a pack** (the fixed routing vocabulary as data) is the remaining slice.
 
 Read it with [`assembly.md`](assembly.md) §2 (the three faces and four verbs),
 [`nl_mapping.md`](nl_mapping.md) (the bridge), [`hubs.md`](hubs.md) §6 (a slot's surfaces),

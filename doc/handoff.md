@@ -12,9 +12,11 @@ the docs map in [`README.md`](README.md).*
   13): **vocabulary-first** routing — a small fixed routing vocabulary decides the verb, each
   context's **surface vocabulary** (derived on the fly from the machines on the sheet, re-exposing the
   packs it uses) decides the context, and a shared word is the honest **ask**. On a sheet with two
-  machines it routes at **precision@1 5/5**. **Next:** the machine's **input shape** (no shipped pack
-  declares `lr:input true` yet, so a command has nowhere to land), then the router **as a pack** (the
-  fixed routing vocabulary as data). Read [`router.md`](notes/router.md).
+  machines it routes at **precision@1 5/5**. The **input surface is now declared** (`requests` flags
+  `req:wants` `lr:input true`; `game`'s `tn:Move` shape flags `gm:cell`), so a routed message **lands**
+  (`nl.create` instantiates the machine's input class, scoped to the context). **Next:** the router **as
+  a pack** (the fixed routing vocabulary as data), then the assembler's **mid-run activation**. Read
+  [`router.md`](notes/router.md).
 
 - **the assembler: the mid-run activation (2026-12-31).** `assemble.md` §3's six steps are all
   built — **inventory ✔ / land ✔ / glue ✔ / adapt ✔ / check ✔ / configure ✔** — plus the **debug** (a

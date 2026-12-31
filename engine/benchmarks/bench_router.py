@@ -52,6 +52,7 @@ GM = Namespace("https://loopingrules.org/game#")
 GD = Namespace("https://loopingrules.org/grid#")
 REQ = Namespace("https://loopingrules.org/request#")
 TN = Namespace("https://loopingrules.org/turn#")
+C4NS = Namespace("https://example.org/c4#")
 
 PFX = ("@prefix lr: <https://loopingrules.org/ns#> . @prefix gm: <https://loopingrules.org/game#> . "
        "@prefix gd: <https://loopingrules.org/grid#> . @prefix tn: <https://loopingrules.org/turn#> . "
@@ -72,7 +73,7 @@ UTTERANCES = [
     ("put a mark in the tic tac toe game", "run", "ttt"),
     ("who is winning the most", "question", "ask"),
     ("a board seven by six, four in a row, and the pieces fall", "assemble", "assembler"),
-    ("place a piece in the game", "run", None),        # shared words -> the ask (no context)
+    ("place a piece on the board", "run", None),        # a shared word (a tie) -> the ask (no context)
 ]
 
 
@@ -128,16 +129,26 @@ def run() -> bool:
         print(f"\n    precision@1: {good}/{len(UTTERANCES)} [F2, F3]")
         ok = ok and good == len(UTTERANCES)
 
-        print("\nPart 3 -- then the context's local vocabulary would lower it\n")
-        for cls in (GM.Game, REQ.Request):
-            paths = [mapping.local(p) for p in mapping.input_paths(engine.shapes, cls)]
-            print(f"    {mapping.local(cls):<8} declares input paths: {paths}")
-        print("    -> a **finding**: no shipped pack declares an input path (`lr:input true`) yet -- "
-              "only tests do --")
-        print("    so the router picks the machine, but a *command* has nowhere to land. The next slice"
-              " is the")
-        print("    machine's own **input shape** (a move for a game, `wants` for the ask); `nl.py`"
-              " already reads it.\n")
+        print("\nPart 3 -- the machine's input shape: a routed message then lands\n")
+        from loopingrules.nl import create
+        ask = create(engine, "who is winning the most", REQ.Request)
+        ask_ok = any(p == REQ.wants and o == GM.mostWins for _s, p, o in ask["triples"])
+        print(f"    the **ask**     'who is winning the most' -> a req:Request with "
+              f"req:wants {'gm:mostWins' if ask_ok else '-'}")
+        c4 = next(c for c in ctxs if c.name == "c4")
+        move = create(engine, "place a piece at c 0 3", TN.Move, scope=c4.anchors)
+        cells = [o for _s, p, o in move["triples"] if p == GM.cell]
+        print(f"    the **command** 'place a piece at c 0 3' -> a tn:Move with gm:cell "
+              f"{[mapping.local(c) for c in cells]}, scoped to the c4 board")
+        ttt = next(c for c in ctxs if c.name == "ttt")
+        other = [o for _s, p, o in create(engine, "place a piece at c 0 3", TN.Move,
+                                          scope=ttt.anchors)["triples"] if p == GM.cell]
+        print(f"    the same words, the ttt scope -> {[mapping.local(o) for o in other]} -- c_0_3 is not "
+              f"a ttt cell, so nothing lands (the local vocabulary is the **context's**)")
+        lower_ok = ask_ok and cells == [C4NS.c_0_3] and not other
+        print(f"    -> the declared **input shape** (`lr:input true`) is what lets the router's pick "
+              f"land [F5]: {lower_ok}\n")
+        ok = ok and lower_ok
 
         print("Part 4 -- routing is a read\n")
         before = set(engine.sheet)

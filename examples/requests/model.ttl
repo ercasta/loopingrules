@@ -13,8 +13,12 @@
 # then closes the request and announces the answer.
 
 # The frame is open: a payload carries any SPO; the interface owns its answer's shape, not this.
+# `req:wants` is flagged `lr:input true`: **that** is the input surface -- the property a person may
+# state (a question: "who is winning the most"), matched against the `req:Want`s (whose labels name
+# them). This is the declaration `doc/notes/router.md` Finding 3 found missing.
 req:RequestShape a sh:NodeShape ; sh:targetClass req:Request ; rdfs:label "a request" ;
-  sh:property [ sh:path req:wants ; sh:maxCount 1 ] ;
+  sh:property [ sh:path req:wants ; sh:maxCount 1 ; lr:input true ; sh:class req:Want ;
+                sh:description "the question a person may ask" ] ;
   sh:property [ sh:path req:over ; sh:maxCount 1 ] ;
   sh:property [ sh:path req:answer ] ;
   sh:property [ sh:path lr:status ; sh:maxCount 1 ] .

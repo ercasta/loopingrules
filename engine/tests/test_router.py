@@ -9,26 +9,39 @@ context. A shared word is the honest **ask**.
 
 from __future__ import annotations
 
-from rdflib import Graph
+from rdflib import Namespace, RDF
 
 from loopingrules.engine import Engine
+from loopingrules.nl import create
 from loopingrules.project import Project
 from loopingrules.router import contexts, route, score, verb
+
+A = Namespace("https://example.org/alpha#")
+B = Namespace("https://example.org/beta#")
+D = Namespace("https://example.org/d#")
 
 PFX = ("@prefix lr: <https://loopingrules.org/ns#> . "
        "@prefix a: <https://example.org/alpha#> . @prefix b: <https://example.org/beta#> . "
        "@prefix d: <https://example.org/d#> . @prefix gm: <https://loopingrules.org/game#> . "
        "@prefix gd: <https://loopingrules.org/grid#> . @prefix tn: <https://loopingrules.org/turn#> . "
        "@prefix req: <https://loopingrules.org/request#> . "
+       "@prefix sh: <http://www.w3.org/ns/shacl#> . "
        "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .\n")
 
 KNOWLEDGE = PFX + (
     'a:boardA a gd:Board ; rdfs:label "alpha arena" .\n'
-    'b:boardB a gd:Board ; rdfs:label "beta arena" .\n')
+    'a:c_0_0 a gd:Cell . a:boardA gd:cell a:c_0_0 .\n'
+    'b:boardB a gd:Board ; rdfs:label "beta arena" .\n'
+    'b:c_0_0 a gd:Cell . b:boardB gd:cell b:c_0_0 .\n'
+    # the machine's **input surface**: a command instantiates `d:Move` and fills `d:cell`
+    "d:MoveShape a sh:NodeShape ; sh:targetClass d:Move ;\n"
+    "  sh:property [ sh:path d:cell ; lr:input true ; sh:class gd:Cell ] .\n")
 
 SHEET = PFX + (
     'a:gA a gm:Game ; gm:board a:boardA ; rdfs:label "alpha game" ; tn:player d:p .\n'
     'b:gB a gm:Game ; gm:board b:boardB ; rdfs:label "beta game" ; tn:player d:p .\n'
+    # a **shared** player, linking cells of *both* boards -- the walk must not cross it
+    "d:p a tn:Player ; gm:likes a:c_0_0 , b:c_0_0 .\n"
     "d:q a req:Request ; req:wants d:mostWins .\n"
     'd:mostWins rdfs:label "who is winning" .\n')
 
@@ -115,3 +128,29 @@ def test_routing_is_a_read(tmp_path):
     for s in ("place a piece in the alpha game", "who is winning", "a game where the pieces fall"):
         route(engine, s)
     assert set(engine.sheet) == before
+
+
+# --- the walk follows the machine's structure, not every edge -------------------------------------
+
+def test_a_shared_player_does_not_bleed_the_contexts(tmp_path):
+    # the shared player `d:p` likes a cell of *each* board; the walk stops at a non-machine node, so
+    # alpha's context never picks up beta's words (router.md Finding 1)
+    vocab_a = next(c.vocab for c in contexts(_engine(tmp_path)) if c.name == "alpha")
+    assert "alpha arena" in vocab_a and "beta arena" not in vocab_a
+
+
+# --- the input surface: a routed message lands ----------------------------------------------------
+
+def test_create_instantiates_and_fills_the_input_surface(tmp_path):
+    got = create(_engine(tmp_path), "put a mark on c 0 0", D.Move, scope={A.c_0_0})
+    assert any(p == RDF.type and o == D.Move for _s, p, o in got["triples"])
+    assert any(p == D.cell and o == A.c_0_0 for _s, p, o in got["triples"])
+
+
+def test_create_is_scoped_to_the_context(tmp_path):
+    # the same words name a cell of *each* board; the scope is the chosen context's own material
+    engine = _engine(tmp_path)
+    assert any(o == A.c_0_0 for _s, p, o in create(engine, "on c 0 0", D.Move, scope={A.c_0_0})["triples"]
+               if p == D.cell)
+    assert any(o == B.c_0_0 for _s, p, o in create(engine, "on c 0 0", D.Move, scope={B.c_0_0})["triples"]
+               if p == D.cell)

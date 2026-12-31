@@ -28,13 +28,15 @@ from __future__ import annotations
 
 import re
 
-from rdflib import Graph, Literal, RDF, URIRef
+from rdflib import Graph, Literal, Namespace, RDF, URIRef
 from rdflib.namespace import XSD
 
 from . import mapping
 from .store import Union
 from .suggest import _rule
 from .validation import SH
+
+GEN = Namespace("urn:lr:new:")   # a minted focus for a command (`create`)
 
 # A goal about the focus is only *asked for*, not merely mentioned (kept for callers).
 _INTENT = (" is it", " is this", " are we", " will it", " would it", " can we", " can you",
@@ -94,12 +96,16 @@ def _named(model, sentence_norm: str, path) -> bool:
     return any(norm(s) in sentence_norm for s in mapping.slot_surfaces(model, path))
 
 
-def _match_rule(engine, sentence_norm: str, rule, path, model) -> list[tuple]:
-    """(value, span) pairs a property rule matches in the sentence."""
+def _match_rule(engine, sentence_norm: str, rule, path, model, scope=None) -> list[tuple]:
+    """(value, span) pairs a property rule matches in the sentence. `scope` -- the chosen context's own
+    terms -- bounds a class-valued slot, so a word that names a cell of *another* machine does not land
+    (the local vocabulary is the **context's**, `doc/notes/router.md` §3)."""
     if rule.values:
         cands = list(rule.values)
     elif rule.cls is not None:
         cands = _instances(engine, rule.cls)
+        if scope is not None:
+            cands = [c for c in cands if c in scope]
     elif rule.datatype == XSD.integer:
         n = _number(sentence_norm)
         if n is None or not _named(model, sentence_norm, path):
@@ -125,34 +131,51 @@ def _rule_for_path(engine, cls, path):
     return None
 
 
-def convert(engine, sentence: str, focus: URIRef | None) -> dict:
-    """A sentence about `focus` -> a draft: {turtle, triples, spans}.
-
-    The focus's class declares which of its properties a person may state (`lr:input true`); each is
-    matched against the sentence and the triples go on the focus. Nothing is written here.
-    """
+def _draft(engine, sentence: str, focus, classes, typed: bool = False, scope=None) -> dict:
+    """The shared lowering: fill `focus`'s input slots (`lr:input true`) from the sentence. `typed` adds
+    the focus's `rdf:type` (a **command** instantiates its class); `scope` bounds a class-valued slot to
+    the chosen context's own terms. Nothing is written."""
     sn = norm(sentence)
     triples: list = []
     spans: list[dict] = []
-
-    if focus is not None:
-        # the model the words are read against: the shapes (definitions) and the knowledge (the hub
-        # roles and their bindings) -- the sheet is added for a term's own labels.
-        model = Union(engine.shapes, engine.knowledge)
-        focus_classes = (set(engine.sheet.objects(focus, RDF.type))
-                         | set(engine.knowledge.objects(focus, RDF.type)))
-        for cls in focus_classes:
-            for path in mapping.input_paths(engine.shapes, cls):
-                rule = _rule_for_path(engine, cls, path)
-                if rule is None:
-                    continue
-                for value, span in _match_rule(engine, sn, rule, path, model):
-                    triples.append((focus, path, value))
-                    spans.append({"span": span, "term": value})
-
+    model = Union(engine.shapes, engine.knowledge)
+    for cls in classes:
+        if typed:
+            triples.append((focus, RDF.type, cls))
+        for path in mapping.input_paths(engine.shapes, cls):
+            rule = _rule_for_path(engine, cls, path)
+            if rule is None:
+                continue
+            for value, span in _match_rule(engine, sn, rule, path, model, scope):
+                triples.append((focus, path, value))
+                spans.append({"span": span, "term": value})
     g = Graph()
     for prefix, ns in engine.model.namespaces():
         g.bind(prefix, ns, override=True)
     for t in triples:
         g.add(t)
     return {"turtle": g.serialize(format="turtle") if triples else "", "triples": triples, "spans": spans}
+
+
+def convert(engine, sentence: str, focus, scope=None) -> dict:
+    """A sentence about `focus` -> a draft: {turtle, triples, spans}.
+
+    The focus's class declares which of its properties a person may state (`lr:input true`); each is
+    matched against the sentence and the triples go on the focus. Nothing is written here.
+    """
+    classes = ()
+    if focus is not None:
+        classes = (set(engine.sheet.objects(focus, RDF.type))
+                   | set(engine.knowledge.objects(focus, RDF.type)))
+    return _draft(engine, sentence, focus, classes, scope=scope)
+
+
+def create(engine, sentence: str, cls, scope=None) -> dict:
+    """A **command**: instantiate the machine's **input class** `cls` (a shape's `sh:targetClass`) and
+    fill the slots a person may state (`lr:input true`) from the sentence. Where `convert` fills an
+    existing focus, `create` **mints** one -- the machine's input class is what a command is *for*
+    (`doc/notes/router.md` Finding 3). `scope` is the chosen context's own terms. The caller applies the
+    draft; nothing is written here."""
+    focus = GEN[re.sub(r"[^a-z0-9]+", "-", sentence.lower()).strip("-")[:48] or "new"]
+    return _draft(engine, sentence, focus, [cls], typed=True, scope=scope)
+

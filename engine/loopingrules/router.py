@@ -80,15 +80,30 @@ def _surfaces(engine, term) -> list:
 def vocabulary(engine, anchors) -> set:
     """A context's surface vocabulary, **on the fly** (router.md §3): the words of the anchors, plus the
     words of the **predicates and types they use** -- so the constituent packs are re-exposed at top
-    level. It follows the context's **own structure**, not every edge -- else two machines bleed together
-    through a shared node (a player both games share)."""
+    level.
+
+    The walk **physically follows the machine's structure on the sheet** (router.md Finding 1): it expands
+    only to nodes of a **machine type** (the types of the anchors -- a board, a cell, a game), so it never
+    crosses a shared node. A player both games share is not a machine node, so the walk stops there (it
+    would otherwise reach the *other* board's cells through `gm:likes`). That is what keeps two machines'
+    contexts apart."""
     graphs = [engine.sheet, engine.knowledge]
-    touched = set(anchors)
-    for a in anchors:
-        for g in graphs:
-            touched |= {p for _s, p, _o in g.triples((a, None, None))}
-            touched |= {p for _s, p, _o in g.triples((None, None, a))}
-            touched |= set(g.objects(a, RDF.type))
+    types = {t for a in anchors for g in graphs for t in g.objects(a, RDF.type)}
+    touched, frontier = set(anchors), set(anchors)
+    while frontier:
+        nxt: set = set()
+        for a in frontier:
+            for g in graphs:
+                for s, p, o in g.triples((a, None, None)):
+                    touched.add(p)
+                    if isinstance(o, URIRef) and set(g.objects(o, RDF.type)) & types:
+                        nxt.add(o)
+                for s, p, o in g.triples((None, None, a)):
+                    touched.add(p)
+                    if isinstance(s, URIRef) and set(g.objects(s, RDF.type)) & types:
+                        nxt.add(s)
+        frontier = {t for t in nxt if t not in touched}
+        touched |= nxt
     words: set = set()
     for t in touched:
         if isinstance(t, URIRef):
@@ -105,8 +120,8 @@ def contexts(engine) -> list:
     for board in sorted(boards, key=str):
         anchors = {board}
         for g in (engine.sheet, engine.knowledge):
-            anchors |= set(g.subjects(GD.cell, board))          # the board's cells
-            anchors |= set(g.subjects(GD.line, board))          # and its lines
+            anchors |= set(g.objects(board, GD.cell))           # the board's cells
+            anchors |= set(g.objects(board, GD.line))           # and its lines
             anchors |= set(g.subjects(GM.board, board))         # and the games that use it
         out.append(Context(_name(board), "run", anchors))
     asks = set(engine.sheet.subjects(RDF.type, REQ.Request))
