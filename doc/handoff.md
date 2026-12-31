@@ -100,6 +100,70 @@ the docs map in [`README.md`](README.md).*
   slice** — lift **one** composition out of code into the language (re-express `boolean` or `taxonomy` as
   `when / then` rules, or as a table), the premise of assembly-as-data.
 
+- **prefer engineering to tuning — probe green, note written (2026-12-31, uncommitted).**
+  [`conflict.md`](notes/conflict.md) (the choice's home) and
+  `engine/benchmarks/bench_conflict.py --check`: on the real m,n,k machine, every tick is classified
+  **single / rank / compete-tied / compete-scored** — on the measured position **8 of 9** ticks are
+  decided *without comparing proposers*, and the one real preference (block vs develop) is named. The
+  probe separates the two widths (proposers competing vs one proposer's candidates) and shows a
+  priority made into a **gate** (`FILTER NOT EXISTS { ?g gm:winningCell ?wc }`) leaves the run
+  byte-identical and silences the competition. **Next:** the **meter as a lint** (§9 Open 1) — the
+  tuning surface as a model report, the sibling of the read-set and bounded-net lints; then the
+  **tie lint** (§9 Open 2). Read it with [`assembly.md`](notes/assembly.md) §5/§7,
+  [`domino.md`](notes/domino.md), [`policy_engine.md`](notes/policy_engine.md) §1.19.
+
+- **the assembler (spine note) — [`assemble.md`](notes/assemble.md), written (2026-12-31, uncommitted).**
+  The frame: **one noun** (a machine = parts + judges + moves, run by the tick) and **one dial** (assemble ·
+  configure · score · ask) — every other word (goal, plan, contingency, repair) is a **name over judges**
+  (a view, or an acquisition when it must persist; `domino.md`: *nothing declares a goal*). The assembler is
+  a **role** (a machine about machines; a pack like any other, swappable/repairable), the pipeline is
+  **prompt → description → machine** (the *description* is the intermediate, and a description has **no
+  consumer** today — the gap), and a class is added **only where the engine dispatches** (no class for
+  "machine"; the signature is properties on the package; a description is a shape). **Where to start:** the
+  **description** shape + one concrete description, then **one landing** that composes something today in
+  code (`assembly.md` Open 7), then assemble/run/compare; alongside, the **parts table** over `examples/`
+  (§7; the corpus exists, [`waists.md`](notes/waists.md) §14). Probes pending.
+  **First slice built (2026-12-31):** `engine/benchmarks/bench_assemble.py --check` (green) — a description
+  is **not** a machine (nothing runs from it); one landing (`game:landsPlaceOnEmpty`, a `when / then` rule)
+  lands `gm:playable` as an **ordinary `lr:Judge`** (no new class); the assembled tic-tac-toe plays
+  **identically** to the authored app (packs reused byte for byte); and a description naming another move
+  lands nothing (the rule is *selected by the description*). Finding: a description on the model side must
+  use **IRIs** (the loader refuses blank nodes in knowledge).
+  **Second slice built (2026-12-31):** `engine/benchmarks/bench_derive.py --check` (green) — a landing that
+  **derives** its piece: a description carrying only the numbers (cols 7, rows 6, length 4) lands the
+  **board** as a **tool** (the shipped `gen_board`) and the move as a **rule**, side by side; the derived
+  board equals the shipping knowledge **triple for triple** (584); the assembled **four-in-a-row** plays the
+  shipping app's game **exactly** (15 moves) and **wins on its derived line**; a board too small for the win
+  length derives **nothing**. The rule: a landing that must enumerate or calculate is a **tool** (the rule
+  language has no arithmetic/count).
+  **Third slice built (2026-12-31):** `engine/benchmarks/bench_bind.py --check` (green) — a landing that
+  **binds a value**: the *same* landing and the *same query* serve **both** tic-tac-toe and four-in-a-row
+  (the description says `game:falls false/true`, copied onto the board); the two shipping apps' **2**
+  playable judges collapse to **1 piece plus a value**; the value is load-bearing (3×3: 9 cells flat vs the
+  bottom 3 falling); each assembled game plays its shipping app **exactly**; a missing value lands nothing.
+  So all three grades (**select / bind / compute**) are built. **Next:** the **parts table** (§7).
+  **End-to-end built (2026-12-31):** `engine/benchmarks/bench_prompt.py --check` (green) — **prompt →
+  description → machine**: *"a board seven by six, four in a row, and the pieces fall"* lowers onto the
+  description (surfaces are **data**: `game:says`), the assembler derives the board (tool) and lands the
+  judge (rule), and the machine plays the shipping four-in-a-row **exactly** (15 moves); the parser's
+  `game:falls` is the term the landed judge **reads** (one vocabulary, two directions); a prompt silent on
+  the value yields an **ask**, no machine. The **parser is the assembler run the other way**; lexicon-first
+  (no embeddings) is the claim under test. **Deferred:** a prompt that **edits** a machine (repair side).
+  **Folded (2026-12-31):** the assembler as a **tool** — `engine/loopingrules/assemble.py`
+  (`assemble` / `landings_of` / `assemble_project`) — and a **CLI verb**, `lr assemble <project>`: a project
+  ships `assemble.ttl` (description + landings), the verb writes `assembled.ttl`, and a **silent** landing
+  (no requirement found) is the **ask** (reported, nothing written). `tests/test_assemble.py` (6). No new
+  class, no load-time pass — the tick is unchanged; suite **180 passed**.
+  **Signature built (2026-12-31):** the pack signature is real — `lr:provides` / `lr:requires` /
+  `lr:configures` on `lr:Package` (`vocab.py`) — with `lint_signature` (`lint.py`, wired into
+  `Engine.lint`): a **requires** nobody provides = an unanswerable request, a **provides** nobody requires
+  = **no rent**. `tests/test_signature.py` (5); suite **185 passed**.
+  **Next — the bootstrap (in order):** (1) **adopt** the signature on the shipping packs (`turn` / `grid` /
+  `game` / `requests` / `boolean`) so the copy-paste has a home; (2) ship the **assembly pack** (the
+  description vocabulary + the landings + the `gen_board` **tool**) as a pack an app **references**;
+  (3) **author one pack from prose** end to end ([`pack_authoring.md`](notes/pack_authoring.md) §6–7: the
+  section parser + the registry + Terms compiled + `ModelEditor.edit` + both verifiers).
+
 - **the search over readings — design + probe, done (2026-12-30, uncommitted).** Three things the
   tic-tac-toe / cow-game conversation settled, in a new note [`interpretations.md`](notes/interpretations.md):
   (1) **there are only packs** — a "domain" is a pack; (2) a pack's rules are stated over the concepts it

@@ -74,6 +74,20 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   engine — a machine is simpler than its concept); **a theory is a machine**; the machines are **Petri
   nets** (the language is bounded; a tool is the Turing seam); and very different machines compose because
   the substrate is **uniform *and open***.
+- [`conflict.md`](notes/conflict.md) — the **choice's home**: most machines decide almost every tick by
+  *structure* (a gate, a bucket, a harmless tie), not by comparing scores — so prefer **engineering**
+  the choice at assembly time to *tuning* it at run time, and keep the tuning surface small and named.
+  The probe (`bench_conflict.py`) measures the four kinds of tick, the two widths, and a priority made
+  into a gate with a byte-identical run.
+- [`assemble.md`](notes/assemble.md) — **the assembler**: the spine. One noun (a machine: parts + judges +
+  moves) and one dial (assemble · configure · score · ask); every other word — *goal, plan, contingency,
+  repair* — is a name over judges (a view, or an acquisition when it must persist). The assembler is a
+  **role** (a machine about machines, a pack like any other); the pipeline is **prompt → description →
+  machine**; the check tests **form and meaning**; and an RDF class is added **only where the engine
+  dispatches** (so: no class for "machine"). Built end-to-end (`bench_assemble` / `bench_derive` /
+  `bench_bind` / `bench_prompt`): a landing is **select / bind / compute** (rules vs a tool), and the **NL
+  lowering is the assembler run the other way** — one vocabulary, one cost, one ask. Folded as a **tool +
+  a CLI verb** (`lr assemble`; `engine/loopingrules/assemble.py`).
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.

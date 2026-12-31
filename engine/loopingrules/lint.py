@@ -14,8 +14,11 @@ from __future__ import annotations
 
 import re
 
+from rdflib import RDF
+
 from .readsets import unbounded_names
 from .store import prologue
+from .vocab import LR
 
 from . import fragments as fragments_mod
 
@@ -102,10 +105,36 @@ def lint_fragments(engine) -> list[str]:
     return out
 
 
+def lint_signature(model) -> list[str]:
+    """The pack **signature** (doc/notes/assemble.md §9, waists.md §14): what each `lr:Package`
+    *provides* and what it *requires*. Two warnings, never a refusal (D16 -- the signature is a
+    convention the assembler's inventory reads): a **requires** nobody provides (an unanswerable
+    request), and a **provides** nobody requires (no rent)."""
+    provides: dict = {}
+    requires: dict = {}
+    for pkg in sorted(set(model.subjects(RDF.type, LR.Package)), key=str):
+        for name in model.objects(pkg, LR.provides):
+            provides.setdefault(name, pkg)
+        for name in model.objects(pkg, LR.requires):
+            requires.setdefault(name, pkg)
+    short = lambda term: model.namespace_manager.normalizeUri(term)  # noqa: E731
+    out = []
+    for name, pkg in sorted(requires.items(), key=lambda kv: str(kv[0])):
+        if name not in provides:
+            out.append(f"signature: {short(pkg)} requires {short(name)}, which no pack provides "
+                       "(an unanswerable request)")
+    for name, pkg in sorted(provides.items(), key=lambda kv: str(kv[0])):
+        if name not in requires:
+            out.append(f"signature: {short(pkg)} provides {short(name)}, which nobody requires "
+                       "(no rent)")
+    return out
+
+
 def lint(engine) -> list[str]:
     prefixes = prologue(engine.model, engine.sheet)
     return (lint_action_proposers(engine.action_proposers, {d.iri for d in engine.judges})
             + lint_consideration_params(engine.action_proposers)
             + lint_unbounded(engine.operations, prefixes, engine.knowledge)
             + lint_algorithms(engine.judges, engine._algorithm_errors)
-            + lint_fragments(engine))
+            + lint_fragments(engine)
+            + lint_signature(engine.model))

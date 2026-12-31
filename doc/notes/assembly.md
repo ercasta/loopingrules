@@ -12,7 +12,8 @@ signature; the meet and the sum) and §14 (a pack's signature), [`interpretation
 (composition), [`matching.md`](matching.md) §4 (a lift, not a bridge), [`reuse.md`](reuse.md) (support, not
 bridges; the closure rule), [`policy_engine.md`](policy_engine.md) §1.7/§1.13 (the soft algebra; the
 effects), [`games.md`](games.md) §5 and [`mnk.md`](mnk.md) (the family), [`domino.md`](domino.md) (the
-miner), and [`algorithm_tools.md`](algorithm_tools.md) §9 (a tool). The seeds that exist are `rules.py`
+miner), [`conflict.md`](conflict.md) (the choice's home — engineer it or tune it), and
+[`algorithm_tools.md`](algorithm_tools.md) §9 (a tool). The seeds that exist are `rules.py`
 (the `when / then` language and its direct matcher) and the packs `game` / `grid` / `turn`.*
 
 ## 1. The claim

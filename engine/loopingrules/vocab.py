@@ -35,6 +35,10 @@ LR = Namespace("https://loopingrules.org/ns#")
 # Package:     lr:directEdits false = app mode: the sheet is read-only in the UI (D25)
 #              lr:validate false = the shapes don't guard; checked only on request (D41)
 #              lr:listen true = `lr serve` starts autopilot, listening (D45)
+#              lr:provides / lr:requires / lr:configures = the pack **signature**: what it gives,
+#              what it needs another pack to give, and the values it introduces for a run to set
+#              (doc/notes/assemble.md §9, waists.md §14). A lint checks the *fit* (a requires nobody
+#              provides) and the *rent* (a provides nobody requires); the assembler's inventory reads it.
 # Goals (D16): a convention only, the engine gives them no meaning:
 #              goal classes are rdfs:subClassOf lr:Goal; achievement is lr:reached true
 
@@ -85,6 +89,11 @@ lr:OperationVocab a sh:NodeShape ; sh:targetClass lr:Operation ;
   sh:property [ sh:path lr:input ; sh:description "an input to build: [ lr:param ; lr:class ; lr:via ] -- the engine compiles a judge from it (domino.md)" ] ;
   sh:property [ sh:path lr:manualOnly ; sh:maxCount 1 ; sh:datatype xsd:boolean ;
                 sh:description "never a candidate for an agent; the UI still offers it (D49)" ] .
+
+lr:PackageVocab a sh:NodeShape ; sh:targetClass lr:Package ;
+  sh:property [ sh:path lr:provides ; sh:description "a name this pack provides: what the assembler's inventory may land (waists.md §14)" ] ;
+  sh:property [ sh:path lr:requires ; sh:description "a name this pack needs another pack to provide (a lint checks the fit)" ] ;
+  sh:property [ sh:path lr:configures ; sh:description "a value this pack introduces for a run to set (doc/notes/conflict.md §7)" ] .
 
 lr:JudgeVocab a sh:NodeShape ; sh:targetClass lr:Judge ;
   sh:property [ sh:path rdfs:label ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:description "its name in the UI" ] ;

@@ -4,6 +4,7 @@
     lr run   <project> [--yes] [--trust-code] [--max-ticks N] [--save] [--explain] [--svg out.svg]
     lr check <project> [--trust-declared] [--trust-code] [--json]   run to rest; exit 0 ok / 1 failed / 2 incomplete
     lr check   <project>                 run it to rest and report (CI, pre-commit)
+    lr assemble <project>                land a description (assemble.ttl) into a machine (assembled.ttl)
     lr run   <project> --listen [--yes]    messages in on stdin, lr:out messages on stdout
 """
 
@@ -315,6 +316,30 @@ def cmd_import(args, console: Console) -> int:
     return 0
 
 
+def cmd_assemble(args, console: Console) -> int:
+    """Land a project's description (`assemble.ttl`) into a machine (`assembled.ttl`), as a tool.
+
+    The assembler adds no engine class and no load-time pass (doc/notes/assemble.md §2): an app opts in
+    by shipping `assemble.ttl` (the description *and* its landings) and running this verb. A landing
+    that finds no requirement is a **silent** one -- the honest *ask* -- and nothing is written.
+    """
+    from .assemble import assemble_project
+
+    try:
+        result = assemble_project(args.project, out=args.out)
+    except FileNotFoundError as e:
+        console.print(f"[red]refused:[/] {e}")
+        return 1
+    for name in result.silent:
+        console.print(f"  [yellow]ask[/] {name} found no requirement -- the description is silent on it")
+    if result.ok:
+        console.print(f"[green]assembled[/] {len(result.landed)} triples from "
+                      f"{len(result.matched)} landing(s) -> [cyan]{args.out}[/]")
+        return 0
+    console.print("[yellow]not assembled[/]: a requirement is unstated (nothing written)")
+    return 1
+
+
 def cmd_add_layer(args, console: Console) -> int:
     from pathlib import Path
 
@@ -400,6 +425,11 @@ def main(argv: list[str] | None = None) -> int:
     p_layer.add_argument("project")
     p_layer.add_argument("--trust-declared", action="store_true",
                          help="trust the command templates the pack declares")
+    p_asm = sub.add_parser("assemble",
+                           help="land a description (assemble.ttl) into a machine (assembled.ttl)")
+    p_asm.add_argument("project")
+    p_asm.add_argument("--out", default="assembled.ttl",
+                       help="the generated file to write (default: assembled.ttl)")
     for p in (p_apps, p_run):
         p.add_argument("--svg", help="also export the console output as an SVG")
     args = ap.parse_args(argv)
@@ -409,7 +439,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "run" and args.listen:
         return cmd_listen(args, console)
     code = {"apps": cmd_apps, "run": cmd_run, "serve": cmd_serve, "check": cmd_check,
-            "export": cmd_export, "import": cmd_import, "add-layer": cmd_add_layer}[args.cmd](args, console)
+            "export": cmd_export, "import": cmd_import, "add-layer": cmd_add_layer,
+            "assemble": cmd_assemble}[args.cmd](args, console)
     if getattr(args, "svg", None):
         console.save_svg(args.svg, title="lr " + " ".join(argv if argv is not None else sys.argv[1:]))
     return code
