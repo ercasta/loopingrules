@@ -1,0 +1,33 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rl:   <https://loopingrules.org/rl#> .
+@prefix st:   <https://loopingrules.org/state#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The `state` machine: a **pure tool** for the aggregate the rules cannot express, and a **`when / then`
+# rule** for the reasoning. The pack's pattern is the `math` pack's (doc/notes/algorithm_tools.md section
+# 10): a computation the rule language has no construct for (a COUNT) is a tool, and where it is pure a
+# search may run it and roll it back.
+
+# How many events have applied, and where that count sits in the cycle: `state_tally` reads the state,
+# its events and its cycle, and writes `st:count` and `st:index` -- nothing else. **Pure** (`lr:pure`):
+# its only effect is the triples it writes, so a search may run it speculatively (Engine.run_tool).
+# `lr:command` is a template: `'{}'` is the state-and-events as one line of Turtle.
+st:tally a lr:Tool ; rdfs:label "the state tally" ;
+  rdfs:comment "a state and its events in; how many applied and where in the cycle out -- a COUNT the rule language cannot express" ;
+  lr:command "python -m loopingrules.tools.state_tally '{}'" ;
+  lr:stdoutFormat lr:Turtle ;
+  lr:pure true .
+
+# The state's **current value**: read the position (`st:index`), find the cycle step at that position,
+# and take the value it holds. This is the *reasoning*, and it stays a rule -- the tool gives the
+# arithmetic, the rule decides which value, from which cycle, so the working is visible in the sheet
+# (doc/notes/rule_triples.md section 5). A judge is add-only and joins the derived layer like any other.
+st:current a lr:Judge ; rdfs:label "the state's current value" ;
+  rdfs:comment "the value held by the cycle step at the current position" ;
+  rl:law rl:Judge ;
+  rl:when ( [ rl:s rl:v:s ; rl:p st:index ; rl:o rl:v:i ]
+            [ rl:s rl:v:s ; rl:p st:cycle ; rl:o rl:v:e ]
+            [ rl:s rl:v:e ; rl:p st:at    ; rl:o rl:v:i ]
+            [ rl:s rl:v:e ; rl:p st:holds ; rl:o rl:v:v ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:s ; rl:p st:value ; rl:o rl:v:v ] ] ) .

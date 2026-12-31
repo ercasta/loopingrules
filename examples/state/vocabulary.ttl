@@ -1,0 +1,36 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix st:   <https://loopingrules.org/state#> .
+
+# The words of a **state**: a place that holds one value over a run, about some subject (a round, a
+# game). The value changes as **events** happen; the state runs through a declared **cycle** of values.
+# Nothing here is a game or a count of anything in particular -- the pack is domain-free, and a domain
+# says *its own* subject, event and cycle (doc/notes/waists.md, the core machines of the tower).
+
+st:State a rdfs:Class ; rdfs:label "a place that holds one value" ;
+  rdfs:comment "one value over a run; as events happen it moves through a declared cycle of values" .
+
+# A step of the cycle: a position (`st:at`), and the value that position holds (`st:holds`). The whole
+# cycle is data, so "which value, from which cycle" is visible in the rule -- not hidden in the tool.
+st:Element a rdfs:Class ; rdfs:label "a step of the cycle" ;
+  rdfs:comment "one value the state runs through, at a position (st:at 0, 1, ...)" .
+
+st:of     a rdf:Property ; rdfs:label "about" ;
+  rdfs:comment "the subject this state is a state of (a round, a game)" .
+st:counts a rdf:Property ; rdfs:label "counts" ;
+  rdfs:comment "the predicate whose triples about st:of are the events that advance the state" .
+st:cycle  a rdf:Property ; rdfs:label "cycle" ;
+  rdfs:comment "a step of the cycle the state runs through (an st:Element)" .
+st:at     a rdf:Property ; rdfs:label "position" ;
+  rdfs:comment "a step's position in the cycle (0, 1, ...)" .
+st:holds  a rdf:Property ; rdfs:label "holds" ;
+  rdfs:comment "the value a step of the cycle carries" .
+
+# The three facts a run reads: the aggregate (the tool), the position within the cycle (the tool), and
+# the current value (the rule). The pack **provides** all three -- the places, not the implementation.
+st:count a rdf:Property ; rdfs:label "how many" ;
+  rdfs:comment "how many events have applied -- the aggregate (the tool st:tally writes it)" .
+st:index a rdf:Property ; rdfs:label "where in the cycle" ;
+  rdfs:comment "the count within the cycle, count mod its length (the tool st:tally writes it)" .
+st:value a rdf:Property ; rdfs:label "value" ;
+  rdfs:comment "the current value (the rule st:current derives it from st:index and the cycle)" .

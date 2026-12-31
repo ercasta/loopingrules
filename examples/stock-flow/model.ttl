@@ -1,0 +1,29 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rl:   <https://loopingrules.org/rl#> .
+@prefix sf:   <https://loopingrules.org/stockflow#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The `stock-flow` machine: a **`when / then` rule** for the reasoning and a **pure tool** for the
+# arithmetic. The shape is the `state` pack's (doc/notes/state.md): a computation the rule language
+# cannot express is a tool -- here a **SUM** where state's was a `COUNT` (doc/notes/rule_triples.md
+# section 5).
+
+# Is a gated flow open? A flow whose gate (`sf:gate`) holds (`sf:on true`) lets through -- that is the
+# **reasoning**, and it stays a rule, so *which* flows are on is visible in the sheet. A flow with no
+# gate needs no rule: it always applies. A judge is add-only and joins the derived layer like any other.
+sf:opens a lr:Judge ; rdfs:label "a gated flow whose gate holds" ;
+  rdfs:comment "the gate is on, so the flow is open" ;
+  rl:law rl:Judge ;
+  rl:when ( [ rl:s rl:v:f ; rl:p sf:gate ; rl:o rl:v:g ]
+            [ rl:s rl:v:g ; rl:p sf:on   ; rl:o true ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:f ; rl:p sf:open ; rl:o true ] ] ) .
+
+# The stock's **level**: its `sf:initial` plus every applying flow's rate. **Pure** (`lr:pure`): its only
+# effect is the triples it writes, so a search may run it speculatively (Engine.run_tool). `lr:command`
+# is a template: `'{}'` is the stock-and-flows as one line of Turtle.
+sf:settle a lr:Tool ; rdfs:label "the stock-flow settle" ;
+  rdfs:comment "a stock and its flows in; its level out -- a SUM the rule language cannot express" ;
+  lr:command "python -m loopingrules.tools.stock_settle '{}'" ;
+  lr:stdoutFormat lr:Turtle ;
+  lr:pure true .

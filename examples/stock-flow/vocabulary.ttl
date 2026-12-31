@@ -1,0 +1,35 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sf:   <https://loopingrules.org/stockflow#> .
+
+# The words of **stock and flow**: a quantity that accumulates over a run, and the flows that change it.
+# Nothing here is a bathtub or an account -- the pack is domain-free, and a domain says its own stock,
+# its own flows, and its own gates (doc/notes/waists.md, the core machines of the tower). It is the
+# sibling of `state`: a state holds *one value* and counts its events; a stock holds a *quantity* and
+# sums its flows -- a `COUNT` and a `SUM` of the same machine shape.
+
+sf:Stock a rdfs:Class ; rdfs:label "a quantity that accumulates" ;
+  rdfs:comment "a level that rises and falls as flows pour in and out; it starts at sf:initial" .
+sf:Flow a rdfs:Class ; rdfs:label "a flow" ;
+  rdfs:comment "a signed rate into a stock (and out of another, where it conserves)" .
+
+sf:initial a rdf:Property ; rdfs:label "starts at" ;
+  rdfs:comment "the level a stock begins at (default 0)" .
+sf:into    a rdf:Property ; rdfs:label "into" ;
+  rdfs:comment "the stock a flow fills (its rate is added here)" .
+sf:from    a rdf:Property ; rdfs:label "out of" ;
+  rdfs:comment "the stock a flow drains, where it conserves (its rate is subtracted here)" .
+sf:rate    a rdf:Property ; rdfs:label "rate" ;
+  rdfs:comment "a flow's signed amount (an inflow positive, an outflow negative)" .
+sf:gate    a rdf:Property ; rdfs:label "gated on" ;
+  rdfs:comment "the condition a flow needs to run: it applies only when the gate is sf:on" .
+sf:on      a rdf:Property ; rdfs:label "on" ;
+  rdfs:comment "a gate that holds (sf:on true) lets its flow through" .
+sf:flow    a rdf:Property ; rdfs:label "flow" ;
+  rdfs:comment "a flow that changes this stock (to/from it)" .
+
+# The two places a run reads: whether a gated flow is open (the rule), and the stock's level (the tool).
+sf:open  a rdf:Property ; rdfs:label "open" ;
+  rdfs:comment "a gated flow whose gate holds -- the rule stockflow:opens writes it" .
+sf:level a rdf:Property ; rdfs:label "level" ;
+  rdfs:comment "the current amount: initial + the open flows (the tool stockflow:settle writes it)" .

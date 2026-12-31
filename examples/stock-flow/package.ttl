@@ -1,0 +1,20 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix sf:      <https://loopingrules.org/stockflow#> .
+
+# The `stock-flow` pack: the second core machine of the tower. It owns the vocabulary of a **stock** (a
+# quantity that accumulates: `sf:Stock` / `sf:initial` / `sf:flow`) and of a **flow** (`sf:Flow` /
+# `sf:into` / `sf:from` / `sf:rate` / `sf:gate`), a `when / then` rule that opens a gated flow, and a
+# pure **tool** that sums the open flows into the level.
+#
+# Signature (doc/notes/assemble.md section 9): it **provides** the stock and its level, and **requires**
+# nothing (a domain supplies its stocks, flows and gates as data). So it composes by **place-sharing** --
+# a domain reads `sf:level`, and a gate is any condition another machine can state.
+<urn:lr:package:stock-flow> a lr:Package ;
+  dcterms:title "stock-flow" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "A quantity that accumulates: the vocabulary of a stock and its flows, a when/then rule that opens a gated flow, and a pure tool that sums the open flows into the level. A domain says its own stocks, flows and gates." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" ;
+  lr:provides sf:Stock , sf:Flow , sf:level , sf:open .

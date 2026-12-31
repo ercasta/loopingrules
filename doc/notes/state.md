@@ -1,0 +1,98 @@
+# state — the core machine, and the turn it subsumes
+
+> **Design note** — **built (2026-12-31).** The `state` pack: `examples/state` (vocabulary, signature,
+> the tool `st:tally` and the rule `st:current`), the bundled tool
+> `engine/loopingrules/tools/state_tally.py`, `engine/benchmarks/bench_state.py --check`, and
+> `engine/tests/test_state.py` (11). Turn is re-expressed on it, and the shipping games play
+> identically.
+
+*The first of the tower's **core machines** ([`waists.md`](waists.md), the handoff's *NEXT — the
+tower*). Read it with [`rule_triples.md`](rule_triples.md) §5 (a computation is a tool, the reasoning
+is a rule), [`algorithm_tools.md`](algorithm_tools.md) §10 (a declared, pure tool), [`assembly.md`](assembly.md)
+§5/§7 (the machine spectrum; composition is place-sharing) and [`waists.md`](waists.md) §6/§14 (rent;
+a pack's signature).*
+
+## 1. The claim
+
+A **state** is a place that holds **one value** over a run, about some subject — "whose turn", "the
+phase", "the score". The **core machine** is the smallest form of that: a vocabulary, a `when / then`
+rule for what the value *is*, and a pure **tool** for the one thing the rule cannot express — a
+`COUNT`. `turn` (alternation) is an instance of it, not a thing beside it.
+
+A core machine is a **library pack**: it **provides places** and requires nothing; a domain supplies
+its *subject*, its *events* and its *cycle* as data, and reads a place. It composes by
+**place-sharing**, with a declared **signature**.
+
+## 2. The machine
+
+A state declares:
+
+- `st:of` — the subject it is a state of (a round, a game);
+- `st:counts` — the predicate whose triples about that subject are the **events** that advance it;
+- `st:cycle` — the values it runs through, each a step with `st:at` a position and `st:holds` a value.
+
+Two halves keep it current:
+
+- **the tool `st:tally`** (`lr:Tool ; lr:pure true`) — a state and its events in, **`st:count`** (how
+  many events) and **`st:index`** (the count within the cycle) out, nothing else. A `COUNT` is exactly
+  what a composable rule cannot express ([`rule_triples.md`](rule_triples.md) §5), so it is a **tool**;
+  it is **pure** (`lr:pure`), so a search may run it and roll it back ([`algorithm_tools.md`](algorithm_tools.md) §10).
+- **the rule `st:current`** (`when / then`) — read `st:index`, take the cycle step at that position,
+  derive **`st:value`**. This is the **reasoning**, and it stays a rule.
+
+## 3. Places, not mechanism (the design decision)
+
+The load-bearing part is a decision recorded here because it shapes the other core machines too:
+
+> **There are only places.** A rule, a table and a tool are three ways to *fill* a place (the machine
+> spectrum, [`assembly.md`](assembly.md) §5). What a consumer sees is the **declaration** — the
+> signature, the vocabulary, the label the router reads — never the mechanism. So the one design
+> decision with consequences for *other packs*, the **assembler** and the **router** is **which places
+> you declare**; the rule/tool choice behind a declared place is a *practical* one.
+
+That makes the rule/tool line **rent**, the same discipline as not modelling the atoms of a board
+marker: declare the places a **named use** reads, and no more ([`waists.md`](waists.md) §6; a term must
+pay rent). The count pays rent today — *how many* is a question a run can ask — so `st:count` is a
+place; a state's *internals* beyond that are not.
+
+And it makes the implementation **swappable**: if the places are the contract, then replacing the tool
+with an **in-sheet counter** (an assembled operation, once the language can count) must be invisible to
+every consumer. That swap is the pack's **gated migration** — not built, because the rule language has
+no `COUNT` yet, and the tool is the honest stand-in until it does. The design keeps it *possible* by
+never letting a consumer depend on the mechanism.
+
+Two things stay non-arbitrary, and they are the two lessons this session taught:
+
+1. **Declare the rule/tool boundary.** The tool writes the *arithmetic* (`st:count`, `st:index`); the
+   rule writes the *value* (`st:value`). A tool that returned the value would hide the reasoning — the
+   fold-debt — and the bench forbids it (`bench_state.py` F5).
+2. **One machine per place.** At any moment exactly one thing fills each place; the swap replaces the
+   filler, never adds a second.
+
+## 4. Subsumption: turn, re-expressed
+
+`turn` keeps the **same two places** — `tn:turns` (how many moves) and `tn:turnOf` (whose turn) — but
+produces them on the state machine: one state per round whose cycle is the players in play order, the
+moves as its events, and the two places derived from `st:count` / `st:value`. Nothing else in the pack
+changes.
+
+The bar is the falsifier: the shipping games — `tic-tac-toe` (22 steps) and `four-in-a-row` (51) —
+play **identically**, the *same move* and the *same `tn:turnOf`* at every tick. So state **subsumes**
+turn; it does not fork it. It is a real test, not "a pack that loads".
+
+## 5. Falsifiers
+
+- **The boundary breaks.** A tool that writes `st:value` itself — the reasoning hidden in code.
+- **Subsumption forks.** A game plays differently with turn on the state machine (a different move, or
+  a different `tn:turnOf` at any tick).
+- **The places are not the contract.** A consumer that reads the *mechanism* (the command, the file)
+  rather than the place — then the swap is not possible and the M+N claim is a lie.
+
+## 6. Next
+
+The rest of the core machines, in the handoff's order: **`stock-flow`** (a state with a rate — an
+inflow and an outflow) — **built**, [`stock_flow.md`](stock_flow.md) — then **`list`** (a state over a
+collection; *how many open* is the aggregate), **`plan`** (a dependency DAG; the *critical path* is the
+aggregate), **`time`** (the facet [`waists.md`](waists.md) §13 refused, now as a state). Each follows
+this shape: vocabulary + `when / then` rules + one **pure tool** for the aggregate, composing by
+place-sharing, with its own subsumption bar.

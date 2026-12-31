@@ -6,7 +6,7 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-Working tree **clean** (the code-machine commit). **Suite 317 passed; every
+**Suite 354 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
@@ -20,9 +20,36 @@ landings; [`assemble.md`](notes/assemble.md), the audited recap
 code vocabulary and `pyast` / `sympy_eq` as **pure tools**) and a machine that **lowers, computes**
 (values in → value out through the **unchanged** `math` machine) **and catches a lie**, with a **loop as
 a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; a loop is *not* a refusal)
-— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the coordinate's semantics** (`bench_coordinate.py` — meaning is per-machine, normal *pluralism*; one *conflict* is MARKED: our evaluator floats and our comparer is exact on the same `math:div`, a tool misalignment to fix; composition needs a declared *reading* + a *sample*); **the repair ladder** — a judge diagnoses, a move decides, a journaled state write commits: rung 0 (`bench_loopbreaker.py`, damp a recurrence), rung 1 (`bench_configure.py`, change a value), rung 2 (`bench_midrun.py`, re-assemble mid-run); the **book / README front door** (`e131c8d`..`d506d39`). **Next (next session):** resume the tower's **core machines** — `state` first (it subsumes `turn`), then `stock-flow` / `list` / `plan` / `time`; a core machine is a **library pack** (vocabulary + `when / then` rules + a **pure tool** for what the rules cannot express), composing by place-sharing with a declared signature.
+— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the coordinate's semantics** (`bench_coordinate.py` — meaning is per-machine, normal *pluralism*; one *conflict* is MARKED: our evaluator floats and our comparer is exact on the same `math:div`, a tool misalignment to fix; composition needs a declared *reading* + a *sample*); **the repair ladder** — a judge diagnoses, a move decides, a journaled state write commits: rung 0 (`bench_loopbreaker.py`, damp a recurrence), rung 1 (`bench_configure.py`, change a value), rung 2 (`bench_midrun.py`, re-assemble mid-run); the **book / README front door** (`e131c8d`..`d506d39`). **Next (next session):** the rest of the tower's **core machines** — `list` / `plan` / `time`, having started with **`state`** and **`stock-flow`** (both built 2026-12-31, below); a core machine is a **library pack** (vocabulary + `when / then` rules + a **pure tool** for what the rules cannot express), composing by place-sharing with a declared signature.
 
 ## Current tasks (pick one)
+
+- **the tower: `state`, the first core machine — done (2026-12-31).** The first of the core machines,
+  and the one that subsumes `turn`. A **state** is a place that holds one value over a run: the pack
+  owns the vocabulary (`st:State` / `st:of` / `st:counts` / `st:cycle`), a **pure tool** (`st:tally`,
+  `examples/state`, `tools/state_tally.py`) for the **aggregate** the rules cannot express (how many
+  events applied, and where in the cycle), and a `when / then` **rule** (`st:current`) for the
+  **reasoning** (which value, from which cycle) — the rule/tool boundary declared, so the tool does the
+  arithmetic and the rule the selection ([`state.md`](notes/state.md); `bench_state.py --check`,
+  `test_state.py` 11). **The bar met:** `turn` re-expressed on it -- the *same* `tn:turns` / `tn:turnOf`
+  places -- and **both shipping games play identically**, the same move and the same turn at every tick
+  (tic-tac-toe 22 steps, four-in-a-row 51). **The design point, recorded:** *there are only places* —
+  a rule, a table and a tool are three ways to fill one, and the declaration (signature + vocabulary) is
+  what the other packs, the assembler and the router see; so the implementation is a practical choice
+  and **swappable** (an in-sheet counter is the gated migration, not built, because the rule language
+  has no `COUNT`). **Next:** `list` / `plan` / `time`, each vocabulary + `when / then` + one pure tool,
+  with its own subsumption bar.
+
+- **the tower: `stock-flow`, the second core machine — done (2026-12-31).** The sibling of `state`: a
+  state holds one *value* and **counts** its events; a stock holds a *quantity* and **sums** its flows
+  — a `COUNT` and a `SUM` of the same shape. `examples/stock-flow` owns the vocabulary (`sf:Stock` /
+  `sf:initial` / `sf:Flow` / `sf:into` / `sf:from` / `sf:rate` / `sf:gate`), a **pure tool**
+  (`sf:settle`, `tools/stock_settle.py`) for the sum, and a `when / then` **rule** (`sf:opens`) for the
+  gate — the rule/tool boundary again, plus **conservation** (a flow `sf:from` one stock drains it)
+  ([`stock_flow.md`](notes/stock_flow.md); `bench_stock_flow.py --check`, `test_stock_flow.py` 12).
+  **The bar:** the **same sum** as a `math:Fold` (add) over the same terms, the `math` machine
+  **unchanged** — so the family is *one shape, several algebras* (`COUNT` : `state`, `SUM` :
+  `stock-flow`). **Next:** `list` (a `COUNT` over a collection) / `plan` (a `max`/closure) / `time`.
 
 - **the code machine: rungs 1–3 and the M+N test done (2026-12-31); next, agency.** **Built:** the **`py` pack**
   (`examples/py`: the code vocabulary, `pyast` / `sympy_eq` as **pure tools**); a code machine that
