@@ -1,13 +1,74 @@
 # LoopingRules — a society of small rules
 
-**A machine that decides by a crowd of tiny rules, each of which knows almost nothing, reading and
-writing one shared board of statements — and able to show its work.**
+**A semantic spreadsheet.** The state is a pile of statements — *subject → relation → object* — and a
+crowd of tiny rules changes it, one small scored step at a time. Nothing is hidden: every step is
+written down, a run can be replayed exactly, and the machine can always show its work.
 
-This is a book about that machine. It is written as a series of short chapters, in the spirit of Marvin
-Minsky's *The Society of Mind*: one idea to a chapter, each carried by a story or a real example, each
-resting on the one before. It is not a reference manual and not a decision log. It is an **explanation**
-— how the machine works, and, just as often, why it was built the way it was and where the idea runs
-out.
+It is small on purpose, and almost everything surprising about it comes from the *organization* — the
+crowd — not from any one rule. This book explains how it works, and why it is shaped the way it is.
+It is written in the spirit of Marvin Minsky's *The Society of Mind*: one idea to a chapter, each
+resting on the one before.
+
+## Why you should keep reading
+
+A workflow describes **one path**. Every new case needs a new script, and the meaning of the data gets
+lost in the glue code. LoopingRules turns this around: the state is a knowledge graph with explicit
+semantics, and the moves are small, local and reusable.
+
+But that is the *pattern*. What I have not seen elsewhere is a **cycle**:
+
+> **A person, in ordinary language, at run time, causes a *machine* to be assembled from a
+> *description* — and the same engine then runs it.**
+
+A sentence comes in; the machine **routes** it — a **fact** onto the sheet, a **question** into an
+ask, or a **definition** into a pack — and a definition is where a machine is **assembled** and then
+run:
+
+<div class="lr-anim" data-scene="frontdoor" data-autoplay="true"></div>
+
+<noscript>
+  <p><em>The diagram needs JavaScript. In words: a sentence is routed — a fact onto the sheet, a
+  question into an ask, a definition into a pack — and a definition is where a machine is assembled
+  from a description and then run.</em></p>
+</noscript>
+
+Four things happen at once, and they are the thing to watch:
+
+- **at run time** — the assembly happens while the system is live, not as a build step;
+- **user-driven** — a person steers it, in ordinary words;
+- **assembled from a description** — the parts are data; the system *lands* each requirement into a
+  piece, it does not run code;
+- **and then it runs** — the assembled machine is executed by the same engine, by the same tick.
+
+### How it is different
+
+Every *ingredient* here is old — production systems, blackboards, Petri nets, Datalog, utility AI,
+model-driven engineering, controlled natural language — but the neighbours each close only *some* of
+that cycle:
+
+| | at run time | user-driven | a machine from a description | then runs |
+|---|:--:|:--:|:--:|:--:|
+| **LoopingRules** | ✓ | ✓ | ✓ | ✓ |
+| an LLM prompt / agent | ✓ | ✓ | ~ hidden in the weights | ✓ |
+| live programming (Lisp, Smalltalk, hot reload) | ✓ | ✓ | ✗ you write code | ✓ |
+| self-adaptive systems (MAPE-K, OSGi) | ✓ | ✗ the system drives it | ~ the parts are code | ✓ |
+| model-driven engineering / low-code | ✗ a build step | ~ | ✓ | ✓ |
+
+The two closest are **LLMs** and **live programming**, and neither assembles a machine from a
+*description*: the LLM keeps it implicit in its weights, and live programming is code you write
+yourself. The systems that *do* assemble from a description — model-driven engineering, low-code — do
+it **offline**, as a build, not from a person's words while the thing is running.
+
+### What it is not
+
+- **It does not think ahead.** No planning and no lookahead: it takes the best move available *now*
+  and repeats. When the design wants search, search is a *tool* off to the side.
+- **It does not rewrite itself.** Nothing in a normal run grows a rule; a person assembles and
+  ratifies. The engine runs what it is given.
+- **It does not guess.** Where it cannot proceed — a word it does not know, a requirement it cannot
+  land — it **asks**, and the ask is itself made of statements.
+- **It is honest about the edge.** The cycle above is the *design and the frontier*: today the
+  assembler runs as a build verb, and the whole book marks what is built and what is still a bet.
 
 !!! quote "The house rule"
     **A story may be a story; a number must be a run.** Prose here is allowed to be prose. But every
@@ -15,37 +76,9 @@ out.
     place the metaphor strains is marked, in a short note that closes each chapter: **"Where the story
     stops."**
 
-## How this book is written
+## Read on
 
-- **Short chapters, in order.** Each one introduces a single idea and assumes the ones before it. Start
-  at the beginning; the machine is easier to explain by building it up than by naming its parts.
-- **A recurring honesty beat.** The rule above is not decoration. This machine is small and real, and it
-  is easy to make it sound cleverer than it is. Each chapter ends by saying plainly where the story
-  stops and the mechanism begins.
-- **The frontier is marked.** The book covers what is built today, and then goes on, clearly labelled,
-  to the parts that are still being worked out. Nothing unbuilt is described as if it shipped.
-
-## The book
-
-| Part | What it introduces |
-|---|---|
-| **[Overview](overview.md)** | The whole machine on one page: its parts, one tick, and the idea that a machine can build a machine. |
-| **[I · The promise](part-1-the-promise.md)** | Why a crowd of small rules at all: the sheet, the smallest move, and the rule that nothing is hidden. |
-| **[II · The board](part-2-the-board.md)** | The shared ground the rules read and write — state and knowledge — and how the world outside gets onto it. |
-| **[III · The society of moves](part-3-the-society-of-moves.md)** | What *can* happen, what *should* happen, and how one voice wins each step. |
-| **[IV · The judges](part-4-the-judges.md)** | Rules that only report: statements that are *consequences*, kept current by the machine. |
-| **[V · Memory and time](part-5-memory-and-time.md)** | What just happened, and the journal that loses nothing. |
-| **[VI · Reading the world](part-6-reading-the-world.md)** | One sentence meeting many domains, reading one shape as another, and when to ask. |
-| **[VII · Growing](part-7-growing.md)** | Learning a rule from watching, and the vocabulary that grows with use. |
-| **[VIII · Machines that build machines](part-8-machines-that-build-machines.md)** | Describing a machine instead of writing it, and assembling it from parts — even in mid-run. |
-| **[IX · The honest edge](part-9-the-honest-edge.md)** | Where this machine ends and the metaphor begins. |
-
-There is also an [appendix](state-of-the-machine.md): the re-runnable evidence behind the book's claims.
-
-## How to read it
-
-Read it front to back, once. The chapters are short on purpose. If you want the evidence behind a chapter,
-the appendix is the re-runnable half; if you want the full record, every claim about *why* the machine is
-shaped as it is traces back to a written decision, and those stay canonical.
-
-*New here? Start with the [Overview](overview.md), or go straight to [Part I · The promise →](part-1-the-promise.md).*
+This page is the pitch. The [Overview](overview.md) is the map of the machine and of the book — its
+parts, one tick, and where the ideas fit. The parts are the deep read; **[Part I · The promise](part-1-the-promise.md)**
+is where to start. And the [appendix](state-of-the-machine.md) is the re-runnable evidence behind the
+claims.

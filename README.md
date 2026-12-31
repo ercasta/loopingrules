@@ -9,6 +9,39 @@ LoopingRules replaces rows and columns with **RDF triples** and replaces hand-wr
 
 Then you either drive the computation one step at a time, or put it on **autopilot** and watch it loop until there's nothing left to do.
 
+## Why you should keep reading
+
+A workflow describes **one path**. Every new case needs a new script, and the meaning of the data gets lost in the glue code. LoopingRules turns this around: the state is a knowledge graph with explicit semantics, and the moves are small, local and reusable.
+
+But that is the *pattern*. What I have not seen elsewhere is a **cycle**:
+
+> **A person, in ordinary language, at run time, causes a *machine* to be assembled from a *description* — and the same engine then runs it.**
+
+A sentence comes in; the machine **routes** it — a **fact** onto the sheet, a **question** into an ask, or a **definition** into a pack — and a definition is where a machine is **assembled** and then run:
+
+![The front door: a sentence is routed — a fact onto the sheet, a question into an ask, a definition into a pack — and a definition is assembled into a machine and run](doc/guide/assets/front-door.png)
+
+Four things happen at once, and they are the thing to watch:
+
+- **at run time** — the assembly happens while the system is live, not as a build step;
+- **user-driven** — a person steers it, in ordinary words;
+- **assembled from a description** — the parts are data; the system *lands* each requirement into a piece, it does not run code;
+- **and then it runs** — the assembled machine is executed by the same engine, by the same tick.
+
+Every *ingredient* here is old — production systems, blackboards, Petri nets, Datalog, utility AI, model-driven engineering, controlled natural language — but the neighbours each close only *some* of that cycle:
+
+| | at run time | user-driven | a machine from a description | then runs |
+|---|:--:|:--:|:--:|:--:|
+| **LoopingRules** | ✓ | ✓ | ✓ | ✓ |
+| an LLM prompt / agent | ✓ | ✓ | ~ hidden in the weights | ✓ |
+| live programming (Lisp, Smalltalk, hot reload) | ✓ | ✓ | ✗ you write code | ✓ |
+| self-adaptive systems (MAPE-K, OSGi) | ✓ | ✗ the system drives it | ~ the parts are code | ✓ |
+| model-driven engineering / low-code | ✗ a build step | ~ | ✓ | ✓ |
+
+The two closest are **LLMs** and **live programming**, and neither assembles a machine from a *description*; the systems that *do* (model-driven engineering, low-code) do it **offline**, as a build. And it is worth saying what this machine is **not**: it does not think ahead (when the design wants search, search is a *tool*), it does not rewrite itself (a person assembles and ratifies), and it does not guess (where it cannot proceed, it **asks**).
+
+*(The [book](https://ercasta.github.io/loopingrules/) animates this diagram step by step, and [Part VIII](https://ercasta.github.io/loopingrules/part-8-machines-that-build-machines/) takes the cycle apart.)*
+
 ![LoopingRules web UI: the row of operations, the sheet, and the drawer open on the applications with their delta previews and scores](doc/guide/assets/ui.png)
 
 *Above: the `folder-scan` example in mid-run, the sheet filtered to the folder. The **sheet** has the screen; the folder's totals (`ƒ`) are **derived**, kept up to date by the engine. Under the top bar, one row finds and applies **operations**, and shows what autopilot would do next. The drawer on the right is open on **Operations**: each application with its delta and its scores, autopilot's pick outlined.*
@@ -26,12 +59,6 @@ The example lists the files in a folder with `ls`, registers and classifies each
 > **New here?** Run `lr tutorial`. It's an interactive tutorial that is itself a LoopingRules model ([more below](#learn-by-doing-the-tutorial)).
 
 ---
-
-## Why?
-
-A workflow describes **one path**. Every new case needs a new script, and the meaning of the data gets lost in the glue code.
-
-LoopingRules turns this around. The state is a knowledge graph with explicit semantics. The operations are small, local and reusable, and the engine works out which ones apply right now. New situations need new operations, not a rewrite.
 
 ## How it works
 

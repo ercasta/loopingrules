@@ -66,8 +66,9 @@ The whole thing is a pipe with three stages: **a sentence → a description → 
 stage is the pivot, and both of its neighbours are the *same move*, run in opposite directions.
 
 A person's sentence meets the machine's vocabulary: each pack declares the words it understands and
-the slots it will accept. Resolving the sentence against those words yields a **description** — the
-requirements, filled in. The assembler then takes that *same* description and matches each
+the slots it will accept. The result is also **routed** — a **fact** to the sheet, a **question** to an
+ask, a **definition** on to be assembled — so one front door serves stating, asking and defining.
+Resolving the sentence against those words yields a **description** — the requirements, filled in. The assembler then takes that *same* description and matches each
 requirement against what the packs **offer**, yielding a **piece**. Whichever way it faces, the move
 is the same one: match, at a cost, compose, check — and when the vocabulary is silent, **ask** rather
 than guess.

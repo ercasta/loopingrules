@@ -98,6 +98,97 @@ window.LRScenes.pipe = {
   ]
 };
 
+/* The front door: a sentence is routed (fact | definition | ask), and a definition is assembled into
+   a machine and run. This is the one-pager's hero diagram. */
+window.LRScenes.frontdoor = {
+  title: "The front door: a sentence, routed and assembled",
+  width: 1000,
+  height: 470,
+  steps: [
+    {
+      caption: "It starts with <b>one sentence</b>, in ordinary words.",
+      add: [
+        { id: "say", x: 140, y: 140, w: 240, h: 112, kind: "note",
+          text: "\u201CA board seven by six,\nfour in a row,\nand the pieces fall.\u201D" }
+      ],
+      edges: []
+    },
+    {
+      caption: "The machine parses it against the packs' words \u2014 and first <b>routes</b> it: is this something to <i>state</i>, something to <i>define</i>, or something to <i>ask</i>?",
+      add: [
+        { id: "router", x: 450, y: 140, w: 180, h: 80, kind: "assembler",
+          text: "the router\nwhere does this go?" }
+      ],
+      edges: [{ id: "say-router", from: "say", to: "router" }]
+    },
+    {
+      caption: "<b>A fact</b> goes onto the sheet \u2014 the state.",
+      add: [
+        { id: "fact", x: 820, y: 60, w: 270, h: 58, kind: "piece",
+          text: "a fact\nonto the sheet", small: true }
+      ],
+      edges: [
+        { id: "say-router", from: "say", to: "router" },
+        { id: "router-fact", from: "router", to: "fact" }
+      ]
+    },
+    {
+      caption: "<b>A question</b> becomes a request, and a move answers it \u2014 written down as a durable fact, never a guess.",
+      add: [
+        { id: "ask", x: 820, y: 150, w: 270, h: 58, kind: "ask",
+          text: "an ask\na request, then answered", small: true }
+      ],
+      edges: [
+        { id: "say-router", from: "say", to: "router" },
+        { id: "router-fact", from: "router", to: "fact" },
+        { id: "router-ask", from: "router", to: "ask" }
+      ]
+    },
+    {
+      caption: "<b>A definition</b> goes into a pack: new rules, new shapes, new knowledge.",
+      add: [
+        { id: "definition", x: 820, y: 240, w: 270, h: 58, kind: "description",
+          text: "a definition\ninto a pack", small: true }
+      ],
+      edges: [
+        { id: "say-router", from: "say", to: "router" },
+        { id: "router-fact", from: "router", to: "fact" },
+        { id: "router-ask", from: "router", to: "ask" },
+        { id: "router-definition", from: "router", to: "definition" }
+      ]
+    },
+    {
+      caption: "And a definition is where a machine is <b>assembled</b>: the description lands, requirement by requirement, into pieces.",
+      add: [
+        { id: "assembler", x: 820, y: 352, w: 270, h: 66, kind: "assembler",
+          text: "the assembler" }
+      ],
+      edges: [
+        { id: "say-router", from: "say", to: "router" },
+        { id: "router-fact", from: "router", to: "fact" },
+        { id: "router-ask", from: "router", to: "ask" },
+        { id: "router-definition", from: "router", to: "definition" },
+        { id: "definition-assembler", from: "definition", to: "assembler" }
+      ]
+    },
+    {
+      caption: "Then the <b>same engine</b> runs it \u2014 tick by tick, until nothing is left to do.",
+      add: [
+        { id: "machine", x: 450, y: 352, w: 200, h: 66, kind: "machine",
+          text: "the machine\nit runs" }
+      ],
+      edges: [
+        { id: "say-router", from: "say", to: "router" },
+        { id: "router-fact", from: "router", to: "fact" },
+        { id: "router-ask", from: "router", to: "ask" },
+        { id: "router-definition", from: "router", to: "definition" },
+        { id: "definition-assembler", from: "definition", to: "assembler" },
+        { id: "assembler-machine", from: "assembler", to: "machine" }
+      ]
+    }
+  ]
+};
+
 /* The whole machine in one tick: the sheet, and the loop derive -> compete -> check -> apply. */
 window.LRScenes.machine = {
   title: "One tick: derive, compete, check, apply",
