@@ -85,6 +85,9 @@ class ActionProposer:
     comment: str = ""  # an authored gloss (rdfs:comment): the why, shown in an explanation
     # The `when / then` form (doc/notes/rule_triples.md §6): a rules.Action, matched directly.
     rule: object = None
+    # A **pick** (doc/notes/circuit.md): one winner among the applicable picks, on the clocked engine;
+    # the **default is a flow** (every applicable one applies on one edge).
+    pick: bool = False
 
     @property
     def is_rule(self) -> bool:
@@ -251,7 +254,7 @@ def load_action_proposers(g: Graph, layer: str | None = None) -> list[ActionProp
             out.append(ActionProposer(
                 iri=iri, name=name, operation=Operation(iri=iri, name=name, where="", rule=True),
                 rule=rule, combine=rule.combine, priority=rule.priority, threshold=rule.threshold,
-                listens_to=rule.listens_to, layer=layer,
+                listens_to=rule.listens_to, layer=layer, pick=_pick(g, iri),
                 comment=str(g.value(iri, RDFS.comment) or "")))
             continue
         cons = []
@@ -302,9 +305,16 @@ def load_action_proposers(g: Graph, layer: str | None = None) -> list[ActionProp
             combine=combine, priority=priority,
             threshold=None if g.value(iri, LR.threshold) is None
             else _ratio(g.value(iri, LR.threshold), f"action proposer {name}"),
-            layer=layer, comment=str(g.value(iri, RDFS.comment) or ""),
+            layer=layer, comment=str(g.value(iri, RDFS.comment) or ""), pick=_pick(g, iri),
         ))
     return out
+
+
+def _pick(g: Graph, iri) -> bool:
+    """Whether a proposer is a **pick** (`lr:pick true`, doc/notes/circuit.md): on the clocked engine it
+    competes -- one wins; the **default is a flow** (every applicable one applies on one edge)."""
+    value = g.value(iri, LR.pick)
+    return bool(value.toPython()) if value is not None else False
 
 
 def bucket_thresholds(g: Graph) -> dict[str, float]:

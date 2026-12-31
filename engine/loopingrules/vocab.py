@@ -27,6 +27,8 @@ ASM = Namespace("https://loopingrules.org/assembly#")
 #              lr:combine (sum/avg/product/min/max), lr:listensTo (a judge, by name),
 #              lr:priority (lr:Normal | lr:Override) and lr:threshold, plus the change
 #              (lr:params / lr:delete / lr:insert). A proposer competes; a judge never does.
+#              lr:pick true marks it a **pick** on the clocked engine (one wins); the default is a
+#              **flow** -- every applicable one applies on one edge (doc/notes/circuit.md).
 # Translation: lr:query (a CONSTRUCT) read as another shape, computed into a fallback overlay only
 #              when the tick stalls -- never merged, never competing (doc/notes/translations.md).
 #              lr:enabled false turns one off; lr:translations lr:depth N sets the flat chain bound;

@@ -53,6 +53,18 @@ class StepResult:
     report: TickReport | None = None  # the tick's selection report (doc/notes/domino.md)
 
 
+@dataclass
+class ClockEdge:
+    """One **edge** of the circuit (doc/notes/circuit.md): the components that fired (`fired`), the
+    winning **pick** among them (`pick`, or None), the **merged** places (`merged` -- a predicate
+    written by more than one fired component on the edge: the engine *reports* where a merge happened,
+    it never resolves one), and the competition `report`."""
+    fired: list
+    pick: object
+    merged: list
+    report: object
+
+
 def _compose(a: tuple[set, set], b: tuple[set, set]) -> tuple[set, set]:
     """Two (added, removed) changes, one after the other, as one."""
     return (a[0] - b[1]) | b[0], (a[1] - b[0]) | b[1]
@@ -826,6 +838,35 @@ class Engine:
         if record and winner is not None:
             self.record_action(winner, candidates, report)  # the acquisition record (domino.md)
         return (winner.application if winner else None), report
+
+    def clock(self) -> "ClockEdge":
+        """One **edge** of the circuit (doc/notes/circuit.md): settle the derived layer, then fire
+        **every enabled component at once** -- a **flow** (the default) all apply; a **pick**
+        (`lr:pick true`) competes, one wins. The effects merge by plain **set semantics**
+        (`state' = (state ∪ adds) \\ deletes`); a place written by more than one fired component is
+        **reported** (`ClockEdge.merged`), never resolved -- the merge law is the author's (the rule).
+        They are applied in a deterministic order from **one snapshot**, with no re-derive between --
+        which is what *one edge* means for a set-based state."""
+        self._begin()
+        report = TickReport()
+        tick = _Tick(self)
+        prefixes = prologue(self.model, self.sheet)
+        matcher = self._matcher or RdflibMatcher(self.view)
+        cands = self._compete(self.view, matcher, report=report, tick=tick, prefixes=prefixes)
+        flows = [c for c in cands if not c.proposer.pick]
+        winner = select_action([c for c in cands if c.proposer.pick], self._bucket_thresholds)
+        chosen = sorted(flows, key=lambda c: str(c.proposer.iri)) + ([winner] if winner else [])
+        per_place: dict = {}
+        for c in chosen:
+            for p in {p for _s, p, _o in c.application.inserts}:
+                per_place[p] = per_place.get(p, 0) + 1
+        merged = sorted((p for p, n in per_place.items() if n > 1), key=str)
+        for c in chosen:
+            self.apply(c.application, run_tools=False)
+        if chosen:
+            self.tool_phase()
+        report.consulted = list(dict.fromkeys(report.consulted))
+        return ClockEdge(chosen, winner, merged, report)
 
     def _compete(self, base: Graph, matcher, report: TickReport | None = None,
                  tick: "_Tick | None" = None, prefixes: str | None = None) -> list[Candidate]:

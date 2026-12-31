@@ -6,7 +6,7 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-**Suite 405 passed; every
+**Suite 413 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
@@ -308,6 +308,21 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
   (judges union; competing proposers merge by the competition); `rdf:type` is not a place (shapes check
   it). `test_lint.py` (7); the shipping apps stay lint-clean. **Next:** the two-machine probe
   (`stock-flow` parallel; `four-in-a-row` a pick), then the clocked engine.
+
+- **the clocked edge, and the two-machine probe — done (2026-12-31).** `Engine.clock() -> ClockEdge`: one
+  **edge** of the circuit — settle the derived layer, then fire **every enabled component at once** (a
+  **flow**, the default), except a **pick** (`lr:pick true`) where only the winner fires; it **reports**
+  the places a merge happened on (`ClockEdge.merged`), never resolving one; applied in a deterministic
+  order from **one snapshot**, with no re-derive between. `bench_circuit.py --check` runs **two machines**
+  on it: **the flows** (a small stock — three flows and an algorithm judge summing their rates: one edge
+  sets the level to the same number the sequential engine reaches over three steps, `6`, and the merged
+  place `ex:rate` is reported) and **four-in-a-row** (the moves **are picks**: the game plays
+  **identically** to the sequential engine, 45 moves the same sequence; **without** the pick the moves all
+  fire at once and the game breaks, 21 moves). `test_circuit.py` (8). **The marker is inert today** — the
+  sequential engine competes anyway, so a model that omits `lr:pick` is unchanged. **Remaining:** the
+  **call** component (a tool as a synchronization point); the loop-breaker for a cyclic circuit; and
+  declaring the shipping games' proposers as **picks** so the clocked mode can become the default. Reads
+  [`circuit.md`](notes/circuit.md).
 
 - **the assembler: the glue, adapt, configure, and data-only landings — done (2026-12-31).** The last
   four of `assemble.md` §3's steps, and the correction that makes assembly a *state* write:

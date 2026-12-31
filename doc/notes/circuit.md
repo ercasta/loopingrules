@@ -1,7 +1,8 @@
 # Circuit: a clocked engine, and one driver per place
 
-> **Design note** — the **rule** and the **detection** are in (`lint.lint_write_conflicts`); the clocked
-> engine itself is not built (2026-12-31).
+> **Design note** — the **rule**, the **detection**, the **clocked edge** (`Engine.clock`), and the
+> two-machine **probe** are in (`bench_circuit.py --check`, `test_circuit.py`); the clock is not yet the
+> engine's *default* (2026-12-31).
 
 *Added 2026-12-31, out of the recipe / trigger / judge discussion. Read with [`waists.md`](waists.md) §4
 (the algebra: idempotent + absorbing), [`assembly.md`](assembly.md) §5 (the Petri-net reading: places =
@@ -66,8 +67,9 @@ A place whose writers are **all the same kind** is left alone, because the merge
 merge by **union** (the engine tolerates a triple owned by two judges — D38's `owned_elsewhere`), and
 competing proposers merge by the **competition** (one fires). `rdf:type` is not a place here: types are
 *checked* by shapes, not merged. The **general** parallel merge stays the rule; the engine at most
-detects the visible cases. *(The dynamic half — an actual clash while firing — comes with the clocked
-engine.)*
+detects the visible cases. **At run time** the clocked edge reports the places a merge actually happened
+on — `ClockEdge.merged` names every predicate written by more than one fired component on that edge
+(`Engine.clock`); it reports, it never resolves.
 
 ## 5. Falsifiers
 
@@ -76,9 +78,23 @@ engine.)*
 - **A merge is invented.** The engine picks a winner — then the rule is a lie.
 - **The rule becomes a gate.** A model is *refused* for a multi-writer, instead of being **reported**.
 
-## 6. Next
+## 6. Built: the clocked edge, and the probe
 
-The **two-machine probe**: `stock-flow` (parallel is natural — every open flow applies on one clock) and
-`four-in-a-row` (a **pick** is required). One clocked engine, the same rules: assert the level settles to
-the same number, and the game plays **identically** (same move, same turn, with the pick's evidence).
-Only then the clocked engine, and the `pick` / `call` components.
+`Engine.clock` is the **clocked edge**: settle, then fire **every enabled component at once** — a
+**flow** (the default) all apply; a **pick** (`lr:pick true`) competes, one wins — and **report** the
+places a merge happened on (`ClockEdge.merged`), never resolving one. `bench_circuit.py --check` runs two
+machines on it:
+
+- **the flows** — a small stock: three flows and a judge that sums their rates. One edge sets the level
+  to the same number the sequential engine reaches over three steps (`3 + 5 − 2 = 6`), and the merged
+  place (`ex:rate`) is reported.
+- **four-in-a-row** — the moves **are picks**: the game plays **identically** to the sequential engine
+  (45 moves, the same sequence); **without** the pick the moves all fire at once and the game breaks (21
+  moves).
+
+`test_circuit.py` (8).
+
+**Remaining:** the **call** component (a tool as a synchronization point); the loop-breaker for a cyclic
+circuit; and — a **migration**, not an addition — declaring the shipping games' proposers as **picks**,
+so the clocked mode can become the default. Today the marker is **inert**: the sequential engine competes
+anyway, so a model that omits `lr:pick` behaves as before.
