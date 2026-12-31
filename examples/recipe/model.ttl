@@ -1,0 +1,102 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rc:   <https://loopingrules.org/recipe#> .
+@prefix req:  <https://loopingrules.org/request#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The **recipe interpreter**: a **machine** -- ordinary operations over the current step, no code in the
+# loop (doc/notes/recipe.md; doc/notes/patterns.md section 4). A recipe is a program (data); a **use** is
+# a recipe in a domain (a subject, a cursor, and the role bindings); the interpreter posts one **request**
+# per ask step, advances when it is answered, and branches on a **fact** the subject has.
+#
+# The order is **found, not written**: each operation's precondition gates it (an ask needs no request
+# yet; a handler needs it Pending; the shipped `req:close` needs an answer; an advance needs it Done), so
+# the tick sequences them. The interpreter names no domain: everything specific is a **role binding** or a
+# **handler** (an action proposer that answers an interface).
+
+# Start: a use with a recipe and no cursor begins at the recipe's first step.
+rc:start a lr:ActionProposer ; rdfs:label "start the use" ;
+  rdfs:comment "a use with no cursor begins at the recipe's first step" ;
+  lr:priority lr:Normal ;
+  lr:where """?use a rc:Use ; rc:recipe ?recipe .
+              ?recipe rc:first ?step .
+              FILTER NOT EXISTS { ?use rc:at ?at }
+              FILTER NOT EXISTS { ?use rc:done ?done }""" ;
+  lr:consideration [ rdfs:label "the use has not started" ;
+                     lr:pattern "?use a rc:Use ; rc:recipe ?recipe" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "use" ;
+  lr:insert "?use rc:at ?step ." .
+
+# Ask: the current step asks a role, and the use has no request for that step yet -- post it (one frame).
+rc:ask a lr:ActionProposer ; rdfs:label "post the step's request" ;
+  rdfs:comment "the current step asks an interface, and no request for the step exists yet" ;
+  lr:priority lr:Normal ;
+  lr:where """?use a rc:Use ; rc:at ?step ; rc:subject ?subject .
+              ?step rc:asks ?role .
+              ?use ?role ?interface .
+              FILTER NOT EXISTS { ?req rc:step ?step ; req:caller ?use }""" ;
+  lr:consideration [ rdfs:label "the step is current" ;
+                     lr:pattern "?use rc:at ?step" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "use" ;
+  lr:insert """[] a req:Request ; req:wants ?interface ; req:over ?subject ; req:caller ?use ;
+                 rc:step ?step ; lr:status lr:Pending .""" .
+
+# Advance: the step's request is answered (closed), and the step has a next step -- move the cursor.
+rc:advance a lr:ActionProposer ; rdfs:label "advance to the next step" ;
+  rdfs:comment "the step is done, so the cursor moves to its successor" ;
+  lr:priority lr:Normal ;
+  lr:where """?use a rc:Use ; rc:at ?step .
+              ?req rc:step ?step ; req:caller ?use ; lr:status lr:Done .
+              ?step rc:next ?next .""" ;
+  lr:consideration [ rdfs:label "the step is current" ;
+                     lr:pattern "?use rc:at ?step" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "use" ;
+  lr:delete "?use rc:at ?step ." ;
+  lr:insert "?use rc:at ?next ." .
+
+# Branch, then: a branch step whose role binds a predicate the subject **has** takes the `rc:then` arm.
+rc:branchThen a lr:ActionProposer ; rdfs:label "take the branch's then arm" ;
+  rdfs:comment "the subject has the predicate the branch's role binds" ;
+  lr:priority lr:Normal ;
+  lr:where """?use a rc:Use ; rc:at ?step ; rc:subject ?subject .
+              ?step rc:when ?role ; rc:then ?arm .
+              ?use ?role ?predicate .
+              ?subject ?predicate ?any .""" ;
+  lr:consideration [ rdfs:label "the step is current" ;
+                     lr:pattern "?use rc:at ?step" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "use" ;
+  lr:delete "?use rc:at ?step ." ;
+  lr:insert "?use rc:at ?arm ." .
+
+# Branch, else: the same, when the subject does **not** have the predicate.
+rc:branchElse a lr:ActionProposer ; rdfs:label "take the branch's else arm" ;
+  rdfs:comment "the subject does not have the predicate the branch's role binds" ;
+  lr:priority lr:Normal ;
+  lr:where """?use a rc:Use ; rc:at ?step ; rc:subject ?subject .
+              ?step rc:when ?role ; rc:else ?arm .
+              ?use ?role ?predicate .
+              FILTER NOT EXISTS { ?subject ?predicate ?any }""" ;
+  lr:consideration [ rdfs:label "the step is current" ;
+                     lr:pattern "?use rc:at ?step" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "use" ;
+  lr:delete "?use rc:at ?step ." ;
+  lr:insert "?use rc:at ?arm ." .
+
+# Finish: the step's request is answered, and the step has neither a next step nor a branch -- done.
+rc:finish a lr:ActionProposer ; rdfs:label "finish the use" ;
+  rdfs:comment "the last step is done, so the use is complete" ;
+  lr:priority lr:Normal ;
+  lr:where """?use a rc:Use ; rc:at ?step .
+              ?req rc:step ?step ; req:caller ?use ; lr:status lr:Done .
+              FILTER NOT EXISTS { ?step rc:next ?next }
+              FILTER NOT EXISTS { ?step rc:when ?when_ }""" ;
+  lr:consideration [ rdfs:label "the step is current" ;
+                     lr:pattern "?use rc:at ?step" ; lr:weight 1 ] ;
+  lr:combine lr:Sum ;
+  lr:params "use" ;
+  lr:delete "?use rc:at ?step ." ;
+  lr:insert "?use rc:done true ." .

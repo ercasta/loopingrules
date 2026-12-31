@@ -1,0 +1,37 @@
+@prefix rc:   <https://loopingrules.org/recipe#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The words of a **recipe**: an authored **sequence of operations with ifs**, as data
+# (doc/notes/recipe.md; doc/notes/patterns.md section 4; doc/notes/orchestration.md). A recipe is a
+# program; the **interpreter** (model.ttl) is a machine -- ordinary operations over the current step --
+# and a **use** binds the recipe's **roles** to a domain. So a workflow is an *assembly*: a recipe + role
+# bindings + the skills it calls.
+
+rc:Recipe a rdfs:Class ; rdfs:label "a recipe" ;
+  rdfs:comment "a named, domain-free chain of steps" .
+rc:Step a rdfs:Class ; rdfs:label "a step" ;
+  rdfs:comment "one instruction: an ask (rc:asks) or a branch (rc:when)" .
+rc:Role a rdfs:Class ; rdfs:label "a role" ;
+  rdfs:comment "a name a recipe uses but does not mean; a use binds it by a triple whose predicate is the role" .
+rc:Use a rdfs:Class ; rdfs:label "a use" ;
+  rdfs:comment "a recipe in a domain: rc:recipe, rc:subject, the cursor rc:at, and rc:done" .
+
+rc:first a rdf:Property ; rdfs:label "first" ;
+  rdfs:comment "a recipe's first step (?recipe rc:first ?step)" .
+rc:next  a rdf:Property ; rdfs:label "next" ;
+  rdfs:comment "a step's default successor (?step rc:next ?step2)" .
+rc:asks  a rdf:Property ; rdfs:label "asks" ;
+  rdfs:comment "an ask step's role: the interface to obtain (?step rc:asks ?role)" .
+rc:when  a rdf:Property ; rdfs:label "when" ;
+  rdfs:comment "a branch step's role: the predicate to test on the subject (?step rc:when ?role)" .
+rc:then  a rdf:Property ; rdfs:label "then" ;
+  rdfs:comment "a branch step's arm when the subject has the predicate" .
+rc:else  a rdf:Property ; rdfs:label "else" ;
+  rdfs:comment "a branch step's arm otherwise" .
+
+rc:recipe  a rdf:Property ; rdfs:label "recipe" ; rdfs:comment "a use's recipe (?use rc:recipe ?recipe)" .
+rc:subject a rdf:Property ; rdfs:label "subject" ; rdfs:comment "a use's subject (?use rc:subject ?thing)" .
+rc:at      a rdf:Property ; rdfs:label "at" ; rdfs:comment "a use's cursor: the current step" .
+rc:step    a rdf:Property ; rdfs:label "step" ; rdfs:comment "the step a posted request is for" .
+rc:done    a rdf:Property ; rdfs:label "done" ; rdfs:comment "the use finished" .

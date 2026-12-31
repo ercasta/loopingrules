@@ -1,0 +1,22 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix rc:      <https://loopingrules.org/recipe#> .
+@prefix req:     <https://loopingrules.org/request#> .
+
+# The `recipe` pack: an **authored sequence of operations with ifs**, as data (doc/notes/recipe.md). It
+# owns the vocabulary (`rc:Recipe` / `rc:Step` / `rc:Role` / `rc:Use` and the step words) and the
+# **interpreter** -- a machine of ordinary operations over the current step (start / ask / advance /
+# branch / finish). It names no domain: a **use** binds the recipe's roles and a domain supplies the
+# handlers that answer each ask, so a workflow is an assembly of this machine with the domain's skills.
+#
+# Signature: it **provides** the recipe's words and places, and **requires** the request/answer waist
+# (`req:Request` / `req:Want`) -- the frame the interpreter posts per step, closed by the `requests` pack.
+<urn:lr:package:recipe> a lr:Package ;
+  dcterms:title "recipe" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "An authored sequence with ifs, as data: the vocabulary of a recipe (recipe / step / role / use) and an interpreter of ordinary operations over the current step (start / ask / advance / branch / finish). Domain-free: a use binds the roles, a domain answers the asks." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" ;
+  lr:provides rc:Recipe , rc:Use ;
+  lr:requires req:Request , req:Want .

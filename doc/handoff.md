@@ -6,7 +6,7 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-**Suite 388 passed; every
+**Suite 398 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
@@ -273,6 +273,25 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
   (+F6 the cheapest-not-first, +F7 the ask), `test_glue.py` 11 → **18**. Reads §3.3 / §6;
   [`matching.md`](notes/matching.md) §5 (the cost sets the ask threshold). **Remaining:** the *prior* —
   recall instead of always searching (§7).
+
+- **the recipe: an authored sequence with ifs, run by the engine — done (2026-12-31).** The answer to
+  *"if a skill or a prompt hands over the sequence of operations, with some 'ifs', can the engine run
+  it?"* — **yes**, and the interpreter is a **machine**, not code. The `recipe` pack
+  ([`examples/recipe`](../examples/recipe), [`recipe.md`](notes/recipe.md)) owns the vocabulary
+  (`rc:Recipe` / `rc:Step` / `rc:Role` / `rc:Use`; `rc:first` / `rc:next` / `rc:asks` / `rc:when` /
+  `rc:then` / `rc:else` / `rc:at` / `rc:done`) and **six ordinary operations** — start / ask / advance /
+  branchThen / branchElse / finish — over the **request/frame protocol**
+  ([`orchestration.md`](notes/orchestration.md)): an ask **posts a `req:Request`**, a handler answers, the
+  shipped `req:close` closes it, the cursor advances. So a **workflow is an assembly**: a recipe (the
+  program, data) + the **role bindings** (a use) + the skills it calls. **The order is found, not
+  written** (each precondition gates), and **an "if" is a fact** — a branch reads a predicate on the
+  subject, so a fuzzy condition is a classifier **tool** that leaves a fact. **The role binding is the
+  seam**: the same recipe bound `rc:flag ex:isBig` vs `rc:flag ex:isSmall` is two workflows on the same
+  skills (M+N), and a role binding is a **cost-0 reading**, so the **assembler lands the use** from a
+  description. `bench_recipe.py --check` (five parts: the interpreter is data; the sequence runs; the
+  role binding flips the branch; the assembler lands the use; interruption resumes), `test_recipe.py`
+  (10). **Deferred:** `repeat`/`until` (waits on the loop-breaker), a **subgoal** (`cr:Call`), the lints,
+  driver fairness. Reads [`patterns.md`](notes/patterns.md) §4.
 
 - **the assembler: the glue, adapt, configure, and data-only landings — done (2026-12-31).** The last
   four of `assemble.md` §3's steps, and the correction that makes assembly a *state* write:
