@@ -1,0 +1,48 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix py:   <https://loopingrules.org/py#> .
+
+# The code machine's vocabulary: a Python function lowered to a **value pipeline**. A **statement** is
+# a step (`py:Assign` / `py:Return`, ordered by `py:index`); its **value** is a `math:` expression; a
+# name is a `py:Name` / `py:Attribute` leaf until it is resolved to a value. A **loop** the tool can
+# lower is a `math:Fold` (a sum, a product, a largest); what it cannot lower yet -- a mutation, a loop
+# past a fold -- is a `py:Unsupported` node with its kind, the honest "can't check this yet", never a
+# wrong answer. (Read with doc/notes/code_machine.md and doc/notes/code_manipulation.md.)
+
+py:Function a rdfs:Class ; rdfs:label "a function" ;
+  rdfs:comment "a module's function or method, named <urn:py:module.qualname>" .
+py:Class a rdfs:Class ; rdfs:label "a class" .
+py:Param a rdfs:Class ; rdfs:label "a parameter" .
+py:Field a rdfs:Class ; rdfs:label "a field" ;
+  rdfs:comment "an attribute a method reads on self; the business mapping stays on it" .
+py:Body a rdfs:Class ; rdfs:label "a function body" .
+py:Assign a rdfs:Class ; rdfs:label "an assignment" .
+py:Return a rdfs:Class ; rdfs:label "a return" .
+py:Call a rdfs:Class ; rdfs:label "a call" .
+py:Name a rdfs:Class ; rdfs:label "a name" .
+py:Attribute a rdfs:Class ; rdfs:label "an attribute access" .
+py:Unsupported a rdfs:Class ; rdfs:label "a construct not lowered yet" .
+
+py:module a rdf:Property ; rdfs:label "module" .
+py:qualname a rdf:Property ; rdfs:label "qualified name" .
+py:name a rdf:Property ; rdfs:label "name" .
+py:inFile a rdf:Property ; rdfs:label "in file" .
+py:line a rdf:Property ; rdfs:label "line" .
+py:inClass a rdf:Property ; rdfs:label "in class" .
+py:param a rdf:Property ; rdfs:label "parameter" .
+py:function a rdf:Property ; rdfs:label "function" .
+py:statement a rdf:Property ; rdfs:label "statement" .
+py:index a rdf:Property ; rdfs:label "index" ; rdfs:comment "a statement's or argument's order" .
+py:target a rdf:Property ; rdfs:label "target" ; rdfs:comment "an assignment's name" .
+py:value a rdf:Property ; rdfs:label "value" .
+py:id a rdf:Property ; rdfs:label "id" ; rdfs:comment "a py:Name's identifier" .
+py:attr a rdf:Property ; rdfs:label "attribute" .
+py:func a rdf:Property ; rdfs:label "function (a dotted name)" .
+py:arg a rdf:Property ; rdfs:label "argument" .
+py:keyword a rdf:Property ; rdfs:label "keyword" .
+py:stmt a rdf:Property ; rdfs:label "statement (of an expression)" .
+py:calls a rdf:Property ; rdfs:label "calls" .
+py:field a rdf:Property ; rdfs:label "field" .
+py:site a rdf:Property ; rdfs:label "site" ; rdfs:comment "the call a helper's body was loaded for" .
+py:scope a rdf:Property ; rdfs:label "scope" ; rdfs:comment "the task's IRI; every body node carries it" .
+py:kind a rdf:Property ; rdfs:label "kind" ; rdfs:comment "a py:Unsupported node's AST class" .

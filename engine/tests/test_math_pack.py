@@ -110,3 +110,56 @@ def test_a_domain_stacks_on_math_value(tmp_path):
     eng.tool_phase()
     eng.refresh()
     assert (EX.e, EX.over, Literal(True)) in eng.view       # 18 > 10, read from the math machine
+
+
+# --- a value is arithmetic, a branch, or a fold (the loop idiom) -----------------------------------
+
+FOLD = PFX + """
+ex:sum a math:Fold ; math:op math:add ; math:index "i" ; math:from 0 ; math:to 4 ;
+  math:term [ math:op math:mul ; math:left [ a math:Var ; math:name "i" ] ; math:right 3 ] .
+ex:prod a math:Fold ; math:op math:mul ; math:index "j" ; math:from 1 ; math:to 5 ;
+  math:term [ a math:Var ; math:name "j" ] .
+ex:most a math:Fold ; math:op math:max ; math:index "k" ; math:from 0 ; math:to 4 ;
+  math:term [ math:op math:add ; math:left [ a math:Var ; math:name "k" ] ; math:right 1 ] .
+ex:pick a math:Cond ; math:cond [ math:op math:lt ; math:left 2 ; math:right 3 ] ;
+  math:then 5 ; math:otherwise 9 .
+"""
+
+
+def test_a_fold_sums_its_term_over_the_range():
+    assert math_eval.evaluate(_graph(FOLD))[EX.sum] == 18.0        # 0 + 3 + 6 + 9
+
+
+def test_a_fold_multiplies():
+    assert math_eval.evaluate(_graph(FOLD))[EX.prod] == 24.0       # 1 * 2 * 3 * 4
+
+
+def test_a_fold_takes_the_largest():
+    assert math_eval.evaluate(_graph(FOLD))[EX.most] == 4.0         # max(1, 2, 3, 4)
+
+
+def test_a_branch_picks_a_value_and_a_comparison_is_a_value():
+    assert math_eval.evaluate(_graph(FOLD))[EX.pick] == 5.0         # 2 < 3, so then
+
+
+def test_a_named_leaf_is_bound_by_the_environment():
+    g = _graph(PFX + 'ex:x math:op math:add ; math:left [ a math:Var ; math:name "p" ] ; math:right 1 .')
+    assert math_eval.evaluate(g, {"p": 7})[EX.x] == 8.0
+
+
+def test_a_fold_beyond_the_bound_is_skipped():
+    g = _graph(PFX + 'ex:huge a math:Fold ; math:op math:add ; math:index "i" '
+                     '; math:from 0 ; math:to 100000000 ; math:term 1 .')
+    assert EX.huge not in math_eval.evaluate(g)                     # the honest skip, not a wrong value
+
+
+# --- the comparer reads the same folds -------------------------------------------------------------
+
+def test_a_fold_compares_symbolically():
+    import pytest
+
+    pytest.importorskip("sympy")
+    from loopingrules.tools import sympy_eq
+
+    assert "true" in sympy_eq.compare("urn:ex:t", "Sum(i, (i, 1, 5))", "Sum(i, (i, 1, 5))")
+    assert "true" in sympy_eq.compare("urn:ex:t", "Product(i, (i, 1, 4))", "Product(i, (i, 1, 4))")

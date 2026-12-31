@@ -1,0 +1,25 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix py:   <https://loopingrules.org/py#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The code machine's **tools** -- the pack's machine, the `math` pack's pattern.
+#
+# `py:parse` lowers a function to the `py:` + `math:` machine (`loopingrules.tools.pyast`): statements
+# as steps, expressions over the shared `math:` vocabulary, and a loop the tool can lower as a
+# `math:Fold`. `py:compare` decides whether two formulas are equal (`loopingrules.tools.sympy_eq`).
+#
+# Both are **pure** (`lr:pure true`): a parse reads only its file, a comparison reads only its
+# arguments -- nothing else in the world changes -- so a **search may run them** and roll them back
+# (doc/notes/algorithm_tools.md §10). `lr:command` is a template: each `'{}'` is one argument.
+
+py:parse a lr:Tool ; rdfs:label "the code parser" ;
+  rdfs:comment "file, qualname, scope -> the function as a py:/math: machine (pyast)" ;
+  lr:command "python -m loopingrules.tools.pyast '{}' '{}' --scope '{}'" ;
+  lr:stdoutFormat lr:Turtle ;
+  lr:pure true .
+
+py:compare a lr:Tool ; rdfs:label "the formula comparer" ;
+  rdfs:comment "subject, spec formula, code formula -> math:equivalent (sympy_eq)" ;
+  lr:command "python -m loopingrules.tools.sympy_eq '{}' '{}' '{}'" ;
+  lr:stdoutFormat lr:Turtle ;
+  lr:pure true .

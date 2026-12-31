@@ -1,0 +1,23 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix py:      <https://loopingrules.org/py#> .
+@prefix math:    <https://loopingrules.org/math#> .
+
+# The `py` pack: the **code machine** -- the vocabulary for a Python function lowered to a value
+# pipeline, and the two pure tools that lower it (`pyast`) and compare its formulas (`sympy_eq`).
+#
+# Signature (doc/notes/assemble.md §9): it **provides** the code surface (`py:Function`) and
+# **requires** the value coordinate (`math:Expression`, `math:value`), because `pyast` writes `math:`
+# nodes -- so the code machine and the business definitions meet on the **same** `math:` vocabulary
+# (doc/notes/code_machine.md §4). The `math` pack provides that coordinate, so its provides earn rent.
+<urn:lr:package:py> a lr:Package ;
+  dcterms:title "py" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "The code machine: a Python function lowered to a value pipeline (statements as steps, math: expressions as values, a loop as a math: fold) by a pure tool, plus a formula comparer. It meets the math pack on the shared math: vocabulary." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" ;
+  lr:provides py:Function ;
+  lr:requires math:Expression , math:value ;
+  lr:mayRun "python -m loopingrules.tools.pyast '{}' '{}' --scope '{}'" ,
+           "python -m loopingrules.tools.sympy_eq '{}' '{}' '{}'" .

@@ -2,19 +2,37 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix math: <https://loopingrules.org/math#> .
 
-# The words of arithmetic: an **expression** (a tree of operators over leaves), the operators, and the
-# structural properties. This is the vocabulary a domain writes its formulas in, and the one the
-# evaluator reads ([`loopingrules/tools/math_eval.py`](../../../engine/loopingrules/tools/math_eval.py)).
+# The words of a **value**: an expression (a tree of `math:op` nodes over `math:const` / `math:value`
+# / `math:Var` leaves), a **branch** (`math:Cond`), and a **fold** (`math:Fold`). This is the
+# vocabulary a domain writes its formulas in, and the one the evaluator reads
+# ([`loopingrules/tools/math_eval.py`](../../../engine/loopingrules/tools/math_eval.py)).
 math:Expression a rdfs:Class ; rdfs:label "an arithmetic expression" ;
-  rdfs:comment "a tree of math:op nodes over math:const and math:value leaves" .
+  rdfs:comment "a tree of math:op nodes over math:const / math:value / math:Var leaves" .
 math:Operator a rdfs:Class ; rdfs:label "operator" .
 
-math:add a math:Operator ; rdfs:label "plus"      ; rdfs:comment "the left plus the right" .
-math:sub a math:Operator ; rdfs:label "minus"     ; rdfs:comment "the left minus the right" .
-math:mul a math:Operator ; rdfs:label "times"     ; rdfs:comment "the left times the right" .
-math:div a math:Operator ; rdfs:label "divided by"; rdfs:comment "the left divided by the right" .
+math:add a math:Operator ; rdfs:label "plus"       ; rdfs:comment "the left plus the right" .
+math:sub a math:Operator ; rdfs:label "minus"      ; rdfs:comment "the left minus the right" .
+math:mul a math:Operator ; rdfs:label "times"      ; rdfs:comment "the left times the right" .
+math:div a math:Operator ; rdfs:label "divided by" ; rdfs:comment "the left divided by the right" .
 math:pow a math:Operator ; rdfs:label "to the power of" ; rdfs:comment "the left to the right" .
-math:neg a math:Operator ; rdfs:label "negative"  ; rdfs:comment "minus its argument" .
+math:neg a math:Operator ; rdfs:label "negative"   ; rdfs:comment "minus its argument" .
+
+# The comparisons: a value too (true or false). A condition is a comparison like any other operator.
+math:lt a math:Operator ; rdfs:label "less than" .
+math:le a math:Operator ; rdfs:label "at most" .
+math:gt a math:Operator ; rdfs:label "greater than" .
+math:ge a math:Operator ; rdfs:label "at least" .
+math:eq a math:Operator ; rdfs:label "equal to" .
+math:ne a math:Operator ; rdfs:label "not equal to" .
+
+# The **fold**, the associative operators it can accumulate with (one idiom, several algebras), and
+# the **branch**. `math:max` / `math:min` are fold operators here, not binary operators.
+math:Fold a rdfs:Class ; rdfs:label "a fold over a range" ;
+  rdfs:comment "combine math:term over math:index from math:from to math:to (half-open) with math:op" .
+math:max a math:Operator ; rdfs:label "the larger"  ; rdfs:comment "the fold's largest term" .
+math:min a math:Operator ; rdfs:label "the smaller" ; rdfs:comment "the fold's smallest term" .
+math:Cond a rdfs:Class ; rdfs:label "a branch" ; rdfs:comment "the value math:then when math:cond, else math:otherwise" .
+math:Var a rdfs:Class ; rdfs:label "a named leaf" ; rdfs:comment "a value looked up by math:name (a loop index, a variable)" .
 
 math:op    a rdf:Property ; rdfs:label "operator"  ; rdfs:comment "the node's math:Operator" .
 math:left  a rdf:Property ; rdfs:label "left"      ; rdfs:comment "an operator's left operand" .
@@ -22,3 +40,12 @@ math:right a rdf:Property ; rdfs:label "right"     ; rdfs:comment "an operator's
 math:arg   a rdf:Property ; rdfs:label "argument"  ; rdfs:comment "an operator's single operand (neg)" .
 math:const a rdf:Property ; rdfs:label "constant"  ; rdfs:comment "a leaf number" .
 math:value a rdf:Property ; rdfs:label "value"     ; rdfs:comment "an expression's computed number" .
+math:name  a rdf:Property ; rdfs:label "name"      ; rdfs:comment "a math:Var's name" .
+
+math:index a rdf:Property ; rdfs:label "index" ; rdfs:comment "a fold's loop variable (a name)" .
+math:from  a rdf:Property ; rdfs:label "from"  ; rdfs:comment "a fold's start (inclusive; default 0)" .
+math:to    a rdf:Property ; rdfs:label "to"    ; rdfs:comment "a fold's stop (exclusive, like range())" .
+math:term  a rdf:Property ; rdfs:label "term"  ; rdfs:comment "a fold's body, over the index" .
+math:cond  a rdf:Property ; rdfs:label "condition" ; rdfs:comment "a branch's test" .
+math:then  a rdf:Property ; rdfs:label "then"  ; rdfs:comment "a branch's value when the condition holds" .
+math:otherwise a rdf:Property ; rdfs:label "otherwise" ; rdfs:comment "a branch's value otherwise" .

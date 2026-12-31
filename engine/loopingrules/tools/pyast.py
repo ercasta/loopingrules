@@ -21,11 +21,14 @@ Prints, on stdout (a call with `lr:stdoutFormat lr:Turtle`, D42):
       [ a py:Name ; py:id "days" ]
       [ a py:Attribute ; py:attr "annual_rate" ; py:value [ a py:Name ; py:id "self" ] ]
       [ a py:Call ; py:func "self._daily_rate" ; py:arg [ py:index 0 ; py:value e ] ]
-  A simple **fold** over a range is one math:Sum, emitted as a **statement** `total = Σ term(i)` so it
+  A simple **fold** over a range is one math:Fold, emitted as a **statement** `total = Σ term(i)` so it
   *composes* with whatever uses `total` (`total = 0; for i in range(...): total += term; ... total ...`
-  -- returned, divided, tested): the model's name-resolution binds the uses to the Sum. The
-  `return sum(term for i in range(...))` form is its own Return:
-      [ a math:Sum ; math:index "i" ; math:from e ; math:to e ; math:term e ]
+  -- returned, divided, tested): the model's name-resolution binds the uses to the fold. The
+  `return sum(term for i in range(...))` form is its own Return -- and so are the `max(...)` / `min(...)`
+  generator forms. One idiom, several **algebras**: math:op is add (a sum), mul (a product), max, or min:
+      [ a math:Fold ; math:op math:add ; math:index "i" ; math:from e ; math:to e ; math:term e ]
+  A reference to the loop's own index inside math:term is a **named** leaf the evaluator can bind:
+      [ a math:Var ; math:name "i" ]
   A **conditional** is one math:Cond (`a if c else b`, or an if/else that returns); a comparison is a
   `math:op` like the arithmetic ones (lt le gt ge eq ne):
       [ a math:Cond ; math:cond e ; math:then e ; math:otherwise e ]
@@ -180,20 +183,22 @@ def dotted(e: ast.expr) -> str | None:
     return None
 
 
-def expr(out: Out, e: ast.expr) -> str:
+def expr(out: Out, e: ast.expr, index: str | None = None) -> str:
+    """Emit an expression. `index` is the loop variable of the fold being emitted, if any: a reference
+    to it becomes a **named** leaf (`math:Var`), so the evaluator can bind the current pass."""
     line = e.lineno
     if isinstance(e, ast.BinOp) and type(e.op) in OPS:
         n = out.node(line)
         out.add(n, "math:op", f"math:{OPS[type(e.op)]}")
-        out.add(n, "math:left", expr(out, e.left))
-        out.add(n, "math:right", expr(out, e.right))
+        out.add(n, "math:left", expr(out, e.left, index))
+        out.add(n, "math:right", expr(out, e.right, index))
         return n
     if isinstance(e, ast.UnaryOp) and isinstance(e.op, ast.UAdd):
-        return expr(out, e.operand)
+        return expr(out, e.operand, index)
     if isinstance(e, ast.UnaryOp) and isinstance(e.op, ast.USub):
         n = out.node(line)
         out.add(n, "math:op", "math:neg")
-        out.add(n, "math:arg", expr(out, e.operand))
+        out.add(n, "math:arg", expr(out, e.operand, index))
         return n
     if isinstance(e, ast.Constant) and type(e.value) in (int, float):
         n = out.node(line)
@@ -201,14 +206,18 @@ def expr(out: Out, e: ast.expr) -> str:
         return n
     if isinstance(e, ast.Name):
         n = out.node(line)
-        out.add(n, "a", "py:Name")
-        out.add(n, "py:id", literal(e.id))
+        if index is not None and e.id == index:      # the loop's own index: a named leaf
+            out.add(n, "a", "math:Var")
+            out.add(n, "math:name", literal(e.id))
+        else:
+            out.add(n, "a", "py:Name")
+            out.add(n, "py:id", literal(e.id))
         return n
     if isinstance(e, ast.Attribute):
         n = out.node(line)
         out.add(n, "a", "py:Attribute")
         out.add(n, "py:attr", literal(e.attr))
-        out.add(n, "py:value", expr(out, e.value))
+        out.add(n, "py:value", expr(out, e.value, index))
         if (out.cls and isinstance(e.value, ast.Name) and e.value.id == out.self_name
                 and e.attr not in out.methods):
             field = entity(out.module, f"{out.cls}.{e.attr}")
@@ -227,20 +236,21 @@ def expr(out: Out, e: ast.expr) -> str:
             arg = out.node(None)
             out.add(n, "py:arg", arg)
             out.add(arg, "py:index", literal(i))
-            out.add(arg, "py:value", unsupported(out, a) if isinstance(a, ast.Starred) else expr(out, a))
+            out.add(arg, "py:value",
+                    unsupported(out, a) if isinstance(a, ast.Starred) else expr(out, a, index))
         for k in e.keywords:
             arg = out.node(None)
             out.add(n, "py:arg", arg)
             out.add(arg, "py:keyword", literal(k.arg) if k.arg else literal("**"))
-            out.add(arg, "py:value", expr(out, k.value))
+            out.add(arg, "py:value", expr(out, k.value, index))
         return n
     if isinstance(e, ast.IfExp):
-        # `a if c else b` -- a conditional expression, the piecewise of code manipulation, step 4
+        # `a if c else b` -- a conditional expression, the branch of code manipulation, step 4
         n = out.node(line)
         out.add(n, "a", "math:Cond")
-        out.add(n, "math:cond", expr(out, e.test))
-        out.add(n, "math:then", expr(out, e.body))
-        out.add(n, "math:otherwise", expr(out, e.orelse))
+        out.add(n, "math:cond", expr(out, e.test, index))
+        out.add(n, "math:then", expr(out, e.body, index))
+        out.add(n, "math:otherwise", expr(out, e.orelse, index))
         return n
     if isinstance(e, ast.Compare) and len(e.ops) == 1 and len(e.comparators) == 1:
         cmp = {ast.Lt: "lt", ast.LtE: "le", ast.Gt: "gt", ast.GtE: "ge",
@@ -248,8 +258,8 @@ def expr(out: Out, e: ast.expr) -> str:
         if cmp is not None:
             n = out.node(line)
             out.add(n, "math:op", f"math:{cmp}")
-            out.add(n, "math:left", expr(out, e.left))
-            out.add(n, "math:right", expr(out, e.comparators[0]))
+            out.add(n, "math:left", expr(out, e.left, index))
+            out.add(n, "math:right", expr(out, e.comparators[0], index))
             return n
     return unsupported(out, e)
 
@@ -307,12 +317,17 @@ def _range_bounds(call) -> tuple | None:
     return None
 
 
+# the accumulation operators a fold recognizes: an AugAssign op -> (the math: operator, its identity)
+FOLD_OP = {ast.Add: ("add", 0), ast.Mult: ("mul", 1)}
+
+
 def fold_prefix(stmts: list) -> tuple | None:
-    """A simple **fold** at the head of a body -> `(target, index, start_or_None, stop, term)`; None
-    otherwise (code manipulation, step 4 -- "simple loops (sums over periods)"). It is emitted as
-    *one assignment*, `target = Σ term(i)`, so it **composes**: whatever uses `target` afterwards
-    (a `return target`, a `return target / 360`, a `target if c else …`) is handled by the model's
-    ordinary name-resolution, not by a new kind.
+    """A simple **fold** at the head of a body -> `(target, index, start_or_None, stop, term, op)`;
+    None otherwise (code manipulation, step 4 -- "simple loops"). It is emitted as *one assignment*,
+    `target = fold(term(i))`, so it **composes**: whatever uses `target` afterwards (a
+    `return target`, a `return target / 360`, a `target if c else …`) is handled by the model's
+    ordinary name-resolution, not by a new kind. The accumulator starts at the operator's identity
+    (`0` for `+`, `1` for `*`), so `+=` and `*=` are recognized; anything else is left unsupported.
 
         total = 0
         for i in range(...):
@@ -321,31 +336,37 @@ def fold_prefix(stmts: list) -> tuple | None:
     """
     if (len(stmts) >= 2 and isinstance(stmts[0], ast.Assign) and len(stmts[0].targets) == 1
             and isinstance(stmts[0].targets[0], ast.Name)
-            and isinstance(stmts[0].value, ast.Constant) and stmts[0].value.value == 0
+            and isinstance(stmts[0].value, ast.Constant)
             and isinstance(stmts[1], ast.For) and isinstance(stmts[1].target, ast.Name)
             and len(stmts[1].body) == 1 and isinstance(stmts[1].body[0], ast.AugAssign)
-            and isinstance(stmts[1].body[0].op, ast.Add)
             and isinstance(stmts[1].body[0].target, ast.Name)
             and stmts[1].body[0].target.id == stmts[0].targets[0].id):
-        bounds = _range_bounds(stmts[1].iter)
-        if bounds is not None:
-            return (stmts[0].targets[0].id, stmts[1].target.id, bounds[0], bounds[1],
-                    stmts[1].body[0].value)
+        spec = FOLD_OP.get(type(stmts[1].body[0].op))
+        if spec is not None and stmts[0].value.value == spec[1]:
+            bounds = _range_bounds(stmts[1].iter)
+            if bounds is not None:
+                return (stmts[0].targets[0].id, stmts[1].target.id, bounds[0], bounds[1],
+                        stmts[1].body[0].value, spec[0])
     return None
 
 
-def gen_sum(stmts: list) -> tuple | None:
-    """`return sum(term for i in range(...))` -> `(index, start_or_None, stop, term)`; None otherwise."""
+GEN_FOLD = {"sum": "add", "max": "max", "min": "min"}
+
+
+def gen_fold(stmts: list) -> tuple | None:
+    """`return sum|max|min(term for i in range(...))` -> `(index, start_or_None, stop, term, op)`;
+    None otherwise. One idiom, three algebras (a sum, a largest, a smallest)."""
     if (len(stmts) == 1 and isinstance(stmts[0], ast.Return) and isinstance(stmts[0].value, ast.Call)
-            and isinstance(stmts[0].value.func, ast.Name) and stmts[0].value.func.id == "sum"
-            and len(stmts[0].value.args) == 1):
+            and isinstance(stmts[0].value.func, ast.Name) and not stmts[0].value.keywords
+            and len(stmts[0].value.args) == 1
+            and (op := GEN_FOLD.get(stmts[0].value.func.id)) is not None):
         gen = stmts[0].value.args[0]
         if isinstance(gen, ast.GeneratorExp) and len(gen.generators) == 1:
             comp = gen.generators[0]
             if isinstance(comp.target, ast.Name) and not comp.ifs and not comp.is_async:
                 bounds = _range_bounds(comp.iter)
                 if bounds is not None:
-                    return (comp.target.id, bounds[0], bounds[1], gen.elt)
+                    return (comp.target.id, bounds[0], bounds[1], gen.elt, op)
     return None
 
 
@@ -401,23 +422,24 @@ def run(file: str, qualname: str, scope: str, module: str | None = None, site: s
         out.add(body, "py:site", site_iri)
     stmts = statements(fn)
     fold = fold_prefix(stmts)
-    gen = gen_sum(stmts) if fold is None else None
+    gen = gen_fold(stmts) if fold is None else None
     cond = cond_of(fn) if fold is None and gen is None else None
     if fold is not None:
-        # `total = 0; for i in range(...): total += term` -> one statement `total = Σ term`, so the
+        # `total = 0; for i in range(...): total += term` -> one statement `total = fold(term)`, so the
         # loop composes with whatever uses `total` afterwards (the model resolves the uses to it).
-        target, index, start, stop, term = fold
+        target, index, start, stop, term, opname = fold
         n0 = out.node(fn.lineno)
         out.add(n0, "a", "py:Assign")
         out.add(n0, "py:target", literal(target))
         out.stmt = n0
         try:
             s = out.node(fn.lineno)
-            out.add(s, "a", "math:Sum")
+            out.add(s, "a", "math:Fold")
+            out.add(s, "math:op", f"math:{opname}")
             out.add(s, "math:index", literal(index))
-            out.add(s, "math:from", expr(out, start) if start is not None else _const(out, 0))
-            out.add(s, "math:to", expr(out, stop))
-            out.add(s, "math:term", expr(out, term))
+            out.add(s, "math:from", expr(out, start, index) if start is not None else _const(out, 0))
+            out.add(s, "math:to", expr(out, stop, index))
+            out.add(s, "math:term", expr(out, term, index))
             out.add(n0, "py:value", s)
         finally:
             out.stmt = None
@@ -428,17 +450,18 @@ def run(file: str, qualname: str, scope: str, module: str | None = None, site: s
             out.add(body, "py:statement", m)
             out.add(m, "py:index", literal(i))
     elif gen is not None:
-        index, start, stop, term = gen
+        index, start, stop, term, opname = gen
         ret = out.node(fn.lineno)
         out.add(ret, "a", "py:Return")
         out.stmt = ret
         try:
             s = out.node(fn.lineno)
-            out.add(s, "a", "math:Sum")
+            out.add(s, "a", "math:Fold")
+            out.add(s, "math:op", f"math:{opname}")
             out.add(s, "math:index", literal(index))
-            out.add(s, "math:from", expr(out, start) if start is not None else _const(out, 0))
-            out.add(s, "math:to", expr(out, stop))
-            out.add(s, "math:term", expr(out, term))
+            out.add(s, "math:from", expr(out, start, index) if start is not None else _const(out, 0))
+            out.add(s, "math:to", expr(out, stop, index))
+            out.add(s, "math:term", expr(out, term, index))
             out.add(ret, "py:value", s)
         finally:
             out.stmt = None

@@ -6,7 +6,7 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-Working tree **clean**; `main` pushed to `origin/main` (last `bdd6c17`). **Suite 304 passed; every
+Working tree **clean** (the code-machine commit). **Suite 317 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
@@ -16,11 +16,22 @@ landings; [`assemble.md`](notes/assemble.md), the audited recap
 `Engine.run_tool` — [`algorithm_tools.md`](notes/algorithm_tools.md) §10); **the rule surface** (a
 `when / then` **judge**, a **comparison**, and the `when / then` **move** — [`rule_triples.md`](notes/rule_triples.md)
 §2); **the `math` pack** (the `math:` vocabulary + a **pure tool**, the first pack a domain *stacks on*
-— `examples/math`, `bench_math_pack.py`); the **book / README front door** (`e131c8d`..`d506d39`).
+— `examples/math`, `bench_math_pack.py`); **the code machine** — the **`py` pack** (`examples/py`: the
+code vocabulary and `pyast` / `sympy_eq` as **pure tools**) and a machine that **lowers, computes**
+(values in → value out through the **unchanged** `math` machine) **and catches a lie**, with a **loop as
+a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; a loop is *not* a refusal)
+— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`; the **book / README front door** (`e131c8d`..`d506d39`).
 
 ## Current tasks (pick one)
 
-- **NEXT (next session) — the code machine: Python as a value pipeline, assembled (2026-12-31).** Before
+- **the code machine: rungs 1–2 done (2026-12-31); next, the printer.** **Built:** the **`py` pack**
+  (`examples/py`: the code vocabulary, `pyast` / `sympy_eq` as **pure tools**); a code machine that
+  lowers, computes (values in → value out through the **unchanged** `math` machine) and **catches a
+  lie** (`bench_py_pack.py --check`; `test_py_pack.py`); and a loop lowered to a **`math:Fold`** (one
+  idiom, algebras `add` / `mul` / `max` / `min` — a loop is *analysable to the extent it lowers to an
+  idiom*, not a refusal), evaluated numerically or compared symbolically. **Next:** the **printer**
+  (rung 3 — print the machine back to code, check it through the funnel) and the **contextual landing**
+  (rungs 4–5 — one accrual in a game and in Python, M+N). **The original brief:** before
   continuing the tower, the investigation the user set: is a piece of Python a **value-producing
   machine** — statements as steps, `math:` expressions as values, a def-use DAG? The pieces largely
   exist: `pyast` lowers code to `py:` + `math:` (statements, expressions, calls; name-resolution *is* the

@@ -1,7 +1,14 @@
 # The code machine: Python as a value pipeline, and assembling it
 
-> **Design note** — a plan for the next session, not a decision. Raised 2026-12-31, out of "the tower".
-> The questions are the user's; the answers are a first pass, grounded in what exists.
+> **Design note** — a plan, not a decision. Raised 2026-12-31, out of "the tower". **Built
+> (2026-12-31): rungs 1–2** — the `py` pack (`examples/py`: the code vocabulary, `pyast` and
+> `sympy_eq` as **pure tools**) and a code machine that **lowers, computes, and catches a lie**:
+> values in → value out through the **unchanged** `math` machine, and a wrong function fails its
+> example (`engine/benchmarks/bench_py_pack.py --check`, green; `engine/tests/test_py_pack.py`).
+> **And a loop is not a refusal:** a loop the lowering can express is a **`math:Fold`** with an
+> algebra (`add` / `mul` / `max` / `min`) — one idiom, several algebras — evaluated numerically or
+> compared symbolically (`examples/math` vocabulary + `math_eval` + `pyast`; `test_math_pack.py`).
+> The **printer** (rung 3) and the **contextual landing** (rungs 4–5) are next.
 
 *The questions: (1) is a piece of Python a **value-producing machine**, whose statements are steps in a
 data/control-flow pipeline? (2) can the assembler's **symbolic execution** and **example checking**
@@ -25,14 +32,19 @@ landings, the three grades, the examples, the glue), [`rule_triples.md`](rule_tr
 (`math:op` / `math:left` / `math:right` / `math:const`), with `py:Name` / `py:Attribute` as leaves. The
 name-resolution step ("symbolic execution", `code_manipulation.md` step 2) points each `py:Name` at the
 last `Assign` before it — a **def-use DAG**, the data flow. So a statement *is* a step that consumes and
-produces values, `math:Cond` is a branch, `math:Sum` a bounded fold, `py:calls` a link to a sub-machine
+produces values, `math:Cond` is a branch, `math:Fold` a bounded fold, `py:calls` a link to a sub-machine
 (a helper, inlined into the same scope). That is a value pipeline.
 
-**The honest caveat is the boundary.** A *program* is not a pipeline: mutation in a loop, recursion,
-objects, exceptions, I/O, side effects are **not** the composable fragment. `pyast` already emits
-`py:Unsupported` for them (`if`/loops beyond a simple fold, comprehensions), and the honest answer is
-*"can't check this yet"*, never a wrong one. So the claim is not "Python is a machine"; it is **"the
-value-computing core of a function is a machine, and the rest is refused — or delegated to a tool"**
+**The honest caveat is the boundary — and a loop is *not* the boundary.** A *program* is not a
+pipeline: mutation, recursion, objects, exceptions, I/O, side effects are **not** the composable
+fragment. But "it is a loop" does not put a construct outside the fragment: a loop is **analysable
+exactly to the extent it lowers to an idiom with an algebra**. A bounded fold over `range` becomes one
+`math:Fold` whose `math:op` is `add` / `mul` / `max` / `min` — a sum, a product, a largest, a smallest
+— so the evaluator computes it on values and `sympy_eq` compares it symbolically; the loop variable is
+a named leaf (`math:Var`). What has **no idiom yet** — a mutation, a data-dependent trip count, a
+recurrence — stays a `py:Unsupported` node with its kind, and there the honest answer is *"can't check
+this yet"*, never a wrong one. So the claim is not "Python is a machine"; it is **"the value-computing
+core of a function is a machine, and what has no idiom is refused — or delegated to a tool"**
 (`code_manipulation.md` §"A funnel may say doesn't fit"; `assembly.md` §5, the tool is the Turing seam).
 
 ## 2. The assembler's symbolic execution and example check are the tool
@@ -121,24 +133,28 @@ the **domain's** machine, the value is the shared one.
 
 | piece | state |
 |---|---|
-| `pyast` (code → `py:` + `math:` machine, statements + expressions + calls) | **built** |
-| `sympy_eq` (compare two `math:` expressions) | **built** |
-| the effects funnel (`effx:` dimensions over a real `loans.py`, `bench_frame_growth`) | **built** (probes) |
+| `pyast` (code → `py:` + `math:` machine, statements + expressions + calls **+ a loop as a fold**) | **built** |
+| `sympy_eq` (compare two formulas, `Sum` / `Product` folds included) | **built** |
+| the `math` pack (the value vocabulary — expression, `math:Cond` branch, `math:Fold` idiom — + a pure evaluator) | **built** (`examples/math`) |
 | the rule language (`when / then` judge **and** move), the tools seam (`lr:Tool ; lr:pure`), the assembler (landings, glue, adapt, configure, examples) | **built** |
-| the `math` pack (the value vocabulary + a pure evaluator tool) | **built** (`examples/math`) |
-| `pyfacts` (module-level declarations: classes, functions, imports, calls) | **not built** (a tool the architecture waist needs) |
-| a **`py` pack** (the code-machine vocabulary + `pyast` as a pure tool, signature) | **not built** |
+| a **`py` pack** (the code vocabulary + `pyast` / `sympy_eq` as pure tools, signature) | **built** (`examples/py`) |
+| a **code machine that computes** — values in → value out through the `math` machine, a lie caught | **built** (`bench_py_pack.py --check`; the resolve/render stage is the probe's, not yet data) |
+| the effects funnel (`effx:` over a real `loans.py`, the accrual conformance check) | **retired** with the old path (`d8ea0ea`); the two tools `pyast` / `sympy_eq` survive, and this pack is their home |
+| `pyfacts` (module-level declarations: classes, functions, imports, calls) | **not built** (a tool the architecture goal needs) |
 | the **printer** (a `math:`+`py:` machine → a Python function) | **not built** (the round-trip's missing half) |
 | the **contextual landing** (a pack maps *its* material onto the `math:` coordinate) | **design only** |
 
-## The investigation (next session) — a small ladder, each rung a falsifier
+## The investigation — a small ladder, each rung a falsifier
 
-1. **The `py` pack.** Declare the code-machine vocabulary as a pack; declare `pyast` (and a small
-   `pyfacts`) as `lr:Tool ; lr:pure true`, reusing the `math` pack's pattern. *Falsifier:* the code
-   machine does not load/run as data.
-2. **A code machine, assembled.** Lower a real function (an accrual `loans.py`, `bench_frame_growth`'s
-   code) into a machine, and **check it on examples**: values in → the expected value out
-   (`asm:Example`). *Falsifier:* a lie survives the example (a connection that connects but is wrong).
+1. **The `py` pack. Done.** The code-machine vocabulary as a pack, with `pyast` / `sympy_eq` as
+   `lr:Tool ; lr:pure true`, the `math` pack's pattern. *Falsifier met:* the pack loads and its tools
+   run speculatively (`test_py_pack.py`) — and `pyast` now lowers a **loop** to a `math:Fold` (one
+   idiom, several algebras) instead of refusing it.
+2. **A code machine that computes. Done.** A real function lowers to a machine, and the machine
+   **computes**: bind the leaves, resolve the names, and the **unchanged `math` machine** returns the
+   value — values in → value out. *Falsifier met:* a **lie is caught** — a `/365` function fails an
+   example that expects `/360` (`bench_py_pack.py --check`, Part 4). The **resolve + render** stage is
+   the probe's Python for now (the printer's expression half); making it data is rung 3's first half.
 3. **The printer (the round-trip).** Print the machine back to a Python function; check the printed
    function equals the original *through the funnel* (`sympy_eq` / the examples), not byte for byte.
    *Falsifier:* the round-trip is not a normal form (two machines with the same meaning print
@@ -147,7 +163,7 @@ the **domain's** machine, the value is the shared one.
    game's scoring rule and a Python function — each with its own **landing**, and reuse the `math`
    machine **unchanged**. Add a third. *Falsifier:* a domain forks the machine (→ M×N).
 5. **Compose with architecture.** A second goal over the same `py:` facts (a depends-on graph) reuses
-   the load stage unchanged. *Falsifier:* the architecture waist forks the code funnel.
+   the load stage unchanged. *Falsifier:* the architecture goal forks the code funnel.
 
 The line to hold, throughout: **the value is the shared machine; the control and the semantics are the
 domain's; the landing is the pack's; and the assembler is generic because it is not omniscient.**

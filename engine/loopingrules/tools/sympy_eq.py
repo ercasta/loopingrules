@@ -11,7 +11,8 @@ or
         math:ratio "72/73" .                             # code / spec, when it's a constant
 
 The formulas use + - * / ** and unary minus, the comparisons `< <= > >= == !=`, a
-`Piecewise((value, cond), ...)` conditional, a `Sum(body, (i, lo, hi))` fold, `True`/`False`,
+`Piecewise((value, cond), ...)` conditional, a `Sum` / `Product(body, (i, lo, hi))` fold,
+`True`/`False`,
 numbers and names; nothing else is accepted. They are read with Python's `ast` and built into
 sympy expressions here, never evaluated: a formula comes from the sheet. Needs sympy
 (`loopingrules[code]`).
@@ -61,14 +62,16 @@ def to_sympy(text: str):
                     raise FormulaError(f"a Piecewise takes (value, condition): {ast.unparse(e)!r}")
                 pairs.append((walk(arg.elts[0]), walk(arg.elts[1])))
             return sympy.Piecewise(*pairs)
-        if (isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and e.func.id == "Sum"
+        if (isinstance(e, ast.Call) and isinstance(e.func, ast.Name)
+                and e.func.id in ("Sum", "Product")
                 and not e.keywords and len(e.args) == 2 and isinstance(e.args[1], ast.Tuple)
                 and len(e.args[1].elts) == 3 and isinstance(e.args[1].elts[0], ast.Name)):
             idx = e.args[1].elts[0].id
             sym = symbols.setdefault(idx, sympy.Symbol(idx))
             lo = walk(e.args[1].elts[1])
             hi = walk(e.args[1].elts[2]) - 1     # our bounds are half-open, like Python's range()
-            return sympy.Sum(walk(e.args[0]), (sym, lo, hi))
+            constructor = sympy.Product if e.func.id == "Product" else sympy.Sum
+            return constructor(walk(e.args[0]), (sym, lo, hi))
         raise FormulaError(f"not allowed in a formula: {ast.unparse(e)!r}")
 
     try:

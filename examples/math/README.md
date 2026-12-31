@@ -30,6 +30,25 @@ tool = next(t for t in engine.tools if t.iri == math.evaluator)
 engine.run_tool(tool, [turtle_of(ex_interest)])   # -> {(ex:interest, math:value, 18.0)}
 ```
 
+## A value is arithmetic, a branch, or a fold
+
+The vocabulary is not only arithmetic: a value can also be a **branch** (`math:Cond` — `math:cond` /
+`math:then` / `math:otherwise`) or a **fold** (`math:Fold` — combine `math:term` over `math:index` from
+`math:from` to `math:to` with the associative `math:op`). One fold idiom, several **algebras** —
+`math:add` (a sum), `math:mul` (a product), `math:max` / `math:min` (a largest, a smallest) — so a
+**loop** the code lowering can express is one node here, and the same machine evaluates it:
+
+```turtle
+ex:total a math:Fold ; math:op math:add ; math:index "i" ;
+  math:from 0 ; math:to 4 ;
+  math:term [ math:op math:mul ; math:left [ a math:Var ; math:name "i" ] ; math:right 30 ] .
+# -> ex:total math:value 180
+```
+
+A comparison (`math:lt`, `…`) is a value too, so a branch's condition is just another operator. This is
+what lets the `py` pack lower a Python loop to a value the evaluator computes, and what lets a fold be
+compared symbolically (`sympy_eq` reads `Sum` / `Product`).
+
 ## Why it is a *pure* tool
 
 The arithmetic is a **computation** — the rule language has no arithmetic (`doc/notes/rule_triples.md`
