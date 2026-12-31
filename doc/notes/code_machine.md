@@ -158,6 +158,18 @@ sample; `bench_printer`'s "runs the same"), not a shared identity we impose: the
 **meeting place**, not a shared semantics — composition is agreement on *where*, plus a declared reading
 and a sample that shows the meanings agree *for the purpose*. `test_coordinate.py` pins the measurement.
 
+**The engine provides no meaning (position, 2026-12-31).** The only semantic-free guarantees are
+composition (place-sharing) and **determinism** — *"the same machine processing a datum does so
+consistently"* (the journal, replay, the observer rule). Different machines never agree on meaning, and
+that is the world, not a defect: composition is **syntactic** (a shared *place*), and end-to-end
+consistency is achieved by **reusing the same machine at every step** — by identity, not by
+unification. So there is no engine feature for "meaning": no *declare-or-refuse*, no *reading between
+meanings* as a guarantee. The **sample/example** stays as a mechanism a *user* runs on *their*
+instances, never an engine verdict; the **interface** (what a machine reads and writes) stays as an
+**aid** to a composer choosing a chain. The concrete residue is a **lint candidate** — *a chain must not
+swap a machine mid-datum* — which is exactly what our own `bench_printer` does (it proves with
+`sympy_eq` and runs with `math_eval`).
+
 ## The pieces that exist, and the gaps
 
 | piece | state |
