@@ -109,11 +109,21 @@ Let's recap, also to check what's true and what's not in the system.
     represented by data / tables: in this case of course they have a different implementation form, but
     they have the benefit of being assemblable (and this is what e.g. allows the prompt to "activate" or
     deactivate a judge or changing its "preferences" at runtime)."**
-    → **Half.** Weights as data: **built** (`lr:value` / `lr:weight`, above) — a change of preference is an
-    edit to a triple. "Implemented as machines" and "**activate/deactivate a judge**" are **not built**:
-    the only on/off switch today is `lr:enabled` on a **translation** (`translations.py`), and preferences
-    are now named values with defaults (`lr:default`, the **configure** step just built). Toggling a
-    *judge* or *proposer* at runtime is exactly the **mid-run activation** slice, `assemble.md` §8.
+    → **Half, and now the direction (2027-01-01).** Weights as data: **built** (`lr:value` / `lr:weight`)
+    — a change of preference is an edit to a triple. **The target, as the user stated it: a judge and an
+    action proposer become *regular machines*, assemblable by the assembler — a judge *materialises an
+    output* (a component that reads places and writes its output place), and an action proposer is
+    *physically attached* to a judge (a wire from the judge's output place into the proposer).** That is
+    what makes a machine *fully composable*: its components are machines too, so the assembler can place
+    them and lay the wire, and a preference or a switch on one is data like any other — the prompt's
+    "activate / deactivate a judge at runtime". **What is missing today:** the two are
+    **engine-dispatched kinds** — a judge's interface is *derived* from its query text (never
+    *declared*), the attachment is by *name* (`lr:listensTo`), there is no switch (only a translation has
+    `lr:enabled`), and the assembler lands a judge only as **fixed pack model** plus values. So the
+    first slice is a **component** vocabulary: a declared interface (`lr:reads` / `lr:derives`, as the
+    algorithm form already has), a declared **attachment** (the place, not the name), and a declared
+    **switch** — with the shipping apps playing identically when nothing is declared (the tower's
+    verification).
 
 13. **"The system as a whole might explain how LLMs "work", and also how humans can e.g. read the rules of
     a game and immediately play it: it's not that their neurons are immediately rewired, it's that they
