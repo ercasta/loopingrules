@@ -1,0 +1,14 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix math: <https://loopingrules.org/math#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The **math machine**: the tool that evaluates a `math:` expression. It is a `lr:Tool` -- a named
+# command a pack ships (doc/notes/algorithm_tools.md) -- and it is **pure** (`lr:pure true`): a
+# `math:` expression in, its `math:value` out, nothing else touched. So a **search may run it
+# speculatively** and roll it back (`Engine.run_tool`), and a pack may **stack** on it: write a
+# formula, read the value. `lr:command` is a template -- `'{}'` is the expression (a one-line Turtle).
+math:evaluator a lr:Tool ; rdfs:label "the math evaluator" ;
+  rdfs:comment "a math: expression in, its value out (a pure computation)" ;
+  lr:command "python -m loopingrules.tools.math_eval '{}'" ;
+  lr:stdoutFormat lr:Turtle ;
+  lr:pure true .

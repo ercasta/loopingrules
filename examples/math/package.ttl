@@ -1,0 +1,15 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix math:    <https://loopingrules.org/math#> .
+
+# The `math` pack: the **vocabulary** for arithmetic expressions, and the **machine** that evaluates
+# them. It is a core pack -- the first that other packs **stack on**: a pack writes a `math:` expression
+# and reads its `math:value`, and the arithmetic is a **tool this pack ships**, not engine code.
+<urn:lr:package:math> a lr:Package ;
+  dcterms:title "math" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "Arithmetic as data: a math: expression (op / const / left / right) and its value, computed by a pure tool. The first core pack a domain stacks on." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" ;
+  lr:provides math:Expression , math:value .

@@ -1,0 +1,24 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix math: <https://loopingrules.org/math#> .
+
+# The words of arithmetic: an **expression** (a tree of operators over leaves), the operators, and the
+# structural properties. This is the vocabulary a domain writes its formulas in, and the one the
+# evaluator reads ([`loopingrules/tools/math_eval.py`](../../../engine/loopingrules/tools/math_eval.py)).
+math:Expression a rdfs:Class ; rdfs:label "an arithmetic expression" ;
+  rdfs:comment "a tree of math:op nodes over math:const and math:value leaves" .
+math:Operator a rdfs:Class ; rdfs:label "operator" .
+
+math:add a math:Operator ; rdfs:label "plus"      ; rdfs:comment "the left plus the right" .
+math:sub a math:Operator ; rdfs:label "minus"     ; rdfs:comment "the left minus the right" .
+math:mul a math:Operator ; rdfs:label "times"     ; rdfs:comment "the left times the right" .
+math:div a math:Operator ; rdfs:label "divided by"; rdfs:comment "the left divided by the right" .
+math:pow a math:Operator ; rdfs:label "to the power of" ; rdfs:comment "the left to the right" .
+math:neg a math:Operator ; rdfs:label "negative"  ; rdfs:comment "minus its argument" .
+
+math:op    a rdf:Property ; rdfs:label "operator"  ; rdfs:comment "the node's math:Operator" .
+math:left  a rdf:Property ; rdfs:label "left"      ; rdfs:comment "an operator's left operand" .
+math:right a rdf:Property ; rdfs:label "right"     ; rdfs:comment "an operator's right operand" .
+math:arg   a rdf:Property ; rdfs:label "argument"  ; rdfs:comment "an operator's single operand (neg)" .
+math:const a rdf:Property ; rdfs:label "constant"  ; rdfs:comment "a leaf number" .
+math:value a rdf:Property ; rdfs:label "value"     ; rdfs:comment "an expression's computed number" .
