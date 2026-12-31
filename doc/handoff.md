@@ -20,7 +20,7 @@ landings; [`assemble.md`](notes/assemble.md), the audited recap
 code vocabulary and `pyast` / `sympy_eq` as **pure tools**) and a machine that **lowers, computes**
 (values in → value out through the **unchanged** `math` machine) **and catches a lie**, with a **loop as
 a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; a loop is *not* a refusal)
-— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the assembler's mid-run activation** (`bench_midrun.py` — a judge diagnoses, an override move repairs, a journaled state write commits); the **book / README front door** (`e131c8d`..`d506d39`).
+— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the assembler's mid-run activation** (`bench_midrun.py` — a judge diagnoses, an override move repairs, a journaled state write commits) **and the loop breaker** (`bench_loopbreaker.py` — a judge reads the memory for a recurrence, a move damps it: the repair ladder's rungs 2 and 0); the **book / README front door** (`e131c8d`..`d506d39`).
 
 ## Current tasks (pick one)
 
