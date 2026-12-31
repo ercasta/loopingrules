@@ -1,0 +1,31 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rl:   <https://loopingrules.org/rl#> .
+@prefix pl:   <https://loopingrules.org/plan#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The `plan` machine: a **`when / then` rule** for the reasoning and a **pure tool** for the arithmetic
+# and the order. The shape is the `state` / `stock-flow` one -- a computation the rule language cannot
+# express is a tool (doc/notes/rule_triples.md section 5) -- but here the aggregate is a **longest path**,
+# so the tool is this pack's own, not a shared place.
+
+# Which tasks are blocked? A task that needs a task still **open** is blocked. That is the **reasoning**
+# (which work is ready), it is **positive** (no absence to express), and it stays a rule -- so what the
+# plan is waiting on is visible in the sheet. A judge is add-only and joins the derived layer.
+pl:blocks a lr:Judge ; rdfs:label "a task waiting on an open task" ;
+  rdfs:comment "a task, itself not done, whose dependency is not done yet is blocked" ;
+  rl:law rl:Judge ;
+  rl:when ( [ rl:s rl:v:t ; rl:p pl:status ; rl:o pl:open ]
+            [ rl:s rl:v:t ; rl:p pl:needs  ; rl:o rl:v:d ]
+            [ rl:s rl:v:d ; rl:p pl:status ; rl:o pl:open ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:t ; rl:p pl:blocked ; rl:o true ] ] ) .
+
+# The plan's **schedule**: each task's earliest start and finish, and the plan's makespan (the length of
+# the **critical path**). A longest path over a DAG is arithmetic and order -- exactly what the rule
+# language cannot express -- so it is a tool. **Pure** (`lr:pure`): its only effect is the triples it
+# writes, so a search may run it and roll it back (doc/notes/algorithm_tools.md section 10).
+pl:schedule a lr:Tool ; rdfs:label "the plan scheduler" ;
+  rdfs:comment "tasks, durations and dependencies in; earliest start / finish and the makespan out" ;
+  lr:command "python -m loopingrules.tools.plan_schedule '{}'" ;
+  lr:stdoutFormat lr:Turtle ;
+  lr:pure true .

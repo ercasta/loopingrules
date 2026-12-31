@@ -1,0 +1,35 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix pl:   <https://loopingrules.org/plan#> .
+
+# The words of a **plan**: a dependency DAG of tasks. Nothing here computes a schedule -- the arithmetic
+# and the order are the pack's **tool** (`pl:schedule`); the *reasoning* (which tasks are blocked) is a
+# `when / then` rule. So a plan is the core machine whose aggregate is a **new kind** -- a longest path --
+# not a place already here (doc/notes/waists.md, the core machines of the tower).
+
+pl:Plan a rdfs:Class ; rdfs:label "a plan" ;
+  rdfs:comment "a dependency graph of tasks" .
+pl:Task a rdfs:Class ; rdfs:label "a task" ;
+  rdfs:comment "a piece of work, with a duration and its dependencies" .
+pl:Status a rdfs:Class ; rdfs:label "a status" .
+pl:open a pl:Status ; rdfs:label "open" ; rdfs:comment "a task not yet done" .
+pl:done a pl:Status ; rdfs:label "done" ; rdfs:comment "a task finished" .
+
+pl:task     a rdf:Property ; rdfs:label "task" ;
+  rdfs:comment "a plan's task: ?plan pl:task ?t" .
+pl:needs    a rdf:Property ; rdfs:label "needs" ;
+  rdfs:comment "a task waits for another: ?t pl:needs ?d (?t may start only after ?d)" .
+pl:duration a rdf:Property ; rdfs:label "duration" ;
+  rdfs:comment "how long a task takes" .
+pl:status   a rdf:Property ; rdfs:label "status" ;
+  rdfs:comment "a task's status (pl:open or pl:done)" .
+
+# The three places a run reads: whether a task is blocked (the rule), and the schedule (the tool).
+pl:blocked  a rdf:Property ; rdfs:label "blocked" ;
+  rdfs:comment "a task that needs a task still open -- the rule plan:blocks writes it" .
+pl:start    a rdf:Property ; rdfs:label "starts at" ;
+  rdfs:comment "a task's earliest start (the tool plan:schedule writes it)" .
+pl:finish   a rdf:Property ; rdfs:label "finishes at" ;
+  rdfs:comment "a task's earliest finish (the tool plan:schedule writes it)" .
+pl:makespan a rdf:Property ; rdfs:label "makespan" ;
+  rdfs:comment "a plan's critical-path length -- its earliest finish (the tool writes it)" .

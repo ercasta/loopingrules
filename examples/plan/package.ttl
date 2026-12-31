@@ -1,0 +1,22 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix pl:      <https://loopingrules.org/plan#> .
+
+# The `plan` pack: a dependency DAG of tasks. It owns the vocabulary (`pl:Plan` / `pl:task` / `pl:needs` /
+# `pl:duration` / `pl:status`), a `when / then` rule that blocks a task waiting on an open task, and a
+# **pure tool** that computes the schedule (each task's earliest start and finish, and the plan's
+# makespan -- the critical path).
+#
+# Signature (doc/notes/assemble.md section 9): it **provides** the plan's words and the schedule places,
+# and **requires** nothing (a domain supplies its tasks, durations and dependencies as data). Where
+# `state`'s aggregate was a `COUNT` and `stock-flow`'s a `SUM`, a plan's is a **longest path** -- a new
+# kind, so a genuine **tool**, not a place already here.
+<urn:lr:package:plan> a lr:Package ;
+  dcterms:title "plan" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "A dependency DAG of tasks: the vocabulary, a when/then rule that blocks a task waiting on an open task, and a pure tool that schedules the plan (earliest start and finish, and the critical path's makespan)." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" ;
+  lr:provides pl:Plan , pl:Task , pl:blocked , pl:start , pl:finish , pl:makespan ;
+  lr:mayRun "python -m loopingrules.tools.plan_schedule '{}'" .

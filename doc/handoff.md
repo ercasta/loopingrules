@@ -6,7 +6,7 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-**Suite 359 passed; every
+**Suite 370 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
@@ -20,7 +20,7 @@ landings; [`assemble.md`](notes/assemble.md), the audited recap
 code vocabulary and `pyast` / `sympy_eq` as **pure tools**) and a machine that **lowers, computes**
 (values in → value out through the **unchanged** `math` machine) **and catches a lie**, with a **loop as
 a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; a loop is *not* a refusal)
-— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the coordinate's semantics** (`bench_coordinate.py` — meaning is per-machine, normal *pluralism*; one *conflict* is MARKED: our evaluator floats and our comparer is exact on the same `math:div`, a tool misalignment to fix; composition needs a declared *reading* + a *sample*); **the repair ladder** — a judge diagnoses, a move decides, a journaled state write commits: rung 0 (`bench_loopbreaker.py`, damp a recurrence), rung 1 (`bench_configure.py`, change a value), rung 2 (`bench_midrun.py`, re-assemble mid-run); the **book / README front door** (`e131c8d`..`d506d39`). **Next (next session):** the rest of the tower's **core machines** — `plan` / `time`, having started with **`state`**, **`stock-flow`** and **`list`** (all built 2026-12-31, below); a core machine is a **library pack** (vocabulary + `when / then` rules + a **pure tool** for what the rules cannot express, and `lr:mayRun` for its commands), composing by place-sharing with a declared signature.
+— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the coordinate's semantics** (`bench_coordinate.py` — meaning is per-machine, normal *pluralism*; one *conflict* is MARKED: our evaluator floats and our comparer is exact on the same `math:div`, a tool misalignment to fix; composition needs a declared *reading* + a *sample*); **the repair ladder** — a judge diagnoses, a move decides, a journaled state write commits: rung 0 (`bench_loopbreaker.py`, damp a recurrence), rung 1 (`bench_configure.py`, change a value), rung 2 (`bench_midrun.py`, re-assemble mid-run); the **book / README front door** (`e131c8d`..`d506d39`). **Next (next session):** the last core machine — `time` — having started with **`state`**, **`stock-flow`**, **`list`** and **`plan`** (all built 2026-12-31, below); a core machine is a **library pack** (vocabulary + `when / then` rules + a **pure tool** for what the rules cannot express, and `lr:mayRun` for its commands), composing by place-sharing with a declared signature.
 
 ## Current tasks (pick one)
 
@@ -59,8 +59,18 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
   `test_list.py` 4). **The finding:** the family is **not orthogonal** — `list` is a *domain on* `state`,
   and the count is shared by place (one counter in the system). This is the **second consumer of the
   count** the `state` note deferred; and the tool now emits `st:count` for a state with **no cycle** (the
-  count is decoupled from the value selection). **Next:** `plan` (a dependency DAG; the *critical path* —
-  a `max`/closure) / `time`.
+  count is decoupled from the value selection). **Next:** `plan` / `time`.
+
+- **the tower: `plan`, the fourth core machine — done (2026-12-31).** A dependency DAG of tasks; its
+  aggregate is the **critical path** — a **longest path**, a **new kind** (not a `COUNT`/`SUM`, and no
+  place already here) — so `plan` **ships its own tool** (`pl:schedule`). That is the test `list` set up:
+  **compose** when the aggregate is a place, **ship a tool** when it is new. `examples/plan` owns the
+  vocabulary (`pl:Plan` / `pl:task` / `pl:needs` / `pl:duration` / `pl:status`), the **pure tool** (each
+  task's `pl:start` / `pl:finish` and the plan's `pl:makespan`), and a **`when / then` rule**
+  (`pl:blocks`) whose reasoning is **positive** (a task *needs* an *open* task; no absence to express) —
+  where `list`'s `next` would need negation ([`plan.md`](notes/plan.md); `bench_plan.py --check`,
+  `test_plan.py` 11). **The bar:** the makespan equals an **independent longest path** over the same DAG,
+  and a **cycle** is left unscheduled (the honest partial answer). **Next:** `time`.
 
 - **the code machine: rungs 1–3 and the M+N test done (2026-12-31); next, agency.** **Built:** the **`py` pack**
   (`examples/py`: the code vocabulary, `pyast` / `sympy_eq` as **pure tools**); a code machine that

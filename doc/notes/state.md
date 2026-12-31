@@ -98,7 +98,8 @@ turn; it does not fork it. It is a real test, not "a pack that loads".
 The rest of the core machines, in the handoff's order: **`stock-flow`** (a state with a rate — an
 inflow and an outflow) — **built**, [`stock_flow.md`](stock_flow.md) — then **`list`** (a collection;
 *how many open* is `state`'s count) — **built**, [`list.md`](list.md) — then **`plan`** (a dependency DAG;
-the *critical path* is the aggregate), **`time`** (the facet [`waists.md`](waists.md) §13 refused, now as
+the *critical path* is the aggregate — a longest path, a **new kind**, so it ships its own tool) —
+**built**, [`plan.md`](plan.md) — and **`time`** (the facet [`waists.md`](waists.md) §13 refused, now as
 a machine). Each follows this shape: vocabulary + `when / then` rules + one **pure tool** for the
 aggregate (or, where the aggregate is already a place, none — a composition), composing by place-sharing
 with a declared signature.
