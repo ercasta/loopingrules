@@ -20,16 +20,16 @@ But that is the *pattern*. What I have not seen elsewhere is a **cycle**:
 > **A person, in ordinary language, at run time, causes a *machine* to be assembled from a
 > *description* — and the same engine then runs it.**
 
-A sentence comes in; the machine **routes** it — a **fact** onto the sheet, a **question** into an
-ask, or a **definition** into a pack — and a definition is where a machine is **assembled** and then
-run:
+A prompt comes in; the first thing it meets is the **router** — which decides **which machine** the
+words are for and **what they want**: a **command** to the machine that is already running, a
+**question** (an ask), or a **description** to be assembled — and then run:
 
 <div class="lr-anim" data-scene="frontdoor" data-autoplay="true"></div>
 
 <noscript>
-  <p><em>The diagram needs JavaScript. In words: a sentence is routed — a fact onto the sheet, a
-  question into an ask, a definition into a pack — and a definition is where a machine is assembled
-  from a description and then run.</em></p>
+  <p><em>The diagram needs JavaScript. In words: a prompt meets the router, which picks which machine
+  the words are for and what they want — a command to the running machine, a question to an ask, or a
+  description to the assembler — and a description is assembled into a machine and run.</em></p>
 </noscript>
 
 Four things happen at once, and they are the thing to watch:

@@ -17,9 +17,9 @@ But that is the *pattern*. What I have not seen elsewhere is a **cycle**:
 
 > **A person, in ordinary language, at run time, causes a *machine* to be assembled from a *description* — and the same engine then runs it.**
 
-A sentence comes in; the machine **routes** it — a **fact** onto the sheet, a **question** into an ask, or a **definition** into a pack — and a definition is where a machine is **assembled** and then run:
+A prompt comes in; the first thing it meets is the **router** — which decides **which machine** the words are for and **what they want**: a **command** to the machine that is already running, a **question** (an ask), or a **description** to be assembled — and then run:
 
-![The front door: a sentence is routed — a fact onto the sheet, a question into an ask, a definition into a pack — and a definition is assembled into a machine and run](doc/guide/assets/front-door.png)
+![The front door: a prompt meets the router, which sends it to the running machine (a command), an ask (a question), or the assembler (a description), and a description is assembled into a machine and run](doc/guide/assets/front-door.png)
 
 Four things happen at once, and they are the thing to watch:
 
