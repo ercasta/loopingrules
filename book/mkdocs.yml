@@ -7,6 +7,13 @@ repo_url: https://github.com/ercasta/loopingrules
 repo_name: ercasta/loopingrules
 edit_uri: edit/main/book/docs/
 
+extra_css:
+  - assets/anim/anim.css
+extra_javascript:
+  - assets/anim/two.min.js
+  - assets/anim/scenes.js
+  - assets/anim/player.js
+
 theme:
   name: material
   features:
@@ -62,5 +69,6 @@ nav:
   - "Part V — Memory and time": part-5-memory-and-time.md
   - "Part VI — Reading the world": part-6-reading-the-world.md
   - "Part VII — Growing": part-7-growing.md
-  - "Part VIII — The honest edge": part-8-the-honest-edge.md
+  - "Part VIII — Machines that build machines": part-8-machines-that-build-machines.md
+  - "Part IX — The honest edge": part-9-the-honest-edge.md
   - "Appendix — the evidence": state-of-the-machine.md

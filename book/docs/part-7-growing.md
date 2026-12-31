@@ -119,4 +119,4 @@ the sum of the parts, not their product.
 
 ---
 
-*Next: where all of this ends, and what the machine will not do.*
+*Next: how a machine itself can be described, and then built.*

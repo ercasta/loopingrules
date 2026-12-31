@@ -36,7 +36,8 @@ out.
 | **[V · Memory and time](part-5-memory-and-time.md)** | What just happened, and the journal that loses nothing. |
 | **[VI · Reading the world](part-6-reading-the-world.md)** | One sentence meeting many domains, reading one shape as another, and when to ask. |
 | **[VII · Growing](part-7-growing.md)** | Learning a rule from watching, and the vocabulary that grows with use. |
-| **[VIII · The honest edge](part-8-the-honest-edge.md)** | Where this machine ends and the metaphor begins. |
+| **[VIII · Machines that build machines](part-8-machines-that-build-machines.md)** | Describing a machine instead of writing it, and assembling it from parts — even in mid-run. |
+| **[IX · The honest edge](part-9-the-honest-edge.md)** | Where this machine ends and the metaphor begins. |
 
 There is also an [appendix](state-of-the-machine.md): the re-runnable evidence behind the book's claims.
 

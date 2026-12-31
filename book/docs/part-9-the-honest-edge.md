@@ -1,4 +1,4 @@
-# Part VIII — The honest edge
+# Part IX — The honest edge
 
 Every book of this kind has a place where enthusiasm has to stop and the ledger has to be read. This is
 that place. It is short on purpose, and it is the one part whose job is to tell you what the machine does
