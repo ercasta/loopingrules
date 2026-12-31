@@ -98,6 +98,75 @@ window.LRScenes.pipe = {
   ]
 };
 
+/* The whole machine in one tick: the sheet, and the loop derive -> compete -> check -> apply. */
+window.LRScenes.machine = {
+  title: "One tick: derive, compete, check, apply",
+  width: 1000,
+  height: 440,
+  steps: [
+    {
+      caption: "The state is a <b>sheet</b> — a set of statements: a thing, what it relates to, and to what.",
+      add: [
+        { id: "sheet", x: 500, y: 300, w: 360, h: 92, kind: "machine",
+          text: "the sheet\nthe state: subject \u00B7 relation \u00B7 object" }
+      ],
+      edges: []
+    },
+    {
+      caption: "<b>Derive.</b> Judges read the sheet and report what <i>follows</i> from it — a count, a sum, anything a query can say — kept current as facts every other rule can then read.",
+      add: [
+        { id: "derive", x: 150, y: 120, w: 190, h: 66, kind: "piece",
+          text: "derive\njudges report", small: true }
+      ],
+      edges: [{ id: "sheet-derive", from: "sheet", to: "derive" }]
+    },
+    {
+      caption: "<b>Compete.</b> A crowd of small moves each score how much they want to happen. The best score in the highest bucket, above its floor, wins.",
+      add: [
+        { id: "compete", x: 400, y: 120, w: 190, h: 66, kind: "piece",
+          text: "compete\nmoves score", small: true }
+      ],
+      edges: [
+        { id: "sheet-derive", from: "sheet", to: "derive" },
+        { id: "derive-compete", from: "derive", to: "compete" }
+      ]
+    },
+    {
+      caption: "<b>Check.</b> The winner's effect is computed only when its turn comes, and it is checked against the shapes. A change that would break them is skipped, and the next one's turn comes.",
+      add: [
+        { id: "check", x: 650, y: 120, w: 190, h: 66, kind: "piece",
+          text: "check\nthe shapes", small: true }
+      ],
+      edges: [
+        { id: "sheet-derive", from: "sheet", to: "derive" },
+        { id: "derive-compete", from: "derive", to: "compete" },
+        { id: "compete-check", from: "compete", to: "check" }
+      ]
+    },
+    {
+      caption: "<b>Apply.</b> One change is committed to the sheet \u2014 and the loop begins again, on the slightly different state.",
+      add: [
+        { id: "apply", x: 895, y: 120, w: 190, h: 66, kind: "piece",
+          text: "apply\none change", small: true }
+      ],
+      edges: [
+        { id: "sheet-derive", from: "sheet", to: "derive" },
+        { id: "derive-compete", from: "derive", to: "compete" },
+        { id: "compete-check", from: "compete", to: "check" },
+        { id: "check-apply", from: "check", to: "apply" },
+        { id: "apply-sheet", from: "apply", to: "sheet" }
+      ]
+    },
+    {
+      caption: "It repeats until nothing scores above its floor. Every change is written to the <b>journal</b>, so a run can be replayed exactly \u2014 or undone \u2014 and nothing depends on the road not taken.",
+      add: [
+        { id: "note", x: 500, y: 410, w: 470, h: 40, kind: "muted",
+          text: "the journal \u2014 nothing is lost", small: true }
+      ]
+    }
+  ]
+};
+
 /* The three grades of a landing: select (a canned piece), bind (a value copied in, read by one
    generic piece), compute (a tool). */
 window.LRScenes.grades = {

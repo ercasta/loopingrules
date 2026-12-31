@@ -29,6 +29,7 @@ out.
 
 | Part | What it introduces |
 |---|---|
+| **[Overview](overview.md)** | The whole machine on one page: its parts, one tick, and the idea that a machine can build a machine. |
 | **[I · The promise](part-1-the-promise.md)** | Why a crowd of small rules at all: the sheet, the smallest move, and the rule that nothing is hidden. |
 | **[II · The board](part-2-the-board.md)** | The shared ground the rules read and write — state and knowledge — and how the world outside gets onto it. |
 | **[III · The society of moves](part-3-the-society-of-moves.md)** | What *can* happen, what *should* happen, and how one voice wins each step. |
@@ -47,4 +48,4 @@ Read it front to back, once. The chapters are short on purpose. If you want the 
 the appendix is the re-runnable half; if you want the full record, every claim about *why* the machine is
 shaped as it is traces back to a written decision, and those stay canonical.
 
-*Start here: [Part I · The promise →](part-1-the-promise.md)*
+*New here? Start with the [Overview](overview.md), or go straight to [Part I · The promise →](part-1-the-promise.md).*
