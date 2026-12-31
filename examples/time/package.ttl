@@ -1,0 +1,23 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix tm:      <https://loopingrules.org/time#> .
+
+# The `time` pack: a *period* -- a span from one instant to another -- the facet an earlier pass refused
+# (doc/notes/waists.md section 13). It owns the vocabulary (`tm:Period` / `tm:Instant` / `tm:Timeline` and
+# `tm:from` / `tm:to` / `tm:at` / `tm:period`), two `when / then` rules (two periods overlap; a period
+# covers an instant), and a **pure tool** that computes the aggregate (each period's length and each
+# timeline's covered time -- the union of its periods, overlaps counted once).
+#
+# Signature (doc/notes/assemble.md section 9): it **provides** time's words and the coverage places, and
+# **requires** nothing (a domain supplies its periods and its timeline as data). Where `state`'s aggregate
+# was a `COUNT`, `stock-flow`'s a `SUM` and `plan`'s a longest path, time's is a **union** -- a new kind,
+# so a genuine **tool**, not a place already here.
+<urn:lr:package:time> a lr:Package ;
+  dcterms:title "time" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "Time as periods: the vocabulary, two when/then rules (two periods overlap; a period covers an instant), and a pure tool that computes each period's length and a timeline's covered time (the union of its periods, overlaps counted once)." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" ;
+  lr:provides tm:Period , tm:Instant , tm:Timeline , tm:overlaps , tm:covers , tm:length , tm:covered ;
+  lr:mayRun "python -m loopingrules.tools.time_span '{}'" .

@@ -1,0 +1,37 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix tm:   <https://loopingrules.org/time#> .
+
+# The words of **time**: a *period* -- a span from one instant to another, "from 3 to 6" -- as against
+# a plain *duration* (a number, "3 long"). This is the facet an earlier pass **refused**
+# (doc/notes/waists.md section 13): a duration is representable, a period was not, so a definition that
+# read a period was left unchecked rather than guessed. A **machine** is how the facet is built honestly
+# (doc/notes/time.md): the *reasoning* over periods (two of them overlap; one covers an instant) is a
+# `when / then` rule, and the *aggregate* (how much time is really covered, overlaps counted once) is a
+# pure **tool** -- a union, a new kind of computation, not a `COUNT` / `SUM` / longest path.
+
+tm:Period a rdfs:Class ; rdfs:label "a period" ;
+  rdfs:comment "a span from one instant to another: tm:from <= tm:to" .
+tm:Instant a rdfs:Class ; rdfs:label "an instant" ;
+  rdfs:comment "a point on the line" .
+tm:Timeline a rdfs:Class ; rdfs:label "a timeline" ;
+  rdfs:comment "a set of periods whose covered time is asked" .
+
+tm:from a rdf:Property ; rdfs:label "from" ;
+  rdfs:comment "a period's start (?period tm:from n)" .
+tm:to   a rdf:Property ; rdfs:label "to" ;
+  rdfs:comment "a period's end (?period tm:to n)" .
+tm:at   a rdf:Property ; rdfs:label "at" ;
+  rdfs:comment "an instant's position on the line (?instant tm:at n)" .
+tm:period a rdf:Property ; rdfs:label "period" ;
+  rdfs:comment "a timeline's member: ?timeline tm:period ?period" .
+
+# The four places a run reads: two the rule writes (the reasoning), two the tool writes (the aggregate).
+tm:overlaps a rdf:Property ; rdfs:label "overlaps" ;
+  rdfs:comment "two periods that share time -- the rule time:overlaps writes it" .
+tm:covers   a rdf:Property ; rdfs:label "covers" ;
+  rdfs:comment "a period that contains an instant -- the rule time:covers writes it" .
+tm:length   a rdf:Property ; rdfs:label "length" ;
+  rdfs:comment "how long a period is, to - from (the tool time:span writes it)" .
+tm:covered  a rdf:Property ; rdfs:label "covered" ;
+  rdfs:comment "a timeline's covered time: the union of its periods, overlaps counted once (the tool writes it)" .

@@ -6,7 +6,7 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-**Suite 368 passed; every
+**Suite 381 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
@@ -20,7 +20,7 @@ landings; [`assemble.md`](notes/assemble.md), the audited recap
 code vocabulary and `pyast` / `sympy_eq` as **pure tools**) and a machine that **lowers, computes**
 (values in → value out through the **unchanged** `math` machine) **and catches a lie**, with a **loop as
 a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; a loop is *not* a refusal)
-— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the coordinate's semantics** (`bench_coordinate.py` — meaning is per-machine, normal *pluralism*; one *conflict* is MARKED: our evaluator floats and our comparer is exact on the same `math:div`, a tool misalignment to fix; composition needs a declared *reading* + a *sample*); **the repair ladder** — a judge diagnoses, a move decides, a journaled state write commits: rung 0 (`bench_loopbreaker.py`, damp a recurrence), rung 1 (`bench_configure.py`, change a value), rung 2 (`bench_midrun.py`, re-assemble mid-run); the **book / README front door** (`e131c8d`..`d506d39`). **Next (next session): a performance pass first** — make the engine fast, so every test and bench is fast — then the last core machine, `time` (the core machines so far: **`state`**, **`stock-flow`**, **`list`**, **`plan`**, all built 2026-12-31, below). See the **PERF FIRST** task. **Opened 2026-12-31:** the pass began with two safe wins and a bug fix, and the plan was **revised by measurement** — the derive is already incremental, and converting the judges off `lr:query` *regresses* 4× (they already run natively on the mirror). Read the PERF FIRST task before resuming.
+— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the coordinate's semantics** (`bench_coordinate.py` — meaning is per-machine, normal *pluralism*; one *conflict* is MARKED: our evaluator floats and our comparer is exact on the same `math:div`, a tool misalignment to fix; composition needs a declared *reading* + a *sample*); **the repair ladder** — a judge diagnoses, a move decides, a journaled state write commits: rung 0 (`bench_loopbreaker.py`, damp a recurrence), rung 1 (`bench_configure.py`, change a value), rung 2 (`bench_midrun.py`, re-assemble mid-run); the **book / README front door** (`e131c8d`..`d506d39`). **Next (next session): a performance pass first** — make the engine fast, so every test and bench is fast — then the last core machine, `time` (the core machines so far: **`state`**, **`stock-flow`**, **`list`**, **`plan`**, all built 2026-12-31, below). See the **PERF FIRST** task. **Opened 2026-12-31:** the pass began with two safe wins and a bug fix, and the plan was **revised by measurement** — the derive is already incremental, and converting the judges off `lr:query` *regresses* 4× (they already run natively on the mirror). Read the PERF FIRST task before resuming. **And the tower closed:** `time`, the fifth and last core machine, is **built** — it makes a **period** first-class, the facet `waists.md` §13 refused ([`time.md`](notes/time.md)).
 
 ## Current tasks (pick one)
 
@@ -123,6 +123,21 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
   where `list`'s `next` would need negation ([`plan.md`](notes/plan.md); `bench_plan.py --check`,
   `test_plan.py` 11). **The bar:** the makespan equals an **independent longest path** over the same DAG,
   and a **cycle** is left unscheduled (the honest partial answer). **Next:** `time`.
+
+- **the tower: `time`, the fifth and last core machine — done (2026-12-31), and it closes a refusal.** It
+  builds the facet [`waists.md`](notes/waists.md) §13 **refused**: a **period** (an interval, "from 3 to
+  6") as against a plain **duration** (a number). A *machine* is the second consumer the refusal was
+  waiting for, so the facet is built rather than guessed. `examples/time` owns the vocabulary (`tm:Period`
+  / `tm:Instant` / `tm:Timeline`, `tm:from` / `tm:to` / `tm:at` / `tm:period`), **two `when / then` rules**
+  whose reasoning is **positive** — `tm:overlaps` (two periods share time; a *strict* overlap, so a mere
+  touch does not count) and `tm:covers` (a period contains an instant) — and the **pure tool**
+  `tm:span` (each period's `tm:length` and a timeline's `tm:covered`) — the aggregate is a **union of
+  periods** (overlaps counted once), a **new kind**, so it ships its own tool
+  ([`time.md`](notes/time.md); `bench_time.py --check`, `test_time.py` 13). **The bar:** `tm:covered`
+  equals an **independent union sweep**, and the **refusal closes** — for *disjoint* periods it is exactly
+  their **summed lengths**, the *duration* the old vocabulary could already express, so time **contains**
+  the representable case and extends it. **Next:** the tower's core machine set is **complete** — `state`
+  (a `COUNT`), `stock-flow` (a `SUM`), `list` (a composition), `plan` (a longest path), `time` (a union).
 
 - **the tool substrate, and where a run's time goes — measured (2026-12-31).** From the *"should we build
   a custom engine?"* question. **The swap, demonstrated:** the `state` aggregate moved from an external

@@ -311,6 +311,14 @@ the one facet the tool does **not** have — *refused*, not invented. So the wai
 coarsest set that is faithful for the goals at hand* (§6): a goal outside it gets an honest
 `chk:Unchecked`, never a confident wrong answer.
 
+**Now built (2026-12-31) — the refusal closes.** The one facet the tool lacked, a **period** (an interval,
+as against a duration), is a **machine** ([`time.md`](time.md)): a `tm:` vocabulary, two `when / then` rules
+(two periods overlap; a period covers an instant) and a pure tool for the aggregate — the **union** of the
+periods, overlaps counted once. The refusal was the honest form *while the facet had one consumer*; the
+machine is the second, so the facet is built rather than guessed. A **duration** is the machine's *disjoint*
+case (periods that do not overlap: the union is their sum), so the old, representable case is **contained**,
+not replaced.
+
 ## 14. The frame model — sparse records over waists, and a pack's signature
 
 *Added 2026-12-28, out of the knowledge-cost discussion ([`policy_engine.md`](policy_engine.md)

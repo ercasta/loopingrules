@@ -1,0 +1,49 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rl:   <https://loopingrules.org/rl#> .
+@prefix tm:   <https://loopingrules.org/time#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The `time` machine: a **`when / then` rule** for the reasoning over periods and a **pure tool** for the
+# aggregate. The shape is the `state` / `stock-flow` / `plan` one -- a computation the rule language cannot
+# express is a tool (doc/notes/rule_triples.md section 5) -- but here the aggregate is a **union of
+# periods** (how much time is covered, overlaps counted once), a kind none of the earlier machines had.
+
+# Do two periods share time? They do when each starts before the other ends (a strict overlap: a period
+# that merely touches another at an instant does not share time with it). That is the **reasoning**, and it
+# stays a rule -- two comparisons in the condition, no arithmetic -- so *which* periods collide is visible
+# in the sheet. A judge is add-only and joins the derived layer like any other.
+tm:overlaps a lr:Judge ; rdfs:label "two periods share time" ;
+  rdfs:comment "each period starts before the other ends; a period touching another at an instant does not" ;
+  rl:law rl:Judge ;
+  rl:when ( [ rl:s rl:v:a ; rl:p tm:from ; rl:o rl:v:fa ]
+            [ rl:s rl:v:a ; rl:p tm:to   ; rl:o rl:v:ta ]
+            [ rl:s rl:v:b ; rl:p tm:from ; rl:o rl:v:fb ]
+            [ rl:s rl:v:b ; rl:p tm:to   ; rl:o rl:v:tb ]
+            [ rl:s rl:v:a ; rl:op rl:ne ; rl:o rl:v:b ]
+            [ rl:s rl:v:fa ; rl:op rl:lt ; rl:o rl:v:tb ]
+            [ rl:s rl:v:fb ; rl:op rl:lt ; rl:o rl:v:ta ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:a ; rl:p tm:overlaps ; rl:o rl:v:b ] ] ) .
+
+# Does a period cover an instant? It does when it starts at or before the instant and ends at or after it
+# (a closed span: an instant on the boundary is covered). Two comparisons again, so it too is a rule.
+tm:covers a lr:Judge ; rdfs:label "a period covers an instant" ;
+  rdfs:comment "the instant sits between the period's ends (both boundaries included)" ;
+  rl:law rl:Judge ;
+  rl:when ( [ rl:s rl:v:p ; rl:p tm:from ; rl:o rl:v:f ]
+            [ rl:s rl:v:p ; rl:p tm:to   ; rl:o rl:v:t ]
+            [ rl:s rl:v:i ; rl:p tm:at   ; rl:o rl:v:x ]
+            [ rl:s rl:v:f ; rl:op rl:le ; rl:o rl:v:x ]
+            [ rl:s rl:v:x ; rl:op rl:le ; rl:o rl:v:t ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:p ; rl:p tm:covers ; rl:o rl:v:i ] ] ) .
+
+# The **time span**: each period's length (to - from) and each timeline's covered time (the union of its
+# periods, overlaps counted once). The arithmetic and the merge are exactly what the rule language cannot
+# express, so they are a tool. **Pure** (`lr:pure`): its only effect is the triples it writes, so a search
+# may run it and roll it back (doc/notes/algorithm_tools.md section 10). `lr:command` is a template:
+# `'{}'` is the periods and timelines as one line of Turtle.
+tm:span a lr:Tool ; rdfs:label "the time span" ;
+  rdfs:comment "periods and timelines in; each period's length and each timeline's covered time out" ;
+  lr:command "python -m loopingrules.tools.time_span '{}'" ;
+  lr:stdoutFormat lr:Turtle ;
+  lr:pure true .
