@@ -6,13 +6,15 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-Working tree **clean**; `main` pushed to `origin/main` (last `bdd6c17`). **Suite 267 passed; every
-`--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The three threads, in
+Working tree **clean**; `main` pushed to `origin/main` (last `bdd6c17`). **Suite 278 passed; every
+`--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
 [`machine building machines.md`](notes/machine%20building%20machines.md)); the **router** started
 (`d306209`, `bdd6c17` — [`router.md`](notes/router.md)) **and its geometry vocabulary** (a position word
-→ a cell); the **book / README front door** (`e131c8d`..`d506d39`).
+→ a cell); **the declared tool and its side-effect-free flag** (`lr:Tool` / `lr:pure`,
+`Engine.run_tool` — [`algorithm_tools.md`](notes/algorithm_tools.md) §10); the **book / README front
+door** (`e131c8d`..`d506d39`).
 
 ## Current tasks (pick one)
 
@@ -41,6 +43,19 @@ landings; [`assemble.md`](notes/assemble.md), the audited recap
      diagnoses, an override proposer fires, the data write commits). It is **data-only** (a journaled
      state write, no version change), and the router / context work above is its **prerequisite**.
   Read [`router.md`](notes/router.md) and [`assemble.md`](notes/assemble.md) §3.4 / §8.
+
+- **the declared tool and its side-effect-free flag — done (2026-12-31).** Before the router-as-pack, the
+  escape hatch a **search** needs: a tool is now **declared as data** (`lr:Tool`) with a
+  **side-effect-free** flag (`lr:pure`, default false), so a pure tool may run **speculatively** and be
+  rolled back. `engine/loopingrules/tools/decl.py` (`Tool` / `load_tools` / `render`), `Engine.tools` and
+  `Engine.run_tool(tool, args, state)`; `lr:command` is a **template** (`'{}'`, the command allowlist's
+  quoting rule); the engine **trusts the flag, it does not verify it** (a tool is an external process).
+  A pure tool is *searchable*, not read-only: committed (an ordinary `lr:ShellCall`, the tool phase) it
+  still writes back and journals. **The first tool is the `grid` pack's own `gen_board.py`**, declared
+  `lr:pure true` — run speculatively it reproduces the shipped tic-tac-toe board (78 triples) and commits
+  nothing. `bench_tool_purity.py --check` (green); `test_tool_purity.py` (11). This is the
+  **prerequisite** for the assembler's mid-run activation (`assemble.md` §8), whose search will call pure
+  tools without a commit. Read [`algorithm_tools.md`](notes/algorithm_tools.md) §10.
 
 - **the assembler: the mid-run activation (detail, 2026-12-31).** `assemble.md` §3's six steps are all
   built — **inventory ✔ / land ✔ / glue ✔ / adapt ✔ / check ✔ / configure ✔** — plus the **debug** (a

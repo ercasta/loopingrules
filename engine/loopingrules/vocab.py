@@ -56,6 +56,11 @@ ASM = Namespace("https://loopingrules.org/assembly#")
 #              word for its **kind** (its own label: "row"/"column") and a word for each **end**
 #              (lr:lowWord / lr:highWord: "left"/"right", "bottom"/"top"). The local parse composes the
 #              words into one cell (loopingrules/geometry.py); the packs supply the axes (grid).
+# Tools (D7/D59, doc/notes/algorithm_tools.md): an lr:Tool is a named command a pack ships, lr:command
+#              a template ("'{}'" is an argument) whose lr:stdoutFormat lr:Turtle output joins the
+#              sheet. lr:pure true marks it **side-effect free** -- its only effect is its triples --
+#              so a search may run it speculatively and roll it back (loopingrules/tools/decl.py); the
+#              engine trusts the flag, it does not verify it. An effectful tool needs a commit.
 
 PENDING = LR.Pending
 DONE = LR.Done

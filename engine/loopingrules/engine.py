@@ -31,10 +31,11 @@ from .readsets import affected, pattern_reads, touched
 from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, apply_delta, prepared, prologue,
                     recording_copy, select)
 from .tools.shell import PendingCall, ShellTool, subprocess_executor
+from .tools.decl import Tool, ToolEffectError, load_tools
 from .translations import load_translations
 from .trust import TrustStore
 from .validation import split_shapes, validate, validate_change, violation_key
-from .vocab import BUILTIN_SHAPES, DONE, LR, PENDING
+from .vocab import BUILTIN_SHAPES, DONE, FAILED, LR, PENDING
 
 GEN_PREFIX = str(GEN)  # minted names (D8)
 
@@ -145,6 +146,11 @@ class Engine:
                 self.knowledge_source.setdefault(t, "knowledge" if src.layer is None else src.name)
         self.operations.sort(key=lambda o: str(o.iri))
         self.action_proposers.sort(key=lambda p: str(p.iri))
+        # D7/D59: the **declared tools** -- a named command a pack ships, with its purity flag
+        # (`lr:pure`, doc/notes/algorithm_tools.md). A pure tool's only effect is its triples, so
+        # `run_tool` may run it speculatively; the engine trusts the flag, it does not verify it.
+        self.tools = load_tools(self.model)
+        self._tool_errors: dict = {}
         # doc/notes/domino.md: each bucket's floor (lr:Normal / lr:Override lr:threshold). The
         # declaration is knowledge, so read it from the definitions and the knowledge together.
         buckets = self.model if not len(self.knowledge) else Union(self.model, self.knowledge)
@@ -1032,6 +1038,40 @@ class Engine:
         return self.project.undo()
 
     # --- tools -----------------------------------------------------------
+    def run_tool(self, tool: Tool, args=(), *, state: Graph | None = None) -> set:
+        """Run a declared **pure** tool over `state` (default: the sheet) and return the triples it
+        **adds** -- writing nothing and journaling nothing, so the run is safe to **roll back**: a
+        search keeps the triples if its branch wins and discards them if it loses
+        (doc/notes/algorithm_tools.md; assemble.md §8).
+
+        Only a tool declared **side-effect free** (`lr:pure`) may run here: its only effect is the
+        triples, so nothing outside the engine can be left behind. An effectful tool is refused -- the
+        honest outcome is the **ask**, or a committed run through the tool phase (`tool_phase`). The
+        claim is **trusted**, not verified (a tool is an external process); the D42 rules still bound
+        its output. A tool that fails yields no triples (the reason is kept in `tool_errors`)."""
+        if not tool.pure:
+            raise ToolEffectError(
+                f"{tool.label} is not declared side-effect free (lr:pure): running it speculatively "
+                f"would leave a side effect -- it needs a commit")
+        command = tool.render(args)
+        base = Graph()
+        base += (state if state is not None else self.sheet)
+        before = set(base)
+        call = PendingCall(BNode(), command, format=tool.format)
+        self.shell.run(base, call, prefixes=(self.model, self.sheet))
+        code = base.value(call.iri, LR.exitCode)
+        failed = base.value(call.iri, LR.status) == FAILED or (code is not None and int(code) != 0)
+        if failed:
+            lines = [str(base.value(n, LR.text)) for n in base.objects(call.iri, LR.stderrLine)]
+            self._tool_errors[tool.iri] = "; ".join(lines) or f"the tool exited {code}"
+        else:
+            self._tool_errors[tool.iri] = None
+        return {t for t in base if t not in before and t[0] != call.iri}
+
+    def tool_errors(self) -> dict:
+        """Why a speculative tool run produced no triples (a failed command, a refused output)."""
+        return {k: v for k, v in self._tool_errors.items() if v}
+
     def pending_calls(self) -> list[PendingCall]:
         return self.shell.pending(self.sheet)
 

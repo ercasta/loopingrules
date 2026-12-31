@@ -1,6 +1,9 @@
 # Algorithm tools: capability behind a boundary
 
-> **Design note** — discussion, not a decision.
+> **Design note** — discussion, not a decision. **Partly built**: the declared tool (`lr:Tool`) and
+> its **side-effect-free** flag (`lr:pure`), with a **speculative** run (`Engine.run_tool`), are in the
+> engine — [`tools/decl.py`](../../engine/loopingrules/tools/decl.py), `bench_tool_purity.py --check`.
+> See §10.
 
 *Started 2026-12-27, out of the effects-map discussion (`policy_engine.md` §1.13,
 [`effects_scaling.md`](effects_scaling.md)). Read it with [`patterns.md`](patterns.md) (bias is data,
@@ -150,3 +153,45 @@ Agreed with the user, after the memory piece (D58) was built first:
   [`orchestration.md`](orchestration.md) §5 (canonicalize minted names; "this operation leads back
   to a seen state"; damp the closing edge, never a hard stop) reads the **memory** of D58 and is
   awkward in SPARQL — the honest first case for an algorithm judge.
+
+## 10. Built (2026-12-31): a declared tool, and its side-effect-free flag
+
+A tool is the engine's **escape hatch** (D7/D59): an external process whose Turtle output joins the
+sheet (D42). It is now **declared as data**, so a pack can name it, share it, and a **search** can run
+it:
+
+```turtle
+gd:genBoard a lr:Tool ; rdfs:label "the board generator" ;
+  lr:command "python \"$LR_PROJECT/layers/grid/gen_board.py\" --base '{}' --prefix '{}' --cols '{}' --rows '{}' --win '{}'" ;
+  lr:stdoutFormat lr:Turtle ;   # its output is triples (D42)
+  lr:pure true .                # side-effect free: its ONLY effect is the triples it writes
+```
+
+- **`lr:command` is a template**, reusing the command allowlist's convention (`trust.py`): each `'{}'`
+  is an argument, in order, and an argument may not contain a single quote or a newline — so a rendered
+  command can never break out of its quoting.
+- **`lr:pure` is the load-bearing flag.** It says the tool's **only** effect is the triples it writes
+  -- nothing else in the world changes -- so the whole run is **safe to roll back and execute**. Absent
+  means `false` (effectful).
+- **`Engine.run_tool(tool, args, state=None)`** runs a **pure** tool over `state` (default: the sheet)
+  and returns the triples it **adds** — writing nothing, journaling nothing. A search keeps them if its
+  branch wins and discards them if it loses, exactly like any other speculative delta. An **effectful**
+  tool is **refused** (`ToolEffectError`) *before* it runs: the honest outcome is the **ask**, or a
+  committed run through the tool phase (`tool_phase`).
+- **The engine trusts the flag; it does not verify it.** A tool is an external process, and nothing
+  here inspects what it does — the declaration is trusted, like the allowlist (D10). The D42 rules
+  still bound the *output* (no `lr:` terms, no minted names, the shapes). A pack that lies about
+  `lr:pure` lies about its own tool.
+- **A pure tool is *searchable*, not read-only.** Run **committed** (an ordinary `lr:ShellCall` through
+  the tool phase) a pure tool still writes back to the sheet and journals — unchanged. The flag only
+  grants the *speculative* run.
+
+**The first tool is the `grid` pack's own** `gen_board.py` (the "compute" grade, `assemble.md` §10),
+declared `lr:pure true`. Run speculatively it reproduces the shipped **tic-tac-toe** board (78
+triples, triple for triple) and commits nothing; committed it writes back and journals.
+`bench_tool_purity.py --check` (green); `test_tool_purity.py` (11).
+
+**Not yet:** the assembler's **search** does not call `run_tool` yet (that is
+[`assemble.md`](assemble.md) §8's mid-run activation — this flag is its prerequisite); the
+**algorithm-tool** form (`lr:algorithm`, §9) is not yet unified under `lr:Tool`; and the declared
+**cost** / **provenance** of §2.4–2.5 are still open.

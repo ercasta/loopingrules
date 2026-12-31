@@ -14,3 +14,15 @@ gd:judgeDegree a lr:Judge ; rdfs:label "lines through a cell" ;
   lr:query """CONSTRUCT { ?cell gd:degree ?n }
              WHERE { { SELECT ?cell (COUNT(?line) AS ?n)
                        WHERE { ?line gd:hasCell ?cell } GROUP BY ?cell } }""" .
+
+# The board generator, declared as a **tool** (`lr:Tool`): a computation over the numbers, because the
+# rule language has no arithmetic and cannot enumerate (doc/notes/assemble.md §10, the "compute"
+# grade). It is **side-effect free** (`lr:pure`): numbers in, the cells and lines out, nothing else
+# touched -- so a search may run it *speculatively* and roll it back (doc/notes/algorithm_tools.md).
+# `lr:command` is a template: each `'{}'` is an argument (base, prefix, cols, rows, win), filled by
+# the caller; it runs the pack's own `gen_board.py` (which the engine finds through $LR_PROJECT).
+gd:genBoard a lr:Tool ; rdfs:label "the board generator" ;
+  rdfs:comment "m, n, k -> the cells and every line of k (gen_board.py); pure, so it may run in a search" ;
+  lr:command "python \"$LR_PROJECT/layers/grid/gen_board.py\" --base '{}' --prefix '{}' --cols '{}' --rows '{}' --win '{}'" ;
+  lr:stdoutFormat lr:Turtle ;
+  lr:pure true .

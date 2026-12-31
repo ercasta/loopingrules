@@ -14,7 +14,10 @@ It is *angles, not a game*: cells, directions and lines are the same whatever is
 - the **position** vocabulary: the axes `gd:column` / `gd:row` (each an `lr:Axis` naming the coordinate a
   cell carries, a word for its kind, and a word for each end) — how a person names *where* on the board,
   "the upper left corner", which the local parse composes into a cell (`loopingrules/geometry.py`);
-- the judge **`gd:degree`** — how many lines pass through a cell (its centrality).
+- the judge **`gd:degree`** — how many lines pass through a cell (its centrality);
+- the **tool** **`gd:genBoard`** — `gen_board.py` declared as a `lr:Tool` (`lr:pure true`): numbers in,
+  the cells and lines out, nothing else touched, so a search may run it speculatively and roll it back
+  (`loopingrules/tools/decl.py`, `doc/notes/algorithm_tools.md` §10).
 
 ## The board is generated, once
 

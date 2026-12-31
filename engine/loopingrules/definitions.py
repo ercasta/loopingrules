@@ -19,7 +19,7 @@ from .vocab import LR, RL
 SH = Namespace("http://www.w3.org/ns/shacl#")
 
 DEFINITION_TYPES = {LR.Package, LR.Operation, LR.Judge, LR.ActionProposer, LR.Translation,
-                    RL.Rule, SH.NodeShape, SH.PropertyShape}
+                    LR.Tool, RL.Rule, SH.NodeShape, SH.PropertyShape}
 SHAPE_PROPERTIES = {SH.targetClass, SH.targetNode, SH.targetSubjectsOf, SH.targetObjectsOf, SH.property, SH.path}
 
 
