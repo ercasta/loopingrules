@@ -137,16 +137,26 @@ semantics* differ across domains (money is `Decimal`, parsing float, rounding on
 *declare or refuse*), and the *control flow* differs (when the accrual is recomputed) — the control is
 the **domain's** machine, the value is the shared one.
 
-**Built (2026-12-31) — the semantics, answered: the coordinate is a *shape*.** `bench_coordinate.py
---check` measures the crack and settles the question. The two machines we ship read **one** element two
-ways — `math_eval` (which *runs*) computes `math:add` / `math:eq` as **float**, `sympy_eq` (which
-*proves*) computes them as **exact** — so `0.1 + 0.2 = 0.3` is **false** to one and **true** to the
-other. `math:` is a **shape**; "the value is shared" really means "the *notation* is shared". The fix is
-**declare or refuse** (data, not engine code): an element declares its meaning, a goal declares the
-meaning it needs, and the machine honours it -- or **refuses**; a domain needing another semantics uses
-**another element** (`py:floatDiv`), never a reinterpretation. The `math` pack's elements do not declare
-their meaning yet, so the crack stands until that slice is built (`waists.md` §13's *declare or refuse*,
-now with teeth: `test_coordinate.py`).
+**Built (2026-12-31) — measured, and reframed.** `bench_coordinate.py --check` measures the crack: the
+two machines we ship read **one** element two ways — `math_eval` (which *runs*) computes `math:add` /
+`math:eq` as **float**, `sympy_eq` (which *proves*) as **exact** — so `0.1 + 0.2 = 0.3` is **false** to
+one and **true** to the other. Two things follow, and they are different:
+
+- **The general case is *pluralism*, and it is normal.** Meaning is *relational* — a shape means
+  something *for a machine* — not intrinsic; the substrate is uniform **and open** for exactly that
+  reason. So different machines giving one shape different meanings is the world, not a defect. A
+  domain that needs another semantics uses **another element** (`py:floatDiv`), or **declares a
+  reading** where two meanings must meet.
+- **The specific case is a *conflict*: a tool misalignment, MARKED for fixing.** Two machines claim the
+  **same place** with **contradictory behaviour** — `math:div` cannot be float to one and exact to the
+  other. That is not pluralism; it is one machine-role asserting two incompatible implementations, and
+  it is a defect (a lint candidate: *two machines, one place, contradictory behaviour*), not a semantics
+  to canonicalise.
+
+And "must mean the same everywhere" is a claim we **test on instances** (`asm:Example`; the glue's
+sample; `bench_printer`'s "runs the same"), not a shared identity we impose: the coordinate is a
+**meeting place**, not a shared semantics — composition is agreement on *where*, plus a declared reading
+and a sample that shows the meanings agree *for the purpose*. `test_coordinate.py` pins the measurement.
 
 ## The pieces that exist, and the gaps
 
