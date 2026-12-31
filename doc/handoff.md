@@ -6,17 +6,39 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-Working tree **clean**; `main` pushed to `origin/main` (last `bdd6c17`). **Suite 278 passed; every
+Working tree **clean**; `main` pushed to `origin/main` (last `bdd6c17`). **Suite 290 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
 [`machine building machines.md`](notes/machine%20building%20machines.md)); the **router** started
 (`d306209`, `bdd6c17` — [`router.md`](notes/router.md)) **and its geometry vocabulary** (a position word
 → a cell); **the declared tool and its side-effect-free flag** (`lr:Tool` / `lr:pure`,
-`Engine.run_tool` — [`algorithm_tools.md`](notes/algorithm_tools.md) §10); the **book / README front
-door** (`e131c8d`..`d506d39`).
+`Engine.run_tool` — [`algorithm_tools.md`](notes/algorithm_tools.md) §10); **the rule surface, second
+slice** (a `when / then` judge the engine runs, and a comparison — [`rule_triples.md`](notes/rule_triples.md)
+§2); the **book / README front door** (`e131c8d`..`d506d39`).
 
 ## Current tasks (pick one)
+
+- **NEXT — the tower: core machines built from `when / then` code (2026-12-31).** The direction set this
+  session: stop framing in waists/algebras — **work with machines**. A **machine** is a set of rules +
+  data over the triple sheet; it reads and writes triples **at named places** (predicates), and that set
+  of places *is* its interface. **Composition is place-sharing** (one machine writes where another
+  reads), so the **assembly is transparent at runtime**: the landings run once, emit ordinary rules/data,
+  and after that the composite is just the union of rules over the shared triples — the triple *is* the
+  context. We **build the designed set proactively**, foundations outward: `refines` / `boolean` →
+  `math` / `geometry` / `time` → `state` / `stock-flow` / `list` / `plan` → `requests` / `game`, then the
+  two towers (tic-tac-toe as a **description**; software architecture over the **same** core). A
+  **vocabulary for the assembly** (parts, places, landings) is needed, and the **router shares it**.
+  **First slice done (2026-12-31): the rule surface, second slice.** A rule is `when / then` **code**
+  written as triples, and the **judge machine** evaluates it in the sheet: a `when / then` `lr:Judge` (no
+  `lr:query`) is matched **directly** and its facts join the **derived layer** (`Engine._rule_judge`,
+  `rules.derive`), kept current by the read set; a **comparison** (`rl:op`) filters the condition like a
+  `FILTER`; a judge is **add-only**. `rules.py` / `judges.py` / `search.py`; `test_rules.py` (17),
+  `test_rule_judge.py` (6), `bench_rule_triples.py --check`. **Next, in order:** the **action** form (a
+  `when / then` move, with its score) and the **shape edits** (`swap` / `collapse` / `interpose`); then
+  the first core machine (`state`, which subsumes `turn`), written as `when / then` with its aggregates
+  as **pure tools**. Read [`rule_triples.md`](notes/rule_triples.md) §2,
+  [`assembly.md`](notes/assembly.md) §5/§7, [`algorithm_tools.md`](notes/algorithm_tools.md) §10.
 
 - **NEXT — the router, and the machine's geometry (2026-12-31).** The **first** thing a prompt
   meets is not the assembler but the **router**: which machine is the message for, and what does it

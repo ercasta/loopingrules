@@ -41,7 +41,9 @@ from rdflib.term import Node, Variable
 from .readsets import ALL, reads
 from .security import check_query
 from .store import prepared, prologue
-from .vocab import LR
+from .vocab import LR, RL
+
+from . import rules as rules_mod
 
 
 @dataclass
@@ -59,6 +61,9 @@ class Judge:
     root: object = None                # the folder of the .ttl that declared it (Path | None)
     slice: tuple = ()                  # ((s, p, o), ...) the slice the function may see
     comment: str = ""                  # an authored gloss (rdfs:comment), for an explanation
+    # A `when / then` judge (doc/notes/rule_triples.md): a Pattern matched directly, no query rendered.
+    pattern: object = None             # a rules.Pattern
+    rule: object = None                # the rules.Rule (its `then` edits are the derived facts)
 
 
 def _read_slice(g: Graph, iri: URIRef) -> tuple:
@@ -95,8 +100,11 @@ def load_judges(g: Graph, layer: str | None = None, root=None) -> list[Judge]:
         name = str(label) if label else g.namespace_manager.normalizeUri(iri)
         query = g.value(iri, LR.query)
         algorithm = g.value(iri, LR.algorithm)
-        if query is not None and algorithm is not None:
-            raise ValueError(f"judge {name}: it has both lr:query and lr:algorithm; keep one")
+        pattern = g.value(iri, RL.when)
+        given = [k for k, v in (("lr:query", query), ("lr:algorithm", algorithm),
+                                ("rl:when", pattern)) if v is not None]
+        if len(given) > 1:
+            raise ValueError(f"judge {name}: it has more than one of {', '.join(given)}; keep one")
         if query is not None:
             text = prologue(g) + str(query)
             check_query(text, f"judge {name}")
@@ -117,8 +125,32 @@ def load_judges(g: Graph, layer: str | None = None, root=None) -> list[Judge]:
             out.append(Judge(iri, name, str(query), layer, reads(text), frozenset(writes),
                              frozenset(preds), comment=str(g.value(iri, RDFS.comment) or "")))
             continue
+        if pattern is not None:
+            # a judge written as `when / then` triples, matched directly (doc/notes/rule_triples.md).
+            # A judge is **add-only**: its `then` must be `add` edits, and its facts must be stable
+            # (no blank nodes) and reach the shape check like any other judge's.
+            rule = rules_mod.read_rule(g, iri)
+            writes, preds = set(), set()
+            for e in rule.then:
+                if e.op != "add":
+                    raise ValueError(f"judge {name}: a judge is add-only; `{e.op}` is an action's edit "
+                                     "(doc/notes/rule_triples.md section 6)")
+                s, p, o = e.triple
+                if not isinstance(p, URIRef):
+                    raise ValueError(f"judge {name}: the predicate must be a constant")
+                if isinstance(s, BNode) or isinstance(o, BNode):
+                    raise ValueError(f"judge {name}: a rule can't make blank nodes "
+                                     "(derived values must stay the same nodes when recomputed)")
+                preds.add(p)
+                writes.add(p)
+                if p == RDF.type:
+                    writes.add((RDF.type, o) if not rules_mod.is_var(o) else ALL)
+            out.append(Judge(iri, name, "", layer, rule.when.reads, frozenset(writes),
+                             frozenset(preds), pattern=rule.when, rule=rule,
+                             comment=str(g.value(iri, RDFS.comment) or "")))
+            continue
         if algorithm is None:
-            raise ValueError(f"judge {name} has no lr:query")
+            raise ValueError(f"judge {name} has no lr:query, lr:algorithm, or rl:when")
         slice_ = _read_slice(g, iri)
         derives = frozenset(g.objects(iri, LR.derives))
         if not derives:

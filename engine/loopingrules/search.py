@@ -30,6 +30,8 @@ from rdflib import Graph
 
 from .store import DeltaStack, Union, prepared, prologue
 
+from . import rules as rules_mod
+
 PASS_COST = 1   # a reading or a move, unranked (a per-step cost is a later field, matching.md §5)
 
 
@@ -90,7 +92,10 @@ def derive(base: Graph, judges, prefixes: str, rounds: int = 8) -> tuple[set, se
         for d in judges:
             if getattr(d, "algorithm", False):
                 continue
-            out = set(g.query(prepared(prefixes + d.query)).graph)
+            if getattr(d, "rule", None) is not None:      # a `when / then` judge: matched directly
+                out = rules_mod.derive(d.rule, g)
+            else:
+                out = set(g.query(prepared(prefixes + d.query)).graph)
             if out:
                 fired.add(d.iri)
             new = out - known

@@ -1,8 +1,10 @@
 # Rules as triples: a `when / then` rule, and the graph-edit language
 
-> **Design note** — partly built: the first slice (the `when / then` reader, the direct matcher, and the
-> `add` / `remove` edits) is in `engine/loopingrules/rules.py`, `engine/tests/test_rules.py`, and
-> `engine/benchmarks/bench_rule_triples.py --check`. Discussion, not a decision.
+> **Design note** — partly built. The first slice (the `when / then` reader, the direct matcher, and the
+> `add` / `remove` edits) and the second (a **comparison** in the condition, and the rule as a **judge
+> the engine runs**) are in `engine/loopingrules/rules.py` and `judges.py` (`Engine._rule_judge`);
+> `engine/tests/test_rules.py` (17), `test_rule_judge.py` (6), `bench_rule_triples.py --check`.
+> Discussion, not a decision.
 
 *Started 2026-12-30, out of the games / shape-language probes and the question "can a rule be data we
 can search, not a string we edit?" It takes the composition law of [`rule_ir.md`](rule_ir.md) and the
@@ -68,8 +70,31 @@ list of triple patterns, the action a list of edits), **matches the condition di
 join -- no CONSTRUCT is rendered), and applies the `add` edits; `reads` is the D57 read set and the tier
 is F0 by construction. A variable predicate reads `ALL` and is refused, as is an unsafe head. The
 behavioural control (`bench_rule_triples.py --check`) checks the same facts as the SPARQL judge it
-replaces on a sample. The **shape edits** are read but not applied, and a **comparison** in the
-condition is the next slice.
+replaces on a sample.
+
+**Built (second slice, 2026-12-31) — the comparison, and the rule as a judge the engine runs.** Two
+things, and one framing:
+
+- **A comparison** is a condition item with `rl:op` (`rl:gt` / `rl:lt` / `rl:ge` / `rl:le` / `rl:eq` /
+  `rl:ne`) instead of `rl:p`; it reads `rl:s` and `rl:o` and is checked **after** the join, like a
+  `FILTER`. It adds no read key (the triples bind its variables), so the read set stays bounded. So the
+  hub's `?s > ?b` stays **in the condition** -- a *match* -- while a *computation* stays a tool (§5).
+- **A `when / then` pair whose law is `Judge` is an ordinary `lr:Judge`** (`rl:when` / `rl:then`, no
+  `lr:query`): the loader reads it as a judge with a **Pattern** instead of a query, and the engine
+  matches it **directly** (no query rendered) and puts the derived facts in the **derived layer**, kept
+  current by its read set and ordered after the judges it reads -- like any other judge. A judge is
+  **add-only**: a `then` with a `remove` is refused (that is an action's edit, §6).
+
+**The framing (2026-12-31): `when / then` is *code*, not inert data — and it is evaluated by the judge
+machine, which does the same working in the sheet.** A rule is a small program (a condition and an
+imperative action); what makes it *shareable* is that it is written as triples, and what makes it *safe
+and transparent* is that the **engine's own judge machine** runs it -- the ordered derive over the
+sheet's view, its facts in the derived layer, no separate evaluator. So the working is **in the sheet**
+(a derived fact is a triple like any other), identical to the SPARQL judge it replaces (the behavioural
+control), and the engine grows no per-rule code.
+
+The **shape edits** (`swap` / `collapse` / `interpose`) are read but not applied -- their parameters are
+open (a separate slice); and the **action** form (a `when / then` move, with its score) is the next.
 
 ## 3. Why the condition stays declarative
 

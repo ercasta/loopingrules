@@ -184,7 +184,7 @@ def test_the_loader_refuses_a_judge_with_both_query_and_algorithm(tmp_path):
       lr:algorithm "algos.py#reachable" .
     '''
     import pytest
-    with pytest.raises(ValueError, match="both lr:query and lr:algorithm"):
+    with pytest.raises(ValueError, match="more than one of lr:query, lr:algorithm"):
         make(tmp_path, model, LINKS)
 
 

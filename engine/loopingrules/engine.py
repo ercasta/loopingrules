@@ -28,6 +28,7 @@ from .lint import lint
 from .mirror import RdflibMatcher, make_mirror
 from .project import GEN, Project
 from .readsets import affected, pattern_reads, touched
+from . import rules as rules_mod
 from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, apply_delta, prepared, prologue,
                     recording_copy, select)
 from .tools.shell import PendingCall, ShellTool, subprocess_executor
@@ -461,7 +462,8 @@ class Engine:
                     if not (affected(d.reads, k) or affected(d.writes, k)):
                         continue
                 old = D.outputs.get(d.iri, set())
-                new = self._algorithm(d) if d.algorithm else self._construct(prefixes + d.query)
+                new = self._rule_judge(d) if d.rule is not None else (
+                    self._algorithm(d) if d.algorithm else self._construct(prefixes + d.query))
                 D.outputs[d.iri] = new
                 for t in old - new:
                     take(t, d.iri)
@@ -517,6 +519,11 @@ class Engine:
         for pattern in slice_:
             out |= set(view.triples(pattern))
         return out
+
+    def _rule_judge(self, d: Judge) -> set:
+        """Run a judge written as a `when / then` rule (doc/notes/rule_triples.md): match the condition
+        directly over the view -- no query is rendered -- and take its `add` edits."""
+        return rules_mod.derive(d.rule, self.view)
 
     def _algorithm(self, d: Judge) -> set:
         """Run an algorithm judge (D59): give it the declared read slice, take back a set of

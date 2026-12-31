@@ -119,6 +119,58 @@ ex:mark a rl:Rule ; rl:law rl:Action ;
     assert [e.op for e in r.then] == ["add", "remove"]      # the program is ordered (an RDF list)
 
 
+# --- the comparison (a filter in the condition) -------------------------------------------------
+
+OVER = PFX + """
+ex:over a rl:Rule ; rl:law rl:Judge ;
+  rl:when ( [ rl:s rl:v:t ; rl:p ex:spend ; rl:o rl:v:s ]
+            [ rl:s rl:v:t ; rl:p ex:budget ; rl:o rl:v:b ]
+            [ rl:s rl:v:s ; rl:op rl:gt ; rl:o rl:v:b ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:t ; rl:p ex:over ; rl:o true ] ] ) .
+"""
+SPEND = PFX + "ex:t1 ex:spend 20 ; ex:budget 10 . ex:t2 ex:spend 20 ; ex:budget 30 ."
+
+
+def test_a_comparison_reads_into_a_filter():
+    r = _rule(OVER)
+    assert len(r.when.triples) == 2                       # the comparison is not a triple pattern
+    assert [op for op, _l, _r in r.when.filters] == ["gt"]
+    assert r.when.variables == {R.RL["v:t"], R.RL["v:s"], R.RL["v:b"]}
+
+
+def test_a_comparison_filters_the_match():
+    """Only t1 spends more than its budget."""
+    assert R.derive(_rule(OVER), _graph(SPEND)) == {(EX.t1, EX.over, Literal(True))}
+
+
+def test_a_comparison_adds_no_read_key():
+    # the comparison's variables are bound by the triples, so the read set is the triples' alone
+    r = _rule(OVER)
+    assert r.when.reads == frozenset({EX.spend, EX.budget})
+
+
+def test_the_comparison_agrees_with_its_sparql_twin():
+    twin = ("PREFIX ex: <urn:ex:> CONSTRUCT { ?t ex:over true } "
+            "WHERE { ?t ex:spend ?s ; ex:budget ?b . FILTER(?s > ?b) }")
+    assert R.derive(_rule(OVER), _graph(SPEND)) == set(_graph(SPEND).query(twin).graph)
+
+
+def test_an_unknown_comparison_is_refused():
+    ttl = PFX + """
+ex:bad a rl:Rule ; rl:law rl:Judge ;
+  rl:when ( [ rl:s rl:v:t ; rl:p ex:spend ; rl:o rl:v:s ]
+            [ rl:s rl:v:s ; rl:op rl:nope ; rl:o 3 ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:t ; rl:p ex:x ; rl:o true ] ] ) .
+"""
+    with pytest.raises(ValueError, match="unknown comparison"):
+        R.load_rules(_graph(ttl))
+
+
+def test_an_incomparable_comparison_matches_nothing():
+    """An operand that is not a number just does not match -- like a FILTER, never an error."""
+    assert R.derive(_rule(OVER), _graph(PFX + 'ex:t1 ex:spend "lots" ; ex:budget 10 .')) == set()
+
+
 # --- the behavioural control (the SPARQL twin) -------------------------------------------------
 
 def test_the_rule_derives_the_same_facts_as_its_sparql_twin():
