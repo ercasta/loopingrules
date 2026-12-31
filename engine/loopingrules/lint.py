@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from rdflib import RDF
+from rdflib import RDF, URIRef
 
 from .readsets import unbounded_names
 from .store import prologue
@@ -130,6 +130,70 @@ def lint_signature(model) -> list[str]:
     return out
 
 
+def lint_write_conflicts(engine) -> list[str]:
+    """The **merge rule** (doc/notes/circuit.md §3): under parallel firing, a place (a predicate)
+    written by more than one component needs a determinate merge -- a lattice (idempotent union, with an
+    absorbing rule) -- or one driver. That discipline is the **author's**; the engine **detects** only
+    what is statically visible, and **never resolves** a merge:
+
+    - a **polarity clash** -- a place one component *adds* and another *removes*;
+    - a **mixed-kind place** -- written as *derived* (a judge) and as *stated* (an action / operation),
+      where no single declared merge applies.
+
+    A place whose writers are all the *same* kind is left alone, because its merge is declared: judges
+    merge by **union** (the engine tolerates a triple owned by two judges -- D38's `owned_elsewhere`),
+    and competing proposers merge by the **competition** (one fires). `rdf:type` is not a place here:
+    types are *checked* by shapes, not merged. The engine's fallback is plain set semantics
+    (`state' = (state ∪ adds) \\ deletes`)."""
+    prefixes = prologue(engine.model, engine.sheet)
+    writes: dict = {}
+
+    def note(place, polarity: str, kind: str, name: str) -> None:
+        writes.setdefault(place, {"add": {}, "remove": {}})[polarity].setdefault(kind, set()).add(name)
+
+    for d in engine.judges:                                       # derived (a judge; add-only, D38)
+        for p in d.predicates:
+            if p != RDF.type:
+                note(p, "add", "derived", d.name)
+    for op in engine.operations:                                  # stated (an operation's templates)
+        for p, polarity in _op_writes(op, prefixes):
+            note(p, polarity, "stated", op.name)
+    for pr in engine.action_proposers:                            # stated (a proposer's change)
+        for p, polarity in _op_writes(pr.operation, prefixes, rule=pr.rule):
+            note(p, polarity, "stated", pr.name)
+
+    out = []
+    for place, by in sorted(writes.items(), key=lambda kv: str(kv[0])):
+        short = engine.model.namespace_manager.normalizeUri(place)
+        adders, removers = by["add"], by["remove"]
+        added = {n for names in adders.values() for n in names}
+        removed = {n for names in removers.values() for n in names}
+        if added and removed and not (added & removed):           # different components, opposite polarity
+            out.append(f"write conflict: {short} is added by {sorted(added)[0]} and removed by "
+                       f"{sorted(removed)[0]} -- a polarity clash; declare the merge, or keep one driver "
+                       "(doc/notes/circuit.md)")
+        if len(adders) > 1:                                       # derived and stated: no single merge
+            names = ", ".join(sorted(n for kind in adders for n in adders[kind]))
+            out.append(f"write conflict: {short} is written as {', '.join(sorted(adders))} ({names}) "
+                       "-- no declared merge covers both; declare the merge, or keep one driver "
+                       "(doc/notes/circuit.md)")
+    return out
+
+
+def _op_writes(op, prefixes: str, rule=None) -> list[tuple]:
+    """The `(place, "add" | "remove")` a component writes -- a `when / then` rule's `then` edits, or an
+    operation's insert / delete templates. A variable predicate is skipped (it is `ALL`, D57, linted
+    elsewhere)."""
+    if rule is not None:
+        edits = [(e.op, e.triple[1]) for e in rule.then if e.triple is not None]
+    else:
+        from .operations import _template
+        edits = ([("add", p) for _s, p, _o in _template(op.insert, prefixes)]
+                 + [("remove", p) for _s, p, _o in _template(op.delete, prefixes)])
+    return [(p, "add" if k == "add" else "remove") for k, p in edits
+            if isinstance(p, URIRef) and p != RDF.type]
+
+
 def lint(engine) -> list[str]:
     prefixes = prologue(engine.model, engine.sheet)
     return (lint_action_proposers(engine.action_proposers, {d.iri for d in engine.judges})
@@ -137,4 +201,5 @@ def lint(engine) -> list[str]:
             + lint_unbounded(engine.operations, prefixes, engine.knowledge)
             + lint_algorithms(engine.judges, engine._algorithm_errors)
             + lint_fragments(engine)
-            + lint_signature(engine.model))
+            + lint_signature(engine.model)
+            + lint_write_conflicts(engine))

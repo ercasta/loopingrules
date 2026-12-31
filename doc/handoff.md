@@ -6,7 +6,7 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-**Suite 398 passed; every
+**Suite 405 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
@@ -292,6 +292,22 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
   role binding flips the branch; the assembler lands the use; interruption resumes), `test_recipe.py`
   (10). **Deferred:** `repeat`/`until` (waits on the loop-breaker), a **subgoal** (`cr:Call`), the lints,
   driver fairness. Reads [`patterns.md`](notes/patterns.md) §4.
+
+- **the circuit rule and its detection — done (2026-12-31).** Out of the recipe / trigger / judge thread:
+  the engine's default (settle, then **select one**) could become a **clocked circuit** — every enabled
+  component fires on one edge, **shapes flow**, and **selection / effect are *special* components** (a
+  **pick**; a **call** — a tool as a synchronization point). [`circuit.md`](notes/circuit.md) writes the
+  design and, load-bearing, the **rule**: *a place is written by **one** component per clock, or the
+  writers agree on a determinate merge — a lattice (idempotent + absorbing)* — [`waists.md`](notes/waists.md)
+  §4 made operational; the engine **never resolves** a merge (its fallback is set semantics,
+  `state' = (state ∪ adds) \ deletes`). What survives: **world vs signal** (asserted/journalled vs
+  recomputed/transient — redstone's blocks vs powered), **quiescence** as rest + damped cycles, and
+  **seeds** at the input channel. **The engine detects, never decides:** `lint.lint_write_conflicts`
+  reports a **polarity clash** (one component adds a place, another removes it) and a **mixed-kind place**
+  (derived *and* stated) — and leaves a same-kind multi-writer alone, because the merge is declared
+  (judges union; competing proposers merge by the competition); `rdf:type` is not a place (shapes check
+  it). `test_lint.py` (7); the shipping apps stay lint-clean. **Next:** the two-machine probe
+  (`stock-flow` parallel; `four-in-a-row` a pick), then the clocked engine.
 
 - **the assembler: the glue, adapt, configure, and data-only landings — done (2026-12-31).** The last
   four of `assemble.md` §3's steps, and the correction that makes assembly a *state* write:
