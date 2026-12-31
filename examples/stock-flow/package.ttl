@@ -17,4 +17,5 @@
   dcterms:description "A quantity that accumulates: the vocabulary of a stock and its flows, a when/then rule that opens a gated flow, and a pure tool that sums the open flows into the level. A domain says its own stocks, flows and gates." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
   dcterms:license "MIT" ;
-  lr:provides sf:Stock , sf:Flow , sf:level , sf:open .
+  lr:provides sf:Stock , sf:Flow , sf:level , sf:open ;
+  lr:mayRun "python -m loopingrules.tools.stock_settle '{}'" .

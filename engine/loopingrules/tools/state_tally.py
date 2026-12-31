@@ -45,17 +45,20 @@ def tally(graph: Graph) -> dict:
             continue
         count = sum(1 for _ in graph.subjects(predicate, subject))
         length = sum(1 for _ in graph.objects(state, ST.cycle))
-        if not length:
-            continue
-        out[state] = (count, count % length)
+        # the **count** needs no cycle -- only the *position* does -- so a state with no cycle still has a
+        # count (a plain counted collection), and `state:current` simply derives no value for it.
+        out[state] = (count, count % length if length else None)
     return out
 
 
 def as_turtle(values: dict) -> str:
-    """The tally as Turtle: `<state> st:count <n> ; st:index <i> .`"""
+    """The tally as Turtle: `<state> st:count <n>` and, when the state has a cycle, `; st:index <i>`."""
     lines = [PREFIX]
     for state, (count, index) in sorted(values.items(), key=lambda kv: str(kv[0])):
-        lines.append(f"<{state}> st:count {Literal(count).n3()} ; st:index {Literal(index).n3()} .")
+        line = f"<{state}> st:count {Literal(count).n3()}"
+        if index is not None:
+            line += f" ; st:index {Literal(index).n3()}"
+        lines.append(line + " .")
     return "\n".join(lines) + "\n"
 
 

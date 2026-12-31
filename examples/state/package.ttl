@@ -18,4 +18,5 @@
   dcterms:description "A place that holds one value over a run: the vocabulary, a pure tool that counts the events (an aggregate the rules cannot express), and a when/then rule that selects the value from the declared cycle. A domain says its subject, its events and its cycle." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
   dcterms:license "MIT" ;
-  lr:provides st:State , st:count , st:index , st:value .
+  lr:provides st:State , st:count , st:index , st:value ;
+  lr:mayRun "python -m loopingrules.tools.state_tally '{}'" .

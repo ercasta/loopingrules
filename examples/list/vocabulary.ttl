@@ -1,0 +1,23 @@
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix ls:   <https://loopingrules.org/list#> .
+
+# The words of **a list**: a collection whose items have a status (open / done). Nothing here counts
+# anything -- the count is the `state` pack's `st:count`, shared by place (doc/notes/state.md): an open
+# item is *pending on* its list, and the state machine counts those. So the aggregate is not this pack's
+# to compute; it is a place this pack **requires**.
+
+ls:List a rdfs:Class ; rdfs:label "a list" ;
+  rdfs:comment "a collection of items" .
+ls:Item a rdfs:Class ; rdfs:label "an item" ;
+  rdfs:comment "a thing on a list, with a status" .
+ls:Status a rdfs:Class ; rdfs:label "a status" .
+ls:open a ls:Status ; rdfs:label "open"  ; rdfs:comment "an item still to do" .
+ls:done a ls:Status ; rdfs:label "done"  ; rdfs:comment "an item finished" .
+
+ls:item   a rdf:Property ; rdfs:label "item" ;
+  rdfs:comment "a list's member: ?list ls:item ?item" .
+ls:status a rdf:Property ; rdfs:label "status" ;
+  rdfs:comment "an item's status (ls:open or ls:done)" .
+ls:pending a rdf:Property ; rdfs:label "still pending on" ;
+  rdfs:comment "an open item, pointing at its list -- the place the `state` count reads (st:count)" .

@@ -40,6 +40,11 @@ Two halves keep it current:
 - **the rule `st:current`** (`when / then`) — read `st:index`, take the cycle step at that position,
   derive **`st:value`**. This is the **reasoning**, and it stays a rule.
 
+**The rule/tool boundary, again:** the tool does the arithmetic, the rule the selection. And a pack that
+ships a tool **declares its command in the package** (`lr:mayRun`), so a composed run may execute it
+(`package.declared`; `lr check --trust-declared`) -- that, with `lr:library true` and `lr:provides` /
+`lr:requires`, is what lets a core machine be **composed** rather than driven by a probe.
+
 ## 3. Places, not mechanism (the design decision)
 
 The load-bearing part is a decision recorded here because it shapes the other core machines too:
@@ -91,8 +96,9 @@ turn; it does not fork it. It is a real test, not "a pack that loads".
 ## 6. Next
 
 The rest of the core machines, in the handoff's order: **`stock-flow`** (a state with a rate — an
-inflow and an outflow) — **built**, [`stock_flow.md`](stock_flow.md) — then **`list`** (a state over a
-collection; *how many open* is the aggregate), **`plan`** (a dependency DAG; the *critical path* is the
-aggregate), **`time`** (the facet [`waists.md`](waists.md) §13 refused, now as a state). Each follows
-this shape: vocabulary + `when / then` rules + one **pure tool** for the aggregate, composing by
-place-sharing, with its own subsumption bar.
+inflow and an outflow) — **built**, [`stock_flow.md`](stock_flow.md) — then **`list`** (a collection;
+*how many open* is `state`'s count) — **built**, [`list.md`](list.md) — then **`plan`** (a dependency DAG;
+the *critical path* is the aggregate), **`time`** (the facet [`waists.md`](waists.md) §13 refused, now as
+a machine). Each follows this shape: vocabulary + `when / then` rules + one **pure tool** for the
+aggregate (or, where the aggregate is already a place, none — a composition), composing by place-sharing
+with a declared signature.

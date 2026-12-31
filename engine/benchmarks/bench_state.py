@@ -46,6 +46,7 @@ ENGINE = HERE.parent
 sys.path.insert(0, str(ENGINE))
 
 from loopingrules.engine import Engine  # noqa: E402
+from loopingrules.package import declared, manifests  # noqa: E402
 from loopingrules.project import Project  # noqa: E402
 from loopingrules.vocab import LR  # noqa: E402
 
@@ -231,22 +232,26 @@ def _subsumes(app: Path, tally, root: Path) -> tuple:
 def run() -> bool:
     ok = True
     with tempfile.TemporaryDirectory() as d:
-        eng = _app(Path(d) / "app")
+        root = Path(d) / "app"
+        eng = _app(root)
 
         print("The `state` pack: a place that holds one value; a tool for the aggregate, a rule for the\n"
               "reasoning; and turn re-expressed on it.\n")
-        print("Part 1 -- the pack: the places and the pure tool [F1]\n")
+        print("Part 1 -- the pack: the places, the pure tool, and the declared command [F1]\n")
         tool = _tool(eng, "tally")
         package = URIRef("urn:lr:package:state")
         provides = set(eng.model.objects(package, LR.provides))
-        declared = (tool is not None and tool.pure and tool.format == LR.Turtle
-                    and "state_tally" in tool.command
-                    and {ST.State, ST_COUNT, ST_INDEX, ST.value} <= provides)
+        # a pack that ships a tool must **declare** its command (`lr:mayRun`), so a composite may run it
+        declares = bool(tool) and declared(manifests(root), tool.render(["x"])) is True
+        pack_ok = (tool is not None and tool.pure and tool.format == LR.Turtle
+                   and "state_tally" in tool.command
+                   and {ST.State, ST_COUNT, ST_INDEX, ST.value} <= provides and declares)
         print(f"    tool {tool.label if tool else '-'}  pure {tool.pure if tool else '-'}  "
               f"command {tool.command if tool else '-'}")
         print(f"    provides st:State / st:count / st:index / st:value: {ST.State in provides}")
-        print(f"    -> the pack ships a vocabulary and one **pure** tool [F1]: {declared}\n")
-        ok = ok and declared
+        print(f"    the pack **declares** its command (`lr:mayRun`), so a composite may run it: {declares}")
+        print(f"    -> a vocabulary, a pure tool, and a declared command [F1]: {pack_ok}\n")
+        ok = ok and pack_ok
 
         print("Part 2 -- the tool: the aggregate and the position, speculatively [F2]\n")
         before = set(eng.sheet)

@@ -39,6 +39,7 @@ ENGINE = HERE.parent
 sys.path.insert(0, str(ENGINE))
 
 from loopingrules.engine import Engine  # noqa: E402
+from loopingrules.package import declared, manifests  # noqa: E402
 from loopingrules.project import Project  # noqa: E402
 from loopingrules.tools import math_eval  # noqa: E402
 from loopingrules.vocab import LR  # noqa: E402
@@ -118,22 +119,25 @@ def _formula() -> str:
 def run() -> bool:
     ok = True
     with tempfile.TemporaryDirectory() as d:
-        eng = _app(Path(d) / "app")
+        root = Path(d) / "app"
+        eng = _app(root)
         tally = _tool(eng, "settle")
 
         print("The `stock-flow` pack: a quantity that accumulates; a tool for the sum, a rule for the\n"
               "gate; and the same sum as a `math:Fold`.\n")
-        print("Part 1 -- the pack: the places and the pure tool [F1]\n")
+        print("Part 1 -- the pack: the places, the pure tool, and the declared command [F1]\n")
         package = URIRef("urn:lr:package:stock-flow")
         provides = set(eng.model.objects(package, LR.provides))
-        declared = (tally is not None and tally.pure and tally.format == LR.Turtle
-                    and "stock_settle" in tally.command
-                    and {SF.Stock, SF.Flow, SF.level, SF.open} <= provides)
+        declares = bool(tally) and declared(manifests(root), tally.render(["x"])) is True
+        pack_ok = (tally is not None and tally.pure and tally.format == LR.Turtle
+                   and "stock_settle" in tally.command
+                   and {SF.Stock, SF.Flow, SF.level, SF.open} <= provides and declares)
         print(f"    tool {tally.label if tally else '-'}  pure {tally.pure if tally else '-'}  "
               f"command {tally.command if tally else '-'}")
         print(f"    provides sf:Stock / sf:Flow / sf:level / sf:open: {SF.Stock in provides}")
-        print(f"    -> the pack ships a vocabulary and one **pure** tool [F1]: {declared}\n")
-        ok = ok and declared
+        print(f"    the pack **declares** its command (`lr:mayRun`), so a composite may run it: {declares}")
+        print(f"    -> a vocabulary, a pure tool, and a declared command [F1]: {pack_ok}\n")
+        ok = ok and pack_ok
 
         print("Part 2 -- the tool: the level is initial + the flows, speculatively [F2]\n")
         before = set(eng.sheet)

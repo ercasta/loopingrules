@@ -74,12 +74,15 @@ def test_a_state_with_no_events_sits_at_zero():
     assert state_tally.tally(_graph(STATES))[EX.idle] == (0, 0)
 
 
-def test_a_state_with_no_subject_or_no_cycle_is_skipped():
-    ttl = PFX + """
-ex:orphan a st:State ; st:counts ex:step .
-ex:bare   a st:State ; st:of ex:job ; st:counts ex:step .
-"""
-    assert state_tally.tally(_graph(ttl)) == {}
+def test_a_state_with_no_subject_is_skipped():
+    assert state_tally.tally(_graph(PFX + "ex:orphan a st:State ; st:counts ex:step .")) == {}
+
+
+def test_a_state_with_no_cycle_still_has_a_count():
+    """The count needs no cycle -- only the position does (doc/notes/state.md): a plain counted
+    collection has a count and no cycle, so `st:count` is a place a `list` can share."""
+    ttl = PFX + "ex:bare a st:State ; st:of ex:job ; st:counts ex:step . ex:s1 ex:step ex:job ."
+    assert state_tally.tally(_graph(ttl))[EX.bare] == (1, None)
 
 
 def test_the_values_print_as_turtle():
