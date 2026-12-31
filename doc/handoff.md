@@ -36,16 +36,19 @@ door** (`e131c8d`..`d506d39`).
   **local parse composes** them into **a cell** — one cell lands, a whole row or column (or "the
   corner" alone, or a contradiction) **asks**; the structure is the engine's own (`lr:Axis`), the words
   are the pack's. A name beats a position; end to end "place a token on the upper left corner of the
-  four in a row board" routes `(run, c4)` and lands `gm:cell c_0_5`. **Next, in order:**
-  1. **the router as a pack** — the fixed routing vocabulary as data (a role, like the
-     assembler);
-  2. **the assembler's mid-run activation** — reachable by another pack *during a run* (a judge
-     diagnoses, an override proposer fires, the data write commits). It is **data-only** (a journaled
-     state write, no version change), and the router / context work above is its **prerequisite**.
-  Read [`router.md`](notes/router.md) and [`assemble.md`](notes/assemble.md) §3.4 / §8.
+  four in a row board" routes `(run, c4)` and lands `gm:cell c_0_5`. **Next:** the **assembler's mid-run
+  activation** (`assemble.md` §8) — its prerequisites (the context work above, and the pure, declared
+  tool) are built: another pack reaches the assembler *during a run* (a judge diagnoses, an override
+  proposer fires, the data write commits); it is **data-only** (a journaled state write, no version
+  change). The **router as a pack** is **deferred**: the router is a **boundary** component and its
+  vocabulary is *generic* (the same for every project), so a pack would be **copied** into every app and
+  shared by none — the trigger to revisit is a **second** routing strategy
+  ([`router.md`](notes/router.md) §5). Read [`router.md`](notes/router.md) and
+  [`assemble.md`](notes/assemble.md) §3.4 / §8.
 
-- **the declared tool and its side-effect-free flag — done (2026-12-31).** Before the router-as-pack, the
-  escape hatch a **search** needs: a tool is now **declared as data** (`lr:Tool`) with a
+- **the declared tool and its side-effect-free flag — done (2026-12-31).** In preparation for the
+  **core packs** (and the assembler's mid-run search), the escape hatch a **search** needs: a tool is now
+  **declared as data** (`lr:Tool`) with a
   **side-effect-free** flag (`lr:pure`, default false), so a pure tool may run **speculatively** and be
   rolled back. `engine/loopingrules/tools/decl.py` (`Tool` / `load_tools` / `render`), `Engine.tools` and
   `Engine.run_tool(tool, args, state)`; `lr:command` is a **template** (`'{}'`, the command allowlist's

@@ -81,13 +81,30 @@ This is the same shape as the rest of the NL work ([`matching.md`](matching.md)'
 [`grounding.md`](grounding.md) §4–§5's *extract, don't invent; ask, don't guess*): route, at a cost, and
 **ask** on a gap or an ambiguity.
 
-## 5. The router is a pack (a role, like the assembler)
+## 5. The router is a pack? — deferred (2026-12-31)
 
-By [`assemble.md`](assemble.md) §2 the router is a **role**, and a specific router is a **pack** that
-implements it: the small fixed **routing vocabulary** is data (the kinds and their cue words), the
-**contexts** are derived from the sheet, and a different strategy (a table, a lookup, a small classifier)
-is a *different pack with the same role*. The routing itself is a **read** — it picks a destination and
-writes nothing — so it needs no new engine class.
+By [`assemble.md`](assemble.md) §2 the router *could* be a **role**, and a specific router a **pack** that
+implements it: the small fixed **routing vocabulary** as data (the kinds and their cue words), the
+**contexts** derived from the sheet, and a different strategy (a table, a lookup, a small classifier) as a
+*different pack with the same role*. The routing itself is a **read** — it picks a destination and writes
+nothing — so it needs no new engine class.
+
+**But the router need not be a pack yet, and probably should not.** Three reasons:
+
+1. **The vocabulary is generic.** The kind words ("place", "who", "assemble") are the *same* for every
+   project; nothing about them is domain content a pack would **share**. A router pack would be
+   **copied** into every app and required by no other pack — exactly the "no rent" the signature lint
+   flags ([`waists.md`](waists.md) §14).
+2. **The router is a *boundary* component.** It runs **once**, when a prompt enters — not inside the
+   tick, and never composed with a machine the way a pack's parts are. The pack machinery (a package, a
+   layer, an install, a signature) buys nothing at that seam.
+3. **The note's own falsifier wants the vocabulary to stay *small*** (§6). A code constant keeps that
+   visible; a pack would tempt it to grow with the domains — the failure the falsifier names.
+
+So it stays **engine-side code** — `router.py`'s `KINDS`, already overridable (`verb(sentence, kinds)`),
+so the vocabulary is data-ready without a pack. **The trigger to revisit** is a **second** strategy that
+would give the role two implementations and make the pack **earn its rent** (D16; `patterns.md`:
+*extract, don't invent*): a table, a lookup, a small classifier, or another language's cue set.
 
 ## 6. Falsifiers
 
@@ -152,7 +169,9 @@ row axis and the left end of the column axis, so it lands on one cell); none or 
 (a cell named "c 0 0" with "upper left" also said stays "c 0 0"). End to end: "place a token on the
 upper left corner of the four in a row board" routes to `(run, c4)` and lands `gm:cell c_0_5`.
 
-The router **as a pack** (the fixed routing vocabulary as data) is the remaining slice.
+**Deferred:** the router **as a pack** (the fixed routing vocabulary as data) — the router is a
+boundary component and its vocabulary is generic, so it stays engine-side code until a **second** routing
+strategy earns a role (§5).
 
 Read it with [`assembly.md`](assembly.md) §2 (the three faces and four verbs),
 [`nl_mapping.md`](nl_mapping.md) (the bridge), [`hubs.md`](hubs.md) §6 (a slot's surfaces),
