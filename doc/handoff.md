@@ -4,21 +4,41 @@
 settled decisions in [`adr/`](adr/README.md); ideas still in discussion in [`notes/`](notes/);
 the docs map in [`README.md`](README.md).*
 
+## Where things stand (2026-12-31 — start here)
+
+Working tree **clean**; `main` pushed to `origin/main` (last `bdd6c17`). **Suite 253 passed; every
+`--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The three threads, in
+order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
+landings; [`assemble.md`](notes/assemble.md), the audited recap
+[`machine building machines.md`](notes/machine%20building%20machines.md)); the **router** started
+(`d306209`, `bdd6c17` — [`router.md`](notes/router.md)); the **book / README front door**
+(`e131c8d`..`d506d39`).
+
 ## Current tasks (pick one)
 
-- **NEXT — the router (2026-12-31).** The **first** thing a prompt meets is not the assembler — it is
-  the **router**: which machine is the message for, and what does it want? The first slice is **built**
-  (`loopingrules/router.py`: `contexts` / `route` / `verb`; `bench_router.py`, green; `test_router.py`,
-  13): **vocabulary-first** routing — a small fixed routing vocabulary decides the verb, each
-  context's **surface vocabulary** (derived on the fly from the machines on the sheet, re-exposing the
-  packs it uses) decides the context, and a shared word is the honest **ask**. On a sheet with two
-  machines it routes at **precision@1 5/5**. The **input surface is now declared** (`requests` flags
-  `req:wants` `lr:input true`; `game`'s `tn:Move` shape flags `gm:cell`), so a routed message **lands**
-  (`nl.create` instantiates the machine's input class, scoped to the context). **Next:** the router **as
-  a pack** (the fixed routing vocabulary as data), then the assembler's **mid-run activation**. Read
-  [`router.md`](notes/router.md).
+- **NEXT — the router, and the machine's geometry (2026-12-31).** The **first** thing a prompt
+  meets is not the assembler but the **router**: which machine is the message for, and what does it
+  want? **Built** (`loopingrules/router.py`: `contexts` / `route` / `verb`; `bench_router.py --check`,
+  green; `test_router.py`, 16): **vocabulary-first** — a small fixed routing vocabulary decides
+  the verb, each context's **surface vocabulary** (derived on the fly from the **machines on the
+  sheet**, re-exposing the packs) decides the context, and the walk **physically follows the machine's
+  structure** (it expands only to machine-typed nodes, so a shared player cannot bleed two contexts
+  together). On a sheet with two machines it routes at **precision@1 5/5**. The machine's **input
+  surface is declared** (`requests` flags `req:wants`; `game`'s `tn:Move` shape flags `gm:cell`), so a
+  routed message **lands** (`nl.create(engine, sentence, cls, scope=ctx.anchors)` instantiates the input
+  class, scoped to the context). **Next, in order:**
+  1. **the grid's geometry vocabulary** — the cells are addressable only by their local names
+     (`c_0_3` -> "c 0 3"); "place a token on the **upper left corner**" (the motivating example) needs
+     the `grid` pack to expose its axes and directions (`left` / `right` / `top` / `bottom`, the
+     ordinals) as **data**, and the local parse to compose them into a cell;
+  2. **the router as a pack** — the fixed routing vocabulary as data (a role, like the
+     assembler);
+  3. **the assembler's mid-run activation** — reachable by another pack *during a run* (a judge
+     diagnoses, an override proposer fires, the data write commits). It is **data-only** (a journaled
+     state write, no version change), and the router / context work above is its **prerequisite**.
+  Read [`router.md`](notes/router.md) and [`assemble.md`](notes/assemble.md) §3.4 / §8.
 
-- **the assembler: the mid-run activation (2026-12-31).** `assemble.md` §3's six steps are all
+- **the assembler: the mid-run activation (detail, 2026-12-31).** `assemble.md` §3's six steps are all
   built — **inventory ✔ / land ✔ / glue ✔ / adapt ✔ / check ✔ / configure ✔** — plus the **debug** (a
   diagnostic judge machine, one judge pair per declared coordinate) and the **generic/domain split**. What
   remains is the **mid-run activation** (§8): the assembler reachable by another pack *during a run* — a
