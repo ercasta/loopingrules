@@ -144,6 +144,18 @@ the **domain's** machine, the value is the shared one.
 | the **printer** (a `math:`+`py:` machine → a Python function) | **not built** (the round-trip's missing half) |
 | the **contextual landing** (a pack maps *its* material onto the `math:` coordinate) | **design only** |
 
+**Debt (raised 2026-12-31): the fold is reasoning hidden in a tool.** Two things are baked into code —
+the **choice** (`pyast` decides in Python which loop is a fold and which is `py:Unsupported`, so the
+idiom repertoire is code) and the **law** (a fold is only correct because its `math:op` is associative
+with an identity — `add`→0, `mul`→1 — and that is declared nowhere; `math_eval` / `sympy_eq` simply
+trust the tool, so a non-associative operator would give a *wrong* answer, not the honest ask). The
+spiritful form is the inverse of both: the loop is **data** — a declared combinator carrying its law —
+and the **iteration is the engine's own loop** (a sub-machine of `when / then` rules that fire to rest,
+which *is* the tick's fixpoint), so the fold is **analysable** (a judge over the loop variable, a
+bounded net) and a second idiom is a line, not a tool. We live with the tool-bound fold for now: it does
+not interfere with the assembly thesis (rungs 3–5), and it is the first thing to lift out when a second
+idiom appears.
+
 ## The investigation — a small ladder, each rung a falsifier
 
 1. **The `py` pack. Done.** The code-machine vocabulary as a pack, with `pyast` / `sympy_eq` as
