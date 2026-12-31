@@ -235,7 +235,7 @@ choice made about a broken machine:
 | rung | the repair | the home | a new machine? |
 |---|---|---|---|
 | 0 | damp a recurring edge (the loop breaker) | structure, in place | no — **built** (`bench_loopbreaker.py`) |
-| 1 | change a value — a gate, a caution, a threshold | configure | no |
+| 1 | change a value — a gate, a caution, a threshold | configure | no — **built** (`bench_configure.py`) |
 | 2 | re-assemble — swap a part, land a submachine, re-glue | assemble | yes — **built** (`bench_midrun.py`) |
 | 3 | invent a part | ask, or a **named tool** | an ask |
 
