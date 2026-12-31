@@ -87,7 +87,14 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   dispatches** (so: no class for "machine"). Built end-to-end (`bench_assemble` / `bench_derive` /
   `bench_bind` / `bench_prompt`): a landing is **select / bind / compute** (rules vs a tool), and the **NL
   lowering is the assembler run the other way** — one vocabulary, one cost, one ask. Folded as a **tool +
-  a CLI verb** (`lr assemble`; `engine/loopingrules/assemble.py`).
+  a CLI verb** (`lr assemble`; `engine/loopingrules/assemble.py`); the six steps are now
+  inventory / land / glue / adapt / check / configure, and the landings write **data only** (no definition,
+  so assembly does not change the model or its version).
+- [`machine building machines.md`](notes/machine%20building%20machines.md) — a **checkpoint**: the recap of
+  the whole system audited line by line against what is built (**built / half / planned / claim**) — the
+  assembler as a pack, the incomplete-requirement lowering, the glue and the adapt decision, the
+  data-only machine — and the lines still ahead: judge/proposer activation, examples driving the
+  search, and a search among candidate readings.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.

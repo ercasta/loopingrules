@@ -1,0 +1,29 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix gm:   <https://loopingrules.org/game#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The **fixed rule** the landings' data drives (doc/notes/assemble.md §2: a pack has three faces -- the
+# machine, the assembler, the assembly language). This is the machine face of the assembler.
+#
+# The point of the split: the assembler writes **data** (which board, whether pieces fall), and the
+# **rule is fixed** -- it reads that data. So an assembled machine is data end to end: no definition is
+# written, the model (and its version) never changes, and the tick is untouched. Assembly is a journaled
+# state write, exactly like a move -- which is what lets a pack run it *during* a computation.
+#
+# One rule serves every "place" game: the board carries `asm:falls true` and pieces fall; without it (a
+# place-on-empty) they stay where they are put. The landings write only that value.
+gm:playable a lr:Judge ; rdfs:label "cells you may play" ;
+  lr:query """PREFIX gm: <https://loopingrules.org/game#>
+PREFIX gd: <https://loopingrules.org/grid#>
+PREFIX tn: <https://loopingrules.org/turn#>
+PREFIX asm: <https://loopingrules.org/assembly#>
+CONSTRUCT { ?g gm:playable ?cell } WHERE {
+    ?g a gm:Game ; gm:board ?b . ?b gd:cell ?cell . ?cell gd:x ?x ; gd:y ?y .
+    FILTER NOT EXISTS { ?g gm:over true }
+    FILTER NOT EXISTS { ?m tn:game ?g ; gm:cell ?cell }
+    FILTER NOT EXISTS {
+      ?b asm:falls true .
+      ?b gd:cell ?below . ?below gd:x ?x ; gd:y ?y2 . FILTER(?y2 < ?y)
+      FILTER NOT EXISTS { ?m2 tn:game ?g ; gm:cell ?below }
+    }
+  }""" .

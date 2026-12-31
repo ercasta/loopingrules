@@ -1,0 +1,20 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix asm:     <https://loopingrules.org/assembly#> .
+
+# The assembler as a pack (doc/notes/assemble.md §2: "the assembler is a role, not a primitive"). It
+# is **generic**: it ships only the mechanism a description is written in -- the example check, the
+# debug coordinates, and the voice mechanism -- and names no domain. A **domain pack** (e.g.
+# `examples/game-assembly`) ships a domain's description words and its landings; install both, and an
+# app ships only a *description*. `lr assemble` lands the machine's rules.
+#
+# It is **transparent to tools**: a piece that must compute is a tool, and a tool belongs to the domain
+# pack that owns it (the board's `gen_board` ships in `grid`), run out of band -- never carried here.
+<urn:lr:package:assembly> a lr:Package ;
+  dcterms:title "assembly" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "The assembler: the generic machinery a description is written in -- the example check (given / expects), the debug coordinates, and the voice mechanism (says / value / word / number). It names no domain; pair it with a domain pack such as game-assembly." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" ;
+  lr:provides asm:Example , asm:Coordinate , asm:says .

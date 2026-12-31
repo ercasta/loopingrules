@@ -1,10 +1,13 @@
 @prefix lr:      <https://loopingrules.org/ns#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix req:     <https://loopingrules.org/request#> .
 
+# The signature (doc/notes/waists.md §14): the request/answer waist, offered to every domain.
 <urn:lr:package:requests> a lr:Package ;
   dcterms:title "requests" ;
   lr:version "0.1.0" ;
   lr:library true ;
   dcterms:description "The request/answer waist: a frame, a judge for the requests still open, and two action proposers that close a request and say its answer. A domain supplies the answer; this pack handles the lifecycle." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
-  dcterms:license "MIT" .
+  dcterms:license "MIT" ;
+  lr:provides req:Request , req:Want .

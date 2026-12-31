@@ -3,7 +3,7 @@
 > **Design note** — the first slice is built (`taxonomy.py`, compiled subsumption judges, a probe).
 > Discussion, not a decision.
 
-*Written 2026-12-29, out of the pack-bootstrap conversation ([`hubs.md`](hubs.md),
+*Written 2026-12-29, out of the pack-series conversation ([`hubs.md`](hubs.md),
 [`matching.md`](matching.md) §3–§4, [`translations.md`](translations.md),
 [`readsets.md`](readsets.md), [`pack_authoring.md`](pack_authoring.md)). Read it with
 [`patterns.md`](patterns.md) §2/§5 (name the interface; extract, don't invent) and

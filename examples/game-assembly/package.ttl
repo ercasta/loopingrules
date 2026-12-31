@@ -1,0 +1,23 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix asm:     <https://loopingrules.org/assembly#> .
+@prefix gd:      <https://loopingrules.org/grid#> .
+@prefix gm:      <https://loopingrules.org/game#> .
+
+# The **domain** pack of the assembler (doc/notes/assemble.md §2: "the assembler is a role, not a
+# primitive"): the game's description vocabulary and the landings that turn a requirement into a
+# piece. The **assembler itself** (`examples/assembly`) is generic -- it names no domain -- so it and
+# this pack compose across domains; install both, and an app ships only a *description*.
+#
+# `gm:playable` is what the `game` pack requires and no pack can guess: the landings **provide** it,
+# so an app that installs this pack needs no hand-written judge.
+<urn:lr:package:game-assembly> a lr:Package ;
+  dcterms:title "game-assembly" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "The game domain's assembly pack: the description vocabulary (board, move, cols, rows, length, falls) and the landings (when/then rules) that land a game's piece. Pairs with the generic assembler `assembly`." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" ;
+  lr:provides asm:GameDescription , gm:playable ;
+  lr:requires gd:Board , gd:Cell , gd:Line , gm:Game ,
+              asm:Example , asm:Coordinate , asm:says .

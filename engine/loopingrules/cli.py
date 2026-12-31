@@ -330,12 +330,32 @@ def cmd_assemble(args, console: Console) -> int:
     except FileNotFoundError as e:
         console.print(f"[red]refused:[/] {e}")
         return 1
-    for name in result.silent:
-        console.print(f"  [yellow]ask[/] {name} found no requirement -- the description is silent on it")
     if result.ok:
         console.print(f"[green]assembled[/] {len(result.landed)} triples from "
                       f"{len(result.matched)} landing(s) -> [cyan]{args.out}[/]")
-        return 0
+        inv = result.inventory
+        if inv is not None:
+            console.print(f"  inventory: {len(inv.provides)} provided, {len(inv.requires)} required; "
+                          f"unmet {len(inv.unmet())}")
+            for name in inv.unmet():
+                console.print(f"  [yellow]ask[/] nothing provides {name} (an unanswerable request)")
+        for a in result.adapters:
+            short = str(a.coordinate).rsplit("#", 1)[-1].rsplit("/", 1)[-1]
+            if a.kind == "lifted":
+                home = str(a.home).rsplit("#", 1)[-1].rsplit("/", 1)[-1]
+                console.print(f"  [cyan]adapt[/] {short}: lifted to {home} ({a.why})")
+            elif a.kind == "ask":
+                console.print(f"  [yellow]ask[/] {short} wants an adapter ({a.why})")
+        if result.examples:
+            console.print(f"  checked {len(result.examples)} example(s): "
+                          f"{len(result.examples) - len(result.failed)} passed")
+        for name, missing in result.failed:
+            console.print(f"  [red]failed[/] {name}: {len(missing)} expectation(s) did not hold")
+            for t in missing[:5]:
+                console.print("     " + " ".join(x.n3() for x in t))
+        return 1 if result.failed else 0
+    for name in result.silent:
+        console.print(f"  [yellow]ask[/] {name} found no requirement -- the description is silent on it")
     console.print("[yellow]not assembled[/]: a requirement is unstated (nothing written)")
     return 1
 

@@ -1,10 +1,17 @@
 @prefix lr:      <https://loopingrules.org/ns#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix tn:      <https://loopingrules.org/turn#> .
+@prefix req:     <https://loopingrules.org/request#> .
 
+# The signature (doc/notes/waists.md §14, doc/notes/assemble.md §9): the coordinates this pack
+# offers, and the ones it needs another pack to give. A lint checks the fit (a requires nobody
+# provides) and the rent (a provides nobody requires); the assembler's inventory reads the same lines.
 <urn:lr:package:turn> a lr:Package ;
   dcterms:title "turn" ;
   lr:version "0.1.0" ;
   lr:library true ;
   dcterms:description "Taking turns: alternation derived from how many moves have been played. No game in it." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
-  dcterms:license "MIT" .
+  dcterms:license "MIT" ;
+  lr:provides tn:Player , tn:Move , tn:turnsPlayed ;
+  lr:requires req:Request , req:Want .

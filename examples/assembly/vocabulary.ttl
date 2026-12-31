@@ -1,0 +1,67 @@
+@prefix asm:  <https://loopingrules.org/assembly#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The **assembler's** own vocabulary (doc/notes/assemble.md §2, §10): the generic machinery a
+# *description* is written in, independent of any domain. It names no board, move or value -- a
+# **domain pack** ships its own description words and its landings (see `examples/game-assembly`), so
+# the assembler works with **any** thin pack and packs compose **across** domains.
+
+# An **example** grounds a description in **instances** (pack_authoring.md §5 -- the `accrual-check`
+# pattern, D44): the assembler runs the assembled machine on it and checks the expectation. It is the
+# **meaning** half of the check, and the **objective** a variation search is scored against.
+asm:Example a rdfs:Class ; rdfs:label "an example" ;
+  rdfs:comment "given facts, and the triples that must hold after the machine runs" .
+asm:given   a rdf:Property ; rdfs:label "given" ;
+  rdfs:comment "Turtle: the facts to add to the sheet before the machine runs" .
+asm:expects a rdf:Property ; rdfs:label "expects" ;
+  rdfs:comment "Turtle: the triples that must hold after the machine runs to rest" .
+
+# The **debug** (doc/notes/assemble.md §6): the machine's *work* is data on the sheet, so a machine of
+# **judges** reads it and diagnoses, backwards, what went wrong. A **coordinate** is a predicate the
+# diagnosis watches (named, because a dynamic predicate reads ALL, D38); an **expectation** is a goal on
+# the sheet -- its subject, coordinate and object. `lr assemble` **lands** two judges per declared
+# coordinate (a tool, §10: a `when / then` cannot negate an *absence*). The predicates they derive:
+asm:Coordinate  a rdfs:Class ; rdfs:label "a coordinate the debug watches" .
+asm:Expectation a rdfs:Class ; rdfs:label "a goal on the sheet" .
+asm:subject     a rdf:Property ; rdfs:label "the expectation's subject" .
+asm:coordinate  a rdf:Property ; rdfs:label "the coordinate the expectation watches" .
+asm:object      a rdf:Property ; rdfs:label "the expectation's object" .
+asm:missing     a rdf:Property ; rdfs:label "the expectation was not reached" .
+asm:unfilled    a rdf:Property ; rdfs:label "the coordinate never filled (the residual)" .
+asm:reached     a rdf:Property ; rdfs:label "what the machine did reach" .
+
+# The **voice mechanism** (doc/notes/assemble.md §10): how a *surface* is declared, so a prompt is
+# lowered onto a description as **data**, never a table in code. A domain pack adds its own surfaces
+# with `asm:says` (`asm:board asm:says "?cols by ?rows"`); `?name` marks a hole whose words are the
+# declared number words. The number words are generic, so they live here, shared by every domain.
+asm:says   a rdf:Property ; rdfs:label "says" .
+asm:value  a rdf:Property ; rdfs:label "value" .
+asm:word   a rdf:Property ; rdfs:label "word" .
+asm:number a rdf:Property ; rdfs:label "number" .
+
+# The **glue's edit alphabet** (doc/notes/assemble.md §3.3): the fixed primitives a **reading** is
+# built from. A `vocab:refines` edge is a **swap** (cost 0, exact -- a role binding); an
+# `lr:Translation` tagged `asm:edit` is a **collapse** (move a value up a link, lossy) or an
+# **interpose** (introduce a node, invented). The cost and fidelity are data (`asm:cost` /
+# `asm:fidelity`), so a domain can add a kind without touching the assembler.
+asm:Edit a rdfs:Class ; rdfs:label "an edit primitive" .
+asm:edit a rdf:Property ; rdfs:label "the edit kind of a translation" .
+asm:cost a rdf:Property ; rdfs:label "the edit's cost" .
+asm:fidelity a rdf:Property ; rdfs:label "the edit's fidelity" .
+
+asm:swap      a asm:Edit ; asm:cost 0 ; asm:fidelity "exact" .
+asm:collapse  a asm:Edit ; asm:cost 1 ; asm:fidelity "lossy" .
+asm:interpose a asm:Edit ; asm:cost 1 ; asm:fidelity "invented" .
+
+asm:zero  asm:word "zero"  ; asm:number 0 .
+asm:one   asm:word "one"   ; asm:number 1 .
+asm:two   asm:word "two"   ; asm:number 2 .
+asm:three asm:word "three" ; asm:number 3 .
+asm:four  asm:word "four"  ; asm:number 4 .
+asm:five  asm:word "five"  ; asm:number 5 .
+asm:six   asm:word "six"   ; asm:number 6 .
+asm:seven asm:word "seven" ; asm:number 7 .
+asm:eight asm:word "eight" ; asm:number 8 .
+asm:nine  asm:word "nine"  ; asm:number 9 .
+asm:ten   asm:word "ten"   ; asm:number 10 .

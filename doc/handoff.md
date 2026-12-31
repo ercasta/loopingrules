@@ -6,6 +6,72 @@ the docs map in [`README.md`](README.md).*
 
 ## Current tasks (pick one)
 
+- **NEXT — the assembler: the mid-run activation (2026-12-31).** `assemble.md` §3's six steps are all
+  built — **inventory ✔ / land ✔ / glue ✔ / adapt ✔ / check ✔ / configure ✔** — plus the **debug** (a
+  diagnostic judge machine, one judge pair per declared coordinate) and the **generic/domain split**. What
+  remains is the **mid-run activation** (§8): the assembler reachable by another pack *during a run* — a
+  judge diagnoses → an override proposer fires → the data write commits. Because assembly is now
+  **data-only** (§8 corrected), that commit is an ordinary **journaled state write**, not a model edit: no
+  version change. (A smaller residual: the glue's closure returns the *first* complete reading, not the
+  *cheapest* over all — a search among candidate readings.) Read [`assemble.md`](notes/assemble.md) §3.4,
+  §8, and the audited recap [`machine building machines.md`](notes/machine%20building%20machines.md) (what
+  is built, half, or planned).
+
+- **the assembler: the glue, adapt, configure, and data-only landings — done (2026-12-31).** The last
+  four of `assemble.md` §3's steps, and the correction that makes assembly a *state* write:
+  - **The glue** (`assemble.glue` / `edits_of`; `bench_assemble_glue.py`, green; `test_glue.py`, 11).
+    Where a requirement and its provider are stated in different shapes, insert a **reading** — a path in
+    the fixed **edit alphabet**, declared as **data** (`asm:swap` / `asm:collapse` / `asm:interpose` with
+    `asm:cost` / `asm:fidelity`; a `vocab:refines` edge is a swap, an `lr:Translation` tagged `asm:edit` a
+    collapse/interpose). A **bounded, monotone closure** finds the path and the cost (the edit distance
+    *we found*), and the **sample check** confirms it — the closure *orders* (cheap, coarse: it keys on
+    names, not on which node carries a value), the sample *decides* (the arrangement trap is refused). The
+    reading is **data**: `lr assemble` turns on the translation fallback (`lr:translations lr:depth N`) and
+    **defines nothing**.
+  - **Adapt** (`assemble.adapt` / `consumers` / `readings_pack`; `bench_assemble_adapt.py`, green;
+    `test_adapt.py`, 9). A reading's **home**: **local** by default (the requiring pack names the pack
+    holding the material), **lifted** only by the two triggers — **siblings** (neither side requires the
+    other, so neither may name the other) or a **second consumer** (the rent rule). An installed
+    **readings pack** (a `lr:library true` pack that *provides* the coordinate) is the home; failing one,
+    the **ask** — never a guessed pack (a reading pack nobody requires is the description-length trap).
+    The decision reads the signature and writes nothing.
+  - **Configure** (`assemble.config_of`; `bench_assemble_configure.py`, green; `test_configure.py`, 3).
+    The machine's **configuration surface**: the values the installed packs introduce (`lr:configures`)
+    with their **defaults** (`lr:default`), emitted as **data** — so the run stays mostly silent. A
+    configured value with no default is the **ask** (never a guessed default); the `game` pack now carries
+    `gm:caution lr:default 1` (and `gm:likes` is the ask).
+  - **The landings are data-only.** The one thing that made an assembled machine a *model* change was the
+    landed **judge** (`asm:landsPlace` wrote a `gm:playable` definition). That rule is now a **fixed piece
+    in the pack** (`examples/game-assembly/machine.ttl`), and the landings write only **values**
+    (`asm:falls true`) and markers. So an assembled machine adds **no definition**: the model is unchanged,
+    and assembly is a **journaled state write** — no version change, no tick change (`assemble.md` §8
+    corrected; the version pin belongs to *editing model files*, not to assembly). The assembled
+    four-in-a-row still plays the shipping app **exactly** (51 steps; `bench_assembly_pack`, green).
+  Suite **228 passed**; the `--check` benches green; `lr check` both apps.
+
+- **the generic/domain split — done (2026-12-31).** The assembler **tool** (`engine/loopingrules/assemble.py`)
+  was already **generic** (it keys on conventions, not a domain), but the shipped pack `examples/assembly`
+  mixed the assembler's own words with the game's. Now they are two packs, the same boundary as `gen_board`
+  (the generic *points*, the domain *provides*):
+  - **`examples/assembly`** — the assembler, **generic** (it names no domain, carries no landing, no tool):
+    the example check (`asm:Example` / `given` / `expects`), the debug (`asm:Coordinate` /
+    `asm:Expectation` / `missing` / `unfilled` / `reached`) and the voice mechanism (`asm:says` / `value` /
+    `word` / `number` and the number words, shared because they are generic). `lr:provides asm:Example ,
+    asm:Coordinate , asm:says`.
+  - **`examples/game-assembly`** — the **domain** pack: the game's description vocabulary
+    (`asm:GameDescription`, `asm:board` / `move` / `cols` / `rows` / `length` / `falls`, `asm:Place` /
+    `PlaceOnEmpty`), the game's voice, the **fixed rule** the data drives (`machine.ttl`: the landed
+    `gm:playable`, so a landing writes a *value*, never a rule), and the **landings** (`landings.ttl`,
+    moved, now writing data only). It `lr:provides asm:GameDescription , gm:playable` and
+    `lr:requires gd:Board , gd:Cell , gd:Line , gm:Game` plus the assembler's mechanism
+    (`asm:Example , asm:Coordinate , asm:says`), so the two packs' signatures **fit and earn their rent**.
+  The steps were done as stated: the files moved; `bench_assembly_pack` / `bench_assemble_{inventory,
+  examples}` / `test_assemble` now install **both** packs and read the landings from the domain one;
+  the split left `assemble.py` / `lr assemble` **unchanged** (`diagnostics` and the `asm:` expectations
+  are the assembler's own, so they stay). Green: the four `--check` benches (`bench_assembly_pack` proves the
+  split — the assembler names no domain, the domain carries the words and the two landings), suite
+  **213 passed**, `lr check` both apps.
+
 - **NEXT (2026-12-30) — the search + shape story: the two decisions, and the three wires it left.**
   The stated goal — *fully wire search and translations* — **landed**: a stalled tick **searches** the
   enabled readings and applies **one** winning action, recording the chain (`bab8a57`), and **judges
@@ -28,9 +94,9 @@ the docs map in [`README.md`](README.md).*
   [`interpretations.md`](notes/interpretations.md), [`shape_surface.md`](notes/shape_surface.md),
   [`translations.md`](notes/translations.md) §6/§9, and D60/D61.
 
-- **NEXT — the pack bootstrap; then "rules as triples" + a search pack.** The runtime bridge is
+- **NEXT — the pack series; then "rules as triples" + a search pack.** The runtime bridge is
   **built and wired** (`engine/loopingrules/mapping.py`, `nl.py`), so the live thread is the **packs**
-  (the bootstrap: **`boolean`** done, below; **lists/todos** and **planning** next) and the direction
+  (the series: **`boolean`** done, below; **lists/todos** and **planning** next) and the direction
   the games probes opened: make the **rule** first-class data — a graph pattern as **triples**, not a
   SPARQL string — so a variation is a **graph edit** and a generator can **search** the space. **It is
   not a general programming language: a rule is a *composition of waists*, each a *very limited
@@ -158,11 +224,85 @@ the docs map in [`README.md`](README.md).*
   `lr:configures` on `lr:Package` (`vocab.py`) — with `lint_signature` (`lint.py`, wired into
   `Engine.lint`): a **requires** nobody provides = an unanswerable request, a **provides** nobody requires
   = **no rent**. `tests/test_signature.py` (5); suite **185 passed**.
-  **Next — the bootstrap (in order):** (1) **adopt** the signature on the shipping packs (`turn` / `grid` /
-  `game` / `requests` / `boolean`) so the copy-paste has a home; (2) ship the **assembly pack** (the
-  description vocabulary + the landings + the `gen_board` **tool**) as a pack an app **references**;
-  (3) **author one pack from prose** end to end ([`pack_authoring.md`](notes/pack_authoring.md) §6–7: the
-  section parser + the registry + Terms compiled + `ModelEditor.edit` + both verifiers).
+  **The pack series, in order - landed (2026-12-31).** (1) **The signature, adopted on the shipping
+  packs.** `lr:provides` / `lr:requires` / `lr:configures` are on `turn` / `grid` / `game` /
+  `requests` / `boolean` and on the two apps, at the **cross-boundary** grain (class-level — "one line,
+  the shape class", `assemble.md` §9): `game` *requires* `gm:playable` and the app *provides* it, and
+  so on, so `lint_signature`'s **fit and rent** check is **clean** on both apps. The installed layer
+  copies are synced, and a test pins each `layers/<pack>/package.ttl` to its source — the copy-paste
+  now has a home. `test_signature.py` (+3). (2) **The assembly pack, shipped.** `examples/assembly` is
+  a library pack carrying the **description vocabulary** and the **landings**, and **transparent to
+  tools** — a piece that computes is a *tool*, and a tool belongs to its **domain pack** (the board's
+  `gen_board` stays in `grid`). `lr assemble` now reads landings from the project **and its installed
+  packs** (`assemble.landings_in`), so an app **references** the pack and ships only a *description*.
+  Making it
+  load as a layer needed `rl:Rule` to be a **definition** (a pack carrying landings is not blank-node
+  knowledge); a landing that does not apply stays `silent`, and the **ask** is when nothing lands
+  (`Assembly.ok`). `bench_assembly_pack.py --check` (green): four-in-a-row's hand-written judge is
+  dropped, the pack's landing lands it, and the assembled machine plays the shipping game **exactly**
+  (51 steps). `test_assemble.py` (+3). (3) **Authoring a pack from prose — the first slice (one
+  section, not the parse).** `engine/loopingrules/authordoc.py` + the registry meta-pack
+  `examples/authoring` (the section kinds as **data**). A markdown document parses into `au:Section` /
+  `au:Sentence`; the **same driver** routes a **fact** (→ the sheet, verified by the shapes, `nl.py`)
+  and a **definition** (→ a pack, shapes + author-lints); the **Terms** section compiles by an
+  explicit table (reuse a known term, propose a new one; a forward reference is a lint); the emit is
+  plain Turtle that loads; the **meaning verifier** catches a deliberately wrong definition (the
+  `accrual-check` pattern, D44); an unknown heading or an unresolved line is an **`lr:Clarify`**;
+  determinism (same document → same bytes) and non-interference (a run is unchanged) hold.
+  `bench_authoring_pack.py --check` (green). (4) **The semantic parse — authoring *from prose*.** The
+  same driver now takes a **bridge** (`mapping.py`, the packs are the grammar): a sentence under a
+  section parses to a **shape** (`authordoc.interpret`), with its **evidence** (the shape, the cues,
+  the terms, a shape's unfilled ports), and **lowers** to the packs' own terms (§4; `a request wants
+  who is winning the most` → `req:Request req:wants gm:mostWins`). One shape, or a conjunction's set,
+  is a proposal; a **gap** or a genuine **ambiguity** is an ask. `bench_authoring_parse.py --check`
+  (green): precision@1 **1.00**, no confident misparse, the gaps ask, the parse deterministic.
+  `test_authordoc.py` (13). Suite **204 passed**; the `--check` benches green; `lr check` both apps.
+  **Deferred:** a committed runnable assembly demo app (one more full layer copy is exactly what the
+  signature means to retire); the richer **compose** (templates, roles bound) and the remaining
+  sections (*Judges*, *Operations*, *Values*); the `lr:extends`
+  version pin and **lock** (`pack_authoring.md` §3).
+
+- **the assembler's check — examples (2026-12-31, uncommitted).** `assemble.md` §3's six steps
+  (inventory / land / glue / adapt / check / configure) were half-built — *land* and *ask*; this lands
+  the **check**. A description carries **examples** (`asm:Example`; `asm:given` = facts for the sheet,
+  `asm:expects` = triples that must hold after the machine runs to rest), and `lr assemble` runs each on
+  the assembled machine in a **scratch copy** (never the project) and reports — a failed expectation is
+  a finding, the verb exits 1. It is the `accrual-check` pattern (D44) carried by the description: an
+  **instance** is where a connection that *connects* but lies becomes visible (`assemble.md` §6), and it
+  is the **objective** a variation search would be scored against. `bench_assemble_examples.py --check`
+  (green): a good example passes, a wrong expectation is caught (the confident-wrong), the check never
+  touches the project. `test_assemble.py` (+2). **And the inventory** (`assemble.py`,
+  `bench_assemble_inventory.py --check`, green): the packs' signatures (`lr:provides` / `lr:requires`) read
+  as a **greedy, monotone fit** — an unmet requirement (an unanswerable request) and a dead name (no rent)
+  — reported by `lr assemble` before it lands. `test_assemble.py` (+2; suite **208 passed**). **Next:**
+  the **glue** (adapters — the three primitives as templates, a bounded search, the sample check) and
+  **configure**. **Design (raised 2026-12-31):** the assembler's **debug / analysis** — what should
+  *guide* the variation search instead of mutating blindly — is to be **judges and actions**, not code
+  (`assemble.md` §2: the assembler is built from the same parts). It hits a known wall: the engine's
+  judges read the **view**, while the machine's parts (operations, judges, and the signatures on
+  `lr:Package`) are the **model** — the long-standing open point, *a judge cannot read the model's own
+  triples about an operation*. So the first question is how the analysis **sees** the parts: expose the
+  model to a judge (a read-set change, D57), or a **tool** projects the parts into knowledge the judges
+  read.
+- **the assembler's debug — a diagnostic judge machine (2026-12-31, uncommitted).** The engine is a
+  **blackboard** (the sheet is the state, the tick the only control flow), so an assembled machine's
+  *work* is already **data**, and a second machine made of **judges** can read it and diagnose — with no
+  Python analysis and no read of the first machine's definitions (`assemble.md` §2: the assembler is
+  built from the same parts; §6: apply it to a sample). The probe `bench_assemble_diagnose.py --check`
+  (green): a one-hop machine reaches `ex:b` toward a goal `ex:c`; the diagnostic judges derive
+  `?ex asm:missing true` (the expectation not reached), `?s asm:unfilled ex:reaches` (the **residual**
+  coordinate — what the miner wants), and `?ex asm:reached ex:b` (what it *did* reach, the backwards
+  reading); a passing goal is left quiet. **Finding (a wall, and it's the useful one):** a diagnostic
+  judge over a **dynamic** coordinate reads ALL and is **refused** (D38, "reads the triples it makes"),
+  so the diagnosis must **name** its coordinate — which is exactly what lets the assembler **land one
+  judge per declared coordinate** (the diagnostic machine is itself assembled). `test_diagnose.py` (3).
+  **Landed (2026-12-31):** `assemble.diagnostics(description)` — for each declared coordinate
+  (`?c a asm:Coordinate`) the assembler writes **two judges** (the residual, and what was reached),
+  through the **compute** grade (`assemble.md` §10: a `when / then` cannot negate an *absence*, nor mint
+  one judge per coordinate), each **naming** its coordinate; `lr assemble` writes them with the machine,
+  and the landed judges derive the diagnosis (`bench_assemble_diagnose.py` Part 5, green; `test_diagnose.py`
+  +2; suite **213 passed**). **Next:** the **glue** (adapters: the three primitives as templates, a
+  bounded search, the sample check) and **configure** (name the run-time values).
 
 - **the search over readings — design + probe, done (2026-12-30, uncommitted).** Three things the
   tic-tac-toe / cow-game conversation settled, in a new note [`interpretations.md`](notes/interpretations.md):
@@ -266,7 +406,7 @@ the docs map in [`README.md`](README.md).*
   **packs** on the operand ladder (roles → property subsumption → reified propositions).
 
 - **the boolean pack — and/or/not over predicates — done (2026-12-29, uncommitted).** The first pack of
-  the bootstrap ([`boolean.md`](notes/boolean.md)). A domain declares a `bool:And` / `Or` / `Not`
+  the series ([`boolean.md`](notes/boolean.md)). A domain declares a `bool:And` / `Or` / `Not`
   expression over **predicates** (`bool:operand`); the engine compiles one ordinary `lr:Judge` per
   expression writing `?s <expr> true` when it holds — constant predicates, so read sets stay bounded,
   and the result joins the derived layer with **no change to matching** (like subsumption). An operand

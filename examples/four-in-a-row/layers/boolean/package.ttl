@@ -1,10 +1,15 @@
 @prefix lr:      <https://loopingrules.org/ns#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix bool:    <https://loopingrules.org/bool#> .
 
+# The signature (doc/notes/waists.md §14): one line -- the shape class `bool:Boolean`. A domain
+# declares its expressions (`bool:And` / `bool:Or` / `bool:Not`) and requires this; an operand is any
+# predicate, so the pack needs nothing and "works with everything".
 <urn:lr:package:boolean> a lr:Package ;
   dcterms:title "boolean" ;
   lr:version "0.1.0" ;
   lr:library true ;
   dcterms:description "Boolean algebra over predicates: declare a bool:And / bool:Or / bool:Not expression and the engine derives it. An operand is any predicate, so the pack works over every domain." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
-  dcterms:license "MIT" .
+  dcterms:license "MIT" ;
+  lr:provides bool:Boolean .

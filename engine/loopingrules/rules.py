@@ -21,12 +21,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from rdflib import Graph, Namespace, RDF, URIRef
+from rdflib import Graph, RDF, URIRef
 from rdflib.collection import Collection
 
 from .readsets import ALL
+from .vocab import RL
 
-RL = Namespace("https://loopingrules.org/rl#")
 _VAR_PREFIX = str(RL) + "v:"           # a variable IRI: rl:v:c  ->  <...#v:c>
 _PLAIN = ("add", "remove")
 _SHAPE = ("swap", "collapse", "interpose")

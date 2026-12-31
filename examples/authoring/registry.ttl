@@ -1,0 +1,34 @@
+@prefix au:   <https://loopingrules.org/authoring#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# The **section kinds** (doc/notes/pack_authoring.md §2): the closed list of headings an authoring
+# document may use. Each declares the *element kind* it compiles to (`au:kind`), the *layer* it targets
+# (`au:target`), its *verifier* (`au:verifier`), and its heading **aliases**. Shared by every domain,
+# so it is a small, stable meta-pack (`grounding.md` §5): the registry lives **outside the query
+# graphs** (a lint asserts no runtime rule reads it), and a *domain-specific* section lives with the
+# domain pack that owns the class until a second consumer needs it.
+
+au:Section a rdfs:Class ; rdfs:label "a section" ;
+  rdfs:comment "a heading an authoring document may use, and what it compiles to" .
+au:kind      a rdf:Property ; rdfs:label "element kind" .
+au:target    a rdf:Property ; rdfs:label "target layer" .
+au:verifier  a rdf:Property ; rdfs:label "verifier" .
+au:alias     a rdf:Property ; rdfs:label "heading alias" .
+
+au:Vocabulary a au:ElementKind ; rdfs:label "vocabulary" .
+au:Fact       a au:ElementKind ; rdfs:label "fact" .
+au:Pack  a au:Target ; rdfs:label "pack" .
+au:Sheet a au:Target ; rdfs:label "sheet" .
+au:ShapesAndLints a au:Verifier ; rdfs:label "shapes + author-lints" .
+au:Shapes         a au:Verifier ; rdfs:label "shapes" .
+
+au:Terms a au:Section ; rdfs:label "Terms" ;
+  rdfs:comment "the vocabulary: a class, a kind of, a property, a role binding" ;
+  au:kind au:Vocabulary ; au:target au:Pack ; au:verifier au:ShapesAndLints ;
+  au:alias "Terms" , "Vocabulary" , "Concepts" .
+
+au:Facts a au:Section ; rdfs:label "Facts" ;
+  rdfs:comment "a statement about the focus: lowered onto its shape and put in the sheet" ;
+  au:kind au:Fact ; au:target au:Sheet ; au:verifier au:Shapes ;
+  au:alias "Facts" , "Data" .

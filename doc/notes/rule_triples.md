@@ -230,7 +230,7 @@ changed from strings to triples.
 
 ## 11. The driving packs: lists / todos, and planning
 
-If the rule surface is right, the two bootstrap packs are written almost entirely in it, with a small
+If the rule surface is right, the two packs of the series are written almost entirely in it, with a small
 tool for each aggregate.
 
 **lists / todos.** The waists: **membership**, **order** (a successor), **status** (open / done /

@@ -1,7 +1,15 @@
 # Authoring a pack from prose: the sectioned front door
 
 > **Design note** — discussion, not a decision. Started 2026-12-29, out of the knowledge-acquisition
-> conversation. It records what we mean to build and what each piece depends on; nothing here is built.
+> conversation. **The first slice is built** (§7): `engine/loopingrules/authordoc.py` + the registry
+> meta-pack `examples/authoring` — a document parses into sections, the **Terms** section compiles by an
+> explicit table, the emit loads, and both verifiers run (form: shapes + author-lints; meaning: a
+> validation corpus), with an unknown heading or an unresolved line an ask (`lr:Clarify`). **The semantic
+> parse is built too** (§4): a sentence parses to a **shape** drawn from the packs that exist
+> (`authordoc.interpret`), carries its **evidence** (the shape, the cues, the terms, the unfilled
+> ports), and lowers to the packs' own terms — a gap or a genuine ambiguity is an ask; the probe is
+> `bench_authoring_parse.py`. Open: the richer **compose** (templates, roles bound), and the remaining
+> sections (*Judges*, *Operations*, *Values*); the sections below record what each piece depends on.
 
 *Read it with [`domino.md`](domino.md) (judges, action proposers, operations — the shapes a pack is
 made of), [`slm.md`](slm.md) §1/§4 (English → packs, and what authoring and runtime input share),

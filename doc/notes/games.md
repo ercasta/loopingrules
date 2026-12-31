@@ -2,7 +2,7 @@
 
 > **Design note** — discussion, not a decision. The probe is built (`bench_slide.py --check`).
 
-*Written 2026-12-29, out of the pack-bootstrap and the m,n,k exercise ([`mnk.md`](mnk.md),
+*Written 2026-12-29, out of the pack series and the m,n,k exercise ([`mnk.md`](mnk.md),
 [`ask.md`](ask.md), [`waists.md`](waists.md), [`patterns.md`](patterns.md) §2/§5). Games are the
 system's clearest testbed — crisp moves, crisp wins — so they are the honest place to ask what the
 system is *for*.*

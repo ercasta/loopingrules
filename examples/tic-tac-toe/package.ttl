@@ -1,9 +1,20 @@
 @prefix lr:      <https://loopingrules.org/ns#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix gm:      <https://loopingrules.org/game#> .
+@prefix gd:      <https://loopingrules.org/grid#> .
+@prefix tn:      <https://loopingrules.org/turn#> .
+@prefix req:     <https://loopingrules.org/request#> .
+@prefix bool:    <https://loopingrules.org/bool#> .
 
+# The signature (doc/notes/waists.md §14): the app *provides* the one coordinate no pack can guess
+# (`gm:playable`) and *requires* the packs it is lowered onto, so its dependencies are declared, not
+# copy-pasted.
 <urn:lr:package:tic-tac-toe> a lr:Package ;
   dcterms:title "tic-tac-toe" ;
   lr:version "0.1.0" ;
   dcterms:description "Tic-tac-toe, lowered onto the inner packs turn, grid and game. This app carries only the board (m, n, k) and one rule: an empty cell is playable." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
-  dcterms:license "MIT" .
+  dcterms:license "MIT" ;
+  lr:provides gm:playable ;
+  lr:requires gm:Game , gm:mostWins , gd:Board , gd:Cell , gd:Line ,
+              tn:Player , tn:turnsPlayed , req:Request , bool:Boolean .

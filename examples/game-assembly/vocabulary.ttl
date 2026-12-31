@@ -1,0 +1,46 @@
+@prefix asm:  <https://loopingrules.org/assembly#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+
+# The **game domain's** description vocabulary (doc/notes/assemble.md §4): a game machine's
+# requirements, filled in. It is *not* yet a machine -- nothing runs from it until the assembler lands
+# the pieces. Its schema is a **shape** (a concrete description conforms to it), kept thin.
+#
+# This is the *domain* half of the split: the assembler itself (`examples/assembly`) is generic and
+# names no domain; a domain pack like this one ships its own description words and its landings, so
+# the assembler works with **any** thin pack and packs compose **across** domains.
+
+asm:GameDescription a sh:NodeShape ; rdfs:label "a game description" ;
+  rdfs:comment "a machine's requirements, filled in -- names a board and a move; not yet a machine" ;
+  sh:targetClass asm:GameDescription ;
+  sh:property [ sh:path asm:board ; sh:minCount 1 ; sh:maxCount 1 ] ;
+  sh:property [ sh:path asm:move  ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+# The words of a game description.
+asm:board  a rdf:Property ; rdfs:label "board" ;
+  rdfs:comment "the geometry the machine is played on" .
+asm:move   a rdf:Property ; rdfs:label "move" ;
+  rdfs:comment "how a piece is placed -- the requirement a landing supplies" .
+asm:cols   a rdf:Property ; rdfs:label "columns" .
+asm:rows   a rdf:Property ; rdfs:label "rows" .
+asm:length a rdf:Property ; rdfs:label "in a row" ;
+  rdfs:comment "the win length the board's lines are built for" .
+asm:falls  a rdf:Property ; rdfs:label "pieces fall" ;
+  rdfs:comment "the value a landing copies onto the board; the playable judge reads it" .
+asm:lands  a rdf:Property ; rdfs:label "lands" ;
+  rdfs:comment "which piece a landing produced for a requirement" .
+
+asm:Place a rdfs:Class ; rdfs:label "a place move" ;
+  rdfs:comment "a piece is placed on a cell; whether it falls is the description's value" .
+asm:PlaceOnEmpty a rdfs:Class ; rdfs:label "a place on an empty cell" ;
+  rdfs:comment "a piece stays where it is put (no falling value needed)" .
+
+# The pack's **voice** (doc/notes/assemble.md §10): the surfaces a prompt is lowered onto, as data,
+# so the parser reads no table in code. `?name` marks a hole whose words are the declared number words
+# (`asm:number`, shared in `examples/assembly`). The *mechanism* (`asm:says` / `asm:value`) is the
+# assembler's; these lines are the game's.
+asm:board  asm:says "?cols by ?rows" .
+asm:length asm:says "?n in a row" .
+asm:falls  asm:says "pieces fall" ; asm:value true .
+asm:stays  asm:says "pieces stay" ; asm:value false .

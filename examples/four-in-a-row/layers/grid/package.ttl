@@ -1,10 +1,13 @@
 @prefix lr:      <https://loopingrules.org/ns#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix gd:      <https://loopingrules.org/grid#> .
 
+# The signature (doc/notes/waists.md §14): a board, its cells, its lines, and how central a cell is.
 <urn:lr:package:grid> a lr:Package ;
   dcterms:title "grid" ;
   lr:version "0.1.0" ;
   lr:library true ;
   dcterms:description "The geometry of a rectangular board: cells at coordinates, and the lines of k in a row. Angles, not a game." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
-  dcterms:license "MIT" .
+  dcterms:license "MIT" ;
+  lr:provides gd:Board , gd:Cell , gd:Line , gd:degree .

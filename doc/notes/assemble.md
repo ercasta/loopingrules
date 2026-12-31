@@ -2,8 +2,34 @@
 
 > **Design note** — discussion, not a decision. **Built**: the probe slices
 > (`bench_assemble` / `bench_derive` / `bench_bind` / `bench_prompt`, all green) **and the fold** — the
-> assembler as a tool and a CLI verb (`engine/loopingrules/assemble.py`, `lr assemble`; `test_assemble.py`).
-> The rest is open. Written 2026-12-31, out of
+> assembler as a tool and a CLI verb (`engine/loopingrules/assemble.py`, `lr assemble`; `test_assemble.py`)
+> — **and shipped as a pack** (`examples/assembly`: the **generic** assembler — the example check, the
+> debug, the voice mechanism; **transparent to tools**, so the board's `gen_board` stays in `grid` — with
+> the game's words and landings split out into the **domain** pack `examples/game-assembly`, the same
+> boundary as `gen_board`; `lr assemble` reads the landings from the project *and its installed packs*;
+> `bench_assembly_pack.py`, green), so an app **references** both packs and ships only a description —
+> **and the check**: a description carries **examples** (`asm:given` / `asm:expects`), the assembler
+> runs the assembled machine on them (a scratch copy, never the project) and reports;
+> `bench_assemble_examples.py`, green — which is also the **objective** a variation search scores
+> against (§6) — **and its inventory**: the packs' signatures read as a greedy, monotone **fit**
+> (`bench_assemble_inventory.py`, green) — **and a diagnostic judge machine**: judges that observe the
+> assembled machine's work on the sheet and derive, *backwards*, what went wrong (`bench_assemble_diagnose.py`,
+> green; the diagnosis must **name** its coordinate — a dynamic predicate reads ALL and is refused,
+> D38 — which is what lets the assembler **land** one judge pair per declared coordinate, as a tool,
+> §10) — **and the glue**: a **reading** over the fixed **edit alphabet** (`asm:swap` / `asm:collapse` /
+> `asm:interpose`), found by a bounded closure and confirmed by a **sample** (`assemble.glue` /
+> `edits_of`; `bench_assemble_glue.py`, green) — **and adapt**: a reading's **home** — **local**, or **lifted**
+> to a shared **readings pack** (the **ask** when none is installed) (`assemble.adapt` / `consumers` /
+> `readings_pack`; `bench_assemble_adapt.py`, green) — **and configure**: the machine's **configuration
+> surface**, the `lr:configures` values with their `lr:default`s, the ask when none is supplied
+> (`assemble.config_of`; `bench_assemble_configure.py`, green).
+> **And the landings are data-only**: the rule a landing needs is a **fixed piece in the pack**
+> (`examples/game-assembly/machine.ttl`), and the landings write only **values** (`asm:falls`), so an
+> assembled machine adds **no definition** — the model is unchanged, and assembly is a journaled *state*
+> write (§8).
+> The rest is open — chiefly **adapt** (§4: an adapter when neither side may name the other) and the
+> mid-run activation (§8: a judge diagnoses → a proposer fires → the data write commits). Written
+> 2026-12-31, out of
 > the conversation on assembling and configuring machines. It is the **spine** that connects
 > [`assembly.md`](assembly.md) (the tower; the builder, §8), [`conflict.md`](conflict.md) (the choice's
 > home: engineer or tune), [`ask.md`](ask.md) / [`orchestration.md`](orchestration.md) (a goal as a
@@ -75,16 +101,33 @@ explicit):
    **reading** whose cost is the **edit distance** in the fixed edit alphabet — *swap* (exact),
    *collapse* (lossy), *interpose* (invented), over one vocabulary
    ([`bench_shape_language.py`](../../engine/benchmarks/bench_shape_language.py), D61). A cost-0 glue is a
-   **role binding** — the degenerate case ([`interpretations.md`](interpretations.md) §2).
+   **role binding** — the degenerate case ([`interpretations.md`](interpretations.md) §2). **Done**
+   (`assemble.glue` / `edits_of`; `bench_assemble_glue.py`, green): the alphabet is **data**
+   (`asm:swap` / `asm:collapse` / `asm:interpose` with `asm:cost` / `asm:fidelity`; a `vocab:refines` edge
+   is a swap, an `lr:Translation` tagged `asm:edit` a collapse/interpose), a **bounded, monotone closure**
+   finds the path and its cost, and the **sample check** confirms it — the closure *orders*, the sample
+   *decides* (the arrangement trap is refused). The reading is **data**: it names declared pieces
+   (`lr assemble` turns on the fallback, `lr:translations lr:depth N`, and defines nothing).
 4. **Adapt** — when a reading is not enough, lift the glue into an **adapter machine**: a shared readings
    pack both sides name. The trigger is a rule, not a feeling — a reading is **directional** (the requiring
    pack names the coordinate it requires), so an adapter is needed only when **neither side may name the
-   other**, or when a **second consumer** needs the same projection (the rent rule again).
+   other**, or when a **second consumer** needs the same projection (the rent rule again). **Done**
+   (`assemble.adapt` / `consumers` / `readings_pack`; `bench_assemble_adapt.py`, green): the reading is
+   **local** by default (the requiring pack names the pack holding the material), and is **lifted** only
+   by the two triggers — **siblings** (neither side requires the other) or a **second consumer** (rent).
+   An installed **readings pack** (a `lr:library true` pack that *provides* the coordinate) is the home;
+   failing one, the honest outcome is the **ask** — never a guessed pack. The decision reads the
+   signature and writes nothing (a reading pack nobody requires is the description-length trap).
+   **Remaining:** a *search* among several candidate readings (today the closure returns the first
+   complete path, not the cheapest over all).
 5. **Check** — the **connections** (§6).
 6. **Configure** — emit the machine **and its configuration surface**: the values the assembled machines
    introduced (`gm:caution`, `gm:likes`, `gd:degree`, thresholds), with defaults. This is how assembly
    delivers "prefer engineering to tuning": it **names** the few run-time preferences as values, so the
-   run stays mostly silent ([`conflict.md`](conflict.md)).
+   run stays mostly silent ([`conflict.md`](conflict.md)). **Done** (`assemble.config_of`;
+   `bench_assemble_configure.py`, green): the packs declare the values they introduce (`lr:configures`)
+   and their defaults (`lr:default`), `lr assemble` writes the surface as **data**, and a configured value
+   with **no** default is the **ask** — never a guessed default.
 
 ## 4. The intermediate: a description
 
@@ -176,11 +219,14 @@ the engine's own roles that is three steps, none of them new:
   return ([`interpretations.md`](interpretations.md) §6): **gated by approval, journaled, and checked**
   before it commits.
 
-Two seams to watch. The **content** stays data (parts and rules), so the loop stays pure — the engine runs
-the assembled machine but does not write its own rules; the *act* of assembling is the tool (D59), the
-project's standing line that *"the engine does not self-modify or search; the loop is a tool"*. And a
-runtime assembly **changes the run's version** — it must enter the journal and the lock, or replay breaks
-(D52). It is the promotion **D60 refused to do silently** for translations; here it is *sanctioned* because
+Two seams to watch. The **content** stays data: the assembler writes the machine's **data** (which board,
+whether pieces fall, the readings, the configuration surface) and **no definition** -- the rules it needs
+are fixed pieces in the packs, and a `when / then` landing lands *values*, never a rule (`game-assembly`'s
+`gm:playable` is a fixed pack rule; the landings write only `asm:falls`). So the *act* of assembling is a
+**journaled state write**, exactly like a move -- and so it **does not change the run's version**: replay
+rebuilds it from `seed + journal` (D52), and the model version is untouched. The version pin belongs to
+**editing model files** (an authoring act, D60's territory), **not** to assembly. The *form* of the act is
+still the tool seam (D59) -- *"the engine reads; it must not cause"* -- but what it causes is **state**, and
 it is explicit, approved and journaled.
 
 That gives a **repair ladder** — and its rungs are exactly the **four homes**, because a repair *is* a

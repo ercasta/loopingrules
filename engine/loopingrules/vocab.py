@@ -4,6 +4,13 @@ from rdflib import Namespace
 
 LR = Namespace("https://loopingrules.org/ns#")
 
+# The rule language (doc/notes/rule_triples.md) and the assembler's own vocabulary
+# (doc/notes/assemble.md). Both are read as *data* by tools (`rules.py`, `assemble.py`); the engine's
+# tick reads neither. A `rl:Rule` is a `when / then` pair; an `asm:` description is a machine's
+# requirements, filled in, and a landing turns a requirement into a piece.
+RL = Namespace("https://loopingrules.org/rl#")
+ASM = Namespace("https://loopingrules.org/assembly#")
+
 # Operation:   lr:where / lr:delete / lr:insert  (SPARQL fragments as strings),
 #              lr:params, lr:ensures ([ rdfs:label ; lr:ask ] or a string),
 #              lr:subject [ lr:param ; lr:class ] / lr:input [ lr:param ; lr:class ; lr:via ]:
@@ -32,13 +39,17 @@ LR = Namespace("https://loopingrules.org/ns#")
 # Channels (D25): a message is ?m lr:channel lr:in / lr:out, with optional
 #              lr:text, lr:replyTo; lr:Say is a plain text message (channels.py)
 # Checks (D29): an lr:out message of type lr:Finding makes `lr check` fail
+# Asks (authoring, doc/notes/pack_authoring.md §7): an lr:Clarify [ lr:text ; lr:about ] is a question
+#              the engine will not guess -- an unknown heading, an unresolved line; answering it
+#              resolves the ask (the ladder ends in stop, so it cannot deadlock)
 # Package:     lr:directEdits false = app mode: the sheet is read-only in the UI (D25)
 #              lr:validate false = the shapes don't guard; checked only on request (D41)
 #              lr:listen true = `lr serve` starts autopilot, listening (D45)
 #              lr:provides / lr:requires / lr:configures = the pack **signature**: what it gives,
-#              what it needs another pack to give, and the values it introduces for a run to set
-#              (doc/notes/assemble.md §9, waists.md §14). A lint checks the *fit* (a requires nobody
-#              provides) and the *rent* (a provides nobody requires); the assembler's inventory reads it.
+#              what it needs another pack to give, and the values it introduces for a run to set; a
+#              configured value's lr:default is the configuration surface `lr assemble` emits
+#              (doc/notes/assemble.md §3.6, §9, waists.md §14). A lint checks the *fit* (a requires
+#              nobody provides) and the *rent* (a provides nobody requires); the inventory reads it.
 # Goals (D16): a convention only, the engine gives them no meaning:
 #              goal classes are rdfs:subClassOf lr:Goal; achievement is lr:reached true
 

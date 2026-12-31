@@ -3,8 +3,8 @@
 > **Design note** — the first slice is built (`boolean.py`, the `boolean` pack, a probe on
 > tic-tac-toe). Discussion, not a decision.
 
-*Written 2026-12-29, out of the pack-bootstrap ([`subsumption.md`](subsumption.md) §6–§7,
-[`hubs.md`](hubs.md), [`matching.md`](matching.md)). The first pack of the bootstrap.*
+*Written 2026-12-29, out of the pack series ([`subsumption.md`](subsumption.md) §6–§7,
+[`hubs.md`](hubs.md), [`matching.md`](matching.md)). The first pack of the series.*
 
 ## 1. What it is
 

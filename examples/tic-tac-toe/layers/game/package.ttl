@@ -1,10 +1,26 @@
 @prefix lr:      <https://loopingrules.org/ns#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix gm:      <https://loopingrules.org/game#> .
+@prefix gd:      <https://loopingrules.org/grid#> .
+@prefix tn:      <https://loopingrules.org/turn#> .
+@prefix req:     <https://loopingrules.org/request#> .
 
+# The signature (doc/notes/waists.md §14, doc/notes/assemble.md §9): a game is built *on* a grid,
+# turns and requests, and it needs one coordinate no pack can guess -- `gm:playable`, which cells a
+# player may take next -- so it *requires* it and the app *provides* it. The values a run sets
+# (`gm:caution`, `gm:likes`) are its configuration surface.
 <urn:lr:package:game> a lr:Package ;
   dcterms:title "game" ;
   lr:version "0.1.0" ;
   lr:library true ;
   dcterms:description "Playing games: win, draw and threats derived from the moves, questions answered by judges, and three competing moves (win now, block, develop). Any line-wins game shares it." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
-  dcterms:license "MIT" .
+  dcterms:license "MIT" ;
+  lr:provides gm:Game , gm:mostWins ;
+  lr:requires gd:Board , gd:Cell , gd:Line , gd:degree , tn:Move , req:Request , req:Want , gm:playable ;
+  lr:configures gm:caution , gm:likes .
+
+# The run-time values, with a **default** (doc/notes/assemble.md §3.6): `lr assemble` names them and
+# their defaults as the machine's **configuration surface**, so the run stays mostly silent. A value a
+# player sets overrides the default; `gm:likes` has none (a player likes cells or not), so it is an ask.
+gm:caution lr:default 1 .

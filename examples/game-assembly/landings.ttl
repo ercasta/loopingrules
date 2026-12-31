@@ -1,0 +1,38 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rl:   <https://loopingrules.org/rl#> .
+@prefix asm:  <https://loopingrules.org/assembly#> .
+@prefix gm:   <https://loopingrules.org/game#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+
+# The **game** landings: `when / then` rules (doc/notes/rule_triples.md) that match a requirement of
+# the *description* and write **data** into the *machine*. `lr assemble` runs them over a description;
+# the landing **selected by the description** fires, and a landing that matches nothing is the *ask*.
+#
+# **Data only.** A landing writes values and markers -- never a rule. The machine's rule
+# (`machine.ttl`'s fixed `gm:playable`) reads the data. So an assembled machine adds **no definition**:
+# the model is unchanged, the run's version is unchanged, and the tick is untouched. (The compute grade
+# -- a board that must enumerate -- is a **tool**; a tool belongs to the **domain pack** that owns it:
+# the board's `gen_board.py` ships in `grid`.)
+#
+# Two grades here (doc/notes/assemble.md §10): **select** (a marker, and the value that says pieces
+# stay) and **bind** (the value the description carries, copied onto the board).
+
+# --- select: a piece placed on an empty cell stays where it is put --------------------------
+asm:landsPlaceOnEmpty a rl:Rule ; rl:law rl:Judge ;
+  rl:label "land: a place-on-empty move -> pieces stay (the fixed playable rule reads it)" ;
+  rl:when ( [ rl:s rl:v:d ; rl:p asm:move ; rl:o rl:v:m ]
+            [ rl:s rl:v:m ; rl:p rdf:type ; rl:o asm:PlaceOnEmpty ]
+            [ rl:s rl:v:d ; rl:p asm:board ; rl:o rl:v:b ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:b ; rl:p asm:falls ; rl:o false ] ]
+            [ rl:add [ rl:s rl:v:d ; rl:p asm:lands ; rl:o gm:playable ] ] ) .
+
+# --- bind: one generic rule, and the value copied in says whether pieces fall -----------------
+# The description says `asm:falls true` or `asm:falls false`; the landing **copies** the value onto the
+# board and the *same* fixed rule reads it. So N canned pieces collapse into **one rule plus a value**.
+asm:landsPlace a rl:Rule ; rl:law rl:Judge ;
+  rl:label "land: a place move -> the value that says whether pieces fall (read by the fixed rule)" ;
+  rl:when ( [ rl:s rl:v:d ; rl:p asm:board ; rl:o rl:v:b ]
+            [ rl:s rl:v:d ; rl:p asm:move  ; rl:o rl:v:m ]
+            [ rl:s rl:v:m ; rl:p asm:falls ; rl:o rl:v:f ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:b ; rl:p asm:falls ; rl:o rl:v:f ] ]
+            [ rl:add [ rl:s rl:v:d ; rl:p asm:lands ; rl:o gm:playable ] ] ) .

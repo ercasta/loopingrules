@@ -1,0 +1,15 @@
+@prefix lr:      <https://loopingrules.org/ns#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix au:      <https://loopingrules.org/authoring#> .
+
+# The shared authoring meta-pack (doc/notes/pack_authoring.md §2): the section kinds an authoring
+# document may use. It is the *registry* the document parser reads; it lives outside the query graphs
+# (no runtime rule reads it), so loading it changes no run.
+<urn:lr:package:authoring> a lr:Package ;
+  dcterms:title "authoring" ;
+  lr:version "0.1.0" ;
+  lr:library true ;
+  dcterms:description "The authoring registry: the section kinds (Terms, Facts, ...) a document may use, and what each compiles to. The front door of pack authoring from prose." ;
+  dcterms:creator "Antonio Castaldo D'Ursi" ;
+  dcterms:license "MIT" ;
+  lr:provides au:Section .

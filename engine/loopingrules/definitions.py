@@ -2,7 +2,8 @@
 
 Definitions are recognised by their type: the manifest (lr:Package), operations
 (lr:Operation), shapes (sh:NodeShape, sh:PropertyShape, or a subject with a SHACL
-target or sh:property / sh:path), judges (lr:Judge) and action proposers (lr:ActionProposer).
+target or sh:property / sh:path), judges (lr:Judge), action proposers (lr:ActionProposer),
+and rules (rl:Rule -- the assembler's landings, doc/notes/assemble.md).
 A definition includes the blank nodes reachable from it (sh:property [ … ], lr:consideration [ … ], …).
 Every other triple is knowledge: read-only facts beside the sheet.
 """
@@ -13,12 +14,12 @@ from dataclasses import dataclass, field
 
 from rdflib import RDF, BNode, Graph, Namespace, URIRef
 
-from .vocab import LR
+from .vocab import LR, RL
 
 SH = Namespace("http://www.w3.org/ns/shacl#")
 
 DEFINITION_TYPES = {LR.Package, LR.Operation, LR.Judge, LR.ActionProposer, LR.Translation,
-                    SH.NodeShape, SH.PropertyShape}
+                    RL.Rule, SH.NodeShape, SH.PropertyShape}
 SHAPE_PROPERTIES = {SH.targetClass, SH.targetNode, SH.targetSubjectsOf, SH.targetObjectsOf, SH.property, SH.path}
 
 

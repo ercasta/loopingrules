@@ -1,9 +1,19 @@
 @prefix lr:      <https://loopingrules.org/ns#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix gm:      <https://loopingrules.org/game#> .
+@prefix gd:      <https://loopingrules.org/grid#> .
+@prefix tn:      <https://loopingrules.org/turn#> .
+@prefix req:     <https://loopingrules.org/request#> .
+@prefix bool:    <https://loopingrules.org/bool#> .
 
+# The signature (doc/notes/waists.md §14): like tic-tac-toe, this app provides `gm:playable` (its own
+# falling rule) and requires the shared packs. It is the second consumer of turn / grid / game.
 <urn:lr:package:four-in-a-row> a lr:Package ;
   dcterms:title "four-in-a-row" ;
   lr:version "0.1.0" ;
   dcterms:description "Four in a row on a 7 by 6 board: the second consumer of the packs turn, grid and game, which it reuses unchanged. It adds only the board and the falling-piece rule." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
-  dcterms:license "MIT" .
+  dcterms:license "MIT" ;
+  lr:provides gm:playable ;
+  lr:requires gm:Game , gm:mostWins , gd:Board , gd:Cell , gd:Line ,
+              tn:Player , tn:turnsPlayed , req:Request , bool:Boolean .
