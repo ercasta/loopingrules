@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from typing import Callable, Iterator
+from weakref import WeakKeyDictionary
 
 from rdflib import Dataset, Graph, URIRef
 from rdflib.paths import Path
@@ -235,12 +236,42 @@ class Union(Graph):
         raise TypeError("the combined view is read-only: write to the sheet")
 
 
-def prologue(*graphs: Graph) -> str:
-    """SPARQL PREFIX declarations for every prefix bound in the given graphs."""
-    seen: dict[str, str] = {}
-    for g in graphs:
+_ns_cache: "WeakKeyDictionary[Graph, dict[str, str]]" = WeakKeyDictionary()
+_prologue_cache: "WeakKeyDictionary[Graph, str]" = WeakKeyDictionary()
+
+
+def _namespaces(g: Graph) -> dict[str, str]:
+    """A graph's prefixes as an ordered dict, computed once per graph. rdflib rebuilds the
+    namespace trie on every `namespaces()` walk, and the engine asks for the same block of
+    `PREFIX` lines hundreds of times a tick, so this is the cheap seam (dev-loop speed)."""
+    seen = _ns_cache.get(g)
+    if seen is None:
+        seen = {}
         for prefix, ns in g.namespaces():
             seen.setdefault(prefix, str(ns))
+        _ns_cache[g] = seen
+    return seen
+
+
+def forget_prefixes(*graphs: Graph) -> None:
+    """Drop cached prefixes for graphs whose bindings changed (the engine binds a few at load)."""
+    for g in graphs:
+        _ns_cache.pop(g, None)
+        _prologue_cache.pop(g, None)
+
+
+def prologue(*graphs: Graph) -> str:
+    """SPARQL PREFIX declarations for every prefix bound in the given graphs."""
+    if len(graphs) == 1:
+        text = _prologue_cache.get(graphs[0])
+        if text is None:
+            text = "".join(f"PREFIX {p}: <{ns}>\n" for p, ns in _namespaces(graphs[0]).items())
+            _prologue_cache[graphs[0]] = text
+        return text
+    seen: dict[str, str] = {}
+    for g in graphs:
+        for prefix, ns in _namespaces(g).items():
+            seen.setdefault(prefix, ns)
     return "".join(f"PREFIX {p}: <{ns}>\n" for p, ns in seen.items())
 
 

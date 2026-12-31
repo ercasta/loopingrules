@@ -46,17 +46,18 @@ def load(path: Path, name: str) -> object:
     """The object `name` in the Python file at `path` (a function, or any attribute).
     Imported once per (path, digest); a `name` may be dotted (`Class.method`)."""
     d = digest(path)
-    key = (str(path), d)
+    key = (str(path), d, name)
     if key in _CACHE:
         return _CACHE[key]
     modname = f"lr_algo_{d[:16]}"
-    spec = importlib.util.spec_from_file_location(modname, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"can't load {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[modname] = module
-    spec.loader.exec_module(module)
-    obj: object = module
+    if modname not in sys.modules:
+        spec = importlib.util.spec_from_file_location(modname, path)
+        if spec is None or spec.loader is None:
+            raise ImportError(f"can't load {path}")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[modname] = module
+        spec.loader.exec_module(module)
+    obj: object = sys.modules[modname]
     for part in name.split("."):
         obj = getattr(obj, part)
     _CACHE[key] = obj

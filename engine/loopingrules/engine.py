@@ -29,8 +29,8 @@ from .mirror import RdflibMatcher, make_mirror
 from .project import GEN, Project, mint
 from .readsets import affected, pattern_reads, touched
 from . import rules as rules_mod
-from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, apply_delta, prepared, prologue,
-                    recording_copy, select)
+from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, apply_delta, forget_prefixes,
+                    prepared, prologue, recording_copy, select)
 from .tools.shell import PendingCall, ShellTool, subprocess_executor
 from .tools.decl import Tool, ToolEffectError, load_tools
 from .translations import load_translations
@@ -119,6 +119,7 @@ class Engine:
     # --- model -----------------------------------------------------------
     def reload_model(self) -> None:
         """Sort the project's and the packs' triples into definitions and knowledge (D28)."""
+        forget_prefixes(self.project.sheet)  # this pass rebinds namespaces on the sheet
         self.sources: list[Source] = [source("project", None, self.project.model)]
         self.sources += [source(layer.name, layer.name, layer.graph) for layer in self.project.layers]
         problems = conflicts(self.sources)
@@ -219,6 +220,7 @@ class Engine:
                             for tx in self.project.journal[-self.memory_size:]} if self.memory_size else {})
         if self.memory_size:
             self.sheet.bind("mem", memory_mod.MEMORY_NS, override=False)
+        forget_prefixes(self.model, self.sheet)  # all load-time binds are done; cache afresh
         if self.mirror and len(self.memory):
             self.mirror.sync_memory(set(self.memory), set())
         # D38: a judge's triples are checked against the shapes only if a shape could

@@ -109,14 +109,20 @@ class Mirror:
         t = self.back.get(o)
         if t is not None:
             return t
+        # A term a query produced (a GROUP BY value, a fresh literal) is not in `back` yet:
+        # memoize it, or every construct that returns it builds a fresh rdflib term (the
+        # conversion dwarfs the query itself -- dev-loop speed).
         if isinstance(o, ox.NamedNode):
-            return URIRef(o.value)
-        if isinstance(o, ox.BlankNode):
-            return BNode(o.value)
-        if o.language:
-            return Literal(o.value, lang=o.language)
-        dt = o.datatype.value
-        return Literal(o.value, datatype=None if dt == _XSD_STRING else URIRef(dt))
+            t = URIRef(o.value)
+        elif isinstance(o, ox.BlankNode):
+            t = BNode(o.value)
+        elif o.language:
+            t = Literal(o.value, lang=o.language)
+        else:
+            dt = o.datatype.value
+            t = Literal(o.value, datatype=None if dt == _XSD_STRING else URIRef(dt))
+        self.back[o] = t
+        return t
 
     # --- sync ----------------------------------------------------------------
     def sync(self, sheet: Graph, view: Graph, change: tuple[set, set] | None = None) -> "Mirror":

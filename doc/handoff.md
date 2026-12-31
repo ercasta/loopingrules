@@ -20,32 +20,56 @@ landings; [`assemble.md`](notes/assemble.md), the audited recap
 code vocabulary and `pyast` / `sympy_eq` as **pure tools**) and a machine that **lowers, computes**
 (values in → value out through the **unchanged** `math` machine) **and catches a lie**, with a **loop as
 a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; a loop is *not* a refusal)
-— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the coordinate's semantics** (`bench_coordinate.py` — meaning is per-machine, normal *pluralism*; one *conflict* is MARKED: our evaluator floats and our comparer is exact on the same `math:div`, a tool misalignment to fix; composition needs a declared *reading* + a *sample*); **the repair ladder** — a judge diagnoses, a move decides, a journaled state write commits: rung 0 (`bench_loopbreaker.py`, damp a recurrence), rung 1 (`bench_configure.py`, change a value), rung 2 (`bench_midrun.py`, re-assemble mid-run); the **book / README front door** (`e131c8d`..`d506d39`). **Next (next session): a performance pass first** — make the engine fast, so every test and bench is fast — then the last core machine, `time` (the core machines so far: **`state`**, **`stock-flow`**, **`list`**, **`plan`**, all built 2026-12-31, below). See the **PERF FIRST** task.
+— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the coordinate's semantics** (`bench_coordinate.py` — meaning is per-machine, normal *pluralism*; one *conflict* is MARKED: our evaluator floats and our comparer is exact on the same `math:div`, a tool misalignment to fix; composition needs a declared *reading* + a *sample*); **the repair ladder** — a judge diagnoses, a move decides, a journaled state write commits: rung 0 (`bench_loopbreaker.py`, damp a recurrence), rung 1 (`bench_configure.py`, change a value), rung 2 (`bench_midrun.py`, re-assemble mid-run); the **book / README front door** (`e131c8d`..`d506d39`). **Next (next session): a performance pass first** — make the engine fast, so every test and bench is fast — then the last core machine, `time` (the core machines so far: **`state`**, **`stock-flow`**, **`list`**, **`plan`**, all built 2026-12-31, below). See the **PERF FIRST** task. **Opened 2026-12-31:** the pass began with two safe wins and a bug fix, and the plan was **revised by measurement** — the derive is already incremental, and converting the judges off `lr:query` *regresses* 4× (they already run natively on the mirror). Read the PERF FIRST task before resuming.
 
 ## Current tasks (pick one)
 
-- **PERF FIRST (the next session): make the engine fast, so every test and bench is fast (2026-12-31).** The
-  goal is *development* speed: the suite is ~40 s, a bench seconds-to-minutes, and a tick is dominated by the
-  **substrate**, not the machine. The measurement lives in `engine/benchmarks/bench_profile.py --check` (add
-  it to the `--check` sweep): a shipping app's run, by module — `rdflib`'s term/namespace layer ~40%, the
-  engine's own Python ~15–40%, `pyparsing` (SPARQL **parsing**) ~3–13%, the **store** (`pyoxigraph`) **~0%**.
-  The aggregate's *substrate* is not the wall either: moving `state`'s aggregate from an external tool to an
-  in-process algorithm judge moved `bench_state` only 14.4 → 12.6 s. **The wall is the per-tick derive.** In
-  order, each measured:
+- **PERF FIRST: make the engine fast, so every test and bench is fast — measured, and the plan revised
+  (2026-12-31).** The goal is *development* speed: the suite is ~42 s, a bench seconds-to-minutes.
 
-  1. **Finish the SPARQL removal in the engine.** The *shipping* judges are still `lr:query` CONSTRUCTs run
-     by `rdflib`'s `graph.query` — a parse + algebra **per refresh**: `gm:judgeWin` / `Draw` / `Over` /
-     `Wins` / `WinningCell` / `BlockingCell`, `gd:judgeDegree`, the `compile.py` macros. Re-express them as
-     `when / then` patterns (the direct matcher `rules.match` already exists) and the *aggregates*
-     (`tn:turns`, `gm:wins`, `gd:degree`) as code, per [`rule_triples.md`](notes/rule_triples.md) §5.
-     **Falsifier:** `bench_profile` shows `pyparsing` + `graph.query` gone from the hot loop, and the same
-     facts / the same games hold — `bench_rule_triples` is the behavioural control.
-  2. **Make the derive incremental.** `refresh()` re-derives *every* judge each tick; recompute only the ones
-     whose reads changed — the read-set (D33/D57) + `mirror.py` direction. **Falsifier:** a tick's derive time
-     falls with the size of the change, and nothing else moves.
-  3. **Only then**, the `rdflib` term/store layer (~40%): a small indexed fact store, keeping `rdflib` at the
-     **boundary** (Turtle I/O + SHACL). It must *shrink* the engine (drop the SPARQL rendering and the graph
-     churn) or the meter ([`assembly.md`](notes/assembly.md) §5) fails.
+  **The measurement (warm runs, best of four; `cProfile` inflates but the shares hold).** Both shipping apps,
+  `Engine(...)+run` with the declared code trusted: tic-tac-toe ~0.68 → **0.61 s**, four-in-a-row ~3.4 →
+  **3.3 s**; the `bench_profile` split is unchanged (`rdflib` ~46%, the engine ~17%, `pyparsing` ~12% on ttt /
+  ~4% on c4, `pyoxigraph` ~0%). Two safe wins taken and kept: **`store.prologue` is memoized per graph** (the
+  same `PREFIX` block was built ~500×/run, walking rdflib's namespace trie each time) and **`mirror._from`
+  memoizes the rdflib term it builds from a query result**. A real **bug** fell out: `code.load`'s cache was
+  keyed on `(path, digest)` **without the function name**, so two judges sharing one file got the *first*
+  function — keyed on `(path, digest, name)` now.
+
+  **Step 2 (incremental derive) is already built.** `_derive` skips every judge whose `reads`/`writes` the
+  change does not touch (`readsets.affected`); measured on four-in-a-row, **8 of 13 judges run per move tick**
+  (the rest skipped), and on a move the ones that run genuinely read what changed (win / draw / over / wins /
+  threat). There is no further skip to find at the judge grain.
+
+  **Step 1 (convert the judges off `lr:query`) is a large regression, not a win — falsified by measurement.**
+  The shipping judges re-expressed as `when / then` patterns matched **directly** (`rules.match` over the
+  view) make four-in-a-row **3.4 → 13.5 s** (4×) and tic-tac-toe **0.61 → 1.36 s**; the aggregates-as-code half
+  is *neutral* (~3.58 s c4). **Why:** the judges already run **natively** — `Engine._construct` sends the
+  CONSTRUCT to the `pyoxigraph` mirror, so there is **no `pyparsing` and no `graph.query` in the judge hot
+  loop today**; the `pyparsing` share is one-time template/consideration parses. The direct matcher instead
+  does a nested-loop join over rdflib's `Union`/`Overlay`, far slower than the native query for the 7×6 threat
+  judges (two-level negation). So removing SPARQL from the judges is not a performance win at this substrate;
+  do it only with a **native** pattern matcher (a `Mirror.match(pattern)`, no string — the "mirror is the
+  incremental matcher it anticipates", [`rule_triples.md`](notes/rule_triples.md) §9) or after step 3.
+
+  **Where the derive cost actually is (four-in-a-row, `cProfile`):** `mirror.construct` self time ~1.5 s over
+  ~281 calls — the **native query evaluation** (~5 ms/judge), *not* term conversion (only 924 result triples in
+  the run). Around it: rdflib `triples` on `Union`/`Overlay` (~0.6 s), `pyshacl` (~0.7 s, ~14%), term/namespace
+  churn. Levers, by size: **(a) fewer / cheaper native judge queries per tick** (compile several judges into
+  one query; a Rete-style incremental match; move the tiny joins — `over`, `pending` — to the direct matcher,
+  where a 3-row index lookup beats an oxigraph round-trip); **(b) the `pyshacl` / rdflib overhead**; **(c) the
+  store** (step 3, unchanged).
+
+  **Built but *not* kept:** a `when / then` judge conversion was written and reverted (it regressed), and with
+  it a `rl:not` negation item (a correlated `FILTER NOT EXISTS`, tier F2, matched against SPARQL twins) — the
+  enabling piece for the conversion, left out until the conversion is worth doing.
+
+  **The original plan, for the record:** (1) re-express the shipping `lr:query` judges as `when / then` and the
+  aggregates (`tn:turns`, `gm:wins`, `gd:degree`) as code — *now known to regress unless the matcher is
+  native*; (2) make the derive incremental — *already built*; (3) the `rdflib` term/store layer (~46 %) and
+  `pyshacl`: a small indexed fact store, keeping `rdflib` at the **boundary** (Turtle I/O + SHACL); it must
+  *shrink* the engine (drop the SPARQL rendering and the graph churn) or the meter
+  ([`assembly.md`](notes/assembly.md) §5) fails.
 
   Dev-loop speed, separately (already partly done): a probe should not **spawn** a subprocess for a machine's
   aggregate — use the in-process tool call, or the **algorithm-judge** form (`state` is converted;
