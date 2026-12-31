@@ -1,0 +1,129 @@
+# The router: a prompt reaches the right machine
+
+> **Design note** — discussion, not a decision. Raised 2026-12-31. **First slice built**:
+> `loopingrules/router.py` (`contexts` / `route` / `verb`), `bench_router.py --check` (green) and
+> `test_router.py` (13). The findings are in §7.
+
+*The correction that started this: the **assembler** was called "the first pack" to process a prompt, and
+that is not true — the **router** is first. A prompt is a message to a **running machine** far more often
+than it is a description to assemble. "Place a token on the upper left corner" is a command to the
+tic-tac-toe **we just built**, not an assembly request; "who is winning the most?" is a question; only "a
+board seven by six, four in a row, and the pieces fall" is a description. So the pipeline is*
+
+> **prompt → route → (context + verb) → the context's own NL→structure**
+
+*and the assembler is only one of the destinations, not the first thing.*
+
+## 1. The gap today
+
+- `nl.py` lowers a sentence onto a **focus that is already given** (`convert(engine, sentence, focus)`);
+  nothing chooses the focus.
+- `mapping.py` builds **one flat lexicon** from the whole model — every pack's words in one bag, with no
+  per-machine split, so there is nothing to route *to*.
+- The only router is the **authoring** one (`authordoc.py`, [`pack_authoring.md`](pack_authoring.md) §4):
+  it routes a *document's* lines to **fact / definition / ask** by **section heading** — a *target*
+  router, not a *context* router. ([`slm.md`](slm.md) §2 sketches "route the intent"; the old **experts
+  router** over operation owners was retired with the old path.)
+
+So the missing first step is: given an utterance, **which machine is it for, and what does it want?**
+
+## 2. The router: one dial, a fixed part and a growing part
+
+A **context router**. Input: an utterance, in a system that has packs loaded and **machines on the
+sheet**. Output: a **context** (which machine) and a **verb** (what to do with it); then the context's
+**local vocabulary** does the lowering.
+
+| | the **fixed** part | the **growing** part |
+|---|---|---|
+| routing | a small **routing vocabulary** — the *kinds*: **command · question · description · definition · ask** — plus a few deictics | each **context's surface vocabulary**, derived **on the fly** |
+| lowering | the matcher ([`nl_mapping.md`](nl_mapping.md), `nl.py` / `semantic.py`) | the context's **local** words (`lr:input`) |
+
+The **verb** is the four verbs of [`assembly.md`](assembly.md) §2 plus the ask: **run** (a command or an
+observation about a running machine), **analyze / query** (a question), **assemble** (a description),
+**author** (a definition), **ask** (a gap or a genuine ambiguity). The kinds are the same fact /
+definition / ask spine [`pack_authoring.md`](pack_authoring.md) §4 already names, extended with **run**.
+
+## 3. The re-exposure: a context's vocabulary, computed on the fly
+
+**An assembly re-exposes at top level the vocabulary of its constituents** — and because the contexts are
+the **machines on the sheet**, that re-exposure is **derived**, not declared: it changes as machines are
+assembled.
+
+    a context's surface vocabulary =
+        the words (labels, altLabels, local names) of the concepts the context *touches*
+        — its nodes' types and predicates, followed transitively through the packs it uses (the
+        **re-exposure** of the constituent packs)
+      + the words of the context's **own instances** (its board, its cells, its players, its games).
+
+For an assembled game that is: {`game`, `grid`, `turn`, `requests`, `boolean`} — the packs it uses,
+re-exposed at top level — plus {its board's label, its cells, its players}. (`mapping.surfaces` already
+reads a term's words; `mapping.slot_surfaces` already folds in the hub roles bound to a slot, so the
+per-slot half of this exists.)
+
+## 4. Coarse → fine, and the blessing of dimensionality
+
+Routing is a **vocabulary match at a coarse level**, over a handful of contexts, and only then does the
+**local** parse run. The bet: a **small fixed** routing vocabulary plus the **dynamic** per-context
+vocabulary makes each step easy — with rich words the right context is **separable**, and a shared word
+is a genuine **ambiguity → descend a level, or ask** (never a silent wrong pick). Each step narrows, so a
+wrong route is not silently committed: the *local* parse fails on the wrong context.
+
+This is the same shape as the rest of the NL work ([`matching.md`](matching.md)'s cost,
+[`grounding.md`](grounding.md) §4–§5's *extract, don't invent; ask, don't guess*): route, at a cost, and
+**ask** on a gap or an ambiguity.
+
+## 5. The router is a pack (a role, like the assembler)
+
+By [`assemble.md`](assemble.md) §2 the router is a **role**, and a specific router is a **pack** that
+implements it: the small fixed **routing vocabulary** is data (the kinds and their cue words), the
+**contexts** are derived from the sheet, and a different strategy (a table, a lookup, a small classifier)
+is a *different pack with the same role*. The routing itself is a **read** — it picks a destination and
+writes nothing — so it needs no new engine class.
+
+## 6. Falsifiers
+
+- **precision@1** of the (context, verb) on held-out utterances.
+- the **shared-vocabulary** case — tic-tac-toe and four-in-a-row share *every* game word — must **ask**
+  (or descend by the instance labels: the board's own name), never pick.
+- the **fixed routing vocabulary stays small**; if it grows with the domains, the bet has failed and the
+  router is a table, not a language.
+- a **wrong route is caught** by the local parse → an ask, never a silent wrong edit.
+- **the re-exposure is real**: without it (a flat lexicon) the router cannot separate the contexts; the
+  probe shows the difference.
+
+## 7. The first slice (built)
+
+`engine/benchmarks/bench_router.py --check`, on a real app (`four-in-a-row`) with the assembler installed:
+**three destinations** whose vocabularies are derived **on the fly** — the **machine** (the game on the
+sheet), the **ask** (a question → the request waist), and the **assembler** (a description, from the
+`assembly` packs). A handful of utterances route to the right **(context, verb)** —
+
+    "place a piece in the middle column"                  -> the machine, command
+    "who is winning the most?"                            -> the ask, question
+    "a board seven by six, four in a row, and the pieces fall" -> the assembler, description
+
+— a shared-word utterance **asks**, and the chosen context's **local** vocabulary (`nl.py`) then
+lowers the command. Writes nothing (a read).
+
+**Built** (`loopingrules/router.py`: `contexts` / `route` / `verb`; `bench_router.py --check`, green;
+`test_router.py`, 13). On a sheet with **two machines** — four-in-a-row beside a tic-tac-toe board, the
+same packs, both assembled from data — the router derives four contexts and routes five utterances at
+**precision@1 5/5**; the two machines are separated by their **own** words (the board's label, the game's
+name), and a **shared** word ("place a piece in the game") is the honest **ask**. Three findings the cut
+forced, all recorded in the bench:
+
+- the per-context walk must stay on the machine's **own structure** — following every edge bleeds the two
+  games together through a **shared player** (`gm:likes` points at both boards' cells);
+- the fixed **kind** cues must not contain a **domain** word — "in a row" is the game's, and as a
+  description cue it misrouted a command; the router's cues are its own;
+- **no shipped pack declares an input path** (`lr:input true`) yet — only tests do — so the router picks
+  the machine but a *command* has nowhere to land. So the **next slice** is the machine's **input shape**
+  (a move for a game, `wants` for the ask), which `nl.py` already reads; the slice after is the router
+  **as a pack** (the fixed routing vocabulary as data). The **machine-vs-machine** case is already in the
+  probe: two games on one sheet, and the shared words ask.
+
+Read it with [`assembly.md`](assembly.md) §2 (the three faces and four verbs),
+[`nl_mapping.md`](nl_mapping.md) (the bridge), [`hubs.md`](hubs.md) §6 (a slot's surfaces),
+[`matching.md`](matching.md) (the cost), [`slm.md`](slm.md) §2 (route the intent),
+[`ask.md`](ask.md) (the question waist), [`pack_authoring.md`](pack_authoring.md) §4 (the target router),
+and [`assemble.md`](assemble.md) §2 (a role, not a primitive).

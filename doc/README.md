@@ -95,6 +95,12 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   assembler as a pack, the incomplete-requirement lowering, the glue and the adapt decision, the
   data-only machine — and the lines still ahead: judge/proposer activation, examples driving the
   search, and a search among candidate readings.
+- [`router.md`](notes/router.md) — **the router**: the *first* thing a prompt meets (not the assembler) —
+  which machine is it for, and what does it want? **Vocabulary-first** routing: a small fixed routing
+  vocabulary decides the verb, each context's **surface vocabulary** (derived on the fly, re-exposing the
+  packs it uses) decides the context, and a shared word is the honest **ask**. Built
+  (`loopingrules/router.py`; `bench_router.py` / `test_router.py`): two machines on one sheet, precision@1
+  5/5, and a shared word asks.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.
