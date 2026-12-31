@@ -14,6 +14,7 @@
 .lr-anim__stage {
   display: block;
   width: 100%;
+  aspect-ratio: var(--lr-anim-aspect, 1000 / 440);
   background: var(--md-default-bg-color, #fff);
   border-bottom: 1px solid color-mix(in srgb, var(--md-default-fg-color) 12%, transparent);
 }
@@ -141,6 +142,51 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* --- fullscreen -------------------------------------------------------------------------- */
+
+/* The button requests fullscreen on the whole figure, so the stage, the controls and the caption
+   all come along. The SVG keeps its aspect ratio via its viewBox (preserveAspectRatio "meet"), so
+   filling the box never distorts the drawing. */
+.lr-anim:fullscreen,
+.lr-anim:-webkit-full-screen {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--md-default-bg-color, #fff);
+}
+
+.lr-anim:fullscreen .lr-anim__stage,
+.lr-anim:-webkit-full-screen .lr-anim__stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  aspect-ratio: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 0;
+}
+
+.lr-anim:fullscreen .lr-anim__stage svg,
+.lr-anim:-webkit-full-screen .lr-anim__stage svg {
+  width: 100%;
+  height: 100%;
+}
+
+.lr-anim:fullscreen .lr-anim__caption,
+.lr-anim:-webkit-full-screen .lr-anim__caption {
+  font-size: 0.95rem;
+  min-height: 3em;
+}
+
+.lr-anim:fullscreen .lr-anim__controls,
+.lr-anim:-webkit-full-screen .lr-anim__controls {
+  padding: 0.5rem 0.75rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

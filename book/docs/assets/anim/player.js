@@ -93,7 +93,8 @@
     var spec = this.spec;
     var stage = document.createElement("div");
     stage.className = "lr-anim__stage";
-    stage.style.aspectRatio = spec.width + " / " + spec.height;
+    // Kept as a custom property (not an inline aspect-ratio) so fullscreen can override it.
+    this.host.style.setProperty("--lr-anim-aspect", spec.width + " / " + spec.height);
 
     var bar = document.createElement("div");
     bar.className = "lr-anim__controls";
@@ -103,7 +104,9 @@
       '<button class="lr-anim__btn lr-anim__btn--play" data-act="play" aria-label="Play" title="Play">&#9654; Play</button>' +
       '<button class="lr-anim__btn" data-act="next" aria-label="Next step" title="Next step">&rsaquo;</button>' +
       '<div class="lr-anim__dots" role="tablist" aria-label="Steps"></div>' +
-      '<span class="lr-anim__counter" aria-hidden="true"></span>';
+      '<span class="lr-anim__counter" aria-hidden="true"></span>' +
+      '<button class="lr-anim__btn lr-anim__btn--fs" data-act="fullscreen" ' +
+        'aria-label="Fullscreen" title="Fullscreen (f)">&#9974; Fullscreen</button>';
 
     var caption = document.createElement("figcaption");
     caption.className = "lr-anim__caption";
@@ -154,6 +157,11 @@
 
   Figure.prototype._wire = function () {
     var self = this;
+    var fsBtn = this.bar.querySelector('[data-act="fullscreen"]');
+    if (!(this.host.requestFullscreen || this.host.webkitRequestFullscreen || this.host.msRequestFullscreen)) {
+      if (fsBtn) fsBtn.style.display = "none";
+    }
+
     this.bar.addEventListener("click", function (ev) {
       var btn = ev.target.closest("[data-act]");
       if (!btn) return;
@@ -162,7 +170,48 @@
       else if (act === "prev") { self.pause(); self.render(self.index - 1, true); }
       else if (act === "next") { self.pause(); self.render(self.index + 1, true); }
       else if (act === "play") { self.toggle(); }
+      else if (act === "fullscreen") { self.toggleFullscreen(); }
     });
+
+    var onFs = function () { self._syncFullscreen(); };
+    document.addEventListener("fullscreenchange", onFs);
+    document.addEventListener("webkitfullscreenchange", onFs);
+    this.host.addEventListener("keydown", function (ev) {
+      if ((ev.key === "f" || ev.key === "F") && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        ev.preventDefault();
+        self.toggleFullscreen();
+      }
+    });
+    this._syncFullscreen();
+  };
+
+  Figure.prototype._fullscreenElement = function () {
+    return document.fullscreenElement || document.webkitFullscreenElement ||
+           document.msFullscreenElement || null;
+  };
+
+  Figure.prototype._isFullscreen = function () { return this._fullscreenElement() === this.host; };
+
+  Figure.prototype.toggleFullscreen = function () {
+    if (this._isFullscreen()) {
+      var exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+      if (exit) exit.call(document);
+      return;
+    }
+    var req = this.host.requestFullscreen || this.host.webkitRequestFullscreen || this.host.msRequestFullscreen;
+    if (req) {
+      var p = req.call(this.host);
+      if (p && typeof p.catch === "function") p.catch(function () {});
+    }
+  };
+
+  Figure.prototype._syncFullscreen = function () {
+    var on = this._isFullscreen();
+    var b = this.bar.querySelector('[data-act="fullscreen"]');
+    if (!b) return;
+    b.innerHTML = on ? "\u26F6 Exit" : "\u26F6 Fullscreen";
+    b.setAttribute("aria-label", on ? "Exit fullscreen" : "Fullscreen");
+    b.setAttribute("title", on ? "Exit fullscreen (Esc)" : "Fullscreen (f)");
   };
 
   Figure.prototype._autoplayWhenVisible = function () {
