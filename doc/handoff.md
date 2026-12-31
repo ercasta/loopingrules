@@ -935,6 +935,7 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
   audit with `python book/generate.py`.
 
 **Engine / misc**
+- **a toolchain bug (marked 2026-12-31) — do not swap a machine mid-datum.** Our `math:` tools are two machines over **one place** with **different behaviour**: `math_eval` (the runner) computes `math:add` / `math:div` as float, `sympy_eq` (the prover) as exact — so `0.1 + 0.2 = 0.3` is false to one and true to the other, and `bench_printer` swaps them mid-chain (it proves exact, runs float). The engine provides **no** meaning — a shape means what a *beholder* makes of it (a diamond to a geologist and a jeweller) — so this is **not** a semantics to canonicalise: the fix is a **composer's rule** at the **pack / probe** level — name the elements distinctly (`math:floatDiv`) and make the printer prove with the machine it runs. `bench_coordinate.py` shows the crack; `test_coordinate.py` pins it.
 - the **MCP server** (D25): tools post to `lr:in`, read `lr:out`, run; direct edits per project still
   to build.
 - **SHACL's cost** — a native checker for the local subset `split_shapes` already identifies; pySHACL

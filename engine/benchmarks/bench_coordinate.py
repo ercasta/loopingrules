@@ -1,25 +1,27 @@
-"""bench_coordinate -- one element, one meaning: is the shared `math:` coordinate a *shape* or a
-*meaning*? (doc/notes/code_machine.md §4-§5: "a shared element must mean the same everywhere";
-"money is Decimal ... declare or refuse").
+"""bench_coordinate -- one shape, and the meaning is the beholder's (doc/notes/code_machine.md §4-§5).
 
     engine/.venv/Scripts/python engine/benchmarks/bench_coordinate.py --check
 
-The M+N story shares the `math:` coordinate between domains -- but our test used the *same* float
-expression in both, so it never asked whether an element **means** the same thing everywhere. This
-probe asks, and finds that it does not, today:
+The M+N story shares the `math:` coordinate between domains. This probe asks whether the elements "mean
+the same everywhere" -- and *measures* the answer, without proposing any engine mechanism, because the
+engine provides no meaning. **A diamond is a diamond; a geologist and a jeweller mean different things
+by it.** So it is **normal** that machines give `math:div` different meanings -- the substrate is
+uniform and open for exactly that, and composition is *syntactic* (a shared **place**). End-to-end
+consistency is the **composer's**: *keep one machine per datum*.
 
-  - `math_eval` (the machine that *runs*) computes `math:add` / `math:div` as **float**;
+What the probe measures, then, is a **bug in our own toolchain**, not a semantics to canonicalise:
+
+  - `math_eval` (the machine that *runs*) computes `math:add` / `math:eq` as **float**;
   - `sympy_eq` (the machine that *proves*) computes them as **exact** rationals.
 
-So the *same element* means two things: `0.1 + 0.2 = 0.3` is **false** to the evaluator and **true** to
-the comparer. For a game that is fine; for **money** (`Decimal`, "round once") it is a wrong cent. The
-note's answer is **declare or refuse** -- a domain declares the meaning it needs, the machine honours it,
-and a goal whose meaning is undeclared is **refused**, never silently floated.
+So the two disagree on `0.1 + 0.2 = 0.3` -- two machines claiming **one place** with different behaviour,
+and `bench_printer` **swaps them mid-datum** (it proves exact, runs float). The fix is a **composer's
+rule** -- never swap a machine mid-chain, applied at the pack/probe level -- not an engine feature.
 
 Falsifiers, in `--check`:
-  F1  the crack is not real: the evaluator and the comparer agree (then nothing is at stake).
-  F2  the declaration does not fix it: a goal that *declares* exact still floats.
-  F3  a change of meaning is silent: an element with no declared semantics yields a value anyway.
+  F1  the crack is not real: the two machines agree (then nothing is at stake).
+  F2  a chain cannot keep one machine per datum (the composer cannot pick a machine and honour it).
+  F3  a chain with no machine for an element yields a value anyway (it should refuse).
 """
 
 from __future__ import annotations
@@ -137,7 +139,7 @@ def run() -> bool:
           f"{crack}\n")
     ok = ok and crack
 
-    print("Part 2 -- declare: the element says what it means, and the goal says what it needs [F2]\n")
+    print("Part 2 -- a chain keeps one machine per datum: exact for money, float for the game [F2]\n")
     full = _graph(GOALS + DECLARED)
     money = declared(full, URIRef("urn:mn:cmp"), "exact")      # money: exact, round once
     game = declared(full, URIRef("urn:mn:fcmp"), "float")      # the game: its own float element
@@ -145,11 +147,11 @@ def run() -> bool:
     print(f"    the money goal, `exact` (math:add / math:eq): {money}  -- and it agrees with the proof: "
           f"{agrees}")
     print(f"    the game goal, `float` (its OWN mn:floatAdd / mn:floatEq): {game}")
-    print(f"    -> each element means one thing, and the declared goal is honoured [F2]: "
+    print(f"    -> each chain keeps its own machine, and the machine is honoured [F2]: "
           f"{agrees and game is False}\n")
     ok = ok and agrees and game is False
 
-    print("Part 3 -- refuse: no declared meaning, no value (never a silent float) [F3]\n")
+    print("Part 3 -- no machine for the element, no value (refuse, never a silent float) [F3]\n")
     try:
         declared(full, URIRef("urn:mn:odd"), "exact")
         refused = False
@@ -160,23 +162,25 @@ def run() -> bool:
     ok = ok and refused
 
     print("The ledger\n")
-    print("    the answer to 'must mean the same everywhere' is: **it does not, today**. `math:` is a")
-    print("    *shape*; the two machines we ship already read one element two ways (float / exact), so")
-    print("    the coordinate is ambiguous and, for money, wrong. The note's fix is **declare or refuse**:")
-    print("    an element declares its meaning (`mn:semantics`), a goal declares the meaning it needs,")
-    print("    and the machine honours it -- or refuses. A domain that needs another semantics uses")
-    print("    **another element**, never a reinterpretation. This is a slice of *data*, not engine code:")
-    print("    element meanings and goal needs, both declared.\n")
+    print("    measured, not proposed: one shape, and the meaning is the beholder's. A diamond is a")
+    print("    diamond; a geologist and a jeweller mean different things by it -- so machines giving")
+    print("    `math:div` different meanings is normal, and the substrate is uniform and open for")
+    print("    exactly that. What is NOT normal is our own toolchain: `math_eval` (float) and")
+    print("    `sympy_eq` (exact) are two machines claiming the SAME place with different behaviour,")
+    print("    and the printer swaps them mid-datum (proves exact, runs float). That is the bug to")
+    print("    fix -- a chain keeps ONE machine per datum -- and it is a *composer's* rule, not an")
+    print("    engine feature. The engine stays agnostic: compose places, run deterministically,")
+    print("    show the interface.\n")
 
-    print("PASS: the coordinate is a shape, the two shipped machines disagree, and declare-or-refuse fixes it"
-          if ok else "FAIL: the coordinate's meaning was not exposed, fixed, or refused.")
+    print("PASS: the crack is measured -- one place, two machines; the fix is a composer's rule"
+          if ok else "FAIL: the crack was not exposed.")
     if ok:
-        print("  -- 'the value is shared' really means 'the shape is shared'; the meaning must be declared.")
+        print("  -- meaning is the beholder's; keep one machine per datum, and never swap mid-chain.")
     return ok
 
 
 def check() -> int:
-    print("bench_coordinate -- one element, one meaning; declare or refuse (code_machine.md §4-§5)\n")
+    print("bench_coordinate -- one shape, the meaning is the beholder's (code_machine.md §4-§5)\n")
     return 0 if run() else 1
 
 
