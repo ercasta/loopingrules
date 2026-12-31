@@ -20,9 +20,37 @@ landings; [`assemble.md`](notes/assemble.md), the audited recap
 code vocabulary and `pyast` / `sympy_eq` as **pure tools**) and a machine that **lowers, computes**
 (values in → value out through the **unchanged** `math` machine) **and catches a lie**, with a **loop as
 a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; a loop is *not* a refusal)
-— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the coordinate's semantics** (`bench_coordinate.py` — meaning is per-machine, normal *pluralism*; one *conflict* is MARKED: our evaluator floats and our comparer is exact on the same `math:div`, a tool misalignment to fix; composition needs a declared *reading* + a *sample*); **the repair ladder** — a judge diagnoses, a move decides, a journaled state write commits: rung 0 (`bench_loopbreaker.py`, damp a recurrence), rung 1 (`bench_configure.py`, change a value), rung 2 (`bench_midrun.py`, re-assemble mid-run); the **book / README front door** (`e131c8d`..`d506d39`). **Next (next session):** the last core machine — `time` — having started with **`state`**, **`stock-flow`**, **`list`** and **`plan`** (all built 2026-12-31, below); a core machine is a **library pack** (vocabulary + `when / then` rules + a **pure tool** for what the rules cannot express, and `lr:mayRun` for its commands), composing by place-sharing with a declared signature.
+— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the coordinate's semantics** (`bench_coordinate.py` — meaning is per-machine, normal *pluralism*; one *conflict* is MARKED: our evaluator floats and our comparer is exact on the same `math:div`, a tool misalignment to fix; composition needs a declared *reading* + a *sample*); **the repair ladder** — a judge diagnoses, a move decides, a journaled state write commits: rung 0 (`bench_loopbreaker.py`, damp a recurrence), rung 1 (`bench_configure.py`, change a value), rung 2 (`bench_midrun.py`, re-assemble mid-run); the **book / README front door** (`e131c8d`..`d506d39`). **Next (next session): a performance pass first** — make the engine fast, so every test and bench is fast — then the last core machine, `time` (the core machines so far: **`state`**, **`stock-flow`**, **`list`**, **`plan`**, all built 2026-12-31, below). See the **PERF FIRST** task.
 
 ## Current tasks (pick one)
+
+- **PERF FIRST (the next session): make the engine fast, so every test and bench is fast (2026-12-31).** The
+  goal is *development* speed: the suite is ~40 s, a bench seconds-to-minutes, and a tick is dominated by the
+  **substrate**, not the machine. The measurement lives in `engine/benchmarks/bench_profile.py --check` (add
+  it to the `--check` sweep): a shipping app's run, by module — `rdflib`'s term/namespace layer ~40%, the
+  engine's own Python ~15–40%, `pyparsing` (SPARQL **parsing**) ~3–13%, the **store** (`pyoxigraph`) **~0%**.
+  The aggregate's *substrate* is not the wall either: moving `state`'s aggregate from an external tool to an
+  in-process algorithm judge moved `bench_state` only 14.4 → 12.6 s. **The wall is the per-tick derive.** In
+  order, each measured:
+
+  1. **Finish the SPARQL removal in the engine.** The *shipping* judges are still `lr:query` CONSTRUCTs run
+     by `rdflib`'s `graph.query` — a parse + algebra **per refresh**: `gm:judgeWin` / `Draw` / `Over` /
+     `Wins` / `WinningCell` / `BlockingCell`, `gd:judgeDegree`, the `compile.py` macros. Re-express them as
+     `when / then` patterns (the direct matcher `rules.match` already exists) and the *aggregates*
+     (`tn:turns`, `gm:wins`, `gd:degree`) as code, per [`rule_triples.md`](notes/rule_triples.md) §5.
+     **Falsifier:** `bench_profile` shows `pyparsing` + `graph.query` gone from the hot loop, and the same
+     facts / the same games hold — `bench_rule_triples` is the behavioural control.
+  2. **Make the derive incremental.** `refresh()` re-derives *every* judge each tick; recompute only the ones
+     whose reads changed — the read-set (D33/D57) + `mirror.py` direction. **Falsifier:** a tick's derive time
+     falls with the size of the change, and nothing else moves.
+  3. **Only then**, the `rdflib` term/store layer (~40%): a small indexed fact store, keeping `rdflib` at the
+     **boundary** (Turtle I/O + SHACL). It must *shrink* the engine (drop the SPARQL rendering and the graph
+     churn) or the meter ([`assembly.md`](notes/assembly.md) §5) fails.
+
+  Dev-loop speed, separately (already partly done): a probe should not **spawn** a subprocess for a machine's
+  aggregate — use the in-process tool call, or the **algorithm-judge** form (`state` is converted;
+  `stock-flow` / `plan` still ship `lr:Tool`s and their probes drive them in process). Keep
+  `bench_profile.py` as the meter as the work proceeds; `bench_state.py` is the per-tick cost probe.
 
 - **the tower: `state`, the first core machine — done (2026-12-31).** The first of the core machines,
   and the one that subsumes `turn`. A **state** is a place that holds one value over a run: the pack
