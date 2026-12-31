@@ -10,4 +10,5 @@
   dcterms:description "The geometry of a rectangular board: cells at coordinates, and the lines of k in a row. Angles, not a game." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
   dcterms:license "MIT" ;
-  lr:provides gd:Board , gd:Cell , gd:Line , gd:degree .
+  lr:provides gd:Board , gd:Cell , gd:Line , gd:degree ;
+  lr:mayRun "python \"$LR_PROJECT/layers/grid/gen_board.py\" --base '{}' --prefix '{}' --cols '{}' --rows '{}' --win '{}'" .

@@ -12,4 +12,5 @@
   dcterms:description "Arithmetic as data: a math: expression (op / const / left / right) and its value, computed by a pure tool. The first core pack a domain stacks on." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
   dcterms:license "MIT" ;
-  lr:provides math:Expression , math:value .
+  lr:provides math:Expression , math:value ;
+  lr:mayRun "python -m loopingrules.tools.math_eval '{}'" .
