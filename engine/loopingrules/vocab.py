@@ -8,6 +8,12 @@ LR = Namespace("https://loopingrules.org/ns#")
 # (doc/notes/assemble.md). Both are read as *data* by tools (`rules.py`, `assemble.py`); the engine's
 # tick reads neither. A `rl:Rule` is a `when / then` pair; an `asm:` description is a machine's
 # requirements, filled in, and a landing turns a requirement into a piece.
+# The rule body is always `rl:`: rl:when (a list of triple patterns rl:s/rl:p/rl:o, and comparisons
+# `rl:s rl:op rl:o`), rl:then (rl:add / rl:remove / the shape edits), rl:introduces (the head
+# variables the engine mints, D8). An `lr:Judge` with `rl:when` is matched directly by the judge
+# machine (rules.py / judges.py); an `lr:ActionProposer` with `rl:when` is a scored **move**
+# (rules.read_action; `rl:consideration [ rl:when ; rl:weight ; rl:hard ; rl:value ]`, `rl:combine`,
+# `rl:priority`, `rl:threshold`, `rl:params`), and its `rl:value` is a small `math:` expression.
 RL = Namespace("https://loopingrules.org/rl#")
 ASM = Namespace("https://loopingrules.org/assembly#")
 

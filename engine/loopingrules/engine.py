@@ -22,11 +22,11 @@ from . import taxonomy
 from . import boolean as boolean_mod
 from . import compile as compile_mod
 from .operations import (Application, Operation, application_for, build, condition_violation, empty, holds,
-                         load_operations, match)
+                         load_operations, match, _app_id as app_id)
 from .reports import Record, TickReport
 from .lint import lint
 from .mirror import RdflibMatcher, make_mirror
-from .project import GEN, Project
+from .project import GEN, Project, mint
 from .readsets import affected, pattern_reads, touched
 from . import rules as rules_mod
 from .store import (NamedGraphs, NamedView, Overlay, RecordingStore, Union, apply_delta, prepared, prologue,
@@ -848,6 +848,19 @@ class Engine:
             else:
                 woken = tuple((d.name, d.comment) for d in self.judges
                               if d.iri in p.listens_to and self.derived.outputs.get(d.iri))
+            if p.is_rule:  # the `when / then` form: matched directly (doc/notes/rule_triples.md §6)
+                for binding, params, inserts, deletes in p.rule_candidates(base, mint):
+                    app = Application(app_id(p.operation, params), p.operation, params,
+                                      deletes, inserts, built=True)
+                    self._protect_knowledge([app])
+                    if not app.valid:
+                        continue
+                    if not tick.check(app, self.resulting_state(app, base), shacl=False):
+                        continue
+                    score = p.rule_score(base, binding, self.model)
+                    reasons = tuple(p.rule_breakdown(base, binding, self.model))
+                    out.append(Candidate(p, app, score, reasons, woken))
+                continue
             for app in match(base, p.operation, self.model, matcher):
                 build(app, base, self.model, matcher)
                 self._protect_knowledge([app])

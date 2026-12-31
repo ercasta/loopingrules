@@ -6,15 +6,15 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-Working tree **clean**; `main` pushed to `origin/main` (last `bdd6c17`). **Suite 290 passed; every
+Working tree **clean**; `main` pushed to `origin/main` (last `bdd6c17`). **Suite 297 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
 [`machine building machines.md`](notes/machine%20building%20machines.md)); the **router** started
 (`d306209`, `bdd6c17` — [`router.md`](notes/router.md)) **and its geometry vocabulary** (a position word
 → a cell); **the declared tool and its side-effect-free flag** (`lr:Tool` / `lr:pure`,
-`Engine.run_tool` — [`algorithm_tools.md`](notes/algorithm_tools.md) §10); **the rule surface, second
-slice** (a `when / then` judge the engine runs, and a comparison — [`rule_triples.md`](notes/rule_triples.md)
+`Engine.run_tool` — [`algorithm_tools.md`](notes/algorithm_tools.md) §10); **the rule surface** (a
+`when / then` **judge**, a **comparison**, and the `when / then` **move** — [`rule_triples.md`](notes/rule_triples.md)
 §2); the **book / README front door** (`e131c8d`..`d506d39`).
 
 ## Current tasks (pick one)
@@ -29,13 +29,21 @@ slice** (a `when / then` judge the engine runs, and a comparison — [`rule_trip
   `math` / `geometry` / `time` → `state` / `stock-flow` / `list` / `plan` → `requests` / `game`, then the
   two towers (tic-tac-toe as a **description**; software architecture over the **same** core). A
   **vocabulary for the assembly** (parts, places, landings) is needed, and the **router shares it**.
-  **First slice done (2026-12-31): the rule surface, second slice.** A rule is `when / then` **code**
-  written as triples, and the **judge machine** evaluates it in the sheet: a `when / then` `lr:Judge` (no
-  `lr:query`) is matched **directly** and its facts join the **derived layer** (`Engine._rule_judge`,
-  `rules.derive`), kept current by the read set; a **comparison** (`rl:op`) filters the condition like a
-  `FILTER`; a judge is **add-only**. `rules.py` / `judges.py` / `search.py`; `test_rules.py` (17),
-  `test_rule_judge.py` (6), `bench_rule_triples.py --check`. **Next, in order:** the **action** form (a
-  `when / then` move, with its score) and the **shape edits** (`swap` / `collapse` / `interpose`); then
+  **Done (2026-12-31): the rule surface — the judge form, the comparison, and the move.** A rule is
+  `when / then` **code** written as triples, and the **judge machine** evaluates it in the sheet:
+  a `when / then` `lr:Judge` (no `lr:query`) is matched **directly** and its facts join the **derived
+  layer** (`Engine._rule_judge`, `rules.derive`), kept current by the read set; a **comparison**
+  (`rl:op`) filters the condition like a `FILTER`; a judge is **add-only**. The **move** form is the
+  same shape with the law flipped: an `lr:ActionProposer` with `rl:when` is a scored change
+  (`rl:consideration [ rl:when … ; rl:weight ; rl:value ]`, a small `math:` expression for the value,
+  `rl:combine`,
+  `rl:priority`, `rl:params`) that **competes** and **commits**, and its `rl:introduces` names the head
+  variables the engine **mints** (a move creates its move, D8). `rules.py` / `judges.py` / `actions.py` /
+  `search.py`; `test_rules.py` (17), `test_rule_judge.py` (6), `test_rule_action.py` (7),
+  `bench_rule_triples.py --check`, `bench_rule_action.py --check`. **Next, in order:** the **`math`
+  pack** — the **first stacking test** — owning the `math:` vocabulary the action form's value already
+  uses, with a **math machine** (a pure tool / algorithm judge) that computes a `math:` expression, so a
+  pack **assembles math machines**; then the **shape edits** (`swap` / `collapse` / `interpose`); then
   the first core machine (`state`, which subsumes `turn`), written as `when / then` with its aggregates
   as **pure tools**. Read [`rule_triples.md`](notes/rule_triples.md) §2,
   [`assembly.md`](notes/assembly.md) §5/§7, [`algorithm_tools.md`](notes/algorithm_tools.md) §10.

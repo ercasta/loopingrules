@@ -44,7 +44,9 @@ from rdflib import BNode, Graph, RDF, RDFS, URIRef
 from .operations import Application, Condition, Operation, _check_pattern, _params, _template, holds
 from .security import check_query
 from .store import prepared, prologue
-from .vocab import LR
+from .vocab import LR, RL
+
+from . import rules as rules_mod
 
 COMBINE = ("sum", "avg", "product", "min", "max")
 NORMAL, OVERRIDE = "normal", "override"
@@ -81,6 +83,48 @@ class ActionProposer:
     threshold: float | None = None  # overrides the bucket's threshold
     layer: str | None = None
     comment: str = ""  # an authored gloss (rdfs:comment): the why, shown in an explanation
+    # The `when / then` form (doc/notes/rule_triples.md §6): a rules.Action, matched directly.
+    rule: object = None
+
+    @property
+    def is_rule(self) -> bool:
+        return self.rule is not None
+
+    def rule_candidates(self, view: Graph, mint) -> list[tuple]:
+        """The rule form's candidates for one state: `(binding, params, inserts, deletes)` per match of
+        the condition. The `rl:introduces` variables are **minted** afresh (D8) -- a move often creates
+        a node (its move). A candidate that changes nothing is dropped."""
+        out = []
+        for binding in rules_mod.match(self.rule.when, view):
+            fresh = {v: mint() for v in self.rule.introduces}
+            inserts, deletes = rules_mod.delta(self.rule, binding, fresh)
+            inserts = {t for t in inserts if t not in view}     # the *effective* change
+            deletes = {t for t in deletes if t in view}
+            if not inserts and not deletes:
+                continue
+            params = _ruled_params(self.rule, binding)
+            out.append((binding, params, inserts, deletes))
+        return out
+
+    def rule_breakdown(self, view: Graph, binding: dict, model: Graph) -> list[tuple[str, float]]:
+        """Each consideration's reason and contribution, over the action's bindings (a small pattern
+        matched under them, and its `rl:value` evaluated by the small evaluator over the *model*, where
+        the `math:` expression is declared)."""
+        out = []
+        for c in self.rule.considerations:
+            rows = rules_mod.match(c.pattern, view, initial=binding)
+            if not rows:
+                out.append((c.label or f"{len(c.pattern.triples)}-triple pattern", 0.0))
+                continue
+            if c.expr is None:
+                out.append((c.label or f"{len(c.pattern.triples)}-triple pattern", c.weight))
+                continue
+            value = max(rules_mod.evaluate(model, c.expr, {**binding, **row}) for row in rows)
+            out.append((c.label or "a value", c.weight * value))
+        return out
+
+    def rule_score(self, view: Graph, binding: dict, model: Graph) -> float:
+        return _squeeze(_combine(self.combine, [v for _r, v in self.rule_breakdown(view, binding, model)]))
 
     def breakdown(self, view: Graph, bindings: dict, prefixes: str) -> list[tuple[str, float]]:
         """Each consideration's reason (its label) and contribution: the score, pointed at piece by
@@ -151,6 +195,15 @@ def _local(iri) -> str:
     return str(iri).rsplit("#", 1)[-1].rsplit("/", 1)[-1]
 
 
+def _ruled_params(rule, binding: dict) -> dict:
+    """The identifying parameters of a rule-form candidate: `lr:params` (names) against the binding;
+    with no `lr:params`, every variable the condition binds."""
+    named = rules_mod.by_name(binding)
+    if rule.params:
+        return {k: named[k] for k in rule.params if k in named}
+    return dict(named)
+
+
 def _ratio(value, name: str) -> float:
     if value is None:
         return 0.0
@@ -189,6 +242,18 @@ def load_action_proposers(g: Graph, layer: str | None = None) -> list[ActionProp
     for iri in sorted(set(g.subjects(RDF.type, LR.ActionProposer)), key=str):
         label = g.value(iri, RDFS.label)
         name = str(label) if label else g.namespace_manager.normalizeUri(iri)
+        if g.value(iri, RL.when) is not None:      # the `when / then` form (rule_triples.md §6)
+            rule = rules_mod.read_action(g, iri)
+            if rule.priority not in (NORMAL, OVERRIDE):
+                raise ValueError(f"action proposer {name}: lr:priority must be lr:Normal or lr:Override")
+            if rule.combine not in COMBINE:
+                raise ValueError(f"action proposer {name}: lr:combine must be one of {COMBINE}")
+            out.append(ActionProposer(
+                iri=iri, name=name, operation=Operation(iri=iri, name=name, where="", rule=True),
+                rule=rule, combine=rule.combine, priority=rule.priority, threshold=rule.threshold,
+                listens_to=rule.listens_to, layer=layer,
+                comment=str(g.value(iri, RDFS.comment) or "")))
+            continue
         cons = []
         for node in sorted(set(g.objects(iri, LR.consideration)), key=str):
             pat = g.value(node, LR.pattern)

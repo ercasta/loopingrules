@@ -29,11 +29,11 @@ from __future__ import annotations
 import operator
 from dataclasses import dataclass
 
-from rdflib import Graph, RDF, URIRef
+from rdflib import Graph, Literal, Namespace, RDF, RDFS, URIRef
 from rdflib.collection import Collection
 
 from .readsets import ALL
-from .vocab import RL
+from .vocab import LR, RL
 
 _VAR_PREFIX = str(RL) + "v:"           # a variable IRI: rl:v:c  ->  <...#v:c>
 _PLAIN = ("add", "remove")
@@ -41,6 +41,9 @@ _SHAPE = ("swap", "collapse", "interpose")
 # The comparison operators (`rl:op`): a condition item that filters, checked after the join.
 _OPS = {"gt": operator.gt, "lt": operator.lt, "ge": operator.ge, "le": operator.le,
         "eq": operator.eq, "ne": operator.ne}
+# The `math:` value vocabulary (shared with the definitions, code_manipulation.md): a small expression.
+MATH = Namespace("https://loopingrules.org/math#")
+_ARITH = {"add": operator.add, "sub": operator.sub, "mul": operator.mul, "div": operator.truediv}
 
 
 def _is_var(term) -> bool:
@@ -130,6 +133,19 @@ def _read_pattern(g: Graph, head) -> Pattern:
     return Pattern(tuple(sorted(triples, key=lambda t: tuple(str(x) for x in t))), tuple(filters))
 
 
+def _read_edits(g: Graph, iri) -> list:
+    """The `rl:then` edits of a rule: `add` / `remove` (each a triple), or a shape edit (a node)."""
+    out = []
+    for node in _sequence(g, g.value(iri, RL.then)):
+        for op in _PLAIN + _SHAPE:
+            value = g.value(node, RL[op])
+            if value is None:
+                continue
+            out.append(Edit(op, triple=_read_triple(g, value)) if op in _PLAIN
+                       else Edit(op, node=value))
+    return out
+
+
 def read_rule(g: Graph, iri) -> Rule:
     """One rule read into data (a `rl:Rule`, or an `lr:Judge` written as `when / then`). Refuses a
     malformed one: no condition, an unknown comparison, an unsafe head (an `add` variable the condition
@@ -146,14 +162,7 @@ def read_rule(g: Graph, iri) -> Rule:
     for op, _left, _right in when.filters:
         if op not in _OPS:
             raise ValueError(f"rule {name}: unknown comparison rl:{op}")
-    then = []
-    for node in _sequence(g, g.value(iri, RL.then)):
-        for op in _PLAIN + _SHAPE:
-            value = g.value(node, RL[op])
-            if value is None:
-                continue
-            then.append(Edit(op, triple=_read_triple(g, value)) if op in _PLAIN
-                        else Edit(op, node=value))
+    then = _read_edits(g, iri)
     if not then:
         raise ValueError(f"rule {name}: no rl:then edits")
     for e in then:
@@ -184,11 +193,12 @@ def _bind(binding, pattern, term) -> bool:
     return pattern == term
 
 
-def match(pattern: Pattern, graph: Graph) -> list[dict]:
+def match(pattern: Pattern, graph: Graph, initial: dict | None = None) -> list[dict]:
     """Every binding of the condition's variables to terms of `graph` (a nested-loop join, left to
     right). No SPARQL: `graph.triples` with the bound parts, a check per component. The **comparisons**
-    (`rl:op`) are applied after the join, like a `FILTER`."""
-    solutions: list[dict] = [{}]
+    (`rl:op`) are applied after the join, like a `FILTER`. `initial` seeds the join with variables
+    already bound (a consideration matched under the action's bindings)."""
+    solutions: list[dict] = [dict(initial or {})]
     for (s, p, o) in pattern.triples:
         nxt: list[dict] = []
         for binding in solutions:
@@ -236,20 +246,32 @@ def derive(rule: Rule, graph: Graph) -> set:
     return inserts
 
 
+def delta(rule, binding: dict, fresh: dict | None = None) -> tuple[set, set]:
+    """One binding's edits: the `then` instantiated with the binding (and the **introduced** variables
+    bound to freshly minted names, D8). `rule` is anything with a `then` (a `Rule` or an `Action`)."""
+    env = {**binding, **(fresh or {})}
+    inserts: set = set()
+    deletes: set = set()
+    for e in rule.then:
+        t = _instantiate(e.triple, env)
+        if t is None:
+            continue
+        if e.op == "add":
+            inserts.add(t)
+        elif e.op == "remove":
+            deletes.add(t)
+    return inserts, deletes
+
+
 def apply(rule: Rule, graph: Graph) -> tuple[set, set]:
     """Every delta a rule would make on `graph`: `(inserts, deletes)`, over all its matches. A judge is
     add-only; a rule with `remove` edits is an action (doc/notes/rule_triples.md §6)."""
     inserts: set = set()
     deletes: set = set()
     for binding in match(rule.when, graph):
-        for e in rule.then:
-            t = _instantiate(e.triple, binding)
-            if t is None:
-                continue
-            if e.op == "add":
-                inserts.add(t)
-            elif e.op == "remove":
-                deletes.add(t)
+        i, d = delta(rule, binding)
+        inserts |= i
+        deletes |= d
     return inserts, deletes
 
 
@@ -295,3 +317,124 @@ def tier(rule: Rule) -> str:
     is **F0** -- the whole point of building the rule from triples is that the tier is a property of the
     pattern, not a guess about a string."""
     return "F0"
+
+
+# --- the action form: a `when / then` move, with its score (doc/notes/rule_triples.md §6) ---------
+
+def _float(value, default: float = 0.0) -> float:
+    try:
+        return float(value.toPython())
+    except (TypeError, ValueError, AttributeError):
+        return default
+
+
+def evaluate(graph: Graph, expr, binding: dict) -> float:
+    """A consideration's **value**: a small expression over the binding -- a variable (`rl:v:*`), a
+    number, or a `math:` tree of `add` / `sub` / `mul` / `div` / `neg`. No SPARQL and no tool: a small
+    evaluator, which is all a value is (doc/notes/rule_triples.md §5). An unbound operand is 0."""
+    if expr is None:
+        return 0.0
+    if _is_var(expr):                          # a bound variable: rl:v:c
+        return _float(binding.get(expr))
+    if isinstance(expr, Literal):              # a number
+        return _float(expr)
+    const = graph.value(expr, MATH.const)      # [ math:const 360 ]
+    if const is not None:
+        return _float(const)
+    op = graph.value(expr, MATH.op)            # [ math:op math:sub ; math:left e ; math:right e ]
+    if op is None:
+        return 0.0
+    name = str(op).rsplit("#", 1)[-1]
+    if name == "neg":
+        return -evaluate(graph, graph.value(expr, MATH.arg), binding)
+    fn = _ARITH.get(name)
+    if fn is None:
+        return 0.0
+    a = evaluate(graph, graph.value(expr, MATH.left), binding)
+    b = evaluate(graph, graph.value(expr, MATH.right), binding)
+    try:
+        return fn(a, b)
+    except ZeroDivisionError:
+        return 0.0
+
+
+@dataclass(frozen=True)
+class Score:
+    """A **consideration** of a `when / then` action: a small pattern that adds to the score. With no
+    `expr` it contributes its `weight` when the pattern holds; with an `expr` (a small `math:`
+    expression over what the pattern binds) it contributes `weight * value` (doc/notes/domino.md)."""
+    pattern: Pattern
+    weight: float = 1.0
+    hard: bool = False
+    label: str = ""
+    expr: object = None
+
+
+@dataclass(frozen=True)
+class Action:
+    """A `when / then` **move** (doc/notes/rule_triples.md §6): a scored change that competes and, if it
+    wins, is **committed** (journaled). The same shape as a `Rule`, plus the competition
+    (`considerations` / `combine` / `priority` / `threshold`) and `introduces` -- the head variables the
+    engine **mints** (a move often creates a node, e.g. its move -- D8)."""
+    iri: URIRef
+    name: str
+    when: Pattern
+    then: tuple
+    considerations: tuple = ()
+    combine: str = "sum"
+    priority: str = "normal"
+    threshold: float | None = None
+    params: tuple | None = None
+    introduces: tuple = ()
+    listens_to: frozenset = frozenset()
+
+
+def by_name(binding: dict) -> dict:
+    """A binding keyed by variable **name** (`rl:v:c` -> `c`), to match `lr:params`."""
+    return {var_name(k): v for k, v in binding.items() if _is_var(k)}
+
+
+def _names(value) -> tuple:
+    """An `lr:params` value (`"g cell p"`) as a tuple of names."""
+    if value is None:
+        return ()
+    return tuple(str(value.toPython() if hasattr(value, "toPython") else value).split())
+
+
+def read_action(g: Graph, iri) -> Action:
+    """An `lr:ActionProposer` written as `when / then`: a condition, a scored change, and the
+    competition. The **body** is `rl:` (`when` / `then` / `introduces`); the competition is the engine's
+    `lr:` model (`consideration` / `combine` / `priority` / `threshold` / `listensTo` / `params`)."""
+    label = g.value(iri, RL.label)
+    name = str(label) if label else g.namespace_manager.normalizeUri(iri)
+    when = _read_pattern(g, g.value(iri, RL.when))
+    if not when.triples:
+        raise ValueError(f"action {name}: no rl:when condition")
+    if ALL in when.reads:
+        raise ValueError(f"action {name}: a variable predicate reads everything (D57); name it")
+    for op, _left, _right in when.filters:
+        if op not in _OPS:
+            raise ValueError(f"action {name}: unknown comparison rl:{op}")
+    then = _read_edits(g, iri)
+    if not then:
+        raise ValueError(f"action {name}: no rl:then edits")
+    intros = tuple(x for x in _sequence(g, g.value(iri, RL.introduces)) if _is_var(x))
+    bound = when.variables | set(intros)
+    for e in then:
+        if not {x for x in e.triple if _is_var(x)} <= bound:
+            raise ValueError(f"action {name}: a variable the condition never binds and rl:introduces "
+                             "never mints (the head would not be safe)")
+    cons = []
+    for node in sorted(set(g.objects(iri, RL.consideration)), key=str):
+        pat = _read_pattern(g, g.value(node, RL.when))
+        hard = g.value(node, RL.hard)
+        cons.append(Score(pat, _float(g.value(node, RL.weight), 1.0),
+                          bool(hard.toPython()) if hard is not None else False,
+                          str(g.value(node, RDFS.label) or ""), g.value(node, RL.value)))
+    priority = str(g.value(iri, RL.priority) or "Normal").rsplit("#", 1)[-1].lower()
+    combine = str(g.value(iri, RL.combine) or "Sum").rsplit("#", 1)[-1].lower()
+    threshold = g.value(iri, RL.threshold)
+    return Action(iri, name, when, tuple(then), tuple(cons), combine, priority,
+                  None if threshold is None else _float(threshold),
+                  _names(g.value(iri, RL.params)) or None, intros,
+                  frozenset(g.objects(iri, RL.listensTo)))

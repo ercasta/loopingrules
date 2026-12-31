@@ -1,10 +1,11 @@
 # Rules as triples: a `when / then` rule, and the graph-edit language
 
 > **Design note** — partly built. The first slice (the `when / then` reader, the direct matcher, and the
-> `add` / `remove` edits) and the second (a **comparison** in the condition, and the rule as a **judge
-> the engine runs**) are in `engine/loopingrules/rules.py` and `judges.py` (`Engine._rule_judge`);
-> `engine/tests/test_rules.py` (17), `test_rule_judge.py` (6), `bench_rule_triples.py --check`.
-> Discussion, not a decision.
+> `add` / `remove` edits), the second (a **comparison**, and the rule as a **judge** the engine runs) and
+> the third (the **action** form — a `when / then` **move**, with its score) are in
+> `engine/loopingrules/rules.py`, `judges.py` and `actions.py` (`Engine._rule_judge`, `Engine._compete`);
+> `test_rules.py` (17), `test_rule_judge.py` (6), `test_rule_action.py` (7), `bench_rule_triples.py
+> --check`, `bench_rule_action.py --check`. Discussion, not a decision.
 
 *Started 2026-12-30, out of the games / shape-language probes and the question "can a rule be data we
 can search, not a string we edit?" It takes the composition law of [`rule_ir.md`](rule_ir.md) and the
@@ -94,7 +95,30 @@ sheet's view, its facts in the derived layer, no separate evaluator. So the work
 control), and the engine grows no per-rule code.
 
 The **shape edits** (`swap` / `collapse` / `interpose`) are read but not applied -- their parameters are
-open (a separate slice); and the **action** form (a `when / then` move, with its score) is the next.
+open (a separate slice).
+
+**Built (third slice, 2026-12-31) — the action form: a `when / then` move, with its score.** A move is
+the same `when / then` shape as a judge, with the **law** flipped: it adds **and** removes, it
+**competes**, and if it wins it is **committed** (journaled) -- §6's second law. The body is `rl:`
+(`when` / `then` / `consideration` / `introduces`); the competition is the engine's model
+(`rl:consideration [ rl:when … ; rl:weight w ; rl:hard … ; rl:value <expr> ]`, `rl:combine`,
+`rl:priority`, `rl:threshold`, `rl:listensTo`, `rl:params`). The engine's **judge machine** runs it: the
+condition matches **directly**, the score is read off the **same bindings**, the change is committed --
+and it makes the **same decision** as the SPARQL action proposer it replaces (the behavioural control).
+Two things the form forces, both resolved:
+
+- **The value is a small `math:` expression.** `rl:value` points at a `math:` tree (`[ math:op math:sub ;
+  math:left rl:v:a ; math:right rl:v:b ]`), evaluated by a **small evaluator** over the bindings -- no
+  query, and *not* a tool call (a value is small arithmetic, `code_manipulation.md`). The `math:`
+  vocabulary is shared with the definitions, and it is what the **`math` pack** will own -- this is the
+  first **stacking**: the rule language reuses `math:`.
+- **A move often creates a node** (its move). The language refuses **minted names** (a fresh term is a
+  function symbol -- §5, `assembly.md` §5), so the rule names the head variables in `rl:introduces` (an
+  RDF list) and the **engine mints** them (`gen:` names, D8), one set per application. So the language
+  stays bounded, and a move can still create its move.
+
+`rules.read_action` / `ActionProposer.rule_candidates` / `rule_score`; `Engine._compete` runs the rule
+form; `test_rule_action.py` (7), `bench_rule_action.py --check` (green).
 
 ## 3. Why the condition stays declarative
 

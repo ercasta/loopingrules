@@ -58,11 +58,12 @@ class Operation:
     manual_only: bool = False  # never a candidate for an agent (D49); still offered in the UI
     subject: Slot | None = None   # the node an assembled operation builds (its inputs hang on it)
     inputs: tuple[Slot, ...] = ()  # the declared inputs, from which the engine compiles judges
+    rule: bool = False  # a `when / then` move (`rl:when`): its delta lives on the Application, not a template
 
     @property
     def noop(self) -> bool:
         """An operation with no effects (D21): when one of its applications wins, autopilot stops."""
-        return not self.delete.strip() and not self.insert.strip()
+        return not self.rule and not self.delete.strip() and not self.insert.strip()
 
 
 @dataclass
