@@ -54,6 +54,13 @@ asm:swap      a asm:Edit ; asm:cost 0 ; asm:fidelity "exact" .
 asm:collapse  a asm:Edit ; asm:cost 1 ; asm:fidelity "lossy" .
 asm:interpose a asm:Edit ; asm:cost 1 ; asm:fidelity "invented" .
 
+# The **ask threshold** (doc/notes/assemble.md §3.3, §6): the cost above which a reading is **asked**,
+# never applied silently -- *"hold the cost under the ask threshold"*. It is data, so a model sets the
+# policy; the assembler falls back to 1 (a swap chain, or one collapse, is applied; two edits or more is
+# an ask).
+asm:askThreshold a rdf:Property ; rdfs:label "the ask threshold" ;
+  rdfs:comment "the reading cost above which the glue asks instead of applying" .
+
 asm:zero  asm:word "zero"  ; asm:number 0 .
 asm:one   asm:word "one"   ; asm:number 1 .
 asm:two   asm:word "two"   ; asm:number 2 .

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from rdflib import Graph, Literal, Namespace
 
-from loopingrules.assemble import Reading, alphabet, assemble_project, edits_of, glue
+from loopingrules.assemble import Reading, alphabet, assemble_project, edits_of, glue, threshold
 
 LR = Namespace("https://loopingrules.org/ns#")
 ASM = Namespace("https://loopingrules.org/assembly#")
@@ -80,6 +80,83 @@ def test_glue_with_nothing_required_is_none():
 def test_a_reading_is_a_path_of_declared_pieces():
     r = glue({D.sup, D.out}, {D.sub, D.a, D.b}, edits_of(_graph(EDITS)))
     assert r.cost == 1 and set(r.kinds) == {"swap", "collapse"} and "swap" in str(r)
+
+
+# --- the cheapest reading, not the first (assemble.md §3.3) --------------------------------------
+
+def test_glue_picks_the_cheapest_reading_not_the_first_declared():
+    """An exact swap (cost 0) must beat a lossy collapse (cost 1) that reaches the same name, even when
+    the collapse is declared first."""
+    ttl = PFX + (
+        'd:tx a lr:Translation ; rdfs:label "sub -> sup (lossy)" ; asm:edit asm:collapse ; '
+        'lr:query "CONSTRUCT { ?s d:sup ?v } WHERE { ?s d:sub ?v }" .\n'
+        "d:sub vocab:refines d:sup .\n")
+    edits = edits_of(_graph(ttl))
+    collapse_first = sorted(edits, key=lambda e: 0 if e.kind == "collapse" else 1)
+    r = glue({D.sup}, {D.sub}, collapse_first)
+    assert r.cost == 0 and r.kinds == ("swap",) and r.fidelity == "exact"
+
+
+def test_glue_breaks_a_cost_tie_by_fidelity():
+    """Two cost-1 edits to the same name: the less-invented one (lossy < invented) wins."""
+    ttl = PFX + (
+        "asm:sloppy a asm:Edit ; asm:cost 1 ; asm:fidelity \"invented\" .\n"
+        "asm:tidy   a asm:Edit ; asm:cost 1 ; asm:fidelity \"lossy\" .\n"
+        'd:s1 a lr:Translation ; rdfs:label "sloppy" ; asm:edit asm:sloppy ; '
+        'lr:query "CONSTRUCT { ?s d:sup ?v } WHERE { ?s d:sub ?v }" .\n'
+        'd:s2 a lr:Translation ; rdfs:label "tidy" ; asm:edit asm:tidy ; '
+        'lr:query "CONSTRUCT { ?s d:sup ?v } WHERE { ?s d:sub ?v }" .\n')
+    r = glue({D.sup}, {D.sub}, edits_of(_graph(ttl)))
+    assert r.cost == 1 and r.fidelity == "lossy"
+
+
+def test_a_readings_fidelity_is_its_worst_step():
+    ttl = PFX + (
+        "d:sub vocab:refines d:mid . d:mid vocab:refines d:sup .\n"
+        'd:tx a lr:Translation ; asm:edit asm:interpose ; '
+        'lr:query "CONSTRUCT { ?s d:out ?v } WHERE { ?s d:sub ?v }" .\n')
+    r = glue({D.sup, D.out}, {D.sub}, edits_of(_graph(ttl)))
+    assert set(r.kinds) == {"swap", "interpose"} and r.fidelity == "invented"
+
+
+# --- the ask threshold (assemble.md §3.3, §6) -----------------------------------------------------
+
+def test_the_ask_threshold_is_data():
+    assert threshold(_graph(PFX + "asm:glue asm:askThreshold 2 .")) == 2
+
+
+def test_the_ask_threshold_defaults_when_the_model_names_none():
+    assert threshold(_graph(PFX)) == 1
+
+
+TWO_COLLAPSES = PFX + (
+    'd:t1 a lr:Translation ; rdfs:label "start -> mid" ; asm:edit asm:collapse ; '
+    'lr:query "CONSTRUCT { ?s d:mid ?v } WHERE { ?s d:start ?v }" .\n'
+    'd:t2 a lr:Translation ; rdfs:label "mid -> end" ; asm:edit asm:collapse ; '
+    'lr:query "CONSTRUCT { ?s d:end ?v } WHERE { ?s d:mid ?v }" .\n')
+ASK_PACKAGE = (PFX + '@prefix dcterms: <http://purl.org/dc/terms/> .\n'
+               '<urn:lr:package:c> a lr:Package ; dcterms:title "c" ;\n'
+               "  lr:provides d:start ; lr:requires d:end .\n")
+
+
+def _ask_project(tmp_path, extra: str = "") -> None:
+    (tmp_path / "package.ttl").write_text(ASK_PACKAGE, encoding="utf-8")
+    (tmp_path / "model.ttl").write_text(TWO_COLLAPSES + extra, encoding="utf-8")
+    (tmp_path / "sheet.ttl").write_text(PFX, encoding="utf-8")
+    (tmp_path / "assemble.ttl").write_text(ASSEMBLE, encoding="utf-8")
+
+
+def test_a_reading_past_the_ask_threshold_is_asked_not_applied(tmp_path):
+    """Two collapses cost 2; the default threshold 1 asks rather than applying a lossy glue."""
+    _ask_project(tmp_path)
+    result = assemble_project(tmp_path)
+    assert result.readings == [] and result.glue_ask is not None and result.glue_ask.cost == 2
+
+
+def test_raising_the_threshold_applies_the_reading(tmp_path):
+    _ask_project(tmp_path, "asm:glue asm:askThreshold 2 .")
+    result = assemble_project(tmp_path)
+    assert len(result.readings) == 1 and result.readings[0].cost == 2 and result.glue_ask is None
 
 
 # --- the fold: `lr assemble` records the reading, and writes data only -------------------------

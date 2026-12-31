@@ -17,4 +17,5 @@
   dcterms:description "The assembler: the generic machinery a description is written in -- the example check (given / expects), the debug coordinates, and the voice mechanism (says / value / word / number). It names no domain; pair it with a domain pack such as game-assembly." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
   dcterms:license "MIT" ;
-  lr:provides asm:Example , asm:Coordinate , asm:says .
+  lr:provides asm:Example , asm:Coordinate , asm:says ;
+  asm:askThreshold 1 .

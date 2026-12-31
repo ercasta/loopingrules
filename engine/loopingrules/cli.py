@@ -333,19 +333,27 @@ def cmd_assemble(args, console: Console) -> int:
     if result.ok:
         console.print(f"[green]assembled[/] {len(result.landed)} triples from "
                       f"{len(result.matched)} landing(s) -> [cyan]{args.out}[/]")
+        short = lambda t: str(t).rsplit("#", 1)[-1].rsplit("/", 1)[-1]  # noqa: E731
         inv = result.inventory
         if inv is not None:
             console.print(f"  inventory: {len(inv.provides)} provided, {len(inv.requires)} required; "
                           f"unmet {len(inv.unmet())}")
             for name in inv.unmet():
                 console.print(f"  [yellow]ask[/] nothing provides {name} (an unanswerable request)")
+        for r in result.readings:
+            console.print(f"  [cyan]glue[/] {r} (cost {r.cost}, {r.fidelity}) -- the reading it applied")
+        if result.glue_ask is not None:
+            console.print(f"  [yellow]ask[/] the cheapest reading ({result.glue_ask}) costs "
+                          f"{result.glue_ask.cost} ({result.glue_ask.fidelity}), past the ask threshold "
+                          f"-- set `asm:askThreshold` to apply it")
         for a in result.adapters:
-            short = str(a.coordinate).rsplit("#", 1)[-1].rsplit("/", 1)[-1]
             if a.kind == "lifted":
-                home = str(a.home).rsplit("#", 1)[-1].rsplit("/", 1)[-1]
-                console.print(f"  [cyan]adapt[/] {short}: lifted to {home} ({a.why})")
+                console.print(f"  [cyan]adapt[/] {short(a.coordinate)}: lifted to {short(a.home)} "
+                              f"({a.why})")
             elif a.kind == "ask":
-                console.print(f"  [yellow]ask[/] {short} wants an adapter ({a.why})")
+                console.print(f"  [yellow]ask[/] {short(a.coordinate)} wants an adapter ({a.why})")
+        for name in result.asks:
+            console.print(f"  [yellow]ask[/] configure {short(name)}: no lr:default (a value to set)")
         if result.examples:
             console.print(f"  checked {len(result.examples)} example(s): "
                           f"{len(result.examples) - len(result.failed)} passed")

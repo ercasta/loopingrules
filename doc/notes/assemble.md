@@ -104,10 +104,13 @@ explicit):
    **role binding** — the degenerate case ([`interpretations.md`](interpretations.md) §2). **Done**
    (`assemble.glue` / `edits_of`; `bench_assemble_glue.py`, green): the alphabet is **data**
    (`asm:swap` / `asm:collapse` / `asm:interpose` with `asm:cost` / `asm:fidelity`; a `vocab:refines` edge
-   is a swap, an `lr:Translation` tagged `asm:edit` a collapse/interpose), a **bounded, monotone closure**
-   finds the path and its cost, and the **sample check** confirms it — the closure *orders*, the sample
-   *decides* (the arrangement trap is refused). The reading is **data**: it names declared pieces
-   (`lr assemble` turns on the fallback, `lr:translations lr:depth N`, and defines nothing).
+   is a swap, an `lr:Translation` tagged `asm:edit` a collapse/interpose), a **bounded shortest-path
+   search** finds the **cheapest** reading — ordered by `(cost, fidelity)`, so an exact swap beats a lossy
+   collapse **whatever the declaration order** — and the **sample check** confirms it: the search *orders*,
+   the sample *decides* (the arrangement trap is refused). A reading **past the ask threshold**
+   (`asm:askThreshold`, data) is the **ask**, never a silent lossy glue (§6). The reading is **data**: it
+   names declared pieces (`lr assemble` turns on the fallback, `lr:translations lr:depth N`, and defines
+   nothing).
 4. **Adapt** — when a reading is not enough, lift the glue into an **adapter machine**: a shared readings
    pack both sides name. The trigger is a rule, not a feeling — a reading is **directional** (the requiring
    pack names the coordinate it requires), so an adapter is needed only when **neither side may name the
@@ -118,8 +121,9 @@ explicit):
    An installed **readings pack** (a `lr:library true` pack that *provides* the coordinate) is the home;
    failing one, the honest outcome is the **ask** — never a guessed pack. The decision reads the
    signature and writes nothing (a reading pack nobody requires is the description-length trap).
-   **Remaining:** a *search* among several candidate readings (today the closure returns the first
-   complete path, not the cheapest over all).
+   **Done (2026-12-31):** the closure returns the **cheapest** reading (a bounded shortest-path search,
+   §3.3), and a reading **past the ask threshold** is the **ask** — so "first complete path, not the
+   cheapest" is closed. **Remaining:** the *prior* (§7) — recall instead of always searching.
 5. **Check** — the **connections** (§6).
 6. **Configure** — emit the machine **and its configuration surface**: the values the assembled machines
    introduced (`gm:caution`, `gm:likes`, `gd:degree`, thresholds), with defaults. This is how assembly
@@ -169,8 +173,10 @@ without a giant model, at the price of **authoring the parts**.
   keeps the read sets bounded (D57) and the net bounded (finite reachability, [`assembly.md`](assembly.md)
   Open 6);
 - **meaning** — the connection **preserves the coordinate**, checked the way the shape probe checks it:
-  **apply the glue to a sample** (the coarse closure fools you, the sample does not), and hold the cost
-  under the ask threshold ([`matching.md`](matching.md) §5).
+  **apply the glue to a sample** (the coarse search fools you, the sample does not), and hold the cost
+  under the ask threshold ([`matching.md`](matching.md) §5). **Built:** the glue is the **cheapest**
+  reading and a reading past `asm:askThreshold` is the **ask** (`assemble.glue` / `threshold`), and the
+  sample is the description's **examples** (`assemble.check_examples`).
 
 A connection that connects but lies is the confident-wrong: it is **refused or asked, never silently
 merged**. The check is itself a small machine (or a tool) over the connections — one more verb over the

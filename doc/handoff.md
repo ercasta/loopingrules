@@ -6,7 +6,7 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-**Suite 381 passed; every
+**Suite 388 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
@@ -254,10 +254,25 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
   motivates it: the assembler reachable by another pack *during a run* — a
   judge diagnoses → an override proposer fires → the data write commits. Because assembly is now
   **data-only** (§8 corrected), that commit is an ordinary **journaled state write**, not a model edit: no
-  version change. (A smaller residual: the glue's closure returns the *first* complete reading, not the
-  *cheapest* over all — a search among candidate readings.) Read [`assemble.md`](notes/assemble.md) §3.4,
+  version change. (The one residual here — the glue returned the *first* complete reading, not the
+  *cheapest* — is **closed**: see the cheapest-reading bullet below.) Read [`assemble.md`](notes/assemble.md) §3.4,
   §8, and the audited recap [`machine building machines.md`](notes/machine%20building%20machines.md) (what
   is built, half, or planned).
+
+- **the assembler's glue: the cheapest reading, and the ask threshold — done (2026-12-31).** The one named
+  residual in `assemble.md` §3.3/§6: `glue` was a greedy closure in **declaration order**, so it returned
+  the *first* complete path, not the cheapest (a *lossy* collapse declared before an *exact* swap won —
+  demonstrated: `costly first: collapse:...`), and it never **asked**: even a lossy/invented reading was
+  applied silently. Now (`assemble.glue`) a **bounded shortest-path search** (Dijkstra over reachable
+  name-sets — monotone, an edit only adds names) returns the **cheapest** reading, ordered by
+  `(cost, fidelity)` so an exact swap beats a lossy collapse whatever the order, and a reading **past the
+  ask threshold** is the **ask** — `assemble.threshold` reads `asm:askThreshold` as **data**
+  (`examples/assembly` declares the default 1; `Assembly.glue_ask` carries the refused reading). `Reading`
+  gains a `fidelity` (its **worst** step); `lr assemble` now prints the **glue**, its cost, and the
+  **asks** (the configure ask was computed but never reported). Green: `bench_assemble_glue.py --check`
+  (+F6 the cheapest-not-first, +F7 the ask), `test_glue.py` 11 → **18**. Reads §3.3 / §6;
+  [`matching.md`](notes/matching.md) §5 (the cost sets the ask threshold). **Remaining:** the *prior* —
+  recall instead of always searching (§7).
 
 - **the assembler: the glue, adapt, configure, and data-only landings — done (2026-12-31).** The last
   four of `assemble.md` §3's steps, and the correction that makes assembly a *state* write:

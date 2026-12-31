@@ -19,12 +19,14 @@ landing that **matches nothing** is a requirement the description never stated, 
 
 Two more steps close the pipeline (doc/notes/assemble.md §3): the **glue** (`glue`) and **configure**
 (`config_of`). Where a requirement and its provider are stated in **different shapes**, the glue inserts
-a **reading** -- a path in the fixed **edit alphabet** (`asm:swap` / `asm:collapse` / `asm:interpose`),
-found by a bounded, monotone closure over the declared edits (a `vocab:refines` edge is a swap, an
-`lr:Translation` tagged `asm:edit` a collapse or an interpose), its cost the edit distance *we found*;
-the reading is confirmed by the **sample check** (the description's examples). And `config_of` reads the
-machine's **configuration surface** -- the values the installed packs `lr:configures`, with their
-`lr:default`s -- so the run stays mostly silent; a configured value with no default is an **ask**.
+a **reading** -- the **cheapest** path in the fixed **edit alphabet** (`asm:swap` / `asm:collapse` /
+`asm:interpose`), found by a bounded shortest-path search over the declared edits (a `vocab:refines` edge
+is a swap, an `lr:Translation` tagged `asm:edit` a collapse or an interpose), its cost the edit distance.
+A reading whose cost is **past the ask threshold** (`asm:askThreshold`), or which does not exist, is the
+**ask** -- never a silent lossy glue; and the reading is confirmed by the **sample check** (the
+description's examples). And `config_of` reads the machine's **configuration surface** -- the values the
+installed packs `lr:configures`, with their `lr:default`s -- so the run stays mostly silent; a configured
+value with no default is an **ask**.
 
     from rdflib import Graph
     from loopingrules.assemble import assemble, landings_of
@@ -39,6 +41,7 @@ The engine's *run* is unchanged: this tool produces rules; the tick runs them.
 
 from __future__ import annotations
 
+import heapq
 import shutil
 import tempfile
 from dataclasses import dataclass, field
@@ -130,6 +133,7 @@ class Assembly:
     failed: list = field(default_factory=list)    # (name, the triples that did NOT hold)
     inventory: object = None                       # the signature read (Inventory), or None
     readings: list = field(default_factory=list)  # the glue it found (a Reading), or none
+    glue_ask: object = None                        # a reading past the ask threshold (a Reading), or None
     adapters: list = field(default_factory=list)  # the adapt decisions (an Adapter), or none
     config: set = field(default_factory=set)       # the configuration surface (name lr:default value)
     asks: list = field(default_factory=list)       # configured values with no default -- an ask
@@ -296,8 +300,9 @@ def edits_of(graph: Graph) -> list:
 @dataclass(frozen=True)
 class Reading:
     """A **glue** (assemble.md §3.3): the ordered path of declared edits that connects a *provided*
-    shape to a *required* one, and the **cost** -- the edit distance in the fixed alphabet. The cost is
-    what the closure *found*, not a proven minimum; the **sample check** (the examples) decides."""
+    shape to a *required* one, and the **cost** -- the edit distance in the fixed alphabet. The cheapest
+    path is chosen (`glue`); the **sample check** (the examples) still decides, because the search is
+    coarse."""
 
     steps: tuple
     cost: int = 0
@@ -311,28 +316,68 @@ class Reading:
         """The translations the reading uses (a swap is a `vocab:refines` judge, not a translation)."""
         return tuple(e for e in self.steps if e.query)
 
+    @property
+    def fidelity(self) -> str:
+        """The reading's fidelity: the **worst** step's (exact < lossy < invented)."""
+        return max((e.fidelity for e in self.steps), key=_fidelity_rank, default="exact")
+
     def __str__(self) -> str:
         return " + ".join(f"{e.kind}:{e.name}" for e in self.steps) if self.steps else "identity"
 
 
+# The fidelity order (a reading takes the **worst** step's) and the default ask threshold.
+FIDELITY_ORDER = ("exact", "lossy", "invented")
+DEFAULT_THRESHOLD = 1
+
+
+def _fidelity_rank(name: str) -> int:
+    return FIDELITY_ORDER.index(name) if name in FIDELITY_ORDER else len(FIDELITY_ORDER)
+
+
+def threshold(graph: Graph, default: int = DEFAULT_THRESHOLD) -> int:
+    """The **ask threshold** (assemble.md §3.3, §6): the cost above which a reading is **asked**, not
+    applied. Declared as data (`asm:askThreshold`), so a model sets the policy; the default is a
+    fallback for a model that names none."""
+    value = next(iter(sorted(graph.objects(None, ASM.askThreshold), key=str)), None)
+    try:
+        return int(value.toPython())
+    except (TypeError, AttributeError, ValueError):
+        return default
+
+
 def glue(required, provided, edits) -> Reading | None:
-    """The **glue** (assemble.md §3.3): a bounded, **monotone** closure over the declared edits from the
-    names a pack *provides* to the names a requirement *needs*. A swap (cost 0) is a role binding -- the
-    degenerate reading; a collapse/interpose (cost 1) is a real edit. Coarse by construction (it keys on
-    names, not on which node carries a value), so it is paired with the sample check -- the closure
-    **orders**, the sample **decides**. `None` when no path exists (the honest refusal)."""
-    want, have, used = set(required), set(provided), []
+    """The **glue** (assemble.md §3.3): the **cheapest** reading that reaches every name a requirement
+    *needs* from the names a pack *provides*, over the declared edits. A swap (cost 0, exact) is a role
+    binding -- the degenerate reading; a collapse/interpose (cost 1) is a real edit. A bounded
+    **shortest-path** search (Dijkstra over reachable name-sets, monotone since an edit only *adds*
+    names), ordered by `(cost, fidelity)` -- so an exact swap always beats a lossy collapse, whatever
+    the declaration order. Coarse by construction (it keys on names, not on which node carries a value),
+    so it is paired with the sample check -- the search **orders**, the sample **decides**. `None` when
+    no path exists (the honest refusal)."""
+    want = set(required)
     if not want:
         return None
-    progress = True
-    while progress:
-        progress = False
+    start = frozenset(provided)
+    dist: dict = {start: (0, 0)}
+    heap = [(0, 0, start, ())]
+    done: set = set()
+    while heap:
+        cost, fid, state, steps = heapq.heappop(heap)
+        if state in done:
+            continue
+        done.add(state)
+        if want <= state:
+            return Reading(steps, cost)
         for e in edits:
-            if e.inputs <= have and not e.outputs <= have:
-                have |= e.outputs
-                used.append(e)
-                progress = True
-    return Reading(tuple(used), sum(e.cost for e in used)) if want <= have else None
+            if e.inputs <= state and not e.outputs <= state:
+                nxt = state | e.outputs
+                if nxt in done:
+                    continue
+                key = (cost + e.cost, max(fid, _fidelity_rank(e.fidelity)))
+                if nxt not in dist or key < dist[nxt]:
+                    dist[nxt] = key
+                    heapq.heappush(heap, (key[0], key[1], nxt, steps + (e,)))
+    return None
 
 
 def _reading_triples(readings, graph: Graph | None = None) -> set:
@@ -509,12 +554,16 @@ def assemble_project(project: str | Path, out: str = ASSEMBLED_FILE) -> Assembly
     result.inventory = inventory(root)
     sources = _sources(root)
     # the glue (§3.3): connect a requirement the description leaves unmet to what the packs provide --
-    # by a reading, a path in the declared edit alphabet, found by a bounded closure. It writes **data**
-    # (the reading names declared pieces; nothing new is defined).
+    # by a reading, the **cheapest** path in the declared edit alphabet. It writes **data** (the reading
+    # names declared pieces; nothing new is defined), and a reading **past the ask threshold** is the
+    # **ask** -- never a silent lossy glue.
     need = {n for n in result.inventory.requires if n not in result.inventory.provides}
     if result.ok and need:
         reading = glue(need, set(result.inventory.provides), edits_of(sources))
-        result.readings = [reading] if reading is not None else []
+        if reading is not None and reading.cost <= threshold(sources):
+            result.readings = [reading]
+        elif reading is not None:
+            result.glue_ask = reading
     # adapt (§3.4): where each reading should live -- local, lifted to a shared readings pack, or the ask
     for reading in result.readings:
         inputs = {x for e in reading.steps for x in e.inputs}
