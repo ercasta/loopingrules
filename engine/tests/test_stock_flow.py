@@ -134,11 +134,14 @@ def test_the_rule_opens_a_gated_flow(tmp_path):
 
 def test_the_level_follows_the_gate(tmp_path):
     eng = _engine(tmp_path)
-    tool = _tool(eng, "settle")
 
     def level():
-        return next(float(o) for s, p, o in eng.run_tool(tool, [_spec(eng)])
-                    if s == EX.tank and p == SF.level)
+        keys = {SF.into, SF["from"], SF.rate, SF.gate, SF.on, SF.open, SF.initial}
+        graph = Graph()
+        for s, p, o in eng.view:
+            if p in keys or (p == RDF.type and o in (SF.Stock, SF.Flow)):
+                graph.add((s, p, o))
+        return float(stock_settle.settle(graph)[EX.tank])
 
     assert level() == 115.0                                         # 100 + 30 - 10 - 5
     eng.edit(remove={(EX.valve, SF.on, Literal(True))})

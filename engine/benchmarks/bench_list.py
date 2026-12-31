@@ -36,6 +36,7 @@ sys.path.insert(0, str(ENGINE))
 from loopingrules.engine import Engine  # noqa: E402
 from loopingrules.package import manifests  # noqa: E402
 from loopingrules.project import Project  # noqa: E402
+from loopingrules.tools import state_tally  # noqa: E402
 from loopingrules.vocab import LR  # noqa: E402
 
 EXAMPLES = HERE.parents[1] / "examples"
@@ -70,29 +71,16 @@ def _app(root: Path) -> Engine:
     return Engine(Project.load(root, persist=False), approver=lambda _c: True)
 
 
-def _tool(eng: Engine, name: str):
-    return next((t for t in eng.tools if str(t.iri).endswith(name)), None)
-
-
-def _spec(eng: Engine) -> str:
-    g = Graph()
+def _count(eng: Engine) -> int:
+    """The list's open count, running `state`'s tool **in process** -- the same code the `lr:Tool`
+    spawns, without the ~0.9 s subprocess (doc/notes/algorithm_tools.md section 4). A list ships no tool
+    of its own (Part 1 checks that), so there is nothing to run *through the engine* here."""
     keys = {ST.of, ST.counts, ST.cycle, LS.pending}
+    graph = Graph()
     for s, p, o in eng.view:
         if p in keys or (p == RDF.type and o == ST.State):
-            g.add((s, p, o))
-    return " ".join(g.serialize(format="turtle").split())
-
-
-def _count(eng: Engine, tally) -> int:
-    """Run `state`'s tool over the current view and return the list's count."""
-    old = {t for t in eng.sheet if t[1] in (ST_COUNT, ST_INDEX)}
-    if old:
-        eng.edit(remove=old)
-    got = eng.run_tool(tally, [_spec(eng)])
-    if got:
-        eng.edit(add=got)
-    eng.refresh()
-    return int(eng.sheet.value(EX.todo, ST_COUNT))
+            graph.add((s, p, o))
+    return int(state_tally.tally(graph).get(EX.todo, (0, None))[0])
 
 
 def run() -> bool:
@@ -100,7 +88,6 @@ def run() -> bool:
     with tempfile.TemporaryDirectory() as d:
         root = Path(d) / "app"
         eng = _app(root)
-        tally = _tool(eng, "tally")                  # `state`'s tool -- the only counter here
 
         print("The `list` pack: a composition -- its count is `state`'s, shared by place.\n")
         print("Part 1 -- the pack: a vocabulary, one rule, and no tool of its own [F1]\n")
@@ -121,7 +108,7 @@ def run() -> bool:
         ok = ok and pending == ["a", "c"]
 
         print("Part 3 -- the count is `state`'s, unchanged [F3, F5]\n")
-        first = _count(eng, tally)
+        first = _count(eng)
         print(f"    two of three items are open -> st:count {first}, computed by `state`'s tool")
         print(f"    -> the list reads the count place; no second counter [F3, F5]: {first == 2}\n")
         ok = ok and first == 2
@@ -129,7 +116,7 @@ def run() -> bool:
         print("Part 4 -- finishing an item leaves the count [F4]\n")
         eng.edit(remove={(EX.a, LS.status, LS.open)}, add={(EX.a, LS.status, LS.done)})
         eng.refresh()
-        second = _count(eng, tally)
+        second = _count(eng)
         print(f"    ex:a is done -> ex:a is no longer pending; st:count {second}")
         print(f"    -> the count follows the rule's selection [F4]: {second == 1}\n")
         ok = ok and second == 1

@@ -48,6 +48,7 @@ sys.path.insert(0, str(ENGINE))
 from loopingrules.engine import Engine  # noqa: E402
 from loopingrules.package import declared, manifests  # noqa: E402
 from loopingrules.project import Project  # noqa: E402
+from loopingrules.tools import state_tally  # noqa: E402
 from loopingrules.vocab import LR  # noqa: E402
 
 EXAMPLES = HERE.parents[1] / "examples"
@@ -166,39 +167,38 @@ def _states_for(eng: Engine) -> Graph:
     return g
 
 
-def _spec(eng: Engine) -> str:
-    """The state machine's input, from the sheet: the states and their cycles, and every event."""
-    g = Graph()
+def _recount(eng: Engine) -> None:
+    """Keep the tally current before a tick: run the pack's tool and commit its places. The tool is
+    **pure**, and run committed it writes back, exactly as a tool may (doc/notes/algorithm_tools.md
+    section 10). It is called **in process** here -- the *same* code the `lr:Tool` spawns, without the
+    shell and a fresh interpreter (section 4: the ~0.9 s spawn, which a per-tick call cannot afford). The
+    pack's *declaration* (`lr:Tool` / `lr:mayRun`) is still checked in Part 1, and the engine's
+    `run_tool` is exercised in Part 2, so nothing about the tool being *declared* is lost. The spec graph
+    is built directly (no Turtle text) -- only the tool's own output is round-tripped, as it is a tool."""
     keys = {ST.of, ST.counts, ST.cycle, ST.at, ST.holds, TN.game}
+    graph = Graph()
     for s, p, o in eng.sheet:
         if p in keys or (p == RDF.type and o == ST.State):
-            g.add((s, p, o))
-    return " ".join(g.serialize(format="turtle").split())
-
-
-def _recount(eng: Engine, tally) -> None:
-    """Keep the tally current: run the pack's pure tool over the sheet and commit its places. The tool
-    is **pure**, and run **committed** here it writes back, exactly as a tool may
-    (doc/notes/algorithm_tools.md section 10): the count a run reads must be on the sheet."""
-    sp = _spec(eng)
+            graph.add((s, p, o))
     old = {t for t in eng.sheet if t[1] in (ST_COUNT, ST_INDEX)}
     if old:
         eng.edit(remove=old)
-    got = eng.run_tool(tally, [sp])
-    if got:
-        eng.edit(add=got)
+    produced = Graph()
+    produced.parse(data=state_tally.as_turtle(state_tally.tally(graph)), format="turtle")
+    if set(produced):
+        eng.edit(add=set(produced))
     eng.refresh()
 
 
-def _play(eng: Engine, tally, snapshots: list, limit: int = 400) -> tuple:
-    """Play to rest. `tally` is the pack's tool (kept current before each tick) or `None` for the
-    shipping app. `snapshots` collects the `tn:turnOf` map at every tick, before the decision -- so the
+def _play(eng: Engine, keep_tally: bool, snapshots: list, limit: int = 400) -> tuple:
+    """Play to rest. `keep_tally` keeps the state tally current before each tick (the shipping app does
+    not need it). `snapshots` collects the `tn:turnOf` map at every tick, before the decision -- so the
     two runs are compared on the *same* derived turn. Records each decision as
     `(game, proposer, cell, mover)`."""
     seq = []
     for _ in range(limit):
-        if tally is not None:
-            _recount(eng, tally)
+        if keep_tally:
+            _recount(eng)
         snapshots.append({local(g): local(p) for g, p in eng.view.subject_objects(TN.turnOf)})
         result = eng.step()
         if result.status != "applied":
@@ -211,13 +211,13 @@ def _play(eng: Engine, tally, snapshots: list, limit: int = 400) -> tuple:
     return seq, "limit"
 
 
-def _subsumes(app: Path, tally, root: Path) -> tuple:
+def _subsumes(app: Path, root: Path) -> tuple:
     """Re-express turn on the state machine in a copy of `app` and play it; return
     `(identical, ship_seq, state_seq)`, where `identical` compares the moves *and* the turn facts at
     every tick."""
     ship_turns = []
     ship_seq, _ = _play(Engine(Project.load(app, persist=False), approver=lambda _c: True),
-                        None, ship_turns)
+                        False, ship_turns)
     shutil.copytree(app, root)
     shutil.rmtree(root / "layers" / "grid" / "__pycache__", ignore_errors=True)
     (root / "layers" / "turn" / "model.ttl").write_text(_state_turn_model(), encoding="utf-8")
@@ -225,7 +225,7 @@ def _subsumes(app: Path, tally, root: Path) -> tuple:
     eng = Engine(Project.load(root, persist=False), approver=lambda _c: True)
     eng.edit(add=set(_states_for(eng)))
     state_turns = []
-    state_seq, _ = _play(eng, tally, state_turns)
+    state_seq, _ = _play(eng, True, state_turns)
     return (ship_seq == state_seq and ship_turns == state_turns), ship_seq, state_seq
 
 
@@ -280,9 +280,8 @@ def run() -> bool:
         ok = ok and selected == EX.gas and stacked
 
         print("Part 4 -- the bar: turn re-expressed on state; the shipping games play identically [F4]\n")
-        tally = _tool(eng, "tally")
         for app, title in ((TTT, "tic-tac-toe"), (C4, "four-in-a-row")):
-            same, state_seq, ship_seq = _subsumes(app, tally, Path(d) / f"sub-{title}")
+            same, ship_seq, state_seq = _subsumes(app, Path(d) / f"sub-{title}")
             print(f"    {title}: shipping {len(ship_seq)} steps, state {len(state_seq)} steps, "
                   f"moves {ship_seq == state_seq}")
             print(f"      turn facts identical at every tick, and every move the same: {same}")

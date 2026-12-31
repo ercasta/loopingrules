@@ -41,7 +41,7 @@ sys.path.insert(0, str(ENGINE))
 from loopingrules.engine import Engine  # noqa: E402
 from loopingrules.package import declared, manifests  # noqa: E402
 from loopingrules.project import Project  # noqa: E402
-from loopingrules.tools import math_eval  # noqa: E402
+from loopingrules.tools import math_eval, stock_settle  # noqa: E402
 from loopingrules.vocab import LR  # noqa: E402
 
 EXAMPLES = HERE.parents[1] / "examples"
@@ -94,19 +94,17 @@ def _tool(eng: Engine, name: str):
     return next((t for t in eng.tools if str(t.iri).endswith(name)), None)
 
 
-def _spec(eng: Engine) -> str:
-    """The stock-flow machine's input, from the view: the stocks, the flows, and which are open."""
-    g = Graph()
+def _level(eng: Engine) -> dict:
+    """The stock levels, running the pack's tool **in process** -- the same code the `lr:Tool` spawns,
+    without the ~0.9 s subprocess (doc/notes/algorithm_tools.md section 4). Part 2 still exercises the
+    engine's `run_tool`, and Part 1 checks the pack's declaration, so the tool being *declared* is not
+    lost by running it directly here."""
     keys = {SF.into, SF["from"], SF.rate, SF.gate, SF.on, SF.open, SF.initial}
+    graph = Graph()
     for s, p, o in eng.view:
         if p in keys or (p == RDF.type and o in (SF.Stock, SF.Flow)):
-            g.add((s, p, o))
-    return " ".join(g.serialize(format="turtle").split())
-
-
-def _level(eng: Engine, tally) -> dict:
-    got = eng.run_tool(tally, [_spec(eng)])
-    return {str(s).rsplit(":", 1)[-1]: float(o) for s, p, o in got if p == SF.level}
+            graph.add((s, p, o))
+    return {str(s).rsplit(":", 1)[-1]: float(level) for s, level in stock_settle.settle(graph).items()}
 
 
 def _formula() -> str:
@@ -150,10 +148,10 @@ def run() -> bool:
         ok = ok and level is not None and float(level) == 120.0 and quiet
 
         print("Part 3 -- the rule: a gate turns a flow on [F3]\n")
-        open_level = _level(eng, tally)                              # ex:valve is on
+        open_level = _level(eng)                                     # ex:valve is on
         eng.edit(remove={(EX.valve, SF.on, Literal(True))})           # close the valve
         eng.refresh()
-        closed_level = _level(eng, tally)
+        closed_level = _level(eng)
         gate_ok = open_level.get("tank") == 115.0 and closed_level.get("tank") == 85.0
         print(f"    the gate is on:  tank {open_level} (100 + 30 - 10 - 5 conserved)")
         print(f"    the gate is off: tank {closed_level} (100 - 10 - 5); the +30 flow is closed")
@@ -168,7 +166,6 @@ def run() -> bool:
 
         print("Part 5 -- the bar: the same sum as a `math:Fold` (add) [F5]\n")
         fold_value = math_eval.evaluate(_graph(FOLD)).get(EX.total)
-        from loopingrules.tools import stock_settle
         same = stock_settle.settle(_graph(STOCK_SAME)).get(EX.acc)
         print("    a fold over 0, 3, 6, 9 with `math:add`, and a stock with those four rates:")
         print(f"    the `math` machine (unchanged) gives {fold_value};  the stock-flow gives {same}")

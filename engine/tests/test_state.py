@@ -182,25 +182,24 @@ def _states_for(eng: Engine) -> set:
     return out
 
 
-def _spec(eng: Engine) -> str:
-    g = Graph()
-    keys = {ST.of, ST.counts, ST.cycle, ST.at, ST.holds, TN.game}
-    for s, p, o in eng.sheet:
-        if p in keys or (p == RDF.type and o == ST.State):
-            g.add((s, p, o))
-    return " ".join(g.serialize(format="turtle").split())
-
-
-def _play(eng: Engine, tally, snapshots: list, limit: int = 400) -> list:
+def _play(eng: Engine, keep_tally: bool, snapshots: list, limit: int = 400) -> list:
     seq = []
     for _ in range(limit):
-        if tally is not None:
+        if keep_tally:
+            # run the pack's tool **in process** -- the same code the `lr:Tool` spawns, without the
+            # ~0.9 s subprocess (doc/notes/algorithm_tools.md section 4), which a per-tick call cannot pay
+            keys = {ST.of, ST.counts, ST.cycle, ST.at, ST.holds, TN.game}
+            graph = Graph()
+            for s, p, o in eng.sheet:
+                if p in keys or (p == RDF.type and o == ST.State):
+                    graph.add((s, p, o))
             old = {t for t in eng.sheet if t[1] in (ST_COUNT, ST_INDEX)}
             if old:
                 eng.edit(remove=old)
-            got = eng.run_tool(tally, [_spec(eng)])
-            if got:
-                eng.edit(add=got)
+            produced = Graph()
+            produced.parse(data=state_tally.as_turtle(state_tally.tally(graph)), format="turtle")
+            if set(produced):
+                eng.edit(add=set(produced))
             eng.refresh()
         snapshots.append({(str(g).rsplit("#", 1)[-1], str(p).rsplit("#", 1)[-1])
                           for g, p in eng.view.subject_objects(TN.turnOf)})
@@ -222,7 +221,7 @@ def test_state_subsumes_turn(tmp_path):
     app = EXAMPLES / "tic-tac-toe"
     ship_turns = []
     ship_seq = _play(Engine(Project.load(app, persist=False), approver=lambda _c: True),
-                     None, ship_turns)
+                     False, ship_turns)
 
     root = tmp_path / "app"
     shutil.copytree(app, root)
@@ -232,7 +231,7 @@ def test_state_subsumes_turn(tmp_path):
     eng = Engine(Project.load(root, persist=False), approver=lambda _c: True)
     eng.edit(add=_states_for(eng))
     state_turns = []
-    state_seq = _play(eng, _tool(eng, "tally"), state_turns)
+    state_seq = _play(eng, True, state_turns)
 
     assert ship_seq and state_seq
     assert state_seq == ship_seq

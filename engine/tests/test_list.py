@@ -16,6 +16,7 @@ from rdflib import Graph, Literal, Namespace, RDF, URIRef
 
 from loopingrules.engine import Engine
 from loopingrules.project import Project
+from loopingrules.tools import state_tally
 from loopingrules.vocab import LR
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
@@ -46,29 +47,15 @@ def _engine(root: Path) -> Engine:
     return Engine(Project.load(root, persist=False), approver=lambda _c: True)
 
 
-def _tool(eng: Engine, name: str):
-    return next((t for t in eng.tools if str(t.iri).endswith(name)), None)
-
-
-def _spec(eng: Engine) -> str:
-    g = Graph()
+def _count(eng: Engine) -> int:
+    """The list's open count, running `state`'s tool **in process** -- the same code the `lr:Tool`
+    spawns, without the ~0.9 s subprocess (doc/notes/algorithm_tools.md section 4)."""
     keys = {ST.of, ST.counts, ST.cycle, LS.pending}
+    graph = Graph()
     for s, p, o in eng.view:
         if p in keys or (p == RDF.type and o == ST.State):
-            g.add((s, p, o))
-    return " ".join(g.serialize(format="turtle").split())
-
-
-def _count(eng: Engine) -> int:
-    tally = _tool(eng, "tally")
-    old = {t for t in eng.sheet if t[1] in (ST_COUNT, ST_INDEX)}
-    if old:
-        eng.edit(remove=old)
-    got = eng.run_tool(tally, [_spec(eng)])
-    if got:
-        eng.edit(add=got)
-    eng.refresh()
-    return int(eng.sheet.value(EX.todo, ST_COUNT))
+            graph.add((s, p, o))
+    return int(state_tally.tally(graph).get(EX.todo, (0, None))[0])
 
 
 # --- the pack is a composition --------------------------------------------------------------------
