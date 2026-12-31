@@ -20,4 +20,5 @@
   lr:provides py:Function ;
   lr:requires math:Expression , math:value ;
   lr:mayRun "python -m loopingrules.tools.pyast '{}' '{}' --scope '{}'" ,
-           "python -m loopingrules.tools.sympy_eq '{}' '{}' '{}'" .
+           "python -m loopingrules.tools.sympy_eq '{}' '{}' '{}'" ,
+           "python -m loopingrules.tools.pycode '{}'" .

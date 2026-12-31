@@ -23,3 +23,12 @@ py:compare a lr:Tool ; rdfs:label "the formula comparer" ;
   lr:command "python -m loopingrules.tools.sympy_eq '{}' '{}' '{}'" ;
   lr:stdoutFormat lr:Turtle ;
   lr:pure true .
+
+# The **printer** (doc/notes/code_machine.md §3): the round-trip's other half -- a `py:` + `math:`
+# machine back to a Python function. It is a **normal form**, not the original bytes, so the round-trip
+# is checked by meaning (`sympy_eq` / the examples). Pure: a rendering reads only its input.
+py:print a lr:Tool ; rdfs:label "the code printer" ;
+  rdfs:comment "a py:/math: machine -> a Python function (pycode)" ;
+  lr:command "python -m loopingrules.tools.pycode '{}'" ;
+  lr:stdoutFormat lr:Lines ;
+  lr:pure true .

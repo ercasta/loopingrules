@@ -12,8 +12,11 @@
 > domain-free and unchanged; a **Python** function and a **board game** each contribute **one thin
 > landing** and compute the **same accrual rule** on the same coordinate — and a **baked** landing
 > (a result written as data) is shown to fail the second input ("land a formula, not a number"). The
-> **printer** (rung 3) and composing with architecture (rung 5) are next; **agency** (which variant to
-> land, when to repair) is a later layer.
+> **printer** (rung 3, `bench_printer.py --check`) is **built**: a machine prints back to a Python
+> function that **runs** the same (equivalent, never the same bytes) and is a **normal form**
+> (print∘lower is a fixed point); a change survives the round-trip — the printer neither invents nor
+> launders meaning. **Next:** composing with architecture (rung 5), then **agency** (the mid-run
+> activation).
 
 *The questions: (1) is a piece of Python a **value-producing machine**, whose statements are steps in a
 data/control-flow pipeline? (2) can the assembler's **symbolic execution** and **example checking**
@@ -146,7 +149,7 @@ the **domain's** machine, the value is the shared one.
 | a **code machine that computes** — values in → value out through the `math` machine, a lie caught | **built** (`bench_py_pack.py --check`; the resolve/render stage is the probe's, not yet data) |
 | the effects funnel (`effx:` over a real `loans.py`, the accrual conformance check) | **retired** with the old path (`d8ea0ea`); the two tools `pyast` / `sympy_eq` survive, and this pack is their home |
 | `pyfacts` (module-level declarations: classes, functions, imports, calls) | **not built** (a tool the architecture goal needs) |
-| the **printer** (a `math:`+`py:` machine → a Python function) | **not built** (the round-trip's missing half) |
+| the **printer** (a `math:`+`py:` machine → a Python function) | **built** (`tools/pycode.py`; `py:print`; `bench_printer.py` — a **normal form**, checked by meaning) |
 | the **contextual landing** (a pack maps *its* material onto the `math:` coordinate) | **built** (probe: `bench_code_mn.py` — a Python function and a board game, **one landing each**, `math` unchanged) |
 
 **Debt (raised 2026-12-31): the fold is reasoning hidden in a tool.** Two things are baked into code —
@@ -172,10 +175,11 @@ idiom appears.
    value — values in → value out. *Falsifier met:* a **lie is caught** — a `/365` function fails an
    example that expects `/360` (`bench_py_pack.py --check`, Part 4). The **resolve + render** stage is
    the probe's Python for now (the printer's expression half); making it data is rung 3's first half.
-3. **The printer (the round-trip).** Print the machine back to a Python function; check the printed
-   function equals the original *through the funnel* (`sympy_eq` / the examples), not byte for byte.
-   *Falsifier:* the round-trip is not a normal form (two machines with the same meaning print
-   differently *and* differ when run).
+3. **The printer (the round-trip). Done.** `pycode` prints the machine back to a Python function; the
+   printed function **runs** to the same value and `sympy_eq` agrees, and `print(lower(printed))` is a
+   **fixed point** (`bench_printer.py --check`). *Falsifier met:* the printed code is **not** the same
+   bytes (a normal form), but two machines with the same meaning **run the same**; a **change survives**
+   the round-trip — the printer neither invents nor launders meaning.
 4. **Contextual assembly, M+N. Done (two domains).** One accrual machine from **two** descriptions —
    a board game's scoring rule and a Python function — each with its **own landing**, the `math`
    machine reused **unchanged**. *Falsifier met:* the `math` pack is domain-free and untouched, each

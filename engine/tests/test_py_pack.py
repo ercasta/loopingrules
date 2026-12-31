@@ -64,10 +64,11 @@ def _engine(root: Path) -> Engine:
     return Engine(Project.load(root, persist=False))
 
 
-def test_the_pack_declares_two_pure_tools(tmp_path):
+def test_the_pack_declares_its_pure_tools(tmp_path):
     tools = {str(t.iri).rsplit("#", 1)[-1]: t for t in _engine(tmp_path).tools}
     assert tools["parse"].pure and "pyast" in tools["parse"].command
     assert tools["compare"].pure and "sympy_eq" in tools["compare"].command
+    assert tools["print"].pure and "pycode" in tools["print"].command
 
 
 def test_the_pack_requires_the_math_coordinate(tmp_path):
@@ -114,6 +115,25 @@ def test_a_loop_past_a_fold_is_unsupported(tmp_path):
     kinds = sorted(str(k) for k in g.objects(None, P.kind))
     assert "For" in kinds and "List" in kinds
     assert list(g.subjects(RDF.type, P.Unsupported))
+
+
+# --- the printer: a machine back to code, checked by meaning ---------------------------------------
+
+def test_the_printer_renders_a_machine_back_to_python(tmp_path):
+    """Rung 3 (code_machine.md §3): a lowered function prints back to Python that *runs* the same, and
+    printing the machine of the printed code is a fixed point (it is a normal form)."""
+    from loopingrules.tools import pycode
+    machine = _lower(tmp_path, "sum_squares")
+    source = pycode.render(machine, pycode.find_function(machine))
+    assert source.startswith("def sum_squares(n):")
+    ns: dict = {}
+    exec(source, ns)                                    # the printed code, run
+    assert ns["sum_squares"](4) == 14                   # 0 + 1 + 4 + 9
+    printed = tmp_path / "printed.py"
+    printed.write_text(source, encoding="utf-8")
+    back = Graph()
+    back.parse(data=pyast.run(printed.as_posix(), "sum_squares", "urn:t:task"), format="turtle")
+    assert pycode.render(back, pycode.find_function(back)) == source
 
 
 # --- the pack's landing: the code machine meets the shared math: coordinate ------------------------

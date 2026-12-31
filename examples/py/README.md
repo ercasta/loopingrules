@@ -13,6 +13,9 @@ on the `math` pack** — the two meet on the shared `math:` vocabulary.
   `py:` + `math:` machine out;
 - the **tool** **`py:compare`** — `sympy_eq.py` declared as a `lr:Tool` (`lr:pure true`): two formulas
   in, `math:equivalent` out.
+- the **tool** **`py:print`** — the **printer** (`pycode.py`): a `py:` + `math:` machine back to a Python
+  function. It is a **normal form**, not the original bytes, so the round-trip is checked by meaning
+  (`sympy_eq` / the examples) — `bench_printer.py` (doc/notes/code_machine.md §3);
 - the **landing** **`py:namesLeaves`** (`landings.ttl`) — the pack's **assembling support**: it gives
   each lowered `py:Name` its `math:` name, so the expression the code already is becomes one the
   `math` machine reads. So a code domain is a **thin landing**, not a machine of its own
