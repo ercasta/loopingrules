@@ -81,6 +81,7 @@ cd ui && npm install && npm run build                   # served by `lr serve`; 
 | `reports.py` | the per-tick selection report: who was consulted, each candidate's fate, and the structured **explanation** (the proposer's gloss, the judges that woke it, each consideration's contribution) |
 | `package.py` | export/import, manifest (`lr:mayRun`, `lr:extends`), `add_layer` |
 | `nl.py` | runtime NL→draft converter: the focus's `lr:input` property shapes, matched against the sentence |
+| `geometry.py` | the geometry vocabulary: a **position** word ("the upper left corner") composed into a cell, from the packs' `lr:Axis` data (doc/notes/router.md §7) |
 | `mapping.py` | the bridge: a loaded model → the shared matcher's inputs (lexicon, shapes, cues; the hub half; `names` deferred) |
 | `semantic.py` | the shared matcher: a sentence → shapes, pure (doc/notes/matching.md) |
 | `security.py` / `trust.py` | refuse `SERVICE`/`FROM`; the shell-command template allowlist |

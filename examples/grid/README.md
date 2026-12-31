@@ -11,6 +11,9 @@ It is *angles, not a game*: cells, directions and lines are the same whatever is
 
 - the words `gd:Board`, `gd:Cell` (`gd:x`, `gd:y`), `gd:Dir` (`gd:dx`, `gd:dy`), `gd:Line`
   (`gd:hasCell`, `gd:onBoard`);
+- the **position** vocabulary: the axes `gd:column` / `gd:row` (each an `lr:Axis` naming the coordinate a
+  cell carries, a word for its kind, and a word for each end) — how a person names *where* on the board,
+  "the upper left corner", which the local parse composes into a cell (`loopingrules/geometry.py`);
 - the judge **`gd:degree`** — how many lines pass through a cell (its centrality).
 
 ## The board is generated, once

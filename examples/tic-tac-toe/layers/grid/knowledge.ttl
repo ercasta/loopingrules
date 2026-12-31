@@ -1,4 +1,5 @@
 @prefix gd:   <https://loopingrules.org/grid#> .
+@prefix lr:   <https://loopingrules.org/ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
 # The words of the geometry: a board, its cells, the four straight directions, and the lines
@@ -16,3 +17,11 @@ gd:dirE  a gd:Dir ; rdfs:label "east"      ; gd:dx  1 ; gd:dy  0 .
 gd:dirN  a gd:Dir ; rdfs:label "north"     ; gd:dx  0 ; gd:dy  1 .
 gd:dirNE a gd:Dir ; rdfs:label "north-east" ; gd:dx  1 ; gd:dy  1 .
 gd:dirSE a gd:Dir ; rdfs:label "south-east" ; gd:dx  1 ; gd:dy -1 .
+
+# A **position**: how a person names *where* on the board -- not by a coordinate ("c 0 3") but by the
+# **axis** it runs along, the coordinate a cell carries, a word for the axis's kind ("row"/"column"),
+# and a word for each end ("left"/"right", "bottom"/"top"). The local parse composes them into a cell
+# (`loopingrules/geometry.py`): "the upper left corner" is the top end of the row axis and the left end
+# of the column axis, so it lands on one cell -- while "the top row" leaves a whole row and asks.
+gd:column a lr:Axis ; lr:coordinate gd:x ; lr:lowWord "left" ; lr:highWord "right" .
+gd:row    a lr:Axis ; lr:coordinate gd:y ; lr:lowWord "bottom" , "lower" ; lr:highWord "top" , "upper" .

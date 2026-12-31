@@ -2,7 +2,9 @@
 
 > **Design note** — discussion, not a decision. Raised 2026-12-31. **First slice built**:
 > `loopingrules/router.py` (`contexts` / `route` / `verb`), `bench_router.py --check` (green) and
-> `test_router.py` (13). The findings are in §7.
+> `test_router.py` (17). The **geometry vocabulary** -- a position word ("the upper left corner")
+> composed into a cell -- is built too (`loopingrules/geometry.py`; `bench_geometry.py --check`).
+> The findings are in §7.
 
 *The correction that started this: the **assembler** was called "the first pack" to process a prompt, and
 that is not true — the **router** is first. A prompt is a message to a **running machine** far more often
@@ -129,6 +131,26 @@ findings the cut forced, all recorded in the bench — all three now **fixed**:
   `nl.create(engine, sentence, cls, scope=ctx.anchors)` instantiates the machine's **input class** and
   fills the person's slot, **scoped to the chosen context** (the same cell words in the other machine's
   scope land nothing). `nl.py` reads the declaration; the shapes live in the packs.
+
+**The geometry vocabulary** (`loopingrules/geometry.py`, `bench_geometry.py --check`, green): a person
+names a cell by a **position** ("the upper left corner"), not only by its name ("c 0 3"). The words are
+the **grid pack's** data -- an **axis** (`lr:Axis`) names the coordinate a cell carries
+(`lr:coordinate`), a word for its **kind** ("row"/"column") and a word for each **end** (`lr:lowWord` /
+`lr:highWord`):
+
+```turtle
+gd:column a lr:Axis ; lr:coordinate gd:x ; lr:lowWord "left" ; lr:highWord "right" .
+gd:row    a lr:Axis ; lr:coordinate gd:y ; lr:lowWord "bottom" , "lower" ; lr:highWord "top" , "upper" .
+```
+
+The **local parse** (`nl.py`, the `nl:input` slot's class) **composes** them into a cell: it constrains
+each named axis to the end (or the ordinal, "the second column") the words give and keeps the cells
+that satisfy every constraint. One cell is a **land** ("the upper left corner" is the top end of the
+row axis and the left end of the column axis, so it lands on one cell); none or several is an **ask**
+("the top row", "the corner" alone, "left right" -- never a pick). The structure is the engine's own
+(`lr:Axis`), the words are the pack's, so the reader names no **domain**; and a name beats a position
+(a cell named "c 0 0" with "upper left" also said stays "c 0 0"). End to end: "place a token on the
+upper left corner of the four in a row board" routes to `(run, c4)` and lands `gm:cell c_0_5`.
 
 The router **as a pack** (the fixed routing vocabulary as data) is the remaining slice.
 

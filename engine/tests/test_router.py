@@ -30,9 +30,14 @@ PFX = ("@prefix lr: <https://loopingrules.org/ns#> . "
 
 KNOWLEDGE = PFX + (
     'a:boardA a gd:Board ; rdfs:label "alpha arena" .\n'
-    'a:c_0_0 a gd:Cell . a:boardA gd:cell a:c_0_0 .\n'
+    'a:c_0_0 a gd:Cell ; gd:x 0 ; gd:y 0 . a:boardA gd:cell a:c_0_0 .\n'
+    'a:c_0_1 a gd:Cell ; gd:x 0 ; gd:y 1 . a:boardA gd:cell a:c_0_1 .\n'
     'b:boardB a gd:Board ; rdfs:label "beta arena" .\n'
-    'b:c_0_0 a gd:Cell . b:boardB gd:cell b:c_0_0 .\n'
+    'b:c_0_0 a gd:Cell ; gd:x 0 ; gd:y 0 . b:boardB gd:cell b:c_0_0 .\n'
+    'b:c_0_1 a gd:Cell ; gd:x 0 ; gd:y 1 . b:boardB gd:cell b:c_0_1 .\n'
+    # the geometry's axes, as data (the grid pack): a position composes into a cell
+    'gd:column a lr:Axis ; lr:coordinate gd:x ; lr:lowWord "left" ; lr:highWord "right" .\n'
+    'gd:row a lr:Axis ; lr:coordinate gd:y ; lr:lowWord "bottom" , "lower" ; lr:highWord "top" , "upper" .\n'
     # the machine's **input surface**: a command instantiates `d:Move` and fills `d:cell`
     "d:MoveShape a sh:NodeShape ; sh:targetClass d:Move ;\n"
     "  sh:property [ sh:path d:cell ; lr:input true ; sh:class gd:Cell ] .\n")
@@ -154,3 +159,16 @@ def test_create_is_scoped_to_the_context(tmp_path):
                if p == D.cell)
     assert any(o == B.c_0_0 for _s, p, o in create(engine, "on c 0 0", D.Move, scope={B.c_0_0})["triples"]
                if p == D.cell)
+
+
+def test_a_routed_position_lands_the_contexts_own_corner(tmp_path):
+    # a **position** ("the upper left corner") is composed by the grid's geometry, per scope: the same
+    # words land each board's own cell (`doc/notes/router.md` §7)
+    engine = _engine(tmp_path)
+
+    def cell(scope):
+        return [o for _s, p, o in create(engine, "put a mark on the upper left corner", D.Move,
+                                         scope=scope)["triples"] if p == D.cell]
+
+    assert cell({A.boardA, A.c_0_0, A.c_0_1}) == [A.c_0_1]
+    assert cell({B.boardB, B.c_0_0, B.c_0_1}) == [B.c_0_1]

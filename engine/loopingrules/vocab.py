@@ -52,6 +52,10 @@ ASM = Namespace("https://loopingrules.org/assembly#")
 #              nobody provides) and the *rent* (a provides nobody requires); the inventory reads it.
 # Goals (D16): a convention only, the engine gives them no meaning:
 #              goal classes are rdfs:subClassOf lr:Goal; achievement is lr:reached true
+# Geometry (`doc/notes/router.md` §7): an lr:Axis names a coordinate a cell carries (lr:coordinate), a
+#              word for its **kind** (its own label: "row"/"column") and a word for each **end**
+#              (lr:lowWord / lr:highWord: "left"/"right", "bottom"/"top"). The local parse composes the
+#              words into one cell (loopingrules/geometry.py); the packs supply the axes (grid).
 
 PENDING = LR.Pending
 DONE = LR.Done

@@ -31,6 +31,7 @@ import re
 from rdflib import Graph, Literal, Namespace, RDF, URIRef
 from rdflib.namespace import XSD
 
+from . import geometry
 from . import mapping
 from .store import Union
 from .suggest import _rule
@@ -99,7 +100,9 @@ def _named(model, sentence_norm: str, path) -> bool:
 def _match_rule(engine, sentence_norm: str, rule, path, model, scope=None) -> list[tuple]:
     """(value, span) pairs a property rule matches in the sentence. `scope` -- the chosen context's own
     terms -- bounds a class-valued slot, so a word that names a cell of *another* machine does not land
-    (the local vocabulary is the **context's**, `doc/notes/router.md` §3)."""
+    (the local vocabulary is the **context's**, `doc/notes/router.md` §3). A class-valued slot a name
+    does not fill is tried as a **position** -- "the upper left corner" composed into a cell
+    (`geometry.locate`), a land only if it leaves exactly one (router.md §7)."""
     if rule.values:
         cands = list(rule.values)
     elif rule.cls is not None:
@@ -118,6 +121,9 @@ def _match_rule(engine, sentence_norm: str, rule, path, model, scope=None) -> li
         span = _match_term(engine, sentence_norm, value)
         if span:
             out.append((value, span))
+    if not out and rule.cls is not None:
+        graphs = [engine.model, engine.shapes, engine.knowledge, engine.sheet]
+        out = geometry.locate(graphs, cands, sentence_norm)
     return out
 
 

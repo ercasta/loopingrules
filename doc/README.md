@@ -100,7 +100,9 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   vocabulary decides the verb, each context's **surface vocabulary** (derived on the fly, re-exposing the
   packs it uses) decides the context, and a shared word is the honest **ask**. Built
   (`loopingrules/router.py`; `bench_router.py` / `test_router.py`): two machines on one sheet, precision@1
-  5/5, and a shared word asks.
+  5/5, and a shared word asks. **And the geometry** (`loopingrules/geometry.py`): a person names a
+  **position** ("the upper left corner"), the `grid` pack exposes its axes as data, and the local parse
+  composes them into a cell — one cell lands, a whole row asks.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.

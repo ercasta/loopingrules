@@ -6,34 +6,38 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-Working tree **clean**; `main` pushed to `origin/main` (last `bdd6c17`). **Suite 253 passed; every
+Working tree **clean**; `main` pushed to `origin/main` (last `bdd6c17`). **Suite 267 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The three threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
 [`machine building machines.md`](notes/machine%20building%20machines.md)); the **router** started
-(`d306209`, `bdd6c17` — [`router.md`](notes/router.md)); the **book / README front door**
-(`e131c8d`..`d506d39`).
+(`d306209`, `bdd6c17` — [`router.md`](notes/router.md)) **and its geometry vocabulary** (a position word
+→ a cell); the **book / README front door** (`e131c8d`..`d506d39`).
 
 ## Current tasks (pick one)
 
 - **NEXT — the router, and the machine's geometry (2026-12-31).** The **first** thing a prompt
   meets is not the assembler but the **router**: which machine is the message for, and what does it
   want? **Built** (`loopingrules/router.py`: `contexts` / `route` / `verb`; `bench_router.py --check`,
-  green; `test_router.py`, 16): **vocabulary-first** — a small fixed routing vocabulary decides
+  green; `test_router.py`, 17): **vocabulary-first** — a small fixed routing vocabulary decides
   the verb, each context's **surface vocabulary** (derived on the fly from the **machines on the
   sheet**, re-exposing the packs) decides the context, and the walk **physically follows the machine's
   structure** (it expands only to machine-typed nodes, so a shared player cannot bleed two contexts
   together). On a sheet with two machines it routes at **precision@1 5/5**. The machine's **input
   surface is declared** (`requests` flags `req:wants`; `game`'s `tn:Move` shape flags `gm:cell`), so a
   routed message **lands** (`nl.create(engine, sentence, cls, scope=ctx.anchors)` instantiates the input
-  class, scoped to the context). **Next, in order:**
-  1. **the grid's geometry vocabulary** — the cells are addressable only by their local names
-     (`c_0_3` -> "c 0 3"); "place a token on the **upper left corner**" (the motivating example) needs
-     the `grid` pack to expose its axes and directions (`left` / `right` / `top` / `bottom`, the
-     ordinals) as **data**, and the local parse to compose them into a cell;
-  2. **the router as a pack** — the fixed routing vocabulary as data (a role, like the
+  class, scoped to the context).
+  **The grid's geometry vocabulary ✔** (`loopingrules/geometry.py`; `bench_geometry.py --check`, green;
+  `test_geometry.py`, 13): a person names a **position** ("the upper left corner"), not only a name
+  ("c 0 3"). The `grid` pack exposes its **axes** as data (`lr:Axis`: the coordinate a cell carries
+  `lr:coordinate`, a kind word `row`/`column`, an end word `left`/`right`/`bottom`/`top`), and the
+  **local parse composes** them into **a cell** — one cell lands, a whole row or column (or "the
+  corner" alone, or a contradiction) **asks**; the structure is the engine's own (`lr:Axis`), the words
+  are the pack's. A name beats a position; end to end "place a token on the upper left corner of the
+  four in a row board" routes `(run, c4)` and lands `gm:cell c_0_5`. **Next, in order:**
+  1. **the router as a pack** — the fixed routing vocabulary as data (a role, like the
      assembler);
-  3. **the assembler's mid-run activation** — reachable by another pack *during a run* (a judge
+  2. **the assembler's mid-run activation** — reachable by another pack *during a run* (a judge
      diagnoses, an override proposer fires, the data write commits). It is **data-only** (a journaled
      state write, no version change), and the router / context work above is its **prerequisite**.
   Read [`router.md`](notes/router.md) and [`assemble.md`](notes/assemble.md) §3.4 / §8.

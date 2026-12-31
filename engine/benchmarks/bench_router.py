@@ -147,8 +147,21 @@ def run() -> bool:
               f"a ttt cell, so nothing lands (the local vocabulary is the **context's**)")
         lower_ok = ask_ok and cells == [C4NS.c_0_3] and not other
         print(f"    -> the declared **input shape** (`lr:input true`) is what lets the router's pick "
-              f"land [F5]: {lower_ok}\n")
-        ok = ok and lower_ok
+              f"land [F5]: {lower_ok}")
+
+        # the motivating example: a **position**, composed by the context's own geometry (the grid
+        # pack's axes; `doc/notes/router.md` §7) -- "the upper left corner" is a cell, not a name
+        motivating = "place a token on the upper left corner of the four in a row board"
+        hit = route(engine, motivating, ctxs)
+        corner = [o for _s, p, o in create(engine, motivating, TN.Move, scope=c4.anchors)["triples"]
+                  if p == GM.cell]
+        print(f"    the **position** {motivating!r}")
+        print(f"        -> route ({hit['verb']}, {hit['context']}), then a tn:Move with gm:cell "
+              f"{[mapping.local(c) for c in corner]} (upper left, composed from the grid's words)")
+        corner_ok = hit["verb"] == "run" and hit["context"] == "c4" and corner == [C4NS.c_0_5]
+        print(f"    -> a routed **position** lands too, through the grid's geometry [F6]: "
+              f"{lower_ok and corner_ok}\n")
+        ok = ok and lower_ok and corner_ok
 
         print("Part 4 -- routing is a read\n")
         before = set(engine.sheet)
