@@ -139,6 +139,9 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   `policy_engine` was written from.
 - [`code_manipulation.md`](notes/code_manipulation.md) — the code-manipulation plan (paused, not
   dropped).
+- [`code_machine.md`](notes/code_machine.md) — Python as a value-producing machine, and assembling it:
+  the next session's investigation (the rule language, the assembler's symbolic execution + examples,
+  the round-trip printer, one accrual rule in a game and in code).
 - [`train_planner.md`](notes/train_planner.md) — the train-trip author-side draft.
 - [`example_traces.md`](notes/example_traces.md) — the retired examples kept as a high-level trace, to
   recreate on the new mechanism.

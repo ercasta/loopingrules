@@ -20,6 +20,21 @@ landings; [`assemble.md`](notes/assemble.md), the audited recap
 
 ## Current tasks (pick one)
 
+- **NEXT (next session) — the code machine: Python as a value pipeline, assembled (2026-12-31).** Before
+  continuing the tower, the investigation the user set: is a piece of Python a **value-producing
+  machine** — statements as steps, `math:` expressions as values, a def-use DAG? The pieces largely
+  exist: `pyast` lowers code to `py:` + `math:` (statements, expressions, calls; name-resolution *is* the
+  **symbolic execution** the note names), `sympy_eq` compares the values, and the assembler's
+  **examples** (`asm:Example`) check a machine's meaning. The gaps: a **`py` pack** (the code vocabulary
+  + `pyast` as a **pure tool**, the `math` pack's pattern), the **printer** (machine → code, the
+  round-trip's missing half — today only change requests like `py:ReplaceConstant` / `py:UnwrapCall`),
+  and a **contextual landing** (a pack maps *its* material onto the shared `math:` coordinate). The
+  headline test: **assemble one accrual rule in a board game and in Python** with the `math` machine
+  reused **unchanged** plus a thin **landing** per domain — **M+N, no fork** — with the *value* shared,
+  the *control* and the *semantics* the domain's, and the assembler generic because **not omniscient**.
+  Read [`code_machine.md`](notes/code_machine.md),
+  [`code_manipulation.md`](notes/code_manipulation.md), [`assemble.md`](notes/assemble.md).
+
 - **NEXT — the tower: core machines built from `when / then` code (2026-12-31).** The direction set this
   session: stop framing in waists/algebras — **work with machines**. A **machine** is a set of rules +
   data over the triple sheet; it reads and writes triples **at named places** (predicates), and that set
