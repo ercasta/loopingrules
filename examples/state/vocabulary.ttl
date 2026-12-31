@@ -5,7 +5,7 @@
 # The words of a **state**: a place that holds one value over a run, about some subject (a round, a
 # game). The value changes as **events** happen; the state runs through a declared **cycle** of values.
 # Nothing here is a game or a count of anything in particular -- the pack is domain-free, and a domain
-# says *its own* subject, event and cycle (doc/notes/waists.md, the core machines of the tower).
+# says *its own* subject, events and cycle (doc/notes/waists.md, the core machines of the tower).
 
 st:State a rdfs:Class ; rdfs:label "a place that holds one value" ;
   rdfs:comment "one value over a run; as events happen it moves through a declared cycle of values" .
@@ -17,8 +17,8 @@ st:Element a rdfs:Class ; rdfs:label "a step of the cycle" ;
 
 st:of     a rdf:Property ; rdfs:label "about" ;
   rdfs:comment "the subject this state is a state of (a round, a game)" .
-st:counts a rdf:Property ; rdfs:label "counts" ;
-  rdfs:comment "the predicate whose triples about st:of are the events that advance the state" .
+st:event  a rdf:Property ; rdfs:label "event" ;
+  rdfs:comment "an event the state counts (?:state st:event ?event) -- a fixed predicate, so the tally's read slice is exact (a named event predicate would read everything, D57)" .
 st:cycle  a rdf:Property ; rdfs:label "cycle" ;
   rdfs:comment "a step of the cycle the state runs through (an st:Element)" .
 st:at     a rdf:Property ; rdfs:label "position" ;
@@ -26,11 +26,12 @@ st:at     a rdf:Property ; rdfs:label "position" ;
 st:holds  a rdf:Property ; rdfs:label "holds" ;
   rdfs:comment "the value a step of the cycle carries" .
 
-# The three facts a run reads: the aggregate (the tool), the position within the cycle (the tool), and
-# the current value (the rule). The pack **provides** all three -- the places, not the implementation.
+# The three facts a run reads: the aggregate (the algorithm judge `st:tallies`), the position within the
+# cycle (the same judge), and the current value (the rule `st:current`). The pack **provides** all three
+# -- the places, not the implementation (which is data-relative, and swappable; doc/notes/state.md).
 st:count a rdf:Property ; rdfs:label "how many" ;
-  rdfs:comment "how many events have applied -- the aggregate (the tool st:tally writes it)" .
+  rdfs:comment "how many events have applied -- the aggregate (the judge st:tallies writes it)" .
 st:index a rdf:Property ; rdfs:label "where in the cycle" ;
-  rdfs:comment "the count within the cycle, count mod its length (the tool st:tally writes it)" .
+  rdfs:comment "the count within the cycle, count mod its length (the judge st:tallies writes it)" .
 st:value a rdf:Property ; rdfs:label "value" ;
   rdfs:comment "the current value (the rule st:current derives it from st:index and the cycle)" .

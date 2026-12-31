@@ -1,7 +1,7 @@
 # list — a composition on the count, and the second consumer
 
 > **Design note** — **built (2026-12-31).** The `list` pack: `examples/list` (vocabulary, signature, the
-> rule `ls:marksPending` — and **no tool**), `engine/benchmarks/bench_list.py --check`, and
+> rule `ls:marksOpen` — and **no tool**), `engine/benchmarks/bench_list.py --check`, and
 > `engine/tests/test_list.py` (4).
 
 *The third of the tower's **core machines** ([`waists.md`](waists.md)), after [`state.md`](state.md) and
@@ -12,8 +12,9 @@
 
 A **list** is a collection whose items have a *status* (open / done). Its aggregate is *how many are
 still open* — a `COUNT`, which is exactly the `state` pack's aggregate. So the `list` pack ships **no
-tool**: it owns the collection vocabulary and **one `when / then` rule** (an open item is *pending on* its
-list, the place the count reads), **provides** that place, and **requires** `st:count` from `state`.
+tool**: it owns the collection vocabulary and **one `when / then` rule** (an open item is **landed** as an
+event of its list, `st:event` — the place the count reads), and **requires** the state's places
+(`st:event`, `st:count`) from `state`.
 
 So the tower's family is **not orthogonal** — some so-called core machines are really *domains on* a
 smaller one. That is the point: `list` is the **second consumer of the count** that the [`state`](state.md)
@@ -27,15 +28,15 @@ pack of its own is now a pure *move*: the two consumers (`state` and `list`) alr
 and nothing either of them depends on is a mechanism. The move is deferred only because it buys nothing
 yet — see [`state.md`](state.md) §3, *places, not mechanism*.
 
-One small fix this forced, and it is the right one: `state`'s tool now emits `st:count` for a state with
+One small fix this forced, and it is the right one: `state`'s aggregate emits `st:count` for a state with
 **no cycle** (only `st:index` needs a cycle). The count is a generic place; the cycle is only the *value*
 selection's business. So a list — a `state` with a count and no cycle — counts cleanly, and the count is
 decoupled from the selection.
 
 ## 3. Falsifiers
 
-- **A second counter.** The pack ships a tool of its own, or does not require `st:count` — the count is
-  re-implemented, M×N, and the place is a fiction.
+- **A second counter.** The pack ships a tool of its own, or does not require the state's places (`st:event`,
+  `st:count`) — the count is re-implemented, M×N, and the place is a fiction.
 - **The count does not follow the rule.** A finished item stays counted (the rule did not drop it), or an
   open item is not counted.
 - **The membership is wrong.** An item of another list, or a done item, is pending on this one.

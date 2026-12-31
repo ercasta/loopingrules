@@ -1,10 +1,9 @@
 # state — the core machine, and the turn it subsumes
 
 > **Design note** — **built (2026-12-31).** The `state` pack: `examples/state` (vocabulary, signature,
-> the tool `st:tally` and the rule `st:current`), the bundled tool
-> `engine/loopingrules/tools/state_tally.py`, `engine/benchmarks/bench_state.py --check`, and
-> `engine/tests/test_state.py` (11). Turn is re-expressed on it, and the shipping games play
-> identically.
+> the **algorithm judge** `st:tallies` and its code `state_tally.py`, and the rule `st:current`),
+> `engine/benchmarks/bench_state.py --check`, and `engine/tests/test_state.py` (10). Turn is re-expressed
+> on it, and the shipping games play identically.
 
 *The first of the tower's **core machines** ([`waists.md`](waists.md), the handoff's *NEXT — the
 tower*). Read it with [`rule_triples.md`](rule_triples.md) §5 (a computation is a tool, the reasoning
@@ -16,8 +15,7 @@ a pack's signature).*
 
 A **state** is a place that holds **one value** over a run, about some subject — "whose turn", "the
 phase", "the score". The **core machine** is the smallest form of that: a vocabulary, a `when / then`
-rule for what the value *is*, and a pure **tool** for the one thing the rule cannot express — a
-`COUNT`. `turn` (alternation) is an instance of it, not a thing beside it.
+rule for what the value *is*, and **code** (a pure tool, or an in-process judge) for the one thing the rule cannot express: a `COUNT`. `turn` (alternation) is an instance of it, not a thing beside it.
 
 A core machine is a **library pack**: it **provides places** and requires nothing; a domain supplies
 its *subject*, its *events* and its *cycle* as data, and reads a place. It composes by
@@ -28,22 +26,23 @@ its *subject*, its *events* and its *cycle* as data, and reads a place. It compo
 A state declares:
 
 - `st:of` — the subject it is a state of (a round, a game);
-- `st:counts` — the predicate whose triples about that subject are the **events** that advance it;
+- `st:event` — the **events** that advance it: `?state st:event ?event`. A **fixed** predicate, so the
+  aggregate's read slice is **exact** (a *named* event predicate would read everything — the `ALL`
+  smell, D57);
 - `st:cycle` — the values it runs through, each a step with `st:at` a position and `st:holds` a value.
 
 Two halves keep it current:
 
-- **the tool `st:tally`** (`lr:Tool ; lr:pure true`) — a state and its events in, **`st:count`** (how
-  many events) and **`st:index`** (the count within the cycle) out, nothing else. A `COUNT` is exactly
-  what a composable rule cannot express ([`rule_triples.md`](rule_triples.md) §5), so it is a **tool**;
-  it is **pure** (`lr:pure`), so a search may run it and roll it back ([`algorithm_tools.md`](algorithm_tools.md) §10).
+- **the aggregate `st:tallies`** — an **algorithm judge** (`lr:algorithm "state_tally.py#tally"`, D59):
+  given its declared slice (`st:event` + `st:cycle`), it returns **`st:count`** (how many events) and
+  **`st:index`** (the count within the cycle). It runs **in process, during derive** — no subprocess, no
+  sheet write (the *substrate*, [`algorithm_tools.md`](algorithm_tools.md) §4).
 - **the rule `st:current`** (`when / then`) — read `st:index`, take the cycle step at that position,
   derive **`st:value`**. This is the **reasoning**, and it stays a rule.
 
-**The rule/tool boundary, again:** the tool does the arithmetic, the rule the selection. And a pack that
-ships a tool **declares its command in the package** (`lr:mayRun`), so a composed run may execute it
-(`package.declared`; `lr check --trust-declared`) -- that, with `lr:library true` and `lr:provides` /
-`lr:requires`, is what lets a core machine be **composed** rather than driven by a probe.
+**The rule/code boundary, again:** the aggregate does the arithmetic, the rule the selection. A `COUNT` is
+exactly what a composable rule cannot express ([`rule_triples.md`](rule_triples.md) §5), so it is code —
+and the *substrate* (an external `lr:Tool`, an in-process algorithm judge) is a choice behind the places.
 
 ## 3. Places, not mechanism (the design decision)
 
@@ -60,11 +59,17 @@ marker: declare the places a **named use** reads, and no more ([`waists.md`](wai
 pay rent). The count pays rent today — *how many* is a question a run can ask — so `st:count` is a
 place; a state's *internals* beyond that are not.
 
-And it makes the implementation **swappable**: if the places are the contract, then replacing the tool
-with an **in-sheet counter** (an assembled operation, once the language can count) must be invisible to
-every consumer. That swap is the pack's **gated migration** — not built, because the rule language has
-no `COUNT` yet, and the tool is the honest stand-in until it does. The design keeps it *possible* by
-never letting a consumer depend on the mechanism.
+And it makes the implementation **swappable** — and the swap was **done**: the aggregate moved from an
+external `lr:Tool` (a subprocess, ~0.9 s a call) to an **in-process algorithm judge**, and **no consumer
+changed** — turn, re-expressed on it, still plays the shipping games identically (`bench_state.py`). So
+*places, not mechanism* is now *demonstrated*, not just claimed; the cost is the other side of the same
+coin — the in-process code the user must approve (D59).
+
+The **measurement** that went with it (`bench_profile.py`): on a shipping app the run is dominated by the
+**substrate** — `rdflib`'s term/namespace layer (~40%) and the engine's Python — **not the store**
+(`pyoxigraph` ~0%), with SPARQL *parsing* a smaller slice (~3–13%). So the next win is not a custom
+engine but **finishing the SPARQL removal** (match rules directly — no render, no `graph.query`) and
+growing the mirror; a custom engine is the case for the `rdflib` term/store layer, real but second.
 
 Two things stay non-arbitrary, and they are the two lessons this session taught:
 
@@ -87,7 +92,7 @@ turn; it does not fork it. It is a real test, not "a pack that loads".
 
 ## 5. Falsifiers
 
-- **The boundary breaks.** A tool that writes `st:value` itself — the reasoning hidden in code.
+- **The boundary breaks.** The aggregate code writing `st:value` itself — the reasoning hidden in code.
 - **Subsumption forks.** A game plays differently with turn on the state machine (a different move, or
   a different `tn:turnOf` at any tick).
 - **The places are not the contract.** A consumer that reads the *mechanism* (the command, the file)

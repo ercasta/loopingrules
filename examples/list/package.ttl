@@ -4,19 +4,19 @@
 @prefix st:      <https://loopingrules.org/state#> .
 
 # The `list` pack: a collection whose items have a status. It owns the vocabulary (`ls:List` / `ls:item` /
-# `ls:status` / `ls:pending`) and **one `when / then` rule** -- an open item is pending on its list -- and
+# `ls:status`) and **one `when / then` rule** -- an open item is landed as an event of its list -- and
 # **no tool**: its aggregate, *how many are still open*, is the `state` pack's **count**, read by
 # place-sharing (doc/notes/state.md). So a list is a **composition**, not a second counter.
 #
-# Signature (doc/notes/assemble.md section 9): it **provides** the list's words and the place the count
-# reads (`ls:pending`), and **requires** the count place (`st:count`) -- which `state` provides, so the
-# two packs' signatures fit and earn their rent.
+# Signature (doc/notes/assemble.md section 9): it **provides** the list's words, and **requires** the
+# state's places -- the state itself, its event place (`st:event`, which the rule lands on) and its count
+# (`st:count`) -- which `state` provides, so the two packs' signatures fit and earn their rent.
 <urn:lr:package:list> a lr:Package ;
   dcterms:title "list" ;
   lr:version "0.1.0" ;
   lr:library true ;
-  dcterms:description "A collection of items with a status: the vocabulary, and one when/then rule that marks an open item pending on its list. Its aggregate -- how many are still open -- is the state pack's count, read by place-sharing, so the pack ships no tool." ;
+  dcterms:description "A collection of items with a status: the vocabulary, and one when/then rule that lands an open item as an event of its list. Its aggregate -- how many are still open -- is the state pack's count, read by place-sharing, so the pack ships no tool." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
   dcterms:license "MIT" ;
-  lr:provides ls:List , ls:Item , ls:pending ;
-  lr:requires st:count , st:State .
+  lr:provides ls:List , ls:Item ;
+  lr:requires st:State , st:event , st:count .

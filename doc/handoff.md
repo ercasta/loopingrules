@@ -6,7 +6,7 @@ the docs map in [`README.md`](README.md).*
 
 ## Where things stand (2026-12-31 — start here)
 
-**Suite 370 passed; every
+**Suite 368 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
@@ -26,19 +26,19 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
 
 - **the tower: `state`, the first core machine — done (2026-12-31).** The first of the core machines,
   and the one that subsumes `turn`. A **state** is a place that holds one value over a run: the pack
-  owns the vocabulary (`st:State` / `st:of` / `st:counts` / `st:cycle`), a **pure tool** (`st:tally`,
-  `examples/state`, `tools/state_tally.py`) for the **aggregate** the rules cannot express (how many
+  owns the vocabulary (`st:State` / `st:of` / `st:event` / `st:cycle`), an **in-process algorithm judge**
+  (`st:tallies`, `examples/state/state_tally.py`) for the **aggregate** the rules cannot express (how many
   events applied, and where in the cycle), and a `when / then` **rule** (`st:current`) for the
-  **reasoning** (which value, from which cycle) — the rule/tool boundary declared, so the tool does the
-  arithmetic and the rule the selection ([`state.md`](notes/state.md); `bench_state.py --check`,
-  `test_state.py` 12). **The bar met:** `turn` re-expressed on it -- the *same* `tn:turns` / `tn:turnOf`
+  **reasoning** (which value, from which cycle) — the rule/code boundary declared, so the aggregate does
+  the arithmetic and the rule the selection ([`state.md`](notes/state.md); `bench_state.py --check`,
+  `test_state.py` 10). **The bar met:** `turn` re-expressed on it -- the *same* `tn:turns` / `tn:turnOf`
   places -- and **both shipping games play identically**, the same move and the same turn at every tick
-  (tic-tac-toe 22 steps, four-in-a-row 51). **The design point, recorded:** *there are only places* —
-  a rule, a table and a tool are three ways to fill one, and the declaration (signature + vocabulary) is
-  what the other packs, the assembler and the router see; so the implementation is a practical choice
-  and **swappable** (an in-sheet counter is the gated migration, not built, because the rule language
-  has no `COUNT`). **Next:** `list` / `plan` / `time`, each vocabulary + `when / then` + one pure tool,
-  with its own subsumption bar.
+  (tic-tac-toe 22 steps, four-in-a-row 51). **The design point, recorded:** *there are only places* — a
+  rule, a table and a tool are three ways to fill one, and the declaration (signature + vocabulary) is
+  what the other packs, the assembler and the router see; so the implementation is a practical choice and
+  **swappable** (see the substrate bullet below: the swap was *done*, and no consumer changed). **Next:**
+  `list` / `plan` / `time`, each vocabulary + `when / then` + code for the aggregate, with its own
+  subsumption bar.
 
 - **the tower: `stock-flow`, the second core machine — done (2026-12-31).** The sibling of `state`: a
   state holds one *value* and **counts** its events; a stock holds a *quantity* and **sums** its flows
@@ -71,6 +71,18 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
   where `list`'s `next` would need negation ([`plan.md`](notes/plan.md); `bench_plan.py --check`,
   `test_plan.py` 11). **The bar:** the makespan equals an **independent longest path** over the same DAG,
   and a **cycle** is left unscheduled (the honest partial answer). **Next:** `time`.
+
+- **the tool substrate, and where a run's time goes — measured (2026-12-31).** From the *"should we build
+  a custom engine?"* question. **The swap, demonstrated:** the `state` aggregate moved from an external
+  `lr:Tool` (a subprocess, ~0.9 s a call) to an **in-process algorithm judge** (`lr:algorithm`, D59) —
+  the *same places*, and turn re-expressed on it still plays both games identically, so **no consumer
+  changed** (*places, not mechanism*, now proven; the cost is the user's approval of the code,
+  `lr run --trust-code`). It also drops the per-tick sheet write an external tool needs (the driver).
+  **The measurement** (`bench_profile.py --check`): a shipping app's run is dominated by the
+  **substrate** — `rdflib`'s term/namespace layer (~40%) and the engine's Python — **not the store**
+  (`pyoxigraph` ~0%), with SPARQL *parsing* ~3–13%. So the next win is **finishing the SPARQL removal**
+  (match rules directly — no render, no `graph.query`) and growing the mirror; a **custom engine** is the
+  case for the `rdflib` term/store layer — real, but second.
 
 - **the code machine: rungs 1–3 and the M+N test done (2026-12-31); next, agency.** **Built:** the **`py` pack**
   (`examples/py`: the code vocabulary, `pyast` / `sympy_eq` as **pure tools**); a code machine that

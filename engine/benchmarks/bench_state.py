@@ -1,35 +1,36 @@
-"""bench_state -- the `state` pack: a place that holds one value, and turn re-expressed on it.
+"""bench_state -- the `state` pack: a place that holds one value, its aggregate **in process**, and turn
+re-expressed on it.
 
     engine/.venv/Scripts/python engine/benchmarks/bench_state.py --check
 
-The **first core machine** of the tower (doc/notes/waists.md, the core machines): a **library pack**
-that owns the vocabulary of a *state* -- a place that holds one value over a run, about some subject --
-plus the two halves the machine needs and the rule language cannot give one of:
+The **first core machine** of the tower (doc/notes/waists.md): a **library pack** that owns the
+vocabulary of a *state* -- a place that holds one value over a run -- plus the two halves the machine
+needs and the rule language cannot give one of:
 
-  - a pure **tool** (`st:tally`) for the **aggregate**: how many events have applied, and where that
-    count sits in the declared cycle. A `COUNT` is exactly what a composable rule cannot express
-    (doc/notes/rule_triples.md section 5), so it is a tool -- and `lr:pure`, so a search may run it and
-    roll it back (doc/notes/algorithm_tools.md section 10, the `math` pack's pattern);
-  - a `when / then` **rule** (`st:current`) for the **reasoning**: read the position, take the cycle
-    step there, derive the value. The arithmetic is the tool's and the selection stays visible in the
-    rule -- **declare the rule/tool boundary**, do not let a tool hide the reasoning.
+  - an **algorithm judge** (`st:tallies`) for the **aggregate**: how many events have applied, and where
+    that count sits in the declared cycle. A `COUNT` is exactly what a composable rule cannot express
+    (doc/notes/rule_triples.md section 5), so it is code -- and here the code runs **in process, during
+    derive** (`lr:algorithm`, D59), with **no subprocess and no sheet write** (doc/notes/algorithm_tools.md
+    section 4: the substrate). The event place is **fixed** (`st:event`), so the judge's read slice is
+    exact -- a *named* event predicate would read everything (D57);
+  - a `when / then` **rule** (`st:current`) for the **reasoning**: read the position, take the cycle step
+    there, derive the value. The arithmetic is the code's and the selection stays visible in the rule --
+    **declare the rule/tool boundary**.
 
 The pack **provides the places** -- `st:State`, `st:count`, `st:index`, `st:value` -- and requires
 nothing; a domain supplies its subject, its events and its cycle as data. So it composes by
-**place-sharing**, and the implementation could be swapped (a tool now, an in-sheet counter later)
-without any consumer seeing a difference -- that is the point of declaring places, not mechanisms.
+**place-sharing**, and the *substrate* (an external `lr:Tool`, an in-process algorithm judge) is a thing
+behind the places -- swap it and no consumer changes.
 
 The bar is **subsumption**: re-express `turn` (the alternation a game reads) on the state machine and
-prove the shipping games -- tic-tac-toe and four-in-a-row -- play **identically**, step for step, with
-the same `tn:turnOf`/`tn:turns` at every tick. If a game played differently, state did not subsume turn.
+prove the shipping games -- tic-tac-toe and four-in-a-row -- play **identically**, step for step, with the
+same `tn:turnOf`/`tn:turns` at every tick.
 
 Falsifiers, in `--check`:
-  F1  the pack's tool is not read as a declared, **pure** tool, or the vocabulary is not provided.
-  F2  the tool does not compute the aggregate (the count / the position is wrong).
+  F1  the pack's aggregate is not a declared algorithm judge (or the vocabulary is not provided).
+  F2  the judge is not inert until approved, or -- approved -- does not derive the count and position.
   F3  the rule does not select the value from the cycle (no `st:value`, or the wrong one).
   F4  **state does not subsume turn**: a shipping game plays differently with turn on the state machine.
-  F5  the tool hides the reasoning: it writes `st:value` itself, instead of leaving the selection to the
-      rule (the tool/tool boundary broke).
 """
 
 from __future__ import annotations
@@ -46,9 +47,8 @@ ENGINE = HERE.parent
 sys.path.insert(0, str(ENGINE))
 
 from loopingrules.engine import Engine  # noqa: E402
-from loopingrules.package import declared, manifests  # noqa: E402
 from loopingrules.project import Project  # noqa: E402
-from loopingrules.tools import state_tally  # noqa: E402
+from loopingrules.trust import TrustStore  # noqa: E402
 from loopingrules.vocab import LR  # noqa: E402
 
 EXAMPLES = HERE.parents[1] / "examples"
@@ -60,23 +60,22 @@ C4 = EXAMPLES / "four-in-a-row"
 ST = Namespace("https://loopingrules.org/state#")
 TN = Namespace("https://loopingrules.org/turn#")
 EX = Namespace("urn:ex:")
-# `count` and `index` collide with `str` methods, so name them explicitly (as the tools do).
-ST_COUNT = URIRef(str(ST) + "count")
-ST_INDEX = URIRef(str(ST) + "index")
+ST_COUNT = ST["count"]
+ST_INDEX = ST["index"]
 
 PFX = ('@prefix lr: <https://loopingrules.org/ns#> . @prefix rl: <https://loopingrules.org/rl#> . '
        '@prefix st: <https://loopingrules.org/state#> . '
        '@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> . '
        '@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> . @prefix ex: <urn:ex:> .\n')
 
-# A domain of our own: a job that moves through three phases (a 3-cycle, so it is not only parity),
-# two events applied, and a second machine that reads `st:value` (F3, and a place another pack shares).
+# A domain of our own: a job that moves through three phases (a 3-cycle, so it is not only parity). The
+# events are a **fixed** place (`st:event`), so the tally's read slice is exact.
 SHEET = PFX + """
-ex:phase a st:State ; st:of ex:job ; st:counts ex:step ;
+ex:phase a st:State ; st:of ex:job ;
   st:cycle [ st:at 0 ; st:holds ex:solid ] ,
             [ st:at 1 ; st:holds ex:liquid ] ,
             [ st:at 2 ; st:holds ex:gas ] .
-ex:step1 ex:step ex:job . ex:step2 ex:step ex:job .
+ex:phase st:event ex:s1 , ex:s2 .
 """
 STACK = PFX + """
 ex:gaseous a lr:Judge ; rdfs:label "the job is in its gas phase" ; rl:law rl:Judge ;
@@ -89,40 +88,26 @@ def local(term) -> str:
     return str(term).rsplit("#", 1)[-1] if term is not None else None
 
 
-def _graph(files) -> Graph:
-    g = Graph()
-    for f in files:
-        g.parse(f, format="turtle")
-    return g
-
-
 def _app(root: Path) -> Engine:
+    """An app with the `state` layer, its code approved (D59), a sheet, and a second machine stacking."""
     shutil.copytree(STATE, root / "layers" / "state")
     (root / "model.ttl").write_text(STACK, encoding="utf-8")
     (root / "sheet.ttl").write_text(SHEET, encoding="utf-8")
-    return Engine(Project.load(root, persist=False), approver=lambda _c: True)
+    eng = Engine(Project.load(root, persist=False), approver=lambda _c: True,
+                 trust=TrustStore(root, root / "trust.ttl"))
+    return eng
 
 
-def _tool(eng: Engine, name: str):
-    return next((t for t in eng.tools if str(t.iri).endswith(name)), None)
+def _judge(eng: Engine, name: str):
+    return next((j for j in eng.judges if str(j.iri).endswith(name)), None)
 
 
-def _formula() -> str:
-    """The state and its events as one line of Turtle for the tool's `'{}'` (no quote, no newline)."""
-    return ("<urn:ex:phase> a st:State ; st:of <urn:ex:job> ; st:counts <urn:ex:step> ; "
-            "st:cycle <urn:ex:e0> , <urn:ex:e1> , <urn:ex:e2> . "
-            "<urn:ex:e0> st:at 0 ; st:holds <urn:ex:solid> . "
-            "<urn:ex:e1> st:at 1 ; st:holds <urn:ex:liquid> . "
-            "<urn:ex:e2> st:at 2 ; st:holds <urn:ex:gas> . "
-            "<urn:ex:step1> <urn:ex:step> <urn:ex:job> . <urn:ex:step2> <urn:ex:step> <urn:ex:job> .")
-
-
-# --- the turn re-expression, and the driver that keeps the tally current ---------------------------
+# --- the turn re-expression, with the landing that puts a move on the state's event place -------------
 
 def _state_turn_model() -> str:
-    """`turn`'s two judges, re-expressed on the state machine: the **same places** (`tn:turns`,
-    `tn:turnOf`), produced differently -- read `st:count` / `st:value` instead of counting and doing
-    parity in SPARQL. Everything else in the pack (the move shape, the resolver) is unchanged."""
+    """`turn`, re-expressed on the state machine: a **landing** (a move -> the state's `st:event`) plus
+    the two judges that publish the **same places** (`tn:turns`, `tn:turnOf`) from `st:count` /
+    `st:value`. Everything else in the pack (the move shape, the resolver) is unchanged."""
     src = (TURN / "model.ttl").read_text(encoding="utf-8")
     head = """@prefix lr:   <https://loopingrules.org/ns#> .
 @prefix tn:   <https://loopingrules.org/turn#> .
@@ -133,7 +118,14 @@ def _state_turn_model() -> str:
 @prefix sh:   <http://www.w3.org/ns/shacl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-# turn, re-expressed on the `state` machine: the same two places, produced differently.
+# turn, re-expressed on the `state` machine. A move is *landed* onto the state's event place -- the thin
+# join a domain contributes (the state pack supplies the machine, not the material).
+tn:landsEvents a lr:Judge ; rdfs:label "land: a move -> the state's event" ; rl:law rl:Judge ;
+  rl:when ( [ rl:s rl:v:s ; rl:p st:of   ; rl:o rl:v:g ]
+            [ rl:s rl:v:m ; rl:p tn:game ; rl:o rl:v:g ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:s ; rl:p st:event ; rl:o rl:v:m ] ] ) .
+
+# the same two places, produced differently: `st:count` and `st:value` instead of a SPARQL count.
 tn:judgeTurns a lr:Judge ; rdfs:label "turns played" ; rl:law rl:Judge ;
   rl:when ( [ rl:s rl:v:s ; rl:p st:of    ; rl:o rl:v:g ]
             [ rl:s rl:v:s ; rl:p st:count ; rl:o rl:v:n ] ) ;
@@ -149,8 +141,7 @@ tn:judgeTurn a lr:Judge ; rdfs:label "whose turn" ; rl:law rl:Judge ;
 
 def _states_for(eng: Engine) -> Graph:
     """One state per round: the cycle is the players in the order they play (the one who starts, then
-    the rest), the events are the moves (`tn:game`). The subject, the events and the cycle are the
-    domain's data -- the state pack supplies the machine, not the material."""
+    the rest), the state is *about* the game (`st:of`), and the move judge lands the events."""
     g = Graph()
     for game in sorted(set(eng.sheet.subjects(TN.startWith, None)), key=str):
         starter = eng.sheet.value(game, TN.startWith)
@@ -158,7 +149,6 @@ def _states_for(eng: Engine) -> Graph:
         state = URIRef(f"urn:state:{local(game)}")
         g.add((state, RDF.type, ST.State))
         g.add((state, ST.of, game))
-        g.add((state, ST.counts, TN.game))
         for i, v in enumerate(cycle):
             el = URIRef(f"urn:state:{local(game)}/{i}")
             g.add((el, ST.at, Literal(i)))
@@ -167,38 +157,12 @@ def _states_for(eng: Engine) -> Graph:
     return g
 
 
-def _recount(eng: Engine) -> None:
-    """Keep the tally current before a tick: run the pack's tool and commit its places. The tool is
-    **pure**, and run committed it writes back, exactly as a tool may (doc/notes/algorithm_tools.md
-    section 10). It is called **in process** here -- the *same* code the `lr:Tool` spawns, without the
-    shell and a fresh interpreter (section 4: the ~0.9 s spawn, which a per-tick call cannot afford). The
-    pack's *declaration* (`lr:Tool` / `lr:mayRun`) is still checked in Part 1, and the engine's
-    `run_tool` is exercised in Part 2, so nothing about the tool being *declared* is lost. The spec graph
-    is built directly (no Turtle text) -- only the tool's own output is round-tripped, as it is a tool."""
-    keys = {ST.of, ST.counts, ST.cycle, ST.at, ST.holds, TN.game}
-    graph = Graph()
-    for s, p, o in eng.sheet:
-        if p in keys or (p == RDF.type and o == ST.State):
-            graph.add((s, p, o))
-    old = {t for t in eng.sheet if t[1] in (ST_COUNT, ST_INDEX)}
-    if old:
-        eng.edit(remove=old)
-    produced = Graph()
-    produced.parse(data=state_tally.as_turtle(state_tally.tally(graph)), format="turtle")
-    if set(produced):
-        eng.edit(add=set(produced))
-    eng.refresh()
-
-
-def _play(eng: Engine, keep_tally: bool, snapshots: list, limit: int = 400) -> tuple:
-    """Play to rest. `keep_tally` keeps the state tally current before each tick (the shipping app does
-    not need it). `snapshots` collects the `tn:turnOf` map at every tick, before the decision -- so the
-    two runs are compared on the *same* derived turn. Records each decision as
-    `(game, proposer, cell, mover)`."""
+def _play(eng: Engine, snapshots: list, limit: int = 400) -> tuple:
+    """Play to rest, snapshotting the `tn:turnOf` map before each decision (so the two runs are compared
+    on the *same* derived turn). No driver: the aggregate is derived **during** the tick (the algorithm
+    judge), so nothing is staged between ticks. Records `(game, proposer, cell, mover)`."""
     seq = []
     for _ in range(limit):
-        if keep_tally:
-            _recount(eng)
         snapshots.append({local(g): local(p) for g, p in eng.view.subject_objects(TN.turnOf)})
         result = eng.step()
         if result.status != "applied":
@@ -213,19 +177,19 @@ def _play(eng: Engine, keep_tally: bool, snapshots: list, limit: int = 400) -> t
 
 def _subsumes(app: Path, root: Path) -> tuple:
     """Re-express turn on the state machine in a copy of `app` and play it; return
-    `(identical, ship_seq, state_seq)`, where `identical` compares the moves *and* the turn facts at
-    every tick."""
+    `(identical, ship_seq, state_seq)`, where `identical` compares the moves *and* the turn facts."""
     ship_turns = []
-    ship_seq, _ = _play(Engine(Project.load(app, persist=False), approver=lambda _c: True),
-                        False, ship_turns)
+    ship_seq, _ = _play(Engine(Project.load(app, persist=False), approver=lambda _c: True), ship_turns)
     shutil.copytree(app, root)
     shutil.rmtree(root / "layers" / "grid" / "__pycache__", ignore_errors=True)
     (root / "layers" / "turn" / "model.ttl").write_text(_state_turn_model(), encoding="utf-8")
     shutil.copytree(STATE, root / "layers" / "state")
-    eng = Engine(Project.load(root, persist=False), approver=lambda _c: True)
+    eng = Engine(Project.load(root, persist=False), approver=lambda _c: True,
+                 trust=TrustStore(root, root / "trust.ttl"))
     eng.edit(add=set(_states_for(eng)))
+    eng.trust_algorithms()                               # D59: the pack's code, approved
     state_turns = []
-    state_seq, _ = _play(eng, True, state_turns)
+    state_seq, _ = _play(eng, state_turns)
     return (ship_seq == state_seq and ship_turns == state_turns), ship_seq, state_seq
 
 
@@ -235,43 +199,33 @@ def run() -> bool:
         root = Path(d) / "app"
         eng = _app(root)
 
-        print("The `state` pack: a place that holds one value; a tool for the aggregate, a rule for the\n"
-              "reasoning; and turn re-expressed on it.\n")
-        print("Part 1 -- the pack: the places, the pure tool, and the declared command [F1]\n")
-        tool = _tool(eng, "tally")
-        package = URIRef("urn:lr:package:state")
-        provides = set(eng.model.objects(package, LR.provides))
-        # a pack that ships a tool must **declare** its command (`lr:mayRun`), so a composite may run it
-        declares = bool(tool) and declared(manifests(root), tool.render(["x"])) is True
-        pack_ok = (tool is not None and tool.pure and tool.format == LR.Turtle
-                   and "state_tally" in tool.command
-                   and {ST.State, ST_COUNT, ST_INDEX, ST.value} <= provides and declares)
-        print(f"    tool {tool.label if tool else '-'}  pure {tool.pure if tool else '-'}  "
-              f"command {tool.command if tool else '-'}")
+        print("The `state` pack: a place that holds one value; its aggregate **in process**, per tick.\n")
+        print("Part 1 -- the pack: the places and the algorithm judge [F1]\n")
+        judge = _judge(eng, "tallies")
+        provides = set(eng.model.objects(URIRef("urn:lr:package:state"), LR.provides))
+        declared = (judge is not None and judge.algorithm and judge.code.endswith("state_tally.py#tally")
+                    and {ST.State, ST_COUNT, ST_INDEX, ST.value} <= provides)
+        print(f"    the aggregate judge: {judge.name if judge else '-'}; "
+              f"lr:algorithm {'yes' if judge and judge.algorithm else 'no'}; "
+              f"derives {sorted(str(p).rsplit('#', 1)[-1] for p in (judge.writes if judge else ()))}")
         print(f"    provides st:State / st:count / st:index / st:value: {ST.State in provides}")
-        print(f"    the pack **declares** its command (`lr:mayRun`), so a composite may run it: {declares}")
-        print(f"    -> a vocabulary, a pure tool, and a declared command [F1]: {pack_ok}\n")
-        ok = ok and pack_ok
+        print(f"    -> a vocabulary and an in-process algorithm judge [F1]: {declared}\n")
+        ok = ok and declared
 
-        print("Part 2 -- the tool: the aggregate and the position, speculatively [F2]\n")
-        before = set(eng.sheet)
-        got = eng.run_tool(tool, [_formula()])
-        count = next((o for s, p, o in got if s == EX.phase and p == ST_COUNT), None)
-        index = next((o for s, p, o in got if s == EX.phase and p == ST_INDEX), None)
-        quiet = set(eng.sheet) == before
-        values_kept = any(p == ST.value for _s, p, _o in got)
-        print("    two events applied on a three-step cycle: solid -> liquid -> gas")
-        print(f"    the tool writes st:count {count} ; st:index {index} (2 mod 3), nothing else")
-        print(f"    the sheet is untouched (speculative) [F2]: {quiet};  it keeps no st:value [F5]: "
-              f"{not values_kept}")
-        print(f"    -> the aggregate is the tool's and the reasoning is not [F2, F5]: "
-              f"{int(count) == 2 and int(index) == 2 and quiet and not values_kept}\n")
-        ok = ok and int(count) == 2 and int(index) == 2 and quiet and not values_kept
+        print("Part 2 -- the judge: inert until approved, then the aggregate -- no subprocess [F2]\n")
+        inert = bool(eng.algorithm_notes()) and not list(eng.derived.graph.triples((EX.phase, ST_COUNT, None)))
+        approved = eng.trust_algorithms()
+        count = eng.view.value(EX.phase, ST_COUNT)
+        index = eng.view.value(EX.phase, ST_INDEX)
+        print(f"    before approval: {eng.algorithm_notes().get(judge.iri, '')[:44]}... nothing derived: {inert}")
+        print(f"    approved {Path(approved[0]).name if approved else '-'}; two events on a three-step "
+              f"cycle -> st:count {count} ; st:index {index}")
+        print(f"    -> the aggregate is code the user approves, run in process [F2]: "
+              f"{inert and int(count) == 2 and int(index) == 2}\n")
+        ok = ok and inert and int(count) == 2 and int(index) == 2
 
         print("Part 3 -- the rule: the position selects the value [F3]\n")
-        eng.edit(add={(EX.phase, ST_INDEX, Literal(2))})
-        eng.refresh()
-        selected = next((o for s, p, o in eng.view if s == EX.phase and p == ST.value), None)
+        selected = eng.view.value(EX.phase, ST.value)
         stacked = (EX.phase, EX.gaseous, Literal(True)) in eng.view
         print(f"    the position is 2, so the rule derives st:value {local(selected)}; "
               f"a second machine reads it (ex:gaseous {stacked})")
@@ -288,21 +242,20 @@ def run() -> bool:
             ok = ok and same and bool(ship_seq)
 
         print("The ledger\n")
-        print("    the `state` pack owns the vocabulary and one **pure tool**; a domain says its\n"
-              "    subject, its events and its cycle, and reads `st:value` or `st:count`. The tool\n"
-              "    gives the arithmetic, the rule decides the value -- the boundary is declared, so\n"
-              "    the arithmetic could be swapped for an in-sheet counter with no consumer's\n"
-              "    difference. And turn, re-expressed on it, plays both games exactly.\n")
+        print("    the `state` pack owns the vocabulary and an **in-process algorithm judge** for the\n"
+              "    aggregate -- the same places as an external `lr:Tool`, run on the tick with no\n"
+              "    subprocess and no sheet write. A domain lands its events on `st:event` and reads\n"
+              "    `st:value` or `st:count`; and turn, re-expressed on it, plays both games exactly.\n")
 
-    print("PASS: the state pack computes the aggregate, selects the value, and subsumes turn"
-          if ok else "FAIL: the state pack did not read, compute, select, or subsume turn.")
+    print("PASS: the state pack derives the aggregate in process, selects the value, and subsumes turn"
+          if ok else "FAIL: the state pack did not derive, select, or subsume turn.")
     if ok:
-        print("  -- the places are the pack's; the material is the domain's; the tool is pure.")
+        print("  -- the places are the pack's; the material is the domain's; the substrate is the swap.")
     return ok
 
 
 def check() -> int:
-    print("bench_state -- the state pack and the turn it subsumes (waists.md, rule_triples.md)\n")
+    print("bench_state -- the state pack, an in-process aggregate, and the turn it subsumes\n")
     return 0 if run() else 1
 
 

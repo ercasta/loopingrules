@@ -1,19 +1,20 @@
 @prefix lr:   <https://loopingrules.org/ns#> .
 @prefix rl:   <https://loopingrules.org/rl#> .
 @prefix ls:   <https://loopingrules.org/list#> .
+@prefix st:   <https://loopingrules.org/state#> .
 @prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 
-# The `list` machine has **no tool of its own**: the aggregate is the `state` pack's count, shared by
-# place (doc/notes/state.md). So the whole of this pack's machine is one `when / then` rule.
+# The `list` machine has **no tool of its own**: the aggregate is the `state` pack's, shared by place
+# (doc/notes/state.md). So the whole of this pack's machine is one `when / then` rule.
 
-# Is an item still pending? An open item of a list points at its list -- `ls:pending` -- and the state
-# machine counts those triples (`?list` being the state's `st:of`, `ls:pending` its `st:counts`). This
-# is the **reasoning** (which items are open), and it stays a rule: the *count* is the tool's, the
-# *membership of the count* is this rule's -- the rule/tool boundary.
-ls:marksPending a lr:Judge ; rdfs:label "an open item is pending on its list" ;
-  rdfs:comment "an open item of a list is one of the things the list is still counting" ;
+# Which items is a list still counting? An open item is **landed** as an event of its list -- `st:event`
+# -- and the state machine counts those. This is the **reasoning** (which items are open), and it stays a
+# rule: the *count* is the state judge's, the *membership of the count* is this rule's -- the rule/tool
+# boundary. (The landing is a thin join: the state pack supplies the machine, this pack its material.)
+ls:marksOpen a lr:Judge ; rdfs:label "an open item is an event of its list" ;
+  rdfs:comment "an open item of a list is landed on the state's event place, so the state machine counts it" ;
   rl:law rl:Judge ;
   rl:when ( [ rl:s rl:v:l ; rl:p ls:item   ; rl:o rl:v:i ]
             [ rl:s rl:v:i ; rl:p ls:status ; rl:o ls:open ] ) ;
-  rl:then ( [ rl:add [ rl:s rl:v:i ; rl:p ls:pending ; rl:o rl:v:l ] ] ) .
+  rl:then ( [ rl:add [ rl:s rl:v:l ; rl:p st:event ; rl:o rl:v:i ] ] ) .

@@ -3,20 +3,23 @@
 @prefix st:      <https://loopingrules.org/state#> .
 
 # The `state` pack: the first core machine of the tower a domain stacks on. It owns the vocabulary of a
-# **state** (a place that holds one value over a run: `st:State` / `st:of` / `st:counts` / `st:cycle`),
-# a pure **tool** that counts the events (the aggregate the rules cannot express), and a `when / then`
-# rule that selects the value from the declared cycle.
+# **state** (a place that holds one value over a run: `st:State` / `st:of` / `st:event` / `st:cycle`), an
+# **algorithm judge** that counts the events (the aggregate the rules cannot express -- in process,
+# per tick), and a `when / then` rule that selects the value from the declared cycle.
 #
 # Signature (doc/notes/assemble.md section 9): it **provides** the state's places -- the state itself,
 # its aggregate, its position and its value -- and **requires** nothing (a domain supplies the subject,
 # the events and the cycle as data). So it composes by **place-sharing**: a domain reads `st:value` or
 # `st:count`, never the pack's internals, and the aggregate it needs is already a place.
+#
+# The aggregate is an algorithm judge, whose code (`state_tally.py`, beside this file) the user approves
+# per project (D59) -- the in-process substrate, where an external `lr:Tool` would spawn per call. The
+# *places* are the same either way: swap the substrate and no consumer changes.
 <urn:lr:package:state> a lr:Package ;
   dcterms:title "state" ;
   lr:version "0.1.0" ;
   lr:library true ;
-  dcterms:description "A place that holds one value over a run: the vocabulary, a pure tool that counts the events (an aggregate the rules cannot express), and a when/then rule that selects the value from the declared cycle. A domain says its subject, its events and its cycle." ;
+  dcterms:description "A place that holds one value over a run: the vocabulary, an in-process algorithm judge that counts the events (an aggregate the rules cannot express), and a when/then rule that selects the value from the declared cycle. A domain says its subject, its events and its cycle." ;
   dcterms:creator "Antonio Castaldo D'Ursi" ;
   dcterms:license "MIT" ;
-  lr:provides st:State , st:count , st:index , st:value ;
-  lr:mayRun "python -m loopingrules.tools.state_tally '{}'" .
+  lr:provides st:State , st:count , st:index , st:value .
