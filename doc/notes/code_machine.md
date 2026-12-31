@@ -137,6 +137,17 @@ semantics* differ across domains (money is `Decimal`, parsing float, rounding on
 *declare or refuse*), and the *control flow* differs (when the accrual is recomputed) — the control is
 the **domain's** machine, the value is the shared one.
 
+**Built (2026-12-31) — the semantics, answered: the coordinate is a *shape*.** `bench_coordinate.py
+--check` measures the crack and settles the question. The two machines we ship read **one** element two
+ways — `math_eval` (which *runs*) computes `math:add` / `math:eq` as **float**, `sympy_eq` (which
+*proves*) computes them as **exact** — so `0.1 + 0.2 = 0.3` is **false** to one and **true** to the
+other. `math:` is a **shape**; "the value is shared" really means "the *notation* is shared". The fix is
+**declare or refuse** (data, not engine code): an element declares its meaning, a goal declares the
+meaning it needs, and the machine honours it -- or **refuses**; a domain needing another semantics uses
+**another element** (`py:floatDiv`), never a reinterpretation. The `math` pack's elements do not declare
+their meaning yet, so the crack stands until that slice is built (`waists.md` §13's *declare or refuse*,
+now with teeth: `test_coordinate.py`).
+
 ## The pieces that exist, and the gaps
 
 | piece | state |
