@@ -8,7 +8,12 @@
 > **And a loop is not a refusal:** a loop the lowering can express is a **`math:Fold`** with an
 > algebra (`add` / `mul` / `max` / `min`) — one idiom, several algebras — evaluated numerically or
 > compared symbolically (`examples/math` vocabulary + `math_eval` + `pyast`; `test_math_pack.py`).
-> The **printer** (rung 3) and the **contextual landing** (rungs 4–5) are next.
+> **And the M+N test** (`engine/benchmarks/bench_code_mn.py --check`, green): **one** `math` machine,
+> domain-free and unchanged; a **Python** function and a **board game** each contribute **one thin
+> landing** and compute the **same accrual rule** on the same coordinate — and a **baked** landing
+> (a result written as data) is shown to fail the second input ("land a formula, not a number"). The
+> **printer** (rung 3) and composing with architecture (rung 5) are next; **agency** (which variant to
+> land, when to repair) is a later layer.
 
 *The questions: (1) is a piece of Python a **value-producing machine**, whose statements are steps in a
 data/control-flow pipeline? (2) can the assembler's **symbolic execution** and **example checking**
@@ -142,7 +147,7 @@ the **domain's** machine, the value is the shared one.
 | the effects funnel (`effx:` over a real `loans.py`, the accrual conformance check) | **retired** with the old path (`d8ea0ea`); the two tools `pyast` / `sympy_eq` survive, and this pack is their home |
 | `pyfacts` (module-level declarations: classes, functions, imports, calls) | **not built** (a tool the architecture goal needs) |
 | the **printer** (a `math:`+`py:` machine → a Python function) | **not built** (the round-trip's missing half) |
-| the **contextual landing** (a pack maps *its* material onto the `math:` coordinate) | **design only** |
+| the **contextual landing** (a pack maps *its* material onto the `math:` coordinate) | **built** (probe: `bench_code_mn.py` — a Python function and a board game, **one landing each**, `math` unchanged) |
 
 **Debt (raised 2026-12-31): the fold is reasoning hidden in a tool.** Two things are baked into code —
 the **choice** (`pyast` decides in Python which loop is a fold and which is `py:Unsupported`, so the
@@ -171,9 +176,12 @@ idiom appears.
    function equals the original *through the funnel* (`sympy_eq` / the examples), not byte for byte.
    *Falsifier:* the round-trip is not a normal form (two machines with the same meaning print
    differently *and* differ when run).
-4. **Contextual assembly, M+N.** Assemble **one** accrual machine from **two descriptions** — a board
-   game's scoring rule and a Python function — each with its own **landing**, and reuse the `math`
-   machine **unchanged**. Add a third. *Falsifier:* a domain forks the machine (→ M×N).
+4. **Contextual assembly, M+N. Done (two domains).** One accrual machine from **two** descriptions —
+   a board game's scoring rule and a Python function — each with its **own landing**, the `math`
+   machine reused **unchanged**. *Falsifier met:* the `math` pack is domain-free and untouched, each
+   domain is **one** landing, and the two compute the **same rule** (values in → value out). A third
+   domain is one more landing (`bench_code_mn.py --check`). The **baked** control (a landing that
+   writes the result, not the formula) fails the second input — the antipattern is caught.
 5. **Compose with architecture.** A second goal over the same `py:` facts (a depends-on graph) reuses
    the load stage unchanged. *Falsifier:* the architecture goal forks the code funnel.
 

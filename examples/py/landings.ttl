@@ -1,0 +1,19 @@
+@prefix lr:   <https://loopingrules.org/ns#> .
+@prefix rl:   <https://loopingrules.org/rl#> .
+@prefix py:   <https://loopingrules.org/py#> .
+@prefix math: <https://loopingrules.org/math#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+
+# The `py` pack's **assembling support**: the landing that maps the code machine onto the shared
+# `math:` coordinate, so a code domain is a **thin landing**, not a machine of its own
+# (doc/notes/code_machine.md §5).
+#
+# A lowered function is already a `math:` expression whose leaves are `py:Name`s. The landing gives each
+# leaf its **`math:` name** (`py:id` -> `math:name`), and the `math` machine reads the expression and
+# computes it. So the *formula* is landed, never a result: a `math:value` written here would be the
+# hardcoded answer -- the antipattern (land a formula, not a number).
+py:namesLeaves a rl:Rule ; rl:law rl:Judge ;
+  rl:label "land: a code leaf -> its math: name (the shared coordinate)" ;
+  rl:when ( [ rl:s rl:v:n ; rl:p rdf:type ; rl:o py:Name ]
+            [ rl:s rl:v:n ; rl:p py:id   ; rl:o rl:v:x ] ) ;
+  rl:then ( [ rl:add [ rl:s rl:v:n ; rl:p math:name ; rl:o rl:v:x ] ] ) .

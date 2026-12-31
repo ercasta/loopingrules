@@ -16,6 +16,7 @@ from loopingrules.engine import Engine
 from loopingrules.project import Project
 from loopingrules.tools import pyast
 from loopingrules.vocab import LR
+from loopingrules import rules as R
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 P = Namespace("https://loopingrules.org/py#")
@@ -113,3 +114,20 @@ def test_a_loop_past_a_fold_is_unsupported(tmp_path):
     kinds = sorted(str(k) for k in g.objects(None, P.kind))
     assert "For" in kinds and "List" in kinds
     assert list(g.subjects(RDF.type, P.Unsupported))
+
+
+# --- the pack's landing: the code machine meets the shared math: coordinate ------------------------
+
+def test_the_pack_ships_one_landing_that_names_the_code_leaves(tmp_path):
+    """The `py` pack's assembling support (doc/notes/code_machine.md §5): one landing gives each lowered
+    `py:Name` its `math:` name, so the expression the code already is becomes one the `math` machine
+    reads -- a thin landing, never a result baked."""
+    lowered = _lower(tmp_path, "accrued_interest")
+    landing = R.load_rules(Graph().parse(EXAMPLES / "py" / "landings.ttl", format="turtle"))
+    assert len(landing) == 1
+    machine = Graph()
+    for t in set(lowered) | R.run(landing, set(lowered)):
+        machine.add(t)
+    leaves = set(machine.subjects(RDF.type, P.Name))
+    named = {s for s, _o in machine.subject_objects(M.name)}
+    assert leaves and leaves <= named              # every code leaf got a math: name

@@ -20,18 +20,18 @@ landings; [`assemble.md`](notes/assemble.md), the audited recap
 code vocabulary and `pyast` / `sympy_eq` as **pure tools**) and a machine that **lowers, computes**
 (values in → value out through the **unchanged** `math` machine) **and catches a lie**, with a **loop as
 a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; a loop is *not* a refusal)
-— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`; the **book / README front door** (`e131c8d`..`d506d39`).
+— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py` (one `math` machine, a thin landing per domain — M+N); the **book / README front door** (`e131c8d`..`d506d39`).
 
 ## Current tasks (pick one)
 
-- **the code machine: rungs 1–2 done (2026-12-31); next, the printer.** **Built:** the **`py` pack**
+- **the code machine: rungs 1–2 and the M+N test done (2026-12-31); next, the printer.** **Built:** the **`py` pack**
   (`examples/py`: the code vocabulary, `pyast` / `sympy_eq` as **pure tools**); a code machine that
   lowers, computes (values in → value out through the **unchanged** `math` machine) and **catches a
   lie** (`bench_py_pack.py --check`; `test_py_pack.py`); and a loop lowered to a **`math:Fold`** (one
   idiom, algebras `add` / `mul` / `max` / `min` — a loop is *analysable to the extent it lowers to an
   idiom*, not a refusal), evaluated numerically or compared symbolically. **Next:** the **printer**
-  (rung 3 — print the machine back to code, check it through the funnel) and the **contextual landing**
-  (rungs 4–5 — one accrual in a game and in Python, M+N). **The original brief:** before
+  (rung 3 — print the machine back to code, check it through the funnel) and composing with architecture (rung 5);
+  the **M+N test (rung 4)** is **done** (`bench_code_mn.py`: one `math` machine, a Python function and a board game, one thin landing each, the same rule, no bake). **The original brief:** before
   continuing the tower, the investigation the user set: is a piece of Python a **value-producing
   machine** — statements as steps, `math:` expressions as values, a def-use DAG? The pieces largely
   exist: `pyast` lowers code to `py:` + `math:` (statements, expressions, calls; name-resolution *is* the
