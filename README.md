@@ -17,9 +17,9 @@ But that is the *pattern*. What I have not seen elsewhere is a **cycle**:
 
 > **A person, in ordinary language, at run time, causes a *machine* to be assembled from a *description* — and the same engine then runs it.**
 
-A prompt comes in; the first thing it meets is the **router** — which decides **which machine** the words are for and **what they want**: a **command** to the machine that is already running, a **question** (an ask), or a **description** to be assembled — and then run:
+A prompt comes in; the first thing it meets is the **router**. It matches the words against the packs' **vocabulary** and the **machines already on the sheet**, and routes **by vocabulary and context** — to the **assembler** (a **description**, which builds or changes a machine) or to an **assembled machine** (a **command**, delivered to it). So the system works by **assembling a machine at run time**, and then **driving it**:
 
-![The front door: a prompt meets the router, which sends it to the running machine (a command), an ask (a question), or the assembler (a description), and a description is assembled into a machine and run](doc/guide/assets/front-door.png)
+![The front door: a prompt meets the router, which routes by vocabulary and context — a description to the assembler (which builds or changes a machine), or a command to an assembled machine; so the system assembles a machine at run time and then delivers commands to it](doc/guide/assets/front-door.png)
 
 Four things happen at once, and they are the thing to watch:
 

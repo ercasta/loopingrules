@@ -98,78 +98,62 @@ window.LRScenes.pipe = {
   ]
 };
 
-/* The front door: a prompt is routed to the right machine and verb — a command to the machine that is
-   already running, a question to an ask, a description to the assembler — and a description is
-   assembled into a machine and run. This is the one-pager's hero diagram. */
+/* The front door: one prompt, routed — by vocabulary and context — to the assembler (which builds or
+   changes a machine) or to an assembled machine (which receives commands). The point: the system works
+   by assembling a machine at run time, then driving it. Sober on purpose: no fills, black and blue. */
 window.LRScenes.frontdoor = {
-  title: "The front door: a prompt, routed and assembled",
+  title: "The front door: assemble a machine, or command one",
   width: 1000,
   height: 470,
+  edge: "#2563eb",
   steps: [
     {
-      caption: "A prompt, in ordinary words.",
+      caption: "It starts with a <b>prompt</b>, in ordinary words.",
       add: [
-        { id: "say", x: 130, y: 220, w: 220, h: 118, kind: "note",
-          text: "\u201Cplace a piece in\nthe middle column\u201D\n\u2014 a prompt" }
+        { id: "nl", x: 128, y: 220, w: 208, h: 108, kind: "plain",
+          text: "a prompt\nin ordinary words" }
       ],
       edges: []
     },
     {
-      caption: "The first thing it meets is the <b>router</b> \u2014 not the assembler. A prompt is a message to a machine that is already running far more often than it is a description to build; the router asks <i>which machine, and what does it want?</i>",
+      caption: "The <b>router</b> matches it against the packs' <b>vocabulary</b> and the <b>machines on the sheet</b>: <i>which machine is this for, and what does it want?</i> It routes <b>by vocabulary and context</b> \u2014 nothing is hardcoded to a domain.",
       add: [
-        { id: "router", x: 430, y: 220, w: 200, h: 96, kind: "assembler",
-          text: "the router\nwhich machine,\nand what does it want?" }
+        { id: "router", x: 408, y: 220, w: 216, h: 116, kind: "accent",
+          text: "the router\nby vocabulary\nand context" }
       ],
-      edges: [{ id: "say-router", from: "say", to: "router" }]
+      edges: [{ id: "nl-router", from: "nl", to: "router" }]
     },
     {
-      caption: "<b>A command</b> goes to the machine that is already running, and it <b>runs</b>.",
+      caption: "A <b>description</b> \u2014 “a board seven by six, four in a row” \u2014 goes to the <b>assembler</b>.",
       add: [
-        { id: "machine", x: 840, y: 90, w: 290, h: 66, kind: "machine",
-          text: "the machine\na command \u2192 run it", small: true }
+        { id: "assembler", x: 812, y: 108, w: 288, h: 96, kind: "plain",
+          text: "the assembler\nbuilds or changes\na machine" }
       ],
       edges: [
-        { id: "say-router", from: "say", to: "router" },
-        { id: "router-machine", from: "router", to: "machine" }
+        { id: "nl-router", from: "nl", to: "router" },
+        { id: "router-assembler", from: "router", to: "assembler", label: "a description" }
       ]
     },
     {
-      caption: "<b>A question</b> becomes an ask \u2014 a request on the board, answered by a move, never a guess.",
+      caption: "A <b>command</b> \u2014 “place a piece in the middle column” \u2014 goes to an <b>assembled machine</b>, and is delivered to it.",
       add: [
-        { id: "ask", x: 840, y: 220, w: 290, h: 66, kind: "ask",
-          text: "an ask\na question", small: true }
+        { id: "machine", x: 812, y: 348, w: 288, h: 96, kind: "accent",
+          text: "an assembled machine\nreceives commands" }
       ],
       edges: [
-        { id: "say-router", from: "say", to: "router" },
-        { id: "router-machine", from: "router", to: "machine" },
-        { id: "router-ask", from: "router", to: "ask" }
+        { id: "nl-router", from: "nl", to: "router" },
+        { id: "router-assembler", from: "router", to: "assembler", label: "a description" },
+        { id: "router-machine", from: "router", to: "machine", label: "a command" }
       ]
     },
     {
-      caption: "<b>A description</b> \u2014 “a board seven by six, four in a row” \u2014 goes to the <b>assembler</b>.",
-      add: [
-        { id: "assembler", x: 840, y: 345, w: 290, h: 66, kind: "assembler",
-          text: "the assembler\na description", small: true }
-      ],
+      caption: "So the system works by <b>assembling a machine at run time</b>, and then <b>delivering commands</b> to it. The assembler builds or changes the machine; the machine receives the commands \u2014 nothing is written ahead of time.",
+      add: [],
       edges: [
-        { id: "say-router", from: "say", to: "router" },
-        { id: "router-machine", from: "router", to: "machine" },
-        { id: "router-ask", from: "router", to: "ask" },
-        { id: "router-assembler", from: "router", to: "assembler" }
-      ]
-    },
-    {
-      caption: "The assembler <b>lands</b> the description into a machine \u2014 and the same engine then <b>runs</b> it, tick by tick.",
-      add: [
-        { id: "built", x: 545, y: 410, w: 220, h: 56, kind: "machine",
-          text: "a machine\nit runs", small: true }
-      ],
-      edges: [
-        { id: "say-router", from: "say", to: "router" },
-        { id: "router-machine", from: "router", to: "machine" },
-        { id: "router-ask", from: "router", to: "ask" },
-        { id: "router-assembler", from: "router", to: "assembler" },
-        { id: "assembler-built", from: "assembler", to: "built" }
+        { id: "nl-router", from: "nl", to: "router" },
+        { id: "router-assembler", from: "router", to: "assembler", label: "a description" },
+        { id: "router-machine", from: "router", to: "machine", label: "a command" },
+        { id: "assembler-machine", from: "assembler", to: "machine" }
       ]
     }
   ]

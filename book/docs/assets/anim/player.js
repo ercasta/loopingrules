@@ -38,7 +38,10 @@
     tool:        { fill: "#f3e8ff", stroke: "#a855f7", text: "#2c0a4d" },
     machine:     { fill: "#e8eaff", stroke: "#4f46e5", text: "#1b1a55" },
     ask:         { fill: "#fdecec", stroke: "#ef4444", text: "#5b0f0f" },
-    muted:       { fill: "#f1f5f9", stroke: "#cbd5e1", text: "#334155" }
+    muted:       { fill: "#f1f5f9", stroke: "#cbd5e1", text: "#334155" },
+    // sober, unfilled shapes: white (no fill) with a black or blue outline and black text
+    plain:       { fill: "#ffffff", stroke: "#111827", text: "#111827" },
+    accent:      { fill: "#ffffff", stroke: "#1d4ed8", text: "#111827" }
   };
   var EDGE_COLOR = "#6b7280";
 
@@ -82,6 +85,7 @@
     this.nodes = {};   // id -> drawn node
     this.edges = {};   // id -> drawn edge
     this.labelBg = resolvedBg();
+    this.edgeColor = spec.edge || EDGE_COLOR;  // a scene may set its own edge colour
 
     this._build();
     this.render(0, false);
@@ -500,7 +504,7 @@
     if (!e.dashed) { ex = p2.x - ux * ARROW; ey = p2.y - uy * ARROW; }
 
     var line = new Two.Path([new Two.Vector(p1.x, p1.y), new Two.Vector(ex, ey)], false, false);
-    line.stroke = EDGE_COLOR;
+    line.stroke = this.edgeColor;
     line.linewidth = 1.6;
     line.cap = "round";
     if (e.dashed) line.dashes = [6, 5];
@@ -514,8 +518,8 @@
         new Two.Vector(bx + nx * half, by + ny * half),
         new Two.Vector(bx - nx * half, by - ny * half)
       ], true, false);
-      head.fill = EDGE_COLOR;
-      head.stroke = EDGE_COLOR;
+      head.fill = this.edgeColor;
+      head.stroke = this.edgeColor;
       head.linewidth = 0.5;
       g.add(head);
     }
@@ -531,7 +535,7 @@
       var lbl = new Two.Text(e.label, mx, my);
       lbl.family = FONT;
       lbl.size = 12;
-      lbl.fill = EDGE_COLOR;
+      lbl.fill = this.edgeColor;
       lbl.alignment = "center";
       lbl.baseline = "middle";
       g.add(lbl);

@@ -40,11 +40,11 @@ A **pack** is a complete feature shared as plain statements, and one of the thin
 worth knowing before you read on: **a machine can be *described* instead of written, and assembled out
 of parts that already exist — sometimes while it is already running.**
 
-The pipeline is short. A **prompt** in ordinary words meets the **router** first: it decides **which
-machine** the words are for and **what they want** — a **command** to a running machine, a
-**question** (an ask), or a **description** to be assembled. A description becomes the machine's
-**requirements, filled in**, and the assembler **lands** each requirement into a **piece** of the
-machine. The parser and the assembler are the *same move*, run in opposite directions, over **one
+The pipeline is short. A **prompt** in ordinary words meets the **router** first: matching the packs'
+**vocabulary** and the **machines on the sheet**, it routes by **vocabulary and context** — a
+**description** to the **assembler** (which builds or changes a machine), or a **command** to an
+**assembled machine**. A description becomes the machine's **requirements, filled in**, and the
+assembler **lands** each requirement into a **piece** of the machine. The parser and the assembler are the *same move*, run in opposite directions, over **one
 shared vocabulary**; and where the vocabulary is silent, the machine **asks** rather than guesses.
 
 <div class="lr-anim" data-scene="pipe" data-autoplay="true"></div>
