@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from pyshacl import validate as _validate
 from rdflib import RDF, RDFS, BNode, Graph, Literal, Namespace, URIRef
 
+from .vocab import LR
+
 SH = Namespace("http://www.w3.org/ns/shacl#")
 
 
@@ -55,8 +57,10 @@ def violation_key(v: dict) -> tuple:
 # validated in full, on its own.
 
 # Predicates a local shape may use (constraints on the focus node and its direct values,
-# targets, and annotations).
-_LOCAL = {RDF.type, RDF.first, RDF.rest, RDFS.label, RDFS.comment} | {SH[n] for n in (
+# targets, and annotations). `lr:input` is the router's own annotation (which value a person may
+# state, doc/notes/router.md): pySHACL ignores it, so a shape carrying it is still local -- and
+# without it a shape the router marked would be re-validated in full on every tick.
+_LOCAL = {RDF.type, RDF.first, RDF.rest, RDFS.label, RDFS.comment, LR.input} | {SH[n] for n in (
     "property path inversePath targetClass targetNode targetSubjectsOf targetObjectsOf "
     "minCount maxCount datatype class in pattern flags nodeKind minLength maxLength "
     "minInclusive maxInclusive minExclusive maxExclusive hasValue languageIn uniqueLang "

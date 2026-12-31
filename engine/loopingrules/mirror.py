@@ -56,6 +56,10 @@ class RdflibMatcher:
         from .operations import _holds
         return _holds(self.graph, ask, bindings, prefixes)
 
+    def number(self, where, expression, bindings, prefixes):
+        from .actions import _number
+        return _number(self.graph, where, expression, bindings, prefixes)
+
 
 class Mirror:
     """A pyoxigraph store kept equal to sheet + knowledge + derived triples (D38)."""
@@ -184,7 +188,8 @@ class Mirror:
             self.unsupported.add(text)
             return None
 
-    def _bind(self, pattern: str, prefixes: str, bindings: dict) -> tuple[str, dict] | None:
+    def _bind(self, pattern: str, prefixes: str, bindings: dict,
+              scope: set | None = None) -> tuple[str, dict] | None:
         """How to bind `bindings` in `pattern`, as rdflib's initBindings do: everywhere.
 
         - Variables in scope go in as oxigraph substitutions, which bind them inside
@@ -193,14 +198,17 @@ class Mirror:
         - oxigraph refuses substitutions for variables not in scope, e.g. ones that only
           appear inside FILTER NOT EXISTS: those are joined in with VALUES, which reaches
           the filters.
+        `scope` overrides what "in scope" means: a query whose projection names none of the
+        pattern's variables (the consideration's `lr:value`) binds them all with VALUES.
         Returns (VALUES text, substitutions), or None if a blank node would need VALUES.
         """
         if not bindings:
             return "", {}
-        if pattern not in self.scope:
-            res = self._query(f"{prefixes}SELECT * WHERE {{ {pattern} }} LIMIT 0")
-            self.scope[pattern] = {v.value for v in res.variables} if res is not None else set()
-        scope = self.scope[pattern]
+        if scope is None:
+            if pattern not in self.scope:
+                res = self._query(f"{prefixes}SELECT * WHERE {{ {pattern} }} LIMIT 0")
+                self.scope[pattern] = {v.value for v in res.variables} if res is not None else set()
+            scope = self.scope[pattern]
         subs = {ox.Variable(k): self._to(v) for k, v in bindings.items() if k in scope}
         rest = sorted(k for k in bindings if k not in scope)
         if any(isinstance(bindings[k], BNode) for k in rest):
@@ -231,6 +239,8 @@ class Mirror:
         return out
 
     def holds(self, ask, bindings, prefixes):
+        if not self.synced:  # before the first sync the mirror holds only the knowledge
+            return self._fallback.holds(ask, bindings, prefixes)
         bound = self._bind(ask, prefixes, bindings)
         res = None
         if bound is not None:
@@ -238,6 +248,31 @@ class Mirror:
         if res is None:
             return self._fallback.holds(ask, bindings, prefixes)
         return bool(res)
+
+    def number(self, where, expression, bindings, prefixes):
+        """The value of a numeric expression where its pattern matches (`lr:value`), evaluated
+        natively: 0.0 when it does not match or the value is not a number; None when oxigraph
+        can't answer (or the mirror is not synced yet), so the caller falls back to rdflib. One
+        consideration's score is then a single indexed query, not an rdflib evaluation -- the
+        scoring hot spot."""
+        if not self.synced:
+            return None
+        bound = self._bind(where, prefixes, bindings, scope=set())
+        if bound is None:
+            return None
+        res = self._query(f"{prefixes}SELECT (({expression}) AS ?lr_value) WHERE {{ {bound[0]}{where} }}",
+                          substitutions=bound[1])
+        if res is None:
+            return None
+        for sol in res:
+            v = sol["lr_value"]
+            if v is None:
+                return 0.0
+            try:
+                return float(self._from(v).toPython())
+            except (TypeError, ValueError, AttributeError):
+                return 0.0
+        return 0.0
 
 
 def available() -> bool:

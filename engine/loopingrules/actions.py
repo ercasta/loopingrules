@@ -127,30 +127,46 @@ class ActionProposer:
         return out
 
     def rule_score(self, view: Graph, binding: dict, model: Graph) -> float:
-        return _squeeze(_combine(self.combine, [v for _r, v in self.rule_breakdown(view, binding, model)]))
+        return self.score_of(self.rule_breakdown(view, binding, model))
 
-    def breakdown(self, view: Graph, bindings: dict, prefixes: str) -> list[tuple[str, float]]:
+    def breakdown(self, view: Graph, bindings: dict, prefixes: str, matcher=None) -> list[tuple[str, float]]:
         """Each consideration's reason (its label) and contribution: the score, pointed at piece by
-        piece (doc/notes/domino.md: 'you can point at each contribution and say what it added')."""
+        piece (doc/notes/domino.md: 'you can point at each contribution and say what it added').
+
+        `matcher`, when given, answers the consideration's little pattern (an ASK, and a value):
+        the tick passes its synced mirror, so a score is not a fresh rdflib query per
+        consideration. It is the *same* graph either way -- the mirror is the view."""
         out = []
         for c in self.considerations:
             if c.value is None:
                 reason = c.label or c.pattern
-                contribution = c.weight if holds(view, Condition(reason, c.pattern), bindings, prefixes) else 0.0
+                held = (matcher.holds(c.pattern, bindings, prefixes) if matcher is not None
+                        else holds(view, Condition(reason, c.pattern), bindings, prefixes))
+                contribution = c.weight if held else 0.0
             else:
                 reason = c.label or f"{c.pattern} → {c.value}"
-                contribution = c.weight * _number(view, c.pattern, c.value, bindings, prefixes)
+                value = (matcher.number(c.pattern, c.value, bindings, prefixes) if matcher is not None
+                         else None)
+                if value is None:  # the matcher can't answer: rdflib does (the same graph)
+                    value = _number(view, c.pattern, c.value, bindings, prefixes)
+                contribution = c.weight * value
             out.append((reason, contribution))
         return out
 
-    def contributions(self, view: Graph, bindings: dict, prefixes: str) -> list[float]:
+    def contributions(self, view: Graph, bindings: dict, prefixes: str, matcher=None) -> list[float]:
         """Each consideration's contribution: its weight where a boolean pattern matches, else 0;
         or `weight * value` where a valued pattern matches (0 where it does not)."""
-        return [v for _reason, v in self.breakdown(view, bindings, prefixes)]
+        return [v for _reason, v in self.breakdown(view, bindings, prefixes, matcher)]
 
-    def score(self, view: Graph, bindings: dict, prefixes: str) -> float:
+    def score(self, view: Graph, bindings: dict, prefixes: str, matcher=None) -> float:
         """The utility of this action: its considerations combined, then squeezed for comparison."""
-        return _squeeze(_combine(self.combine, self.contributions(view, bindings, prefixes)))
+        return self.score_of(self.breakdown(view, bindings, prefixes, matcher))
+
+    def score_of(self, breakdown: list[tuple[str, float]]) -> float:
+        """The utility, from an already-computed breakdown: the tick computes the contributions
+        **once** and takes both the score and the reasons from it (they are the same numbers --
+        computing them twice was the scoring hot spot)."""
+        return _squeeze(_combine(self.combine, [v for _r, v in breakdown]))
 
 
 def _combine(kind: str, values: list[float]) -> float:

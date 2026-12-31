@@ -98,12 +98,18 @@ cd ui && npm install && npm run build                   # served by `lr serve`; 
 
 ## Performance (summary; measure with a benchmark)
 
-- SHACL is ~60% of a tick and per-candidate scoring ~24%; graph copying ~15%. The SHACL cost is
-  pySHACL's **fixed per-call overhead**, not the data (D32 already validates incrementally).
+- Measured **by phase** (2027-01-01, `benchmarks/bench_profile.py`): the wall is the machine's **judge
+  queries** — 72% of a four-in-a-row run, four judges' native CONSTRUCTs on the mirror; then the
+  scoring (~9%) and the SHACL validation (~6%). Tic-tac-toe is spread over the same phases (a 3×3
+  board makes the queries cheap and the per-tick overheads visible).
+- `pyoxigraph` as a *store* is ~0%; `rdflib`'s term/namespace layer is down to ~14% — a *custom
+  engine* is the case for that layer, and it is now small.
 - Ticks still grow with the data, so a run is quadratic (folder-scan at 400 files ≈ 10 min). Idle
   operations and irrelevant data are free (D33).
-- Next option, decided from numbers: the **native local-SHACL checker**; then incremental matching
-  (Rete, or DBSP) or a Rust engine — deferred until the Python algorithms are proven.
+- Next option, decided from numbers: **fewer / cheaper native judge queries per tick** — an
+  incremental match over the derived layer (the mirror is the matcher
+  [`rule_triples.md`](../notes/rule_triples.md) §9 anticipates), or a model whose negation
+  operand stays small; then the **pyshacl** overhead. A Rust engine is not indicated.
 
 ## Gotchas worth knowing
 

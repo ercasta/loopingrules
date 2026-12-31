@@ -900,8 +900,8 @@ class Engine:
                         continue
                     if not tick.check(app, self.resulting_state(app, base), shacl=False):
                         continue
-                    score = p.rule_score(base, binding, self.model)
                     reasons = tuple(p.rule_breakdown(base, binding, self.model))
+                    score = p.score_of(reasons)
                     out.append(Candidate(p, app, score, reasons, woken))
                 continue
             for app in match(base, p.operation, self.model, matcher):
@@ -912,8 +912,9 @@ class Engine:
                 # postconditions hold; the shapes don't gate an action (domino.md)
                 if not tick.check(app, self.resulting_state(app, base), shacl=False):
                     continue
-                score = p.score(base, app.bindings, prefixes)
-                reasons = tuple(p.breakdown(base, app.bindings, prefixes))
+                # one breakdown, two uses: the score and the reasons are the same numbers
+                reasons = tuple(p.breakdown(base, app.bindings, prefixes, matcher))
+                score = p.score_of(reasons)
                 out.append(Candidate(p, app, score, reasons, woken))
         return out
 

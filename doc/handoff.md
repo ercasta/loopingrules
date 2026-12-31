@@ -4,9 +4,9 @@
 settled decisions in [`adr/`](adr/README.md); ideas still in discussion in [`notes/`](notes/);
 the docs map in [`README.md`](README.md).*
 
-## Where things stand (2026-12-31 — start here)
+## Where things stand (2027-01-01 — start here)
 
-**Suite 413 passed; every
+**Suite 418 passed; every
 `--check` bench green; `lr check` clean on `tic-tac-toe` and `four-in-a-row`.** The threads, in
 order: the **assembler** finished (`c0543e7` — the six steps, the pack split, data-only
 landings; [`assemble.md`](notes/assemble.md), the audited recap
@@ -20,21 +20,56 @@ landings; [`assemble.md`](notes/assemble.md), the audited recap
 code vocabulary and `pyast` / `sympy_eq` as **pure tools**) and a machine that **lowers, computes**
 (values in → value out through the **unchanged** `math` machine) **and catches a lie**, with a **loop as
 a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; a loop is *not* a refusal)
-— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the coordinate's semantics** (`bench_coordinate.py` — meaning is per-machine, normal *pluralism*; one *conflict* is MARKED: our evaluator floats and our comparer is exact on the same `math:div`, a tool misalignment to fix; composition needs a declared *reading* + a *sample*); **the repair ladder** — a judge diagnoses, a move decides, a journaled state write commits: rung 0 (`bench_loopbreaker.py`, damp a recurrence), rung 1 (`bench_configure.py`, change a value), rung 2 (`bench_midrun.py`, re-assemble mid-run); the **book / README front door** (`e131c8d`..`d506d39`). **Next (next session): a performance pass first** — make the engine fast, so every test and bench is fast — then the last core machine, `time` (the core machines so far: **`state`**, **`stock-flow`**, **`list`**, **`plan`**, all built 2026-12-31, below). See the **PERF FIRST** task. **Opened 2026-12-31:** the pass began with two safe wins and a bug fix, and the plan was **revised by measurement** — the derive is already incremental, and converting the judges off `lr:query` *regresses* 4× (they already run natively on the mirror). Read the PERF FIRST task before resuming. **And the tower closed:** `time`, the fifth and last core machine, is **built** — it makes a **period** first-class, the facet `waists.md` §13 refused ([`time.md`](notes/time.md)).
+— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the coordinate's semantics** (`bench_coordinate.py` — meaning is per-machine, normal *pluralism*; one *conflict* is MARKED: our evaluator floats and our comparer is exact on the same `math:div`, a tool misalignment to fix; composition needs a declared *reading* + a *sample*); **the repair ladder** — a judge diagnoses, a move decides, a journaled state write commits: rung 0 (`bench_loopbreaker.py`, damp a recurrence), rung 1 (`bench_configure.py`, change a value), rung 2 (`bench_midrun.py`, re-assemble mid-run); the **book / README front door** (`e131c8d`..`d506d39`). **Then the performance pass (2027-01-01):** three
+measured wins landed — the score is computed **once** (it was computed twice), a consideration's little
+question is answered by the tick's **mirror** instead of a fresh rdflib query, and `lr:input` no
+longer pushes a shape out of incremental validation — so tic-tac-toe runs **0.46 → 0.28 s** and
+four-in-a-row **2.59 → 2.00 s** and the suite **40.6 → 37.8 s**; and `bench_profile.py` was rewritten to
+measure **by phase**, correcting the earlier reading: the wall is the **native judge queries**
+(72% of four-in-a-row), and rdflib is down to 14%. Read the PERF FIRST task. **And the tower closed:** `time`, the fifth and last core machine, is **built** — it makes a **period** first-class, the facet `waists.md` §13 refused ([`time.md`](notes/time.md)).
 
 ## Current tasks (pick one)
 
-- **PERF FIRST: make the engine fast, so every test and bench is fast — measured, and the plan revised
-  (2026-12-31).** The goal is *development* speed: the suite is ~42 s, a bench seconds-to-minutes.
+- **PERF FIRST: the pass, landed — measured by phase, and the reading corrected (2027-01-01).** The goal
+  is *development* speed: the suite is ~40 s, a bench seconds-to-minutes. **Three wins landed**, each
+  measured; with them warm runs (best of five) are tic-tac-toe **0.46 → 0.28 s**, four-in-a-row
+  **2.59 → 2.00 s**, the suite **40.6 → 37.8 s** (418 tests), and all 56 `--check` benches stay green:
 
-  **The measurement (warm runs, best of four; `cProfile` inflates but the shares hold).** Both shipping apps,
-  `Engine(...)+run` with the declared code trusted: tic-tac-toe ~0.68 → **0.61 s**, four-in-a-row ~3.4 →
-  **3.3 s**; the `bench_profile` split is unchanged (`rdflib` ~46%, the engine ~17%, `pyparsing` ~12% on ttt /
-  ~4% on c4, `pyoxigraph` ~0%). Two safe wins taken and kept: **`store.prologue` is memoized per graph** (the
-  same `PREFIX` block was built ~500×/run, walking rdflib's namespace trie each time) and **`mirror._from`
-  memoizes the rdflib term it builds from a query result**. A real **bug** fell out: `code.load`'s cache was
-  keyed on `(path, digest)` **without the function name**, so two judges sharing one file got the *first*
-  function — keyed on `(path, digest, name)` now.
+  1. **The score was computed twice.** `Engine._compete` asked a proposer for its score and then for its
+     **breakdown** — the same considerations again — so every consideration's little question was asked
+     twice per candidate. The breakdown is computed **once** now and `ActionProposer.score_of(breakdown)`
+     turns it into the score (`actions.py`, `engine.py`).
+  2. **A consideration's question ran on rdflib.** `_number` (`lr:value`) ran a SPARQL `SELECT` on the
+     rdflib view, ~0.21 ms a call, ~1600 calls a run; the tick's **matcher** — its synced mirror — now
+     answers it natively (`Mirror.number`, and `matcher.holds` for the boolean consideration), ~0.03 ms.
+     The matcher **falls back to rdflib** when it cannot answer (an unsupported expression, or before the
+     first sync). The two matchers were checked **tick for tick**: both apps play identically, the same
+     chosen proposer, bindings, scores and reasons, under the mirror and under `LR_MATCHER=rdflib`.
+  3. **`lr:input` pushed a shape out of incremental validation.** `validation.split_shapes` sorts a shape
+     into `local` (validated at the nodes a change touches) or `other` (validated **in full on every
+     tick**). `lr:input` — the router's mark of which value a person may state — is ignored by the
+     validator, but it sent every marked shape to `other`, so the `game` / `requests` input shapes were
+     re-validated in full each tick (~5 ms, ~8% of the four-in-a-row run). It is in the local set now
+     (`validation.py`, pinned by `test_validation.py`).
+
+  **And the meter was wrong about where the time goes — which is why the earlier reading below is
+  corrected.** `cProfile` charges a **whole native query** to the engine's `mirror.construct` frame: it
+  cannot see the iteration of a C-level result, so oxigraph's evaluation lands in the engine's self time.
+  Measured directly, on one judge: iterating the native result **12.07 ms**, `construct` — evaluation
+  plus term conversion — **12.17 ms**. So `bench_profile.py` now measures **by phase** (an explicit timer
+  around the judge queries, the scoring, the validation, matching and effects — none nests, so the sum is
+  the run), and keeps the by-module split as a **secondary** reading with the caveat written down. Its old
+  F3 — "the substrate is small" — **fired** on this pass, honestly: rdflib's share of four-in-a-row fell
+  from ~46% to **14%**.
+
+  **The first pass, earlier the same day (2026-12-31), and its two kept wins.** **`store.prologue` is
+  memoized per graph** (the same `PREFIX` block was built ~500×/run, walking rdflib's namespace trie each
+  time) and **`mirror._from` memoizes the rdflib term it builds from a query result**. A real **bug** fell
+  out: `code.load`'s cache was keyed on `(path, digest)` **without the function name**, so two judges
+  sharing one file got the *first* function — keyed on `(path, digest, name)` now. Its warm-run numbers
+  (tic-tac-toe 0.61 s, four-in-a-row 3.3 s on that machine) and its `cProfile` split (rdflib ~46%, the
+  engine ~17%, `pyoxigraph` ~0%) are **superseded** by the pass above — the split especially, because
+  cProfile charges a native query to the engine's frame.
 
   **Step 2 (incremental derive) is already built.** `_derive` skips every judge whose `reads`/`writes` the
   change does not touch (`readsets.affected`); measured on four-in-a-row, **8 of 13 judges run per move tick**
@@ -52,13 +87,23 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
   do it only with a **native** pattern matcher (a `Mirror.match(pattern)`, no string — the "mirror is the
   incremental matcher it anticipates", [`rule_triples.md`](notes/rule_triples.md) §9) or after step 3.
 
-  **Where the derive cost actually is (four-in-a-row, `cProfile`):** `mirror.construct` self time ~1.5 s over
-  ~281 calls — the **native query evaluation** (~5 ms/judge), *not* term conversion (only 924 result triples in
-  the run). Around it: rdflib `triples` on `Union`/`Overlay` (~0.6 s), `pyshacl` (~0.7 s, ~14%), term/namespace
-  churn. Levers, by size: **(a) fewer / cheaper native judge queries per tick** (compile several judges into
-  one query; a Rete-style incremental match; move the tiny joins — `over`, `pending` — to the direct matcher,
-  where a 3-row index lookup beats an oxigraph round-trip); **(b) the `pyshacl` / rdflib overhead**; **(c) the
-  store** (step 3, unchanged).
+  **Where the cost actually is now (four-in-a-row, by phase):** the **judge queries** 1.48 s of 2.05 s —
+  **72%**; then the scoring 0.18 s (8.5%), the SHACL validation 0.12 s (6.0%), matching 0.05 s, the
+  effects 0.10 s, everything else 0.13 s. Tic-tac-toe is spread over the same phases (queries 22%,
+  scoring 24%, validation 15%): a 3×3 board makes the queries cheap and the per-tick overheads visible.
+  The judge queries are **four judges** (~13, ~10, ~4.5, ~4.3 ms a tick — *a line all one player's*,
+  *cells you may drop into*, *cells where the rival wins*, *cells where the mover wins*), and *inside*
+  one the time is the native **evaluation**, not term conversion. **Why they cost that:** pyoxigraph pays
+  for a `FILTER NOT EXISTS` whose body **joins through a variable it introduces** — `?b gd:cell ?below .
+  ?below gd:x ?x` enumerates every cell per outer row — where a body that constrains only variables bound
+  outside is nearly free (measured on one mid-game mirror: 12 ms with that body, 0.7 ms with the
+  two-pattern body reduced to one). A pyoxigraph upgrade (0.5.0 → 0.5.14) changed nothing.
+
+  **The levers, by size, after the pass: (a) fewer / cheaper native judge queries per tick** — a native
+  **incremental** match over the derived layer (the mirror as the matcher
+  [`rule_triples.md`](notes/rule_triples.md) §9 anticipates), or a model whose negation operand stays
+  small (the gravity game's `gm:playable` asks "is any cell below me empty", which enumerates the whole
+  board); **(b) the `pyshacl` overhead**; **(c) the store** (step 3, below) — now **small**: rdflib is 14%.
 
   **Built but *not* kept:** a `when / then` judge conversion was written and reverted (it regressed), and with
   it a `rl:not` negation item (a correlated `FILTER NOT EXISTS`, tier F2, matched against SPARQL twins) — the
@@ -66,15 +111,18 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
 
   **The original plan, for the record:** (1) re-express the shipping `lr:query` judges as `when / then` and the
   aggregates (`tn:turns`, `gm:wins`, `gd:degree`) as code — *now known to regress unless the matcher is
-  native*; (2) make the derive incremental — *already built*; (3) the `rdflib` term/store layer (~46 %) and
+  native*; (2) make the derive incremental — *already built*; (3) the `rdflib` term/store layer and
   `pyshacl`: a small indexed fact store, keeping `rdflib` at the **boundary** (Turtle I/O + SHACL); it must
   *shrink* the engine (drop the SPARQL rendering and the graph churn) or the meter
-  ([`assembly.md`](notes/assembly.md) §5) fails.
+  ([`assembly.md`](notes/assembly.md) §5) fails. **Measured after the pass, (3) is the *smallest* of the
+  three** — rdflib is 14% — so (1) with a native matcher, or (3) as a tidy-up, both come after (a).
 
   Dev-loop speed, separately (already partly done): a probe should not **spawn** a subprocess for a machine's
   aggregate — use the in-process tool call, or the **algorithm-judge** form (`state` is converted;
   `stock-flow` / `plan` still ship `lr:Tool`s and their probes drive them in process). Keep
-  `bench_profile.py` as the meter as the work proceeds; `bench_state.py` is the per-tick cost probe.
+  `bench_profile.py` as the meter as the work proceeds (it now reports the **phase** split, so a change to
+  the judge queries, the scoring or the validation shows up where it belongs); `bench_state.py` is the
+  per-tick cost probe.
 
 - **the tower: `state`, the first core machine — done (2026-12-31).** The first of the core machines,
   and the one that subsumes `turn`. A **state** is a place that holds one value over a run: the pack

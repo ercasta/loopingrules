@@ -65,11 +65,15 @@ changed** — turn, re-expressed on it, still plays the shipping games identical
 *places, not mechanism* is now *demonstrated*, not just claimed; the cost is the other side of the same
 coin — the in-process code the user must approve (D59).
 
-The **measurement** that went with it (`bench_profile.py`): on a shipping app the run is dominated by the
-**substrate** — `rdflib`'s term/namespace layer (~40%) and the engine's Python — **not the store**
-(`pyoxigraph` ~0%), with SPARQL *parsing* a smaller slice (~3–13%). So the next win is not a custom
-engine but **finishing the SPARQL removal** (match rules directly — no render, no `graph.query`) and
-growing the mirror; a custom engine is the case for the `rdflib` term/store layer, real but second.
+The **measurement** that went with it (`bench_profile.py`): the cost of a run is the **work the machine
+does**, not the store — `pyoxigraph` as a *store* is ~0%, and a *custom engine* is not the answer. The
+reading was revised by the 2027-01-01 performance pass: measured **by phase**, a shipping app's run is
+dominated by its **judge queries** (72% of four-in-a-row: four judges' native CONSTRUCTs), then the
+scoring and the SHACL validation; `rdflib`'s term/namespace layer is down to ~14% (it had looked like
+~46% only because `cProfile` charges a native query's evaluation to the engine's own frame). So the next
+win is **fewer / cheaper native judge queries per tick** — an incremental match over the derived layer,
+or a model whose negation operand stays small — and the `rdflib` term/store layer comes second
+([`handoff.md`](../handoff.md), PERF FIRST).
 
 Two things stay non-arbitrary, and they are the two lessons this session taught:
 

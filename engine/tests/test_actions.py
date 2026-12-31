@@ -264,6 +264,22 @@ def test_the_squeeze_is_monotone_and_rests_at_zero(tmp_path):
     assert _squeeze(-3.0) < 0.0 < _squeeze(0.5) < _squeeze(3.0) < 1.0
 
 
+def test_a_value_consideration_scores_the_same_on_either_matcher(tmp_path):
+    """The tick scores a consideration on its **mirror** (one native query): the same numbers must
+    come out of rdflib (the public `score`, which passes no matcher)."""
+    from loopingrules.store import prologue
+    eng = make(tmp_path, gap_model("?b - ?p"), GAP_SHEET)
+    eng.decide_actions()  # one tick's begin: the mirror is synced to the sheet
+    p = eng.action_proposers[0]
+    prefixes = prologue(eng.model, eng.sheet)
+    bindings = {"x": URIRef("https://example.org/bBig")}
+    assert eng.mirror is not None and eng.mirror.synced
+    native = p.breakdown(eng.view, bindings, prefixes, eng.mirror)
+    pure = p.breakdown(eng.view, bindings, prefixes)
+    assert native == pure and [round(v, 9) for _r, v in native] == [6.0]  # 0.1 * (100 - 40)
+    assert p.score_of(native) == p.score(eng.view, bindings, prefixes)
+
+
 def test_the_tick_writes_an_acquisition_record(tmp_path):
     import json
     tmp_path.mkdir(parents=True, exist_ok=True)
