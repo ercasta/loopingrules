@@ -20,7 +20,7 @@ landings; [`assemble.md`](notes/assemble.md), the audited recap
 code vocabulary and `pyast` / `sympy_eq` as **pure tools**) and a machine that **lowers, computes**
 (values in → value out through the **unchanged** `math` machine) **and catches a lie**, with a **loop as
 a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; a loop is *not* a refusal)
-— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); the **book / README front door** (`e131c8d`..`d506d39`).
+— [`code_machine.md`](notes/code_machine.md), `bench_py_pack.py`, `bench_code_mn.py`, `bench_printer.py` (the round-trip, checked by meaning); **the assembler's mid-run activation** (`bench_midrun.py` — a judge diagnoses, an override move repairs, a journaled state write commits); the **book / README front door** (`e131c8d`..`d506d39`).
 
 ## Current tasks (pick one)
 
@@ -31,7 +31,7 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
   idiom, algebras `add` / `mul` / `max` / `min` — a loop is *analysable to the extent it lowers to an
   idiom*, not a refusal), evaluated numerically or compared symbolically. **And the printer**
   (rung 3) is **done** (`bench_printer.py`: a machine back to code that **runs the same**; a normal form);
-  the **M+N test (rung 4)** is **done** (`bench_code_mn.py`). **Next:** composing with architecture (rung 5), then **agency** — the mid-run activation. **The original brief:** before
+  the **M+N test (rung 4)** is **done** (`bench_code_mn.py`). **Next:** composing with architecture (rung 5); the **mid-run activation** (agency, rung 2) is **done** (`bench_midrun.py`). **The original brief:** before
   continuing the tower, the investigation the user set: is a piece of Python a **value-producing
   machine** — statements as steps, `math:` expressions as values, a def-use DAG? The pieces largely
   exist: `pyast` lowers code to `py:` + `math:` (statements, expressions, calls; name-resolution *is* the
@@ -121,10 +121,10 @@ a `math:Fold`** (one idiom, several algebras — `add` / `mul` / `max` / `min`; 
   **prerequisite** for the assembler's mid-run activation (`assemble.md` §8), whose search will call pure
   tools without a commit. Read [`algorithm_tools.md`](notes/algorithm_tools.md) §10.
 
-- **the assembler: the mid-run activation (detail, 2026-12-31).** `assemble.md` §3's six steps are all
+- **the assembler: the mid-run activation — DONE (2026-12-31).** `bench_midrun.py` + `test_midrun.py`: a judge diagnoses → an override move fires → a **journaled state write** commits; the diagnosis clears (terminates), and nothing assembles without its material (the ask). The original detail: `assemble.md` §3's six steps are all
   built — **inventory ✔ / land ✔ / glue ✔ / adapt ✔ / check ✔ / configure ✔** — plus the **debug** (a
   diagnostic judge machine, one judge pair per declared coordinate) and the **generic/domain split**. What
-  remains is the **mid-run activation** (§8): the assembler reachable by another pack *during a run* — a
+  motivates it: the assembler reachable by another pack *during a run* — a
   judge diagnoses → an override proposer fires → the data write commits. Because assembly is now
   **data-only** (§8 corrected), that commit is an ordinary **journaled state write**, not a model edit: no
   version change. (A smaller residual: the glue's closure returns the *first* complete reading, not the

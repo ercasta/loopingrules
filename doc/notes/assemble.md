@@ -27,8 +27,8 @@
 > (`examples/game-assembly/machine.ttl`), and the landings write only **values** (`asm:falls`), so an
 > assembled machine adds **no definition** — the model is unchanged, and assembly is a journaled *state*
 > write (§8).
-> The rest is open — chiefly **adapt** (§4: an adapter when neither side may name the other) and the
-> mid-run activation (§8: a judge diagnoses → a proposer fires → the data write commits). Written
+> **The mid-run activation is built** (`bench_midrun.py`: a judge diagnoses → an override move fires →
+> a **journaled state write** commits). Written
 > 2026-12-31, out of
 > the conversation on assembling and configuring machines. It is the **spine** that connects
 > [`assembly.md`](assembly.md) (the tower; the builder, §8), [`conflict.md`](conflict.md) (the choice's
