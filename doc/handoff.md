@@ -28,12 +28,38 @@ four-in-a-row **2.59 → 2.00 s** and the suite **40.6 → 37.8 s**; and `bench_
 measure **by phase**, correcting the earlier reading: the wall is the **native judge queries**
 (72% of four-in-a-row), and rdflib is down to 14%. Read the PERF FIRST task. **And the next direction is
 composability** — everything machine-driven, including the judges and the action proposers, whose spine,
-the named gap (recap #12/#14), and the (negative) parallel measurement are in the first task bullet and
+the named gap (recap #12/#14), and the (negative) parallel measurement are in the composability task
+bullet and
 [`circuit.md`](notes/circuit.md) §7; **two slices of it have landed** — a component's **switch**
 (`lr:enabled` as state) and a **mover landed attached to a judge by place** (`bench_switch.py`,
-`bench_assemble_mover.py`). **And the tower closed:** `time`, the fifth and last core machine, is **built** — it makes a **period** first-class, the facet `waists.md` §13 refused ([`time.md`](notes/time.md)).
+`bench_assemble_mover.py`). **And the end goal is now written down** — NL machines: statements, a compiled
+map with weights, and ports, with the payload *not* RDF ([`nl_machines.md`](notes/nl_machines.md)); the
+composability work above is its substrate, and its first probe is the first task. **And the tower closed:** `time`, the fifth and last core machine, is **built** — it makes a **period** first-class, the facet `waists.md` §13 refused ([`time.md`](notes/time.md)).
 
 ## Current tasks (pick one)
+
+- **NEXT (2027-01-01) — the end goal: NL machines, a compiled map, and ports.** [`nl_machines.md`](notes/nl_machines.md)
+  fixes the form we settled on: **everything is natural language**; a pack is a set of **statements** (an
+  **identity** so the machine can key on it, a **surface** so a sentence can reach it; an **offer** or an
+  **ask**); a project is **preprocessed** into a **map of the vocabulary's dependencies**, and the map
+  carries **weights** — which is where the **learned** part lives (numbers over the vocabulary, not two
+  learned god packs: the loops stay generic, the numbers live with the packs); the router and the
+  assembler are **driven by the map** at run time; a statement that needs a computation **says so in
+  words**, and the assembler wires the **tool call**; and it works at run time too — a machine takes NL
+  in at a **port** and gives new NL. **The payload is not RDF; RDF is the machine's structure only.** The
+  shape of the invention is already in the code: `compile.py` / D60 (compose the paths offline, keep the
+  cheapest, **verify by a differential test**, tie the table to the model version, **look the path up**
+  at run time, then walk, then search). **The first slice is the probe** (§10): `examples/nl-machine/`
+  (two packs written as statements, one tool, its small structure vocabulary) with
+  `engine/benchmarks/bench_nl_machine.py --check` — the smallest machine that shows a **two-hop
+  expansion** and a **tool reached from words**. Its falsifiers are the design's claims: **F2 the domain
+  pack names the library pack nowhere** (no declared lowering — the user's requirement, made testable);
+  **F3 the map is enough** (the run looks the path up, no search — and an ask with no path asks, naming
+  the words); **F4 the tool is reached from words and is a synchronization point**; **F5 the payload is
+  not RDF** (a shape over the payload must change nothing); **F6 ambiguity and cycles** (an ask; a
+  refusal at the compile); **F7 a weight flip changes the answerer** (the learned part's hook).
+  **Settle §11's open questions first** (a statement's identity; typed slots; where the map lives — in
+  memory and as a review artifact; the payload in the journal as text). Read the note before starting.
 
 - **NEXT (2027-01-01) — composability: everything machine-driven, including the judges and the action
   proposers.** This is the direction, and the clock is one consequence of it, not the point (the

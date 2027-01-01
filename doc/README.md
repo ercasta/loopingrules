@@ -103,6 +103,13 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   5/5, and a shared word asks. **And the geometry** (`loopingrules/geometry.py`): a person names a
   **position** ("the upper left corner"), the `grid` pack exposes its axes as data, and the local parse
   composes them into a cell — one cell lands, a whole row asks.
+- [`nl_machines.md`](notes/nl_machines.md) — **the end goal, in the settled form**: everything is natural
+  language; a pack is a set of **statements** (an identity + a surface, an offer or an ask); a project is
+  **preprocessed** into a **map** of the vocabulary's dependencies (with **weights** — the learned part);
+  the router and the assembler are driven by the map, and a statement that needs a computation **says so
+  in words** (the tool call wired from the hint). Works at run time too — a machine takes NL in at a
+  **port** and gives new NL — and **the payload is not RDF**: RDF is the machine's *structure* only. The
+  probe (`examples/nl-machine/` + `bench_nl_machine.py`) and its falsifiers are §10.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.
