@@ -105,13 +105,16 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   composes them into a cell — one cell lands, a whole row asks.
 - [`nl_machines.md`](notes/nl_machines.md) — **the end goal, in the settled form**: everything is natural
   language, in a **controlled form** — a small closed set of **keywords** gives each sentence its
-  **form** (`when … then …` builds a rule, `requires …` a requirement, `compute …` a tool call), and the
+  **form** (`when … then …` builds a rule, `requires …` a requirement, `call … with …` a tool call), and the
   registry of kinds is itself a **pack** (data, with a verifier per kind; the authoring sections and the
   recipe's control words are the same object, one level up and down). A pack is a set of **statements**
   (an identity + a surface, an offer or an ask); a project is **preprocessed** into a **map** of the
   vocabulary's dependencies (with **weights** — the learned part); the router and the assembler are
-  driven by the map, and a statement that needs a computation **says so in words** (the tool call wired
-  from the hint). Works at run time too — a machine takes NL in at a **port** and gives new NL — and **the
+  driven by the map, and a statement that needs a computation **calls** it: ***call* the tool T *with*
+  its arguments** is a **form** of its own — the one action that had no form — with the tool's declared
+  slots as its **ports**, and the tool's **purity flag** choosing the phase (a pure tool computes while
+  the machine is built; a tool that is not pure is a **run-time call**, a synchronization point,
+  journalled). Works at run time too — a machine takes NL in at a **port** and gives new NL — and **the
   payload is not RDF**: RDF is the machine's *structure* only. The probe (`examples/nl-machine/` +
   `bench_nl_machine.py`) and its falsifiers (F1–F8) are §10.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.

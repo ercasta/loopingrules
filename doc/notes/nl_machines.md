@@ -31,9 +31,10 @@
   edges, with costs). The **assembler** then fires the steps along that path, in order;
 - **the floor is the few library packs and the tools**, so the regress is finite. A statement with no
   path to the floor is the **ask** — never a guess;
-- **a tool is hinted in words.** An offer whose surface says *compute* something ("the sum of the
-  rates", "count the open items", "read the file") carries a tool reference with its slots; the map
-  then has an edge **ask → tool call**, and the loop wires the call;
+- **a tool is *called*, and it has a form of its own.** A statement can say so explicitly — **call** the
+  tool **T with** its arguments — and a pack may also wire one of its offers to a tool it declares, so a
+  speaker need not name it. The map then has an edge **statement → a call**, which the loop performs
+  (§3b: the one action that had no form);
 - **a port is a named place a statement reads or writes.** A **step** is a transducer: statements in,
   statements out — or an output onto the floor. So a machine is a dataflow of statements, and a rule is
   a *statement* transducer. This is the spine we already have (a rule is a shape transducer, a machine
@@ -100,7 +101,7 @@ it is the *authoring* form of things that already exist:
 | X ***is*** Y / a pack ***offers*** X | an **offer** — what it can answer | `lr:provides` + the voice (`asm:says`); **built** |
 | ***prefer*** A ***over*** B / ***weight*** n | a **preference** — a number on an edge | `lr:weight`, `asm:cost` / `asm:fidelity`; **built** (weights as data) |
 | ***ask*** who / what / how many … | an **ask** — a question | the ask waist (`req:Request`); **built** |
-| ***compute*** / ***count*** / ***sum*** X | a **tool call** — a synchronization point | `lr:Tool` (`lr:command`, `lr:pure`) + the **call**; declared today, the call is the component the clock owes |
+| ***call*** the tool T ***with*** its arguments | a **call** — a computation outside the rules (a synchronization point on the edge) | `lr:Tool` (`lr:command`, `lr:pure`) with `Engine.run_tool` (a **pure** tool, run while the machine is built) or the **call** component (a tool that is not pure, run at run time, journalled); see §3b |
 | ***first*** … ***then*** / ***next*** … ***if*** … ***else*** … | a **sequence** — a step order | the recipe pack (`rc:first` / `rc:next` / `rc:when` / `rc:then` / `rc:else` / `rc:asks`) and its interpreter machine; **built** (`examples/recipe`) |
 
 Three properties make this the right seam:
@@ -133,6 +134,40 @@ What the machinery needs from the registry, per kind: (a) **what it builds**; (b
 are** (computed from the sentence, for a rule); (c) **when it may fire** (a judge on its read set's
 staleness, a move in the competition, a requirement only at assembly time); (d) **how it is verified**
 (the form's lint and the meaning's example).
+
+## 3b. The call: the one action that had no form
+
+Every *action* a step can take is now a form — **derive** (`when / then`, facts), **change**
+(`when / then`, a delta), **require**, **offer**, **ask**, **prefer** — except one: **performing a
+computation outside the rules**. That was left as a *hint in the words*, which is the weakest place for
+it, because a hint is matched and can be missed or half-read. Give it its own keyword — ***call*** the
+tool **T with** its arguments — and it becomes a **form**: decided by the keyword, verified by the
+registry, refused when it cannot be honoured, never guessed. It is also the *sentence form of the
+assembler's own third grade*: `assemble.md` §10 already has *select* / *bind* / **compute**, and
+*compute* is exactly "the caller names the tool".
+
+Three things make the call a good kind rather than a special case:
+
+1. **its ports are the tool's slots.** The tool is declared the ordinary way (`lr:Tool` with
+   `lr:command` and `lr:pure`, D59), so the statement's arguments are that tool's declared arguments
+   (`Engine.run_tool(tool, args, state)`); the **input port** is the argument set and the **output port**
+   is the result. A call whose arguments do not line up is a **refusal at the compile**, with the reason;
+2. **the purity flag already decides which phase it belongs to.** A **pure** tool may run
+   **speculatively**, while the machine is *being built* (the build-time call — the *compute* grade, `run_tool`
+   with `lr:pure`: it returns facts and commits nothing, `bench_tool_purity.py`). A tool that is **not**
+   pure is a **side effect**, so it belongs to the **run**, as a **call component** — the
+   synchronization point on a clock edge that the circuit note still owes (snapshot the arguments, act
+   outside, inject the result, journal it). So one kind, two phases, and **no new flag**: `lr:pure` is
+   read once more;
+3. **the floor wins where the floor can answer.** A word like *count* or *sum* should reach a **library
+   pack's offer** (the floor), which already computes it with its own in-process tool — not a `call`.
+   The map's costs decide: the floor's offer is cheap (and declarative), a declared tool is dearer, so
+   the library is preferred unless it has no answer. That keeps the claim honest — the machine bottoming
+   out at **library packs, and tools** as the escape hatch, not the first resort.
+
+So the complete set of actions a statement can take is: **derive, change, require, offer, ask, prefer,
+call** — plus the **sequence** words that order them. That is the whole vocabulary of the substrate, and
+the call was the piece missing an explicit form.
 
 ## 4. The preprocessing: the map, and why it is a compile
 
@@ -227,7 +262,10 @@ set of numbers over the vocabulary — which answer, which path, how costly — 
    and **call**;
 5. **the floor's corpus** — the library packs' offers written in words (a count, a sum, a value, a
    period), so an expansion can actually bottom out *in words*;
-6. **the tool hint** — the words that reach a tool, and the call wired from them;
+6. **the call** — the `call` keyword (§3b): the tool's declared slots as its **ports**, the **purity
+   flag** choosing the phase (a pure tool runs while the machine is built; a tool that is not pure is a
+   **run-time call**, journalled), the **refusal** when the arguments do not line up or the tool is not
+   declared, and the **floor's preference** (a library offer beats a declared tool when both can answer);
 7. **the weights** — on the map's edges, and on a statement's alternatives.
 
 ## 10. The probe, in a dedicated folder (recommended first slice)
@@ -252,9 +290,16 @@ The falsifiers, each the design's own claim:
   and the expansion is unchanged. (This is the user's requirement, made testable.)
 - **F3 the map is the run-time decision**: the loop **looks the path up** (no search), and the walk
   finds the same machine (the differential test); an ask with no path **asks**, naming the words.
-- **F4 the tool is reached from words**: a statement whose surface hints a tool yields a **call**, its
-  arguments are the statement's slots, and nothing downstream fires before the call returns (it is a
-  synchronization point).
+- **F4 the call is a form, and it is verified** (§3b): a `call` statement's arguments are the declared
+  tool's slots (**its ports**), a call whose arguments do not line up, or that names a tool nobody
+  declared, is **refused with the reason** (never guessed); and nothing downstream that reads the
+  result fires before the call returns (it is a **synchronization point**).
+- **F4b the purity flag picks the phase**: the *same* `call` statement, with a **pure** tool, computes
+  while the machine is **built** and commits nothing; with a tool that is **not pure**, it is placed as a
+  **run-time** call and the run **commits and journals** it — one kind, two phases, no new flag.
+- **F4c the floor wins where it can**: a statement the **library** can answer ("count the open items")
+  is served by the library's offer, **not** by a declared tool that could also do it — the machine
+  bottoms out at library packs, and the tools are the escape hatch (the map's costs decide).
 - **F5 the payload is not RDF**: the statements in flight are text, and adding a *shape* over the
   payload changes nothing — the test that the payload was not smuggled into the graph.
 - **F6 ambiguity and cycles**: two offers with equal words **ask**; a cycle is **refused at the compile**

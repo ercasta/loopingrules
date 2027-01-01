@@ -44,13 +44,17 @@ composability work above is its substrate, and its first probe is the first task
   **ask**); a project is **preprocessed** into a **map of the vocabulary's dependencies**, and the map
   carries **weights** — which is where the **learned** part lives (numbers over the vocabulary, not two
   learned god packs: the loops stay generic, the numbers live with the packs); the router and the
-  assembler are **driven by the map** at run time; a statement that needs a computation **says so in
-  words**, and the assembler wires the **tool call**; and it works at run time too — a machine takes NL
+  assembler are **driven by the map** at run time; a statement that needs a computation **calls** it —
+  ***call* the tool T *with* its arguments** is a **form** of its own (§3b: the one action that had no
+  form), its **ports** are the tool's declared slots, and the tool's **purity flag** picks the phase (a
+  pure tool computes while the machine is built; a tool that is not pure is a **run-time call**, a
+  synchronization point, journalled); and it works at run time too — a machine takes NL
   in at a **port** and gives new NL. **The payload is not RDF; RDF is the machine's structure only.** And
   the language is a **controlled form** (§3a): a small, closed set of **keywords** gives each sentence its
   **form** — `when / then` builds a **rule** (a judge when its `then` adds facts, a move when it changes
   them, and its two **ports are computed** from its own words, as `readsets.py` already does), `requires`
-  builds a **requirement**, `compute / count` a **tool call**, `first / next / if / else` a **sequence** —
+  builds a **requirement**, `call … with …` a **tool call** (§3b), `first / next / if / else` a
+  **sequence** —
   while the words *between* the keywords are the pack's and are expanded recursively. **The registry of
   kinds is itself a pack** (data, a verifier per kind — the authoring sections and the recipe's control
   words, one level up and down), so a new kind is a data change, not code. The
@@ -62,9 +66,13 @@ composability work above is its substrate, and its first probe is the first task
   expansion** and a **tool reached from words**. Its falsifiers are the design's claims: **F2 the domain
   pack names the library pack nowhere** (no declared lowering — the user's requirement, made testable);
   **F3 the map is enough** (the run looks the path up, no search — and an ask with no path asks, naming
-  the words); **F4 the tool is reached from words and is a synchronization point**; **F5 the payload is
-  not RDF** (a shape over the payload must change nothing); **F6 ambiguity and cycles** (an ask; a
-  refusal at the compile); **F7 a weight flip changes the answerer** (the learned part's hook).
+  the words); **F4 the call is a form and is verified** (its ports are the tool's declared slots; a bad
+  call is refused; it is a synchronization point), **F4b the purity flag picks the phase**, **F4c the
+  floor wins where it can** (a declared tool is the escape hatch, not the first resort); **F5 the payload
+  is not RDF** (a shape over the payload must change nothing); **F6 ambiguity and cycles** (an ask; a
+  refusal at the compile); **F7 a weight flip changes the answerer** (the learned part's hook); **F8 the
+  form is the keyword's** (§3a: `when / then` builds a rule with its ports computed, an unknown keyword
+  asks, a new kind is data).
   **Settle §11's open questions first** (a statement's identity; typed slots; where the map lives — in
   memory and as a review artifact; the payload in the journal as text). Read the note before starting.
 
