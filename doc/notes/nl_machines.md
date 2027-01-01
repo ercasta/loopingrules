@@ -71,13 +71,68 @@ Four pieces, and three of them exist today:
   with the shared number words, `asm:word` / `asm:number`; the prompt parser is already a fixed loop
   over surfaces, no table in code.)*
 - **kind** — offer or ask. Both are statements: an ask is a statement nobody in *this* pack answers.
-  *(Today: offers have surfaces; asks do not.)*
+  *(Today: offers have surfaces; asks do not.)* **And the kind is not free: it is the sentence's
+  *form*, introduced by a keyword — see §3a.*
 - **slots** — typed arguments (a number, a term, a cell) that the surface's holes fill, and that the
   step passes on. This is what keeps the text from being shapeless: the *transducer* declares its
   input and output slots, in structure.
 
 So a pack is a pair of sets (offers, asks) over one vocabulary, and the **map's edges are ask → offer**,
 found by the vocabulary on the shared term — never written by the pack author.
+
+## 3a. The controlled form: keywords, and the registry is a pack
+
+The sentences are **free in their terms, not in their grammar.** A small, **closed** set of **keywords**
+gives each statement its **form**, and the machinery reads the form to know what it is looking at. The
+keywords are the *machinery's own* — never a domain word (the router's existing rule: *"a domain word
+would let a command misroute as a description"*) — while the words *between* them are the pack's, matched
+by the surfaces and expanded (§5). So "NL" here means **controlled NL**: a keyword leads, the vocabulary
+fills.
+
+The forms, with what each **builds** and the engine concept it lowers to. Almost none of this is new —
+it is the *authoring* form of things that already exist:
+
+| a sentence led by | builds | the concept it lowers to (and its state) |
+|---|---|---|
+| ***when*** A, ***then*** B (B is a **fact**) | a **judge** — a rule with an input port and a derived output port | an `lr:Judge` carrying `rl:when` / `rl:then`; **built** (`rules.py`, `judges.py`) |
+| ***when*** A, ***then*** do B (B is a **change**: delete/insert) | a **move** — a scored change that competes | an `lr:ActionProposer` carrying `rl:when`; **built** (`read_action`; a judge is add-only, `rule_triples.md` §6) |
+| ***requires*** X / ***needs*** X | a **requirement** — a port left open, in words | `lr:requires` **with a surface**; **half** (the term exists, the words do not) |
+| X ***is*** Y / a pack ***offers*** X | an **offer** — what it can answer | `lr:provides` + the voice (`asm:says`); **built** |
+| ***prefer*** A ***over*** B / ***weight*** n | a **preference** — a number on an edge | `lr:weight`, `asm:cost` / `asm:fidelity`; **built** (weights as data) |
+| ***ask*** who / what / how many … | an **ask** — a question | the ask waist (`req:Request`); **built** |
+| ***compute*** / ***count*** / ***sum*** X | a **tool call** — a synchronization point | `lr:Tool` (`lr:command`, `lr:pure`) + the **call**; declared today, the call is the component the clock owes |
+| ***first*** … ***then*** / ***next*** … ***if*** … ***else*** … | a **sequence** — a step order | the recipe pack (`rc:first` / `rc:next` / `rc:when` / `rc:then` / `rc:else` / `rc:asks`) and its interpreter machine; **built** (`examples/recipe`) |
+
+Three properties make this the right seam:
+
+1. **the keyword decides the *form*, and only the form.** Which concept a sentence becomes (a rule, a
+   move, a requirement, a tool call) is read off its leading keyword; *what it means* is entirely the
+   pack's terms. So the grammar stays tiny and closed, and the vocabulary can grow without touching it —
+   exactly the house law (*the language never grows: you add a kind, and it composes*; one loop, N
+   kinds);
+2. **a form carries its own ports.** A `when / then` reads what its `when` names and writes what its
+   `then` names, so its **input port and output port are computable** from the sentence — the engine
+   already does exactly this for a judge (`readsets.py` computes a rule's read set and its derived
+   predicates from the text). So a statement declaring ports is *derived*, not extra authoring;
+3. **the recursion happens at the ports.** A rule's ports name **terms**, and a term is a statement: it
+   is matched against the packs' surfaces and expanded in turn (§5). So "when a player forms a line of 4,
+   then the player wins" expands its own two ports — "a line of 4" (the `grid` pack's line) and "the
+   player wins" (the `game` pack's win) — and the rule that comes out is the one the game pack already
+   ships. That is the recursive expansion, working *through the sentence's own form*.
+
+**And the registry is a pack** (data, not code): each kind declares its **keyword and aliases**, the
+**role** it builds, the **engine concept** it lowers to, and its **verifier** (form *and* meaning). The
+authoring path already has precisely this object at the *document* level — `authordoc.py`'s section
+kinds, in a registry meta-pack, each with an element kind, a target layer and a verifier — and the recipe
+pack already has the control words at the *step* level. This design's move is to put the same registry
+**inline in the sentence**: the heading becomes a keyword, and the sentence keeps its words. A **new
+kind** is then a data change to the registry pack (with its verifier), which is how a language grows
+here: not by growing a grammar in code, but by adding a kind as data.
+
+What the machinery needs from the registry, per kind: (a) **what it builds**; (b) **where its ports
+are** (computed from the sentence, for a rule); (c) **when it may fire** (a judge on its read set's
+staleness, a move in the competition, a requirement only at assembly time); (d) **how it is verified**
+(the form's lint and the meaning's example).
 
 ## 4. The preprocessing: the map, and why it is a compile
 
@@ -162,7 +217,9 @@ set of numbers over the vocabulary — which answer, which path, how costly — 
 
 ## 9. What is missing (the deltas, in order)
 
-1. **a statement as a first-class thing** — identity + surface + kind (offer/ask);
+1. **a statement as a first-class thing** — identity + surface + kind (offer/ask) — **and the
+   controlled form**: a small closed **kind registry** (keyword + aliases → role, ports, firing rule,
+   verifier), as data, matching the forms in §3a;
 2. **surfaces on asks** — a requirement says what it wants, in words (today `lr:requires` is a bare
    term);
 3. **the map** — the preprocessing (compose, weigh, verify, tie to the version) and its refusals;
@@ -204,6 +261,11 @@ The falsifiers, each the design's own claim:
   (or terminated by the visited set), with the reason reported.
 - **F7 the weights steer**: flipping one edge's weight changes which answerer the router takes, and the
   machine still runs — the hook the learned part needs.
+- **F8 the form is the keyword's** (§3a): a sentence led by `when / then` builds a **rule** with the two
+  ports computed from its own words (a judge when its `then` adds facts, a move when it changes them);
+  a sentence led by `requires` builds a **requirement**; a sentence led by a keyword the registry does
+  **not** know is an **ask** (never a guess); and **a new kind is added as data** to the registry pack —
+  the probe adds one kind and uses it without touching code.
 
 If the probe holds, the second slice is the **games**: the four-in-a-row prompt expanded through
 `grid` / `turn` / `game` **without** `game-assembly`'s hand-written landings, and the assembled machine
@@ -224,3 +286,7 @@ loop beside `assemble.py`.
 5. **the floor's first corpus** — which library offers get words first (my recommendation: the ones a
    prompt plausibly says — a count, a sum, a value, a period);
 6. **the first weights** — all 1, with a per-pack override, fitted later (my recommendation).
+7. **how closed the keyword set is, and who may add a kind** — my recommendation: the *core* kinds (§3a)
+   are fixed and shared (a machine's structure, not a domain's), and a pack may add a kind **by data**
+   to the registry, with its own verifier; the words a kind matches are never domain words (the router's
+   rule), so a domain cannot turn a sentence into a command by naming something.

@@ -46,7 +46,14 @@ composability work above is its substrate, and its first probe is the first task
   learned god packs: the loops stay generic, the numbers live with the packs); the router and the
   assembler are **driven by the map** at run time; a statement that needs a computation **says so in
   words**, and the assembler wires the **tool call**; and it works at run time too — a machine takes NL
-  in at a **port** and gives new NL. **The payload is not RDF; RDF is the machine's structure only.** The
+  in at a **port** and gives new NL. **The payload is not RDF; RDF is the machine's structure only.** And
+  the language is a **controlled form** (§3a): a small, closed set of **keywords** gives each sentence its
+  **form** — `when / then` builds a **rule** (a judge when its `then` adds facts, a move when it changes
+  them, and its two **ports are computed** from its own words, as `readsets.py` already does), `requires`
+  builds a **requirement**, `compute / count` a **tool call**, `first / next / if / else` a **sequence** —
+  while the words *between* the keywords are the pack's and are expanded recursively. **The registry of
+  kinds is itself a pack** (data, a verifier per kind — the authoring sections and the recipe's control
+  words, one level up and down), so a new kind is a data change, not code. The
   shape of the invention is already in the code: `compile.py` / D60 (compose the paths offline, keep the
   cheapest, **verify by a differential test**, tie the table to the model version, **look the path up**
   at run time, then walk, then search). **The first slice is the probe** (§10): `examples/nl-machine/`
