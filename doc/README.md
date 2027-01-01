@@ -112,7 +112,12 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   statement arrives on a channel — nothing declares which pack lowers to which (D61's `vocab:refines`, the
   readings' cost and fidelity, D60's compiled lookup, the ask threshold). A **first version can carry
   triples** (D25's messages: a *request*, never a fact), because the design point is the **channel**, not
-  the payload. A pack is a set of **statements**
+  the payload. **The picture (§2a):** machines talk over channels and a **shape** flows in a channel; a
+  **router sits at the receiving end of every channel** and either **delivers** the shape to the machine
+  there or **interprets it to spawn** one (usually at that channel, so the channel becomes its input —
+  several inputs by **asking** on the others); the **descriptions of the machines to build are in packs**;
+  and there are **two routing levels** (the *sending* router picks the channel; the *receiving* router
+  delivers or spawns). A pack is a set of **statements**
   (an identity + a surface, an offer or an ask); a project is **preprocessed** into a **map** of the
   vocabulary's dependencies (with **weights** — the learned part); the router and the assembler are
   driven by the map, and a statement that needs a computation **calls** it: ***call* the tool T *with*

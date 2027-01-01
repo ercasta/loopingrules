@@ -54,13 +54,19 @@ composability work above is its substrate, and its first probe is the first task
   ***call* the tool T *with* its arguments** is a **form** of its own (§3b: the one action that had no
   form), its **ports** are the tool's declared slots, and the tool's **purity flag** picks the phase (a
   pure tool computes while the machine is built; a tool that is not pure is a **run-time call**, a
-  synchronization point, journalled); and it works at run time too — a machine takes NL
-  in at a **port** and gives new NL. **The payload is not RDF; RDF is the machine's structure only — and
-  its envelope: a *statement is a message* (D25, already built), so the ports are **channels**
+  synchronization point, journalled); and it works at run time too — a machine takes a **message** in at a
+  **port** and gives new messages. **The design point is the *channel*, not the payload** (a first version
+  carries **triples**: D25's messages are *requests*, never facts) — and the envelope: a *statement is a
+  message* (D25, already built), so the ports are **channels**
   (`lr:in` / `lr:out`, `lr:text`, `lr:replyTo`; a post may only add, so it can ask but never edit), and
-  the user's command channel is **one seed among many**, not a privileged path.** A message no machine
-  claims takes the ladder **process → route → assemble → ask** (the tick's own *match → translate →
-  search*, one level up), and the **floor** stops the expansion in two leaf kinds: a **shape** (a rule or
+  the user's command channel is **one seed among many**, not a privileged path.** **The picture (§2a):** a
+  **shape** flows in a channel; a **router at the receiving end of every channel** either **delivers** it
+  to the machine there or **interprets it to spawn** one (usually at that channel — the channel becomes its
+  input; several inputs, by **asking** on the others), and **the descriptions of the machines to build are
+  in packs**; the two routing levels are the *sending* one (which channel?) and the *receiving* one
+  (deliver or spawn). A message a machine can take is **delivered**; one it cannot **spawns** the machine
+  the map names (or the pack describes); when no description matches, the outcome is the **ask** — the
+  tick's own *match → translate → search*, one level up. And the **floor** stops the expansion in two leaf kinds: a **shape** (a rule or
   a library primitive — *derived*) or **code** (a pack's own algorithm judge, or a declared tool's
   **call** — one kind, two phases by `lr:pure`), with the declarative leaf preferred where it can express
   the computation. **And the flow *causes* the build**: a statement whose terms are all floor is

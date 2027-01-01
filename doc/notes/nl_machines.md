@@ -99,7 +99,51 @@ the fallback ladder **process → route → assemble → ask** — a machine's o
 and the **ask** when all three decline. That is the same shape as the tick's own ladder
 (**match → translate → search**), one level up.
 
-Two consequences to accept, both deliberate:
+## 2a. The picture: machines, channels, shapes — and a router at each receiving end
+
+The architecture, as stated: **the system is a set of machines that talk over channels, and what flows in a
+channel is a shape.** At the **receiving end of every channel there is a router**; it processes the shape
+and does one of two things: it **delivers** it to the machine at that channel, or it **interprets** it to
+**spawn a new machine**. A spawned machine is usually spawned *at that channel* — so the channel becomes its
+**input** — though not always: some machines need **several inputs**, and then the spawn binds more than one
+channel. **The descriptions of the machines to build are in packs.**
+
+In the vocabulary the repo already has:
+
+| the picture | the vocabulary |
+|---|---|
+| a **shape** on a channel | a **message** (D25): its own new nodes — a *request*, never a fact |
+| a **channel** | `lr:channel` with a port term (D25's `lr:in` / `lr:out` are the **edge** pair) |
+| the **receiving router** | a component at that channel — one per channel (the router's *receiving* half) |
+| **deliver** | the machine's own rules consume the message (D25: the model's operations)
+| **interpret to spawn** | a pack's machine **description**, matched by the shape's vocabulary; the spawn is a **journalled state write** (`assemble.md` §8: the mid-run activation, data-only, no version change) |
+| **the descriptions are in packs** | the `asm:` description vocabulary with the landings, shipped per pack (`assemble.py`) |
+
+**Two levels of routing — keep them apart, and both exist already:**
+
+- **which channel?** — the *sending* decision. A person's sentence arrives on the boundary channel
+  (`lr:in`), and the global router (`router.py`: vocabulary-first; a shared word asks) puts it on the
+  channel of the machine it is *for*. That is "which machine is this for?", decided **before** the shape
+  moves;
+- **deliver or spawn?** — the *receiving* decision, at the channel. The shape is already at the right place;
+  the channel's router only decides whether a machine is there to take it (**deliver**) or whether one must
+  be built (**spawn**). And when neither can be done — no machine, and no description whose vocabulary
+  matches — the outcome is the **ask**.
+
+So the four-step ladder from §2 collapses: **deliver | spawn | ask**, decided **per channel**, with "route"
+living on the *sending* side. That is also why the payload does not matter to the mechanism: a channel
+either has a consumer or it does not.
+
+**A spawn wires channels, and that *is* the "several inputs" case.** A description says what the machine
+needs; the spawn connects **a channel per input**. Normally one of them is the channel whose router spawned
+it. The others must be **obtained**, and the vocabulary already has the answer: **post a shape on the
+missing input channel** — a request (D25: a post may only add, so it asks and never edits), which whatever
+machine sits at that channel answers, with `lr:replyTo` relating the answer to the request. So a spawn
+obtains its other inputs **by asking for them** — the same protocol the ask waist uses (`ask.md`,
+`req:Request`), and what the recipe's `rc:asks` does at the step level. In other words: **the ask is how a
+spawn gets its other inputs**; the multi-input case needs no new mechanism.
+
+Two consequences of that substrate, both deliberate:
 
 1. **the content is not shape-checked** — the envelope is (SHACL sees a message like anything else, so a
    shape on the message's class validates a *command*: D25 says so), but `lr:text` is a plain literal and
@@ -492,6 +536,17 @@ The falsifiers, each the design's own claim:
 - **F14 a binding is costed and bounded** (§4a): the trace names the **reading** and its cost; a binding
   past the **ask threshold** **asks** instead of being applied silently; and a vocabulary with no binding
   reaches the **build** (or the ask), never a guess.
+- **F15 the channel is the spawn's input** (§2a): a shape that no machine takes **spawns** one, and the
+  machine that appears **reads that channel** — the write is a **journalled state write**, undoable, and
+  the run then **delivers** the shape to it.
+- **F16 a spawn wires *several* inputs by asking**: a description with **two inputs** spawns a machine
+  whose second channel is obtained by **posting a request on it** (a post may only add), answered by
+  whatever machine sits there, with `lr:replyTo` linking the answer to the request — the spawn binds both
+  channels and then delivers.
+- **F17 the two routing levels are distinct** (§2a): the **sending** router chooses the *channel* (a shared
+  word **asks**, at that level), and the **receiving** router at that channel **delivers or spawns** (an
+  unmatched vocabulary spawns, or asks when no description matches). Moving a shape to the right channel
+  never builds anything; arriving at a channel with no machine is what builds.
 
 If the probe holds, the second slice is the **games**: the four-in-a-row statement **bound** to
 `grid` / `turn` / `game` by the **vocabulary alone** — no `game-assembly` landings, no pack naming another
