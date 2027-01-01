@@ -103,6 +103,13 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   5/5, and a shared word asks. **And the geometry** (`loopingrules/geometry.py`): a person names a
   **position** ("the upper left corner"), the `grid` pack exposes its axes as data, and the local parse
   composes them into a cell — one cell lands, a whole row asks.
+- [`channel_routers.md`](notes/channel_routers.md) — **tentative, for discussion**: the channel-and-router
+  architecture as the user put it — machines communicating over **channels**, with **shapes** flowing in
+  them, and **a router at the receiving end of every channel** that either **delivers** the shape to the
+  machine there or **interprets it to spawn** a new machine (usually *at* that channel, its input; several
+  inputs obtained by **asking** on the others), with **the descriptions of the machines to build in packs**.
+  It maps each piece to what exists (D25's channels built; the receiving router new; the spawn half), lists
+  what is missing, and ends with **six open questions to settle before anything is built**.
 - [`nl_machines.md`](notes/nl_machines.md) — **the end goal, in the settled form**: everything is natural
   language, in a **controlled form** — a small closed set of **keywords** gives each sentence its
   **form** (`when … then …` builds a rule, `requires …` a requirement, `call … with …` a tool call), and the

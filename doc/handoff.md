@@ -38,6 +38,24 @@ composability work above is its substrate, and its first probe is the first task
 
 ## Current tasks (pick one)
 
+- **FOR DISCUSSION (2027-01-01) — the channel-and-router architecture: read [`channel_routers.md`](notes/channel_routers.md)
+  first, and settle it before building.** The note is **tentative** and states the architecture as the user
+  put it: **machines communicating over channels, with shapes flowing in them, and a router at the receiving
+  end of every channel that either delivers the shape to the machine there or interprets it to spawn a new
+  machine** — usually spawned *at that channel*, so the channel becomes its input, though **some machines
+  need several inputs** (and then the other inputs are obtained by **asking** on them). **The descriptions of
+  the machines to build are in packs.** The note maps each piece to what exists (D25's channels are **built**;
+  the **receiving router** is new; the **spawn** is half — the assembler is a tool today, with the mid-run
+  write built), lists **what is missing** (a description *as a machine*; the receiving router as a component;
+  the spawn's wiring; `lr:channel` generalised beyond D25's `in`/`out` pair), and ends with **six open
+  questions that need the user's agreement** (§5: is the router a kind or a channel property; how much a
+  description says; who does the sending routing; a missing input — not enabled, or a call-like wait; whether
+  a shape ever needs to *move* between channels; the spawn's authority). **Nothing is built from it yet**, and
+  the first probe it proposes (§6) is three tiny machines: a spawn at a channel, a second input obtained by
+  asking, the floor case, and a swapped pack. The **fuller design** (statements, the compiled map, the
+  controlled form, the call, the floor) is the next task down; this note is the *architecture* to settle
+  first.
+
 - **NEXT (2027-01-01) — the end goal: NL machines, a compiled map, and ports.** [`nl_machines.md`](notes/nl_machines.md)
   fixes the form we settled on, and **its point is the *binding*** (§4a): a pack's terms are bound to
   **lower packs' terms by the vocabulary itself**, at run time, when a statement arrives on a channel —

@@ -1,13 +1,14 @@
 # NL machines: statements, a compiled map, and ports
 
-> **Design note** — the end goal, in the form we settled on: **everything is natural language**;
-> each pack carries a set of **statements**; a project is **preprocessed** into a **map of the
-> vocabulary's dependencies**, which carries **weights**; the router and the assembler are driven by
-> that map at run time, and that is where a **learned** part has its place. A statement that needs a
-> computation **says so in words**, and the assembler wires the **tool call**. It works at run time
-> too: a machine takes NL in at a **port** and produces new NL. **The payload is not RDF** — RDF is the
-> **machine's structure** only. Nothing here is built beyond the pieces named in §8; this note fixes
-> the form and the probe (§10). 2027-01-01.
+> **Design note** — the end goal, and its point is the **binding** (§4a): everything in natural language,
+> where a pack's terms are bound to **lower packs' terms by the vocabulary itself, at run time**, so packs
+> compose without knowing each other and a lower pack is swappable with no consumer changed. Each pack
+> carries a set of **statements**; a project is **preprocessed** into a **map of the vocabulary's
+> dependencies**, which carries **weights** — where the **learned** part has its place; a statement that
+> needs a computation **calls** a tool (§3b), and one a machine cannot take **spawns** a machine (§5a).
+> The **architecture** (machines over channels, a router at each receiving end) is its own note,
+> [`channel_routers.md`](channel_routers.md) — **tentative, and to be settled first**. Nothing here is
+> built beyond the pieces named in §8; this note fixes the form and the probe (§10). 2027-01-01.
 
 *Read with [`router.md`](router.md) (the vocabulary-first router),
 [`assemble.md`](assemble.md) (the six steps, the landings, the voice, the ask threshold),
