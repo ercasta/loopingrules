@@ -29,7 +29,9 @@ measure **by phase**, correcting the earlier reading: the wall is the **native j
 (72% of four-in-a-row), and rdflib is down to 14%. Read the PERF FIRST task. **And the next direction is
 composability** — everything machine-driven, including the judges and the action proposers, whose spine,
 the named gap (recap #12/#14), and the (negative) parallel measurement are in the first task bullet and
-[`circuit.md`](notes/circuit.md) §7. **And the tower closed:** `time`, the fifth and last core machine, is **built** — it makes a **period** first-class, the facet `waists.md` §13 refused ([`time.md`](notes/time.md)).
+[`circuit.md`](notes/circuit.md) §7; **two slices of it have landed** — a component's **switch**
+(`lr:enabled` as state) and a **mover landed attached to a judge by place** (`bench_switch.py`,
+`bench_assemble_mover.py`). **And the tower closed:** `time`, the fifth and last core machine, is **built** — it makes a **period** first-class, the facet `waists.md` §13 refused ([`time.md`](notes/time.md)).
 
 ## Current tasks (pick one)
 
@@ -61,13 +63,21 @@ the named gap (recap #12/#14), and the (negative) parallel measurement are in th
   and with none anywhere the lookup is **skipped** (`Engine._switches`), so every existing model is
   unchanged. Because it is a place, a `when / then` **move** can flip it **mid-run** (the machine
   switching off its own component, `assemble.md` §8), and the **assembler lands** it from a description
-  like any other value: `bench_switch.py --check` (5 falsifiers), `tests/test_switch.py` (5). **Next: a
-  *proposer*** — nothing lands an `lr:ActionProposer` today (the packs ship theirs), and its
-  **attachment** is by *name* (`lr:listensTo`), not by *place*; that is the piece that makes a judge's
-  output and the mover attached to it one assemblable machine. **Steps after that:** the **call**
-  component (a tool as a synchronization point); the **loop-breaker** for a cyclic circuit; and — a
-  migration — declaring the shipping games' proposers as **picks** (`lr:pick true`), so the clocked mode
-  can become the default (today the marker is **inert**).
+  like any other value: `bench_switch.py --check` (5 falsifiers), `tests/test_switch.py` (5). **Landed
+  (2027-01-01): the mover, and its attachment by *place*.** Using the assembler's own mechanism
+  (a description + landings), `bench_assemble_mover.py --check` lands **two** pieces with **two**
+  landings and no new class: the judge (it materialises `gm:playable`) and an ordinary
+  `lr:ActionProposer` whose anchor **reads that place** and which names **no judge** (`lr:listensTo`
+  absent) — so it can only act where the judge materialised. The assembled machine plays its
+  hand-written twin's game **identically** (7 moves, tested tick by tick), and **switching the judge
+  off takes the mover with it** (the wire is the place, tying the two slices). The control: a
+  description naming another mover lands **no** proposer (the ask) — the pack's own movers then play,
+  which is what that machine is. `tests/test_assemble_mover.py` (4). **Next:** the *declared* interface
+  (`lr:reads` / `lr:derives` on any component, not only an algorithm judge) so the assembler can read a
+  component's places **without** parsing its text; then the **call** component (a tool as a
+  synchronization point); the **loop-breaker** for a cyclic circuit; and — a migration — declaring the
+  shipping games' proposers as **picks** (`lr:pick true`), so the clocked mode can become the default
+  (today the marker is **inert**).
   **The parallel half is measured and is *not* the lever** (`bench_parallel.py --check`): a tick is 8
   judge queries, very unevenly sized (4–12 ms, then a tenth of one), so a batch's floor is the *longest*
   query, not the sum over threads; a 4-thread pool wins **1.38x** on the whole tick and **loses** on one
