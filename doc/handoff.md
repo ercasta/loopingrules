@@ -39,7 +39,13 @@ composability work above is its substrate, and its first probe is the first task
 ## Current tasks (pick one)
 
 - **NEXT (2027-01-01) — the end goal: NL machines, a compiled map, and ports.** [`nl_machines.md`](notes/nl_machines.md)
-  fixes the form we settled on: **everything is natural language**; a pack is a set of **statements** (an
+  fixes the form we settled on, and **its point is the *binding*** (§4a): a pack's terms are bound to
+  **lower packs' terms by the vocabulary itself**, at run time, when a statement arrives on a channel —
+  nothing declares which pack lowers to which (D61's `vocab:refines`; the readings' cost and fidelity;
+  D60's compiled lookup; the ask threshold). So packs compose without knowing each other, a lower pack is
+  swappable with no consumer changed, and "the floor" is what *this* project's packs decide. **A first
+  version can carry triples** (D25's messages: a *request*, never a fact), because **the design point is
+  the channel, not the payload**; the form is: **everything is natural language**; a pack is a set of **statements** (an
   **identity** so the machine can key on it, a **surface** so a sentence can reach it; an **offer** or an
   **ask**); a project is **preprocessed** into a **map of the vocabulary's dependencies**, and the map
   carries **weights** — which is where the **learned** part lives (numbers over the vocabulary, not two

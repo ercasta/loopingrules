@@ -26,6 +26,11 @@
   pack's offer answers, and how many steps the answer takes to reach the **floor**. The map carries
   **numbers** — a weight per answer, a cost per step — because that is the only thing a learner needs
   to touch;
+- **and the point of all of it is the *binding* (§4a)**: a pack's terms are bound to **lower packs'
+  terms by the vocabulary itself**, at run time, when a statement arrives on a channel — **nothing
+  declares which pack lowers to which**. That is what makes packs composable without knowing each other,
+  a lower pack swappable with no consumer changed, and "the floor" something *this* project's packs
+  decide;
 - **at run time the router reads a sentence and the map answers two questions**: *which statement is
   this?* (the surface match, with weights) and *what is the path from here to the floor?* (the map's
   edges, with costs). The **assembler** then fires the steps along that path, in order;
@@ -40,17 +45,34 @@
   a *statement* transducer. This is the spine we already have (a rule is a shape transducer, a machine
   a dataflow of shapes), with **statements in place of triple patterns**.
 
-## 2. Two layers, the boundary — and the channels (D25)
+## 2. The first version: triples as data, and the channel is the design point
 
-The decision that makes the rest simple: **the machine structure — and the *envelope* — is RDF; the
-carried content is a text literal on a message.**
+**The core of this design is what happens in a channel between machines — not what a channel carries.**
+And a first version can carry **triples**, as the engine already does: D25's own sentence is *"It's just
+triples in the sheet. Matching, SHACL, controllers, the journal and undo need no changes."* The property we
+wanted from "the payload is not RDF" — that the content is not *shaped* into state — is already achieved
+by **what a message is**, not by a different substrate:
+
+> **A message is a request, not a fact.** It describes itself with its own new nodes and never restates
+> facts about state subjects. `gen:m1 cmd:task :t1 ; cmd:status :done` *asks* for a change;
+> `:t1 :status :done` inside a message would *be* the change.
+
+So in the first version: **the content of a channel is a message (triples about its own new nodes), the
+surface a person reads and writes is `lr:text` (D25's optional human-readable text, D14), and the design
+point is the channel**: who consumes a message, and what that consumption *does*. The *text* payload —
+a message whose content is a sentence rather than a small graph — is a **separate axis**, deferred: it
+changes what a message *holds*, not how the channel behaves. And the **controlled form** (§3a) is then
+what turns a person's sentence into a message in the first place — the sentence → shape → triples bridge
+that already exists (`nl.py`, `mapping.py`, D23) — not a form of the payload.
+
+The structure/content split remains, stated for this substrate:
 
 | | the structure and the envelope | the content |
 |---|---|---|
-| **what** | packs, statements (their identities), ports, wires, tools, weights, and a message's channel and reply-to | the text the message carries (`lr:text`) |
-| **form** | RDF — ordinary model data: loadable, shareable, inspectable | a **text literal**, with its slots filled |
-| **read by** | the loader, the preprocessing, the loop's dispatcher | the statement transducers |
-| **checked by** | the shapes and the signature (fit, rent) — **and the shapes on a message's own class** | the trace, and the description's **examples** |
+| **what** | packs, statements (their identities), ports, wires, tools, weights, and a message's channel, class and reply-to | the message's own new triples (a request: its parts) |
+| **form** | RDF — ordinary model data: loadable, shareable, inspectable | RDF — but a **message**, never a claim about state (and `lr:text` for the human surface) |
+| **read by** | the loader, the preprocessing, the loop's dispatcher | the consumers at the channel |
+| **checked by** | the shapes and the signature (fit, rent) — and the shapes on a message's own class (D25: a shape validates a *command*) | the trace, and the description's **examples** |
 
 **And the ports are channels, which is D25, already built.** The engine has had input and output channels
 since D25 (2026-11-28, `channels.py`, the API's `POST /api/in`, `lr send`, `get_messages`): a **message
@@ -194,6 +216,43 @@ Three things make the call a good kind rather than a special case:
 So the complete set of actions a statement can take is: **derive, change, require, offer, ask, prefer,
 call** — plus the **sequence** words that order them. That is the whole vocabulary of the substrate, and
 the call was the piece missing an explicit form.
+
+## 4a. The point: binding a pack to lower packs at run time, through common vocabulary
+
+This is what the design is *for*. Today a pack's lowering is **declared**: `lr:requires` names a term, an
+assembly pack ships the landings, and `lr assemble` compiles them once into `assembled.ttl`. The claim here
+is that the lowering should be **found from the vocabulary** and **applied when a statement appears**:
+
+- **a binding is a reading** — a costed path from a *higher* term to a *lower* one. A `vocab:refines` edge
+  is a cost-0 swap, an `lr:Translation` a collapse or an interpose with its `asm:cost` / `asm:fidelity`, a
+  hub **role** the degenerate cost-0 case. The machinery exists and is proved: the one-vocabulary relation
+  compiled into judges (D61), the readings' bounded search with cost and fidelity, the **compiled lookup**
+  (D60: compose offline, verify by a differential test, tie to the version, **look up first** at run time),
+  the **ask threshold** past which a lossy binding is refused, and the glue's *cheapest* reading;
+- **the unit changes, and it gets simpler.** Today a reading is between *shapes* — a graph pattern read as
+  another graph pattern, with joins and filters. Here it is between a **statement's vocabulary** and a
+  lower vocabulary: a message names a finite set of classes and predicates, so a binding is a small,
+  **enumerable** resolution — no graph matching at all. (The sentence → shape → triples bridge already
+  turns a person's words into that finite set: `nl.py`, `mapping.py`, D23.)
+- **the binding happens *at the channel*** — when a message arrives. So a channel *is* **the place a
+  binding is chosen**: its consumers resolve the message's vocabulary to their own, to another machine's,
+  to a lower pack's leaf — or to nothing (then the **build**, or the **ask**). That is why "what happens in
+  a channel" is the design point (§2), and why the channel is essentially the only new thing needed.
+
+What that buys, each with the law already in the house:
+
+| the claim | the echo |
+|---|---|
+| **swapping a lower pack changes nothing above** | *the places are the contract* — the substrate swap, and no consumer changed (`state.md`) |
+| **one higher pack binds to *different* lower packs in different projects** | normal **pluralism**: meaning is per-machine, per-project (`bench_coordinate.py`) |
+| **two packs that never met compose when their words meet** | the substrate is *uniform* and *open*; composition is place-sharing (`assembly.md` §7) |
+| **a binding is costed; a lossy one past the threshold asks** | `asm:cost` / `asm:fidelity`, the ask threshold (`assemble.md` §3.3) |
+| **"floor" is relative to *this* project's packs** | the map is per-project: assemble the packs, then preprocess |
+| **the learned part lives on the bindings** | the map's weights — which reading, which path — fitted, not hand-tuned |
+
+And the honest boundary: a binding that *invents* (an interpose) or *loses* (a collapse) is exactly what
+the ask threshold exists for; and a binding the vocabulary cannot find is the **build** (the engine makes
+the machine) or the **ask** — never a guess.
 
 ## 4. The preprocessing: the map, and why it is a compile
 
@@ -424,11 +483,21 @@ The falsifiers, each the design's own claim:
 - **F11 the outside can only ask**: a **posted** message can *cause* a build, but the build is the
   **engine's** journaled write (undoable, and subject to approval for code bytes) — a poster never writes
   components itself (D25's posting rules hold at the build too).
+- **F12 a binding is found, not declared** (§4a): with two *lower* packs that speak the same vocabulary,
+  the **same higher pack** binds to both — in two projects — with **neither changed** and no mention of
+  one in the other; delete every cross-mention and the binding is unchanged.
+- **F13 pluralism**: the same statement (the same vocabulary) **binds to different lower packs in
+  different projects**, and the built machine differs accordingly — with the *higher* pack untouched.
+  (The tower's control: *no consumer changed*.)
+- **F14 a binding is costed and bounded** (§4a): the trace names the **reading** and its cost; a binding
+  past the **ask threshold** **asks** instead of being applied silently; and a vocabulary with no binding
+  reaches the **build** (or the ask), never a guess.
 
-If the probe holds, the second slice is the **games**: the four-in-a-row prompt expanded through
-`grid` / `turn` / `game` **without** `game-assembly`'s hand-written landings, and the assembled machine
-plays the shipping app exactly — and the third is lifting the map into `compile.py`'s family and the
-loop beside `assemble.py`.
+If the probe holds, the second slice is the **games**: the four-in-a-row statement **bound** to
+`grid` / `turn` / `game` by the **vocabulary alone** — no `game-assembly` landings, no pack naming another
+— with the assembled machine playing the shipping app exactly, and one of the three lower packs **swapped**
+for another that speaks the same words (F12/F13). The third is lifting the map into `compile.py`'s family
+and the loop beside `assemble.py`.
 
 ## 11. Open questions (to settle before the probe is worth writing)
 

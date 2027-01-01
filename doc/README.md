@@ -107,23 +107,29 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   language, in a **controlled form** — a small closed set of **keywords** gives each sentence its
   **form** (`when … then …` builds a rule, `requires …` a requirement, `call … with …` a tool call), and the
   registry of kinds is itself a **pack** (data, with a verifier per kind; the authoring sections and the
-  recipe's control words are the same object, one level up and down). A pack is a set of **statements**
+  recipe's control words are the same object, one level up and down). **And the point is the *binding***:
+  a pack's terms are bound to **lower packs' terms by the vocabulary itself**, at run time, when a
+  statement arrives on a channel — nothing declares which pack lowers to which (D61's `vocab:refines`, the
+  readings' cost and fidelity, D60's compiled lookup, the ask threshold). A **first version can carry
+  triples** (D25's messages: a *request*, never a fact), because the design point is the **channel**, not
+  the payload. A pack is a set of **statements**
   (an identity + a surface, an offer or an ask); a project is **preprocessed** into a **map** of the
   vocabulary's dependencies (with **weights** — the learned part); the router and the assembler are
   driven by the map, and a statement that needs a computation **calls** it: ***call* the tool T *with*
   its arguments** is a **form** of its own — the one action that had no form — with the tool's declared
   slots as its **ports**, and the tool's **purity flag** choosing the phase (a pure tool computes while
   the machine is built; a tool that is not pure is a **run-time call**, a synchronization point,
-  journalled). Works at run time too — a machine takes NL in at a **port** and gives new NL — and **the
-  payload is not RDF**: RDF is the machine's *structure* only — and the **envelope**: a **statement is a
-  message** (D25, built), so the ports are **channels** (`lr:in` / `lr:out`, `lr:text`, `lr:replyTo`), a
+  journalled). Works at run time too — a machine takes a message in at a **port** and gives new messages —
+  and **the design point is the *channel*, not the payload** (a first version carries **triples**: D25's
+  messages are *requests*, never facts). So a **statement is a message** (D25, built), and the ports are
+  **channels** (`lr:in` / `lr:out`, `lr:text`, `lr:replyTo`), a
   post may only add (it can ask, never edit), and the user's command channel is **one seed among many**.
   The **floor** is of two kinds: a leaf is a **shape** (a rule or a library primitive, derived) or
   **code** (a pack's own algorithm judge, or a declared tool's **call**). And the flow **causes** the
   build: a statement whose terms are all floor is **computed**, one carrying a higher pack's term
   **builds** machinery (the vocabulary's **height strictly decreases** — the termination argument, and
   the compile's refusal), and only the **engine** builds (a post may ask, never build). The probe
-  (`examples/nl-machine/` + `bench_nl_machine.py`) and its falsifiers (F1–F11) are §10.
+  (`examples/nl-machine/` + `bench_nl_machine.py`) and its falsifiers (F1–F14) are §10.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.
