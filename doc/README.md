@@ -115,8 +115,12 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   slots as its **ports**, and the tool's **purity flag** choosing the phase (a pure tool computes while
   the machine is built; a tool that is not pure is a **run-time call**, a synchronization point,
   journalled). Works at run time too — a machine takes NL in at a **port** and gives new NL — and **the
-  payload is not RDF**: RDF is the machine's *structure* only. The probe (`examples/nl-machine/` +
-  `bench_nl_machine.py`) and its falsifiers (F1–F8) are §10.
+  payload is not RDF**: RDF is the machine's *structure* only — and the **envelope**: a **statement is a
+  message** (D25, built), so the ports are **channels** (`lr:in` / `lr:out`, `lr:text`, `lr:replyTo`), a
+  post may only add (it can ask, never edit), and the user's command channel is **one seed among many**.
+  The **floor** is of two kinds: a leaf is a **shape** (a rule or a library primitive, derived) or
+  **code** (a pack's own algorithm judge, or a declared tool's **call**). The probe (`examples/nl-machine/` +
+  `bench_nl_machine.py`) and its falsifiers (F1–F8, F4b–F4d) are §10.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.

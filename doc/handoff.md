@@ -49,8 +49,16 @@ composability work above is its substrate, and its first probe is the first task
   form), its **ports** are the tool's declared slots, and the tool's **purity flag** picks the phase (a
   pure tool computes while the machine is built; a tool that is not pure is a **run-time call**, a
   synchronization point, journalled); and it works at run time too — a machine takes NL
-  in at a **port** and gives new NL. **The payload is not RDF; RDF is the machine's structure only.** And
-  the language is a **controlled form** (§3a): a small, closed set of **keywords** gives each sentence its
+  in at a **port** and gives new NL. **The payload is not RDF; RDF is the machine's structure only — and
+  its envelope: a *statement is a message* (D25, already built), so the ports are **channels**
+  (`lr:in` / `lr:out`, `lr:text`, `lr:replyTo`; a post may only add, so it can ask but never edit), and
+  the user's command channel is **one seed among many**, not a privileged path.** A message no machine
+  claims takes the ladder **process → route → assemble → ask** (the tick's own *match → translate →
+  search*, one level up), and the **floor** stops the expansion in two leaf kinds: a **shape** (a rule or
+  a library primitive — *derived*) or **code** (a pack's own algorithm judge, or a declared tool's
+  **call** — one kind, two phases by `lr:pure`), with the declarative leaf preferred where it can express
+  the computation. And the
+  language is a **controlled form** (§3a): a small, closed set of **keywords** gives each sentence its
   **form** — `when / then` builds a **rule** (a judge when its `then` adds facts, a move when it changes
   them, and its two **ports are computed** from its own words, as `readsets.py` already does), `requires`
   builds a **requirement**, `call … with …` a **tool call** (§3b), `first / next / if / else` a

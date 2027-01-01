@@ -40,26 +40,52 @@
   a *statement* transducer. This is the spine we already have (a rule is a shape transducer, a machine
   a dataflow of shapes), with **statements in place of triple patterns**.
 
-## 2. Two layers, and the boundary between them
+## 2. Two layers, the boundary — and the channels (D25)
 
-The decision that makes the rest simple: **the structure is RDF; the payload is text.**
+The decision that makes the rest simple: **the machine structure — and the *envelope* — is RDF; the
+carried content is a text literal on a message.**
 
-| | the structure | the payload |
+| | the structure and the envelope | the content |
 |---|---|---|
-| **what** | packs, statements (their identities), ports, wires, tools, weights | the text that flows between steps |
-| **form** | RDF — ordinary model data: loadable, shareable, inspectable | plain text spans, with their slots filled |
+| **what** | packs, statements (their identities), ports, wires, tools, weights, and a message's channel and reply-to | the text the message carries (`lr:text`) |
+| **form** | RDF — ordinary model data: loadable, shareable, inspectable | a **text literal**, with its slots filled |
 | **read by** | the loader, the preprocessing, the loop's dispatcher | the statement transducers |
-| **checked by** | the shapes and the signature (fit, rent) | the trace, and the description's **examples** |
+| **checked by** | the shapes and the signature (fit, rent) — **and the shapes on a message's own class** | the trace, and the description's **examples** |
+
+**And the ports are channels, which is D25, already built.** The engine has had input and output channels
+since D25 (2026-11-28, `channels.py`, the API's `POST /api/in`, `lr send`, `get_messages`): a **message
+is a resource on a channel** — `gen:m1 lr:channel lr:in ; a cmd:AddTask ; lr:text "write D25"` — the
+model's *operations consume `lr:in` messages and insert `lr:out` messages*, a reader acknowledges an
+`lr:out` message by deleting it, and `lr:Say` with `lr:text` and `lr:replyTo` is how a machine **answers
+in words**. Two properties of that convention matter here:
+
+- **a post may only add triples about its own new nodes**, so a message can **ask but never edit the
+  state** — which is exactly the discipline a *statement* needs, and why `lr:in` is safe to open;
+- **`lr:in` is not privileged**: a person's command, a tool's call and another machine's post all arrive
+  the same way. The user's channel is **one seed among many** (a special case only in that it is fed from
+  outside), which is the composability claim stated in the smallest possible way.
+
+So **a statement *is* a message**, and the four pieces of §3 are its four faces: the message's **node
+and type** are the statement's identity, its **`lr:text`** is the surface, the **envelope** (`lr:channel`,
+`lr:replyTo`) makes it an offer, an ask or a call, and its **parts** (`channels.parts`, the minted nodes
+it owns) are its slots. Nothing in this design needs a second object for "a statement".
+
+And **a machine's port is a channel** in the same sense: a machine reads the messages that arrive and
+inserts the messages it speaks. What is new is only *what is done with a message no machine claims*:
+the fallback ladder **process → route → assemble → ask** — a machine's own rules first, then the
+**router** (which machine *is* this for?), then the **assembler** (there is no such machine: build one),
+and the **ask** when all three decline. That is the same shape as the tick's own ladder
+(**match → translate → search**), one level up.
 
 Two consequences to accept, both deliberate:
 
-1. **the payload is not shape-checked.** A step's *declaration* says what text it takes and gives
-   ("a number", "a cell", "a list of cells"), and that declaration is structure (RDF); but the text in
-   flight is not a graph, so its correctness comes from the **trace** (which step did what) and from
-   the **check** (the examples that must hold after the machine runs);
-2. **the run is explainable by its trace**, not by a graph dump: the trace is the answer to "why did
-   it do that", which is what the per-tick explanation and the diagnostic machine already do for
-   triples, one level down.
+1. **the content is not shape-checked** — the envelope is (SHACL sees a message like anything else, so a
+   shape on the message's class validates a *command*: D25 says so), but `lr:text` is a plain literal and
+   no shape constrains its meaning. So the content's correctness comes from the **trace** (which step did
+   what) and from the **check** (the examples that must hold after the flow rests);
+2. **the run is explainable by its trace and its channels**, not by a graph dump: which message sat on
+   which channel, which machine consumed it, what it put on which channel — the same record the per-tick
+   explanation and the diagnostic machine already keep for triples, one level down.
 
 ## 3. A statement: identity, surface, kind, slots
 
@@ -175,8 +201,8 @@ The preprocessing takes the project's packs and produces a **map**:
 
 - for each **ask**: the offers that answer it, ordered by the weights on the pack's statements, with
   the **cost** of the step that does it;
-- for each statement: the **paths** to the floor (a library pack's primitive, or a tool call), with the
-  composed cost;
+- for each statement: the **paths** to the floor (a **shape** leaf — a library pack's primitive — or a
+  **code** leaf: a pack's own algorithm judge, or a declared tool's call), with the composed cost;
 - the **refusals**: an ask nobody answers, a path that would revisit a statement (a cycle), a step whose
   slots do not line up — each reported with its reason, never guessed.
 
@@ -207,15 +233,41 @@ set of numbers over the vocabulary — which answer, which path, how costly — 
   same loop serves "process this sentence" and "build me the machine for this sentence". That is the
   recursion: what happens to the prompt happens at every port.
 
-## 6. The floor, and the tools
+## 6. The floor: a leaf is a shape or a code
 
-- the **floor** is the library packs' primitives (a value, a count, a sum, a set, a period) plus the
-  **tools**. Every path in the map must end there; that is what makes the expansion finite, and it is
-  why the library packs are the "few library packs" the whole thing bottoms out at;
-- **a tool is reached from words.** An offer's surface carries the hint ("count", "sum", "reread the
-  file"), and the pack declares the tool the ordinary way (`lr:Tool`, with `lr:command` and `lr:pure`,
-  D59) plus the statement's slots as its arguments. The map gets an edge **ask → tool call**; the loop
-  wires the **call**. Nothing new: the declaration exists, and the call is the component the clock owes.
+The floor is where the expansion stops, and **a leaf is of two kinds** — the same dichotomy the engine has
+had from the start:
+
+- **a shape** — a *declarative* leaf: a rule or a pattern over the structure (a judge's query or its
+  `when / then`, a library pack's primitive: a value, a count, a sum, a set, a period). It is *matched*:
+  the structure carries the answer, and the engine derives it. Cheap, inspectable, and the preferred end;
+- **code** — an *imperative* leaf: a computation the declarative part cannot express. It is *called*, and
+  it comes in the two forms the repo already has: **a pack's own code**, running inside the pack (an
+  `lr:algorithm` judge — D59, the `state` pack's in-process tally, `plan`'s longest path, `time`'s union
+  sweep), and **a declared tool** (`lr:Tool`, with `lr:command` and `lr:pure`), which is the `call` kind
+  of §3b. The pack's own code is its private business: the map sees an ordinary offer, and the code is
+  *inside*.
+
+Three consequences, and they are all the repo's existing law:
+
+1. **the declarative part stays small; the computation is reached, not written.** "A `COUNT` is exactly
+   what a composable rule cannot express, so it is code" (`state.md`); "a landing that must enumerate or
+   calculate is a tool" (`assemble.md` §10). The NL design must not try to *express* a computation in
+   words — it must **reach a leaf that performs it**. So the floor is not optional decoration: it is what
+   keeps the NL honest;
+2. **prefer the declarative leaf where the rule can express it.** The map's costs decide, and a shape is
+   cheaper than a call (and needs no trust). A statement a library pack can derive must **not** be wired
+   to code that could also do it — the same preference as §3b's *floor wins where it can*, now stated for
+   both leaf kinds. The trace says which leaf answered, so the choice is visible and refutable;
+3. **a code leaf is never guessed.** A tool must be **declared** (`lr:Tool`), its arguments must line up
+   with its slots (§3b's refusal), and the code that runs is the user's approval (D59/D37 trust, the
+   shell allowlist). A pack's own algorithm judge is the same contract, one level in: declared in the
+   pack, approved by the user, and *bounded* (its facts go to the derived layer and are not shape-checked,
+   D59).
+
+So "the few library packs and the tools" is not a slogan: the library packs are the **shape** floor, the
+tools and algorithm judges are the **code** floor, and every path in the map must end on one of the two —
+which is exactly what makes the whole expansion finite.
 
 ## 7. Failure modes, and the answers
 
@@ -248,6 +300,11 @@ set of numbers over the vocabulary — which answer, which path, how costly — 
   `boolean`) with their pure tools, and the tool declaration (`lr:Tool`, `lr:pure`);
 - **the ladder and the switch**: specified → default → ask → stop; `lr:enabled` as **state**, so a step
   can be switched off mid-run (`bench_switch.py`);
+- **the channels (D25, built)**: `lr:in` / `lr:out`, a message as a resource on a channel, `lr:text` /
+  `lr:replyTo` / `lr:Say`, the posting rules (one root; only its own new nodes; no engine terms), the
+  helpers (`channels.py`: `parse_post`, `mint_post`, `parts`, `messages`, `Message.text`), the API
+  (`POST /api/in`, `get_messages`) and `lr send` — the **ports**, and the reason the user's command
+  channel is not privileged;
 - **prose → pack**: `authordoc.py` (sections, sentence → shape, the two verifiers) — the authoring half.
 
 ## 9. What is missing (the deltas, in order)
@@ -261,7 +318,8 @@ set of numbers over the vocabulary — which answer, which path, how costly — 
 4. **the run-time loop** — a worklist over text tokens at ports, with a trace, and the clock's **pick**
    and **call**;
 5. **the floor's corpus** — the library packs' offers written in words (a count, a sum, a value, a
-   period), so an expansion can actually bottom out *in words*;
+   period), each declaring its **leaf** (§6: a **shape** the engine derives, or the pack's own **code**),
+   so an expansion can actually bottom out *in words*;
 6. **the call** — the `call` keyword (§3b): the tool's declared slots as its **ports**, the **purity
    flag** choosing the phase (a pure tool runs while the machine is built; a tool that is not pure is a
    **run-time call**, journalled), the **refusal** when the arguments do not line up or the tool is not
@@ -300,6 +358,10 @@ The falsifiers, each the design's own claim:
 - **F4c the floor wins where it can**: a statement the **library** can answer ("count the open items")
   is served by the library's offer, **not** by a declared tool that could also do it — the machine
   bottoms out at library packs, and the tools are the escape hatch (the map's costs decide).
+- **F4d a leaf is a shape or a code** (§6): a statement the declarative part can express bottoms out on
+  a **shape** (a rule/primitive), and one it cannot reaches a **code** leaf — a pack's own algorithm
+  judge, or a declared tool's **call** — with the **trace naming which**; a computation that a rule could
+  have derived is **not** wired to code, and a code leaf is never reached undeclared.
 - **F5 the payload is not RDF**: the statements in flight are text, and adding a *shape* over the
   payload changes nothing — the test that the payload was not smuggled into the graph.
 - **F6 ambiguity and cycles**: two offers with equal words **ask**; a cycle is **refused at the compile**
