@@ -119,8 +119,11 @@ Statuses: **proposed** · **confirmed** · **implemented** · **partly implement
   message** (D25, built), so the ports are **channels** (`lr:in` / `lr:out`, `lr:text`, `lr:replyTo`), a
   post may only add (it can ask, never edit), and the user's command channel is **one seed among many**.
   The **floor** is of two kinds: a leaf is a **shape** (a rule or a library primitive, derived) or
-  **code** (a pack's own algorithm judge, or a declared tool's **call**). The probe (`examples/nl-machine/` +
-  `bench_nl_machine.py`) and its falsifiers (F1–F8, F4b–F4d) are §10.
+  **code** (a pack's own algorithm judge, or a declared tool's **call**). And the flow **causes** the
+  build: a statement whose terms are all floor is **computed**, one carrying a higher pack's term
+  **builds** machinery (the vocabulary's **height strictly decreases** — the termination argument, and
+  the compile's refusal), and only the **engine** builds (a post may ask, never build). The probe
+  (`examples/nl-machine/` + `bench_nl_machine.py`) and its falsifiers (F1–F11) are §10.
 - [`grounding.md`](notes/grounding.md) — where reasoning bottoms out, and what to share.
 - [`expert_cooperation.md`](notes/expert_cooperation.md) — what "scaling" means; the stress ladder;
   the paired twin.

@@ -57,7 +57,12 @@ composability work above is its substrate, and its first probe is the first task
   search*, one level up), and the **floor** stops the expansion in two leaf kinds: a **shape** (a rule or
   a library primitive — *derived*) or **code** (a pack's own algorithm judge, or a declared tool's
   **call** — one kind, two phases by `lr:pure`), with the declarative leaf preferred where it can express
-  the computation. And the
+  the computation. **And the flow *causes* the build**: a statement whose terms are all floor is
+  **computed** (a value comes out, no component appears), while one carrying a higher pack's term
+  **builds** machinery (its offer becomes a component, its ports channels) — with the **vocabulary's
+  height strictly decreasing** (the termination argument, and the compile's refusal of a non-descending
+  expansion), and **only the engine builds**: a posted message can ask for a build but never perform one.
+  And the
   language is a **controlled form** (§3a): a small, closed set of **keywords** gives each sentence its
   **form** — `when / then` builds a **rule** (a judge when its `then` adds facts, a move when it changes
   them, and its two **ports are computed** from its own words, as `readsets.py` already does), `requires`

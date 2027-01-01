@@ -233,6 +233,46 @@ set of numbers over the vocabulary — which answer, which path, how costly — 
   same loop serves "process this sentence" and "build me the machine for this sentence". That is the
   recursion: what happens to the prompt happens at every port.
 
+## 5a. The flow *causes* the build — and the vocabulary's height decides compute or build
+
+A statement is **data flowing in the system**; nothing about it is imperative. But the system has
+consumers that act on it, and two of them are machines about machines — the **router** (which machine is
+this for?) and the **assembler** (there is no such machine: build one). So routing and assembling are not
+*decisions only*, they are **effects**: a statement consumed by them **causes a machine to be built**, as a
+**journalled state write** — which is exactly the mid-run activation already built (`assemble.md` §8: a
+judge diagnoses, an override move fires, the write commits; assembly is data-only, so no model edit and no
+version change).
+
+What decides **whether** a statement is *computed* or *built for* is **the height of its vocabulary**:
+
+- a statement whose terms are **all floor** (the library packs and their tools) is **computed**: the map
+  has a **leaf**, the engine derives it (a shape) or calls it (code), and **nothing is built** — a value,
+  or a spoken text, comes out;
+- a statement carrying a **higher pack's** term has **no leaf**: the map has **steps**. Consuming it
+  **materialises machinery** — the pack's offer becomes a **component**, its ports become **channels**,
+  and the statements it emits are routed in turn. *That* is the recursive build of "more complex
+  machinery", and it *terminates* because each step's output is **lower**: the height **strictly
+  decreases** towards the floor.
+
+Three things follow, and each one strengthens the design:
+
+1. **termination is a well-founded order, not a depth bound.** The base case is your first case
+   (library-only → computed); the step is your second (higher → built). So the compile can **refuse** a
+   pack whose expansion does not descend — the cycle rule, made sharp: *a cycle is an expansion that does
+   not strictly descend*. The run-time visited set then becomes a safety net, not the argument;
+2. **the map's most important edge label is *leaf* or *step*** — so "compute or build" is a **lookup**,
+   not a search (D60's look-up-first, one level up). The map is a **stratified dependency graph**: leaves
+   at the bottom, steps above, each edge costed and weighted;
+3. **the outside can *ask*; the engine *builds*.** D25's posting rule is the protection: a post may only
+   add about its own new nodes, so **a message can ask for a build but never perform one** — the
+   *assembler* consumes the statement, and the build is the **engine's act**: journalled, undoable, and
+   subject to the user's approval for effects and for code bytes (D10 / D37 / D59). "A statement causes a
+   machine to be built" never means "a poster builds machines".
+
+So the whole thread is one substrate: some components **derive** facts (a judge), some **compete** over a
+change (a move), some **call** code (a tool), and some **build** components (the router and the
+assembler) — the same tick, the same channels, the same rule (one driver per place).
+
 ## 6. The floor: a leaf is a shape or a code
 
 The floor is where the expansion stops, and **a leaf is of two kinds** — the same dichotomy the engine has
@@ -362,10 +402,12 @@ The falsifiers, each the design's own claim:
   a **shape** (a rule/primitive), and one it cannot reaches a **code** leaf — a pack's own algorithm
   judge, or a declared tool's **call** — with the **trace naming which**; a computation that a rule could
   have derived is **not** wired to code, and a code leaf is never reached undeclared.
-- **F5 the payload is not RDF**: the statements in flight are text, and adding a *shape* over the
-  payload changes nothing — the test that the payload was not smuggled into the graph.
-- **F6 ambiguity and cycles**: two offers with equal words **ask**; a cycle is **refused at the compile**
-  (or terminated by the visited set), with the reason reported.
+- **F5 the payload is not *shaped***: the content is a text literal on a message (D25's envelope), so
+  adding a *shape* over the content changes nothing — the test that the content was not smuggled into the
+  graph as structure. (The envelope *is* shaped: a shape on a message's class validates a command.)
+- **F6 ambiguity and cycles**: two offers with equal words **ask**; a cycle is **refused at the compile** —
+  and, with §5a, the refusal is sharper: *an expansion that does not strictly descend in vocabulary
+  height* is refused, so the run-time visited set never has to fire.
 - **F7 the weights steer**: flipping one edge's weight changes which answerer the router takes, and the
   machine still runs — the hook the learned part needs.
 - **F8 the form is the keyword's** (§3a): a sentence led by `when / then` builds a **rule** with the two
@@ -373,6 +415,15 @@ The falsifiers, each the design's own claim:
   a sentence led by `requires` builds a **requirement**; a sentence led by a keyword the registry does
   **not** know is an **ask** (never a guess); and **a new kind is added as data** to the registry pack —
   the probe adds one kind and uses it without touching code.
+- **F9 computed, not built** (§5a): a statement whose terms are **all floor** is **computed** — a value
+  comes out (derived, or a call's result), and **no new component appears**: the machine's structure is
+  untouched while the derived layer (or the flow) changes.
+- **F10 the height descends**: a statement carrying a **higher pack's** term **builds** the machinery the
+  map names — its offer as a **component**, its ports as **channels** — and **every step's vocabulary is
+  strictly lower**; an expansion that does not descend is **refused at the compile** with the reason.
+- **F11 the outside can only ask**: a **posted** message can *cause* a build, but the build is the
+  **engine's** journaled write (undoable, and subject to approval for code bytes) — a poster never writes
+  components itself (D25's posting rules hold at the build too).
 
 If the probe holds, the second slice is the **games**: the four-in-a-row prompt expanded through
 `grid` / `turn` / `game` **without** `game-assembly`'s hand-written landings, and the assembled machine
